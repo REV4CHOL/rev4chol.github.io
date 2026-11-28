@@ -10,6 +10,8 @@ import { stripFilms } from '../src/works/reel';
 // Lovers 6. The Betrothal 7. HALIDE 8. Far East then the rest"). A film's `phoneOrder` in projects.json is its place on
 // the phone's strip; the films without one follow in the file's order. The floor, the counts and the film pages'
 // next-film chain keep the file's order. (THE LIST has its own since the same day: A to Z, tests/list-order.test.ts.)
+// Chapter two has its own first films since 2026-11-29 (owner, on their phone: "When opening the work section for AI,
+// make sure it starts first with GALAXY FOLD, then DEATHMAN, then JAECOO, then KATARA, then etc.").
 
 const file = (f: string) => readFileSync(fileURLToPath(new URL(`../${f}`, import.meta.url)), 'utf8');
 const real = () => parseProjects(parseJson(file('public/content/projects.json'), 'projects.json'));
@@ -83,10 +85,22 @@ describe('the site\'s own films', () => {
   it('the floor and the counts keep the file\'s order: the chapter\'s own list is untouched', () => {
     expect(slugs(channelProjects(real(), 'human'))).toEqual(FLOOR);
   });
-  it('chapter two has no order of its own: its strip is the file\'s order', () => {
-    const two = channelProjects(real(), 'machine');
-    expect(two.every((p) => p.phoneOrder === null)).toBe(true);
-    expect(slugs(stripFilms(two))).toEqual(slugs(two));
+  // GALAXY FOLD, DEATHMAN, JAECOO, KATARA: the owner's four for chapter two, by slug
+  const FLOOR_TWO = ['katara', 'the-father', 'forest-onsen', 'jaecoo-j5', 'galaxy-z-fold-8-ultra', 'deathman'];
+  const FIRST_TWO = ['galaxy-z-fold-8-ultra', 'deathman', 'jaecoo-j5', 'katara'];
+  it('chapter two\'s strip opens on the owner\'s four, in their order, then the rest in the file\'s order', () => {
+    const strip = slugs(stripFilms(channelProjects(real(), 'machine')));
+    expect(strip.slice(0, 4)).toEqual(FIRST_TWO);
+    expect(strip.slice(4)).toEqual(FLOOR_TWO.filter((s) => !FIRST_TWO.includes(s)));
+    expect(strip.slice(4)).toEqual(['the-father', 'forest-onsen']);
+  });
+  it('chapter two\'s four are named by the titles the owner used', () => {
+    const title = (slug: string) => real().find((p) => p.slug === slug)!.title;
+    const named = [/galaxy z fold/i, /deathman/i, /jaecoo/i, /katara/i];
+    FIRST_TWO.forEach((slug, i) => expect(title(slug), slug).toMatch(named[i]));
+  });
+  it('chapter two\'s floor and counts keep the file\'s order too', () => {
+    expect(slugs(channelProjects(real(), 'machine'))).toEqual(FLOOR_TWO);
   });
 });
 

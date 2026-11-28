@@ -774,13 +774,14 @@
 .rl-strip[hidden] { display: none; }
 /* a pane: half the screen, one film, set along the strip by its transform; the cut between two a hairline of field blue.
    Two panes show at once (owner, 2026-11-24: "the panes are too long in length and should be shorten. we should be
-   able to see two panes on the phone screen at the same time instead"). A vertical film's pane is two panes high, the
-   whole screen: vertical footage is never cropped wide. works/reel.ts measures the strip in these units. */
+   able to see two panes on the phone screen at the same time instead"). A vertical film's pane is half the screen
+   too (owner, 2026-11-29: "the pane for GALAXY Fold is way too long in length, so it needs to be shortened"; of three
+   lengths shown they chose "A: Half, cropped"): its picture covers the pane around the film's focus, a band of it.
+   works/reel.ts measures the strip in these units. */
 .rl-frame {
   position: absolute; left: 0; right: 0; top: 0; box-sizing: border-box; height: 50%; overflow: hidden;
   background: var(--void); will-change: transform; border-bottom: 1px solid color-mix(in srgb, var(--field) 60%, transparent);
 }
-.rl-frame.is-tall { height: 100%; }
 /* the film's edge: sprockets down the left, riding with the panes */
 .rl-frame::before {
   content: ''; position: absolute; left: 6px; top: 0; bottom: 0; width: 7px; z-index: 3; pointer-events: none;

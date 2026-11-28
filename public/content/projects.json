@@ -70,6 +70,7 @@
       "type": "youtube",
       "src": "https://www.youtube.com/embed/IF-nMj19wqE"
     },
+    "phoneOrder": 4,
     "category": "machine"
   },
   {
@@ -219,6 +220,7 @@
       "type": "youtube",
       "src": "https://www.youtube.com/embed/zSxsxeCVTOY"
     },
+    "phoneOrder": 3,
     "category": "machine",
     "tileSize": "large"
   },
@@ -302,6 +304,7 @@
         "label": "Digital Ad #2"
       }
     ],
+    "phoneOrder": 1,
     "category": "machine",
     "tileSize": "large"
   },
@@ -509,6 +512,7 @@
       "type": "youtube",
       "src": "https://www.youtube.com/embed/mdSUGmCclTY"
     },
+    "phoneOrder": 2,
     "category": "machine",
     "tileSize": "normal",
     "bigStills": [1, 6, 9, 12, 15, 18],

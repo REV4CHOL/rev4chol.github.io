@@ -5,7 +5,7 @@ import { softBreaks } from '../src/lib/escape';
 import {
   capKeyframes, capOpacity, coast, COAST_TAU, lapProgress, loopsAllowed, MAX_THROW, offsetFromLap, paneKeyframes, offsetForRail, ONE_LINE_MIN, oneLineSize, paneInView, panePlay, paneTop, railProgress,
   REEL_QUERY, REEL_WORDS, reelMode, releaseSpeed, roleLine, ROLL_SECONDS, shownSize, stripOrder, TITLE_MAX, TITLE_MIN, TITLE_SCALE, wrapStart,
-  lapSeconds, lapUnits, offsetForPane, offsetForPlace, paneUnits, places, railTicks, rollPace, screenUnits, SIDE_QUERY, stripPlace,
+  lapSeconds, lapUnits, offsetForPane, offsetForPlace, PANE_UNITS, places, railTicks, rollPace, screenUnits, SIDE_QUERY, stripPlace,
   arrivalOffset, lanesToRetime,
 } from '../src/works/reel';
 
@@ -108,12 +108,16 @@ describe("a pane's words: the film's name and its roles, nothing else", () => {
 describe('the rolling strip', () => {
   const VIEW = 844, UNIT = VIEW / 2; // (an upright 390 × 844 phone: two panes on the screen)
   const ones = (n: number): number[] => Array.from({ length: n }, () => 1);
-  // chapters of 1, 2, 5 with a tall pane, and 12 (the two real ones are the last two); then a tall pane alone, and with one more
+  // chapters of 1, 2, 5 with a tall pane, and 12; then a tall pane alone, and with one more. (No film has a tall pane
+  // since 2026-11-29, when the vertical film's became half the screen like the others: the strip's rules still take
+  // panes of any height, and these hold them to it.)
   const CHAPTERS: boolean[][] = [[false], [false, false], [false, false, false, false, true], ones(12).map(() => false), [true], [true, false]];
+  /** a tall pane's units: two upright (the whole screen), one on a sideways screen */
+  const tallUnits = (tall: boolean, side: boolean): number => (tall && !side ? 2 : 1);
   /** a chapter's strip as the view lays it: built once for the upright screen, measured as the screen stands */
   const lay = (tall: boolean[], side: boolean) => {
-    const order = stripOrder(tall.map((t) => paneUnits(t, false)), screenUnits(false));
-    const units = order.map((f) => paneUnits(tall[f], side)), view = side ? 390 : VIEW;
+    const order = stripOrder(tall.map((t) => tallUnits(t, false)), screenUnits(false));
+    const units = order.map((f) => tallUnits(tall[f], side)), view = side ? 390 : VIEW;
     return { units, at: places(units), total: lapUnits(units), unit: view / screenUnits(side), view };
   };
 
@@ -145,7 +149,7 @@ describe('the rolling strip', () => {
     expect(paneTop(0, 1, UNIT, UNIT, 12)).toBe(-UNIT);
     expect(paneTop(0, 1, 12 * UNIT, UNIT, 12)).toBe(0); // (a whole lap: the first film again)
     expect(paneTop(11, 1, -UNIT, UNIT, 12)).toBe(0); // (dragged back from the first film: the last one)
-    // a tall pane (CH·02's last: place 4, 2 units, a lap of 6) is the whole screen
+    // a tall pane (place 4, 2 units, a lap of 6) is the whole screen
     expect(paneTop(4, 2, 4 * UNIT, UNIT, 6)).toBe(0); // (square in the screen)
     expect(paneTop(4, 2, 6 * UNIT - 1, UNIT, 6)).toBe(1 - VIEW); // (a pixel of it left at the top …)
     expect(paneTop(4, 2, 6 * UNIT + 1, UNIT, 6)).toBe(4 * UNIT - 1); // (… then it waits two screens down: never a jump in sight)
@@ -191,18 +195,18 @@ describe('the rolling strip', () => {
 
   it('a short chapter is laid again until it holds the screen and its tallest pane, and never fewer than three panes', () => {
     expect(stripOrder(ones(12), 2)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-    expect(stripOrder([1, 1, 1, 1, 2], 2)).toEqual([0, 1, 2, 3, 4]); // (CH·02: 6 units, laid once)
+    expect(stripOrder([1, 1, 1, 1, 2], 2)).toEqual([0, 1, 2, 3, 4]); // (6 units, laid once)
     expect(stripOrder([1, 1], 2)).toEqual([0, 1, 0, 1]);
     expect(stripOrder([1], 2)).toEqual([0, 0, 0]); // (upright: three units for unit panes)
-    expect(stripOrder([2, 1], 2)).toEqual([0, 1, 0, 1]); // (… four with a vertical film: 3 units are too few)
+    expect(stripOrder([2, 1], 2)).toEqual([0, 1, 0, 1]); // (… four with a tall pane: 3 units are too few)
     expect(stripOrder([1, 1, 2], 2)).toEqual([0, 1, 2]);
     expect(stripOrder([2], 2)).toEqual([0, 0, 0]); // (4 units would do: never fewer than three panes)
     expect(stripOrder([1, 1], 1)).toEqual([0, 1, 0, 1]); // (on its side, as before)
     expect(stripOrder([1], 1)).toEqual([0, 0, 0]);
     expect(stripOrder([], 2)).toEqual([]);
     for (const tall of CHAPTERS) { // (a strip laid for the upright screen is long enough on its side: a turn never rebuilds it)
-      const side = stripOrder(tall.map((t) => paneUnits(t, true)), screenUnits(true));
-      expect(stripOrder(tall.map((t) => paneUnits(t, false)), screenUnits(false)).length).toBeGreaterThanOrEqual(side.length);
+      const side = stripOrder(tall.map((t) => tallUnits(t, true)), screenUnits(true));
+      expect(stripOrder(tall.map((t) => tallUnits(t, false)), screenUnits(false)).length).toBeGreaterThanOrEqual(side.length);
     }
   });
 
@@ -328,32 +332,31 @@ describe('the rolling strip', () => {
 });
 
 // (owner, 2026-11-24: "the panes are too long in length and should be shorten. we should be able to see two panes on
-// the phone screen at the same time instead")
+// the phone screen at the same time instead"; and 2026-11-29, of the vertical film, whose pane had kept the whole
+// screen: "Right now on PHONE, the pane for GALAXY Fold is way too long in length, so it needs to be shortened"; shown
+// three lengths beside it they chose "A: Half, cropped")
 describe('the strip, measured in units: two panes on an upright screen', () => {
-  const unitsOf = (cat: string, side: boolean) => films.filter((p) => p.category === cat).map((p) => paneUnits(aspectRatio(p.aspect) < 1, side));
+  const unitsOf = (cat: string) => films.filter((p) => p.category === cat).map(() => PANE_UNITS);
 
-  it("upright a pane is half the screen and a vertical film's is the whole of it; on its side every pane is the screen", () => {
+  it("upright a pane is half the screen, a vertical film's too; on its side every pane is the screen", () => {
     expect(screenUnits(false)).toBe(2);
     expect(screenUnits(true)).toBe(1);
-    expect(paneUnits(false, false)).toBe(1);
-    expect(paneUnits(true, false)).toBe(2); // (vertical footage is never cropped wide: its pane is two panes high)
-    expect(paneUnits(true, true)).toBe(1); // (on a sideways screen it stands whole in the middle of one pane)
-    expect(paneUnits(false, true)).toBe(1);
+    expect(PANE_UNITS).toBe(1); // (every film's pane, whatever its shape: a vertical film's was 2, the whole screen, until 2026-11-29)
+    expect(films.some((p) => aspectRatio(p.aspect) < 1)).toBe(true); // (the site has a vertical film: the rule is not idle)
     expect(SIDE_QUERY).toBe('(max-height: 500px)'); // (the styles' sideways block asks the same line: tests/floor-ways.test.ts)
     expect(REEL_QUERY).toContain(SIDE_QUERY); // (the short screen the page asks about is the sideways one)
   });
 
-  it("a pane's place is the units before it, and a lap is all of them: the two chapters hold 14 and 7", () => {
+  it("a pane's place is the units before it, and a lap is all of them: the two chapters hold 14 and 6", () => {
     expect(places([1, 1, 1, 1, 2])).toEqual([0, 1, 2, 3, 4]);
     expect(places([2, 1, 1])).toEqual([0, 2, 3]);
     expect(places([])).toEqual([]);
     expect(lapUnits([1, 1, 1, 1, 2])).toBe(6);
     expect(lapUnits([])).toBe(0);
-    expect(lapUnits(unitsOf('human', false))).toBe(14); // (fourteen films since THE LOVERS and XIÊU LÒNG, 2026-11-24)
-    // (GALAXY Z FOLD 8 ULTRA, 9:16, stood last until DEATHMAN joined the chapter's end, 2026-11-24)
-    expect(unitsOf('machine', false)).toEqual([1, 1, 1, 1, 2, 1]);
-    expect(lapUnits(unitsOf('machine', false))).toBe(7);
-    expect(lapUnits(unitsOf('machine', true))).toBe(6); // (on its side every pane is one unit)
+    expect(lapUnits(unitsOf('human'))).toBe(14); // (fourteen films since THE LOVERS and XIÊU LÒNG, 2026-11-24)
+    // (six films, one unit each: GALAXY Z FOLD 8 ULTRA, 9:16, was two units, and the lap 7, until 2026-11-29)
+    expect(unitsOf('machine')).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(lapUnits(unitsOf('machine'))).toBe(6);
   });
 
   it("the pace is one screen's height every 18 seconds, whatever a pane's height", () => {
@@ -368,7 +371,7 @@ describe('the strip, measured in units: two panes on an upright screen', () => {
     expect(lapSeconds(12, 422, 0)).toBe(0);
   });
 
-  it("the rail has one tick a film, at its middle along the lap: the vertical film's stretch is twice as long", () => {
+  it("the rail has one tick a film, at its middle along the lap: a pane twice as tall has a stretch twice as long", () => {
     const close = (got: number[], want: number[]) => { expect(got).toHaveLength(want.length); got.forEach((g, i) => expect(g).toBeCloseTo(want[i], 9)); };
     close(railTicks([1, 1, 1, 1, 2]), [0.5 / 6, 1.5 / 6, 2.5 / 6, 3.5 / 6, 5 / 6]);
     close(railTicks([1, 1, 1, 1, 1]), [0.1, 0.3, 0.5, 0.7, 0.9]); // (on its side: evenly, as before)
@@ -444,9 +447,9 @@ describe('the strip, measured in units: two panes on an upright screen', () => {
     expect(railProgress(off, 422, 844, 12)).toBe(0);
     expect(railProgress(off + 1, 422, 844, 12)).toBeCloseTo(1 / (12 * 422), 9); // (a pixel on, a pixel down the rail: no wrap from its end)
     expect(railProgress(off + 1, 422, 844, 12)).toBeLessThan(railTicks(twelve)[0]); // (above film 1's tick, coming to it)
-    const galaxy = [1, 1, 1, 1, 2], o2 = arrivalOffset(galaxy, 422, 844); // (chapter two: the tall last film's lower half above film 1)
+    const tallLast = [1, 1, 1, 1, 2], o2 = arrivalOffset(tallLast, 422, 844); // (a strip whose last pane is tall: its lower half above film 1)
     expect(paneTop(4, 2, o2, 422, 6)).toBeCloseTo(-422, 9);
-    expect(stripPlace(o2, 422, 844, galaxy)).toEqual([0, 0]);
+    expect(stripPlace(o2, 422, 844, tallLast)).toEqual([0, 0]);
     expect(railProgress(o2, 422, 844, 6)).toBe(0);
   });
 });

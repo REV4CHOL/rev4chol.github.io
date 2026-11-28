@@ -377,13 +377,15 @@ describe('a phone gets the reel, never the floor (pins)', () => {
   });
 
   // (owner, 2026-11-24: "the panes are too long in length and should be shorten. we should be able to see two panes on
-  // the phone screen at the same time instead"; from 2026-10-20 until then a pane was the whole screen)
-  it("a pane is half the screen and a vertical film's is the whole of it, its picture covering it around the film's focus point", () => {
+  // the phone screen at the same time instead"; from 2026-10-20 until then a pane was the whole screen. And 2026-11-29,
+  // of the vertical film, whose pane had kept the whole screen: "the pane for GALAXY Fold is way too long in length, so
+  // it needs to be shortened"; shown three lengths they chose "A: Half, cropped")
+  it("a pane is half the screen, a vertical film's too, its picture covering it around the film's focus point", () => {
     expect(css).toContain('.reel { position: fixed; inset: 0; z-index: 900; }');
     expect(css).toMatch(/\n\.rl-frame \{[^}]*position: absolute;[^}]*height: 50%;/);
-    expect(css).toContain('.rl-frame.is-tall { height: 100%; }');
-    expect(css.indexOf('.rl-frame.is-tall {')).toBeGreaterThan(css.indexOf('\n.rl-frame {')); // (after the rule it overrides)
-    expect(view).toContain("const li = el('li', `rl-frame${aspectRatio(p.aspect) < 1 ? ' is-tall' : ''}`);");
+    expect(css).not.toContain('is-tall'); // (no pane is taller than the others)
+    expect(view).not.toContain('is-tall');
+    expect(view).toContain("const li = el('li', 'rl-frame');");
     expect(view).toContain('side = window.matchMedia(SIDE_QUERY).matches;'); // (the view counts units on the styles' own line)
     expect(css).toContain('.rl-poster, .rl-loop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--focus, 50% 50%); }');
     expect(view).toContain("pane.style.setProperty('--focus', p.focus);");
@@ -411,8 +413,9 @@ describe('a phone gets the reel, never the floor (pins)', () => {
   it('the strip is measured in units: two heights, its place kept through a turn of the phone, the rail by units', () => {
     expect(view).toContain('view = strip.ol.clientHeight || window.innerHeight;'); // (no height yet under the LIST: the window's)
     expect(view).toContain('unit = view / screenUnits(side);');
-    expect(view).toContain('strip.units = strip.order.map((f) => paneUnits(strip.tall[f], side));');
-    expect(view).toContain('const order = stripOrder(tall.map((t) => paneUnits(t, false)), screenUnits(false));');
+    expect(view).toContain('strip.units = strip.order.map(() => PANE_UNITS);'); // (every pane one unit, a vertical film's too)
+    expect(view).toContain('const order = stripOrder(films.map(() => PANE_UNITS), screenUnits(false));');
+    expect(view).not.toContain('paneUnits');
     expect(view).toContain('offset = offsetForPlace(pane, part, unit, view, strip.units);');
     expect(view).toMatch(/remeasure\(\); \/\/ \(the same film stays in view through a turn of the phone\)\s+paintRail\(\);/);
     expect(view).toMatch(/measure\(\);\s+paintRail\(\);\s+fit\(strip\);/); // (the ticks need the panes' units)

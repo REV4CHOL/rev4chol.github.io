@@ -7,7 +7,8 @@
  *  the sizing of all panes on Phone in the work section to be like this website" — "only the Project name, and the Role
  *  names are enough"). A pane was the whole screen then; it is half of it since 2026-11-24 (owner: "the panes are too
  *  long in length and should be shorten. we should be able to see two panes on the phone screen at the same time
- *  instead"), a vertical film's the whole of it. It rolls on its own from arrival, and a finger takes it ("The moment
+ *  instead"), a vertical film's too since 2026-11-29 ("the pane for GALAXY Fold is way too long in length, so it needs
+ *  to be shortened"; they chose "A: Half, cropped"). It rolls on its own from arrival, and a finger takes it ("The moment
  *  we enter the work section, we can see the already continously scrolling down to the next film in a continuous
  *  strips. And we can slide our finger up and down to scroll through the strip"). Pure: which screens get it, the
  *  strip's arithmetic, its words, the loops' rule; works/reel-view.ts builds it. */
@@ -100,16 +101,19 @@ const mod = (a: number, m: number): number => ((a % m) + m) % m;
 
 /* ------------------------------------------------------ the strip, measured in units -- */
 // (owner, 2026-11-24: "the panes are too long in length and should be shorten. we should be able to see two panes on
-// the phone screen at the same time instead") Upright, a unit is half the screen's height: a pane is 1 unit, and a
-// vertical film's is 2, the whole screen (vertical footage is never cropped wide). On its side, a unit is the screen's
-// height and every pane is 1 unit. So the strip's rules take two heights, apart: the unit's and the screen's.
+// the phone screen at the same time instead") Upright, a unit is half the screen's height and a pane is 1 unit. On its
+// side, a unit is the screen's height and every pane is 1 unit. So the strip's rules take two heights, apart: the
+// unit's and the screen's. A vertical film's pane was 2 units upright, the whole screen, until 2026-11-29 (owner, on
+// their phone: "Right now on PHONE, the pane for GALAXY Fold is way too long in length, so it needs to be shortened";
+// shown three lengths beside it they chose "A: Half, cropped"): it is 1 unit like the others, its picture covering the
+// pane around the film's focus point. The rules below still take panes of any height.
 
 /** A phone held on its side: a short screen. The styles' sideways block asks the same line. */
 export const SIDE_QUERY = '(max-height: 500px)';
 /** The screen's height in units: two panes on an upright screen, one on a phone held on its side. */
 export const screenUnits = (side: boolean): number => (side ? 1 : 2);
-/** A pane's height in units: 1; a vertical film's is 2 on an upright screen. */
-export const paneUnits = (vertical: boolean, side: boolean): number => (vertical && !side ? 2 : 1);
+/** A pane's height in units: one, every film's, whatever its shape. */
+export const PANE_UNITS = 1;
 /** Each pane's place in the strip: the units before it. */
 export function places(units: readonly number[]): number[] {
   let at = 0;
@@ -167,7 +171,7 @@ export function offsetForPane(place: number, u: number, unit: number, view: numb
 /** Where the strip arrives, px: film 1's bottom edge at the screen's bottom (owner, 2026-11-24: "Film 1 in the lower
  *  half"; with film 1 on top its name went under the header the moment the strip arrived). Upright, film 1 stands in the
  *  lower half and the strip's last pane above it: the strip starts the screen's units less film 1's units before the
- *  lap's start. A vertical film 1, or a phone on its side: 0, film 1 fills the screen. A channel change arrives the same
+ *  lap's start. A film 1 as tall as the screen, or a phone on its side: 0, film 1 fills the screen. A channel change arrives the same
  *  way. `units` are the strip's panes', in order. */
 export function arrivalOffset(units: readonly number[], unit: number, view: number): number {
   return units.length ? Math.min(0, units[0] * unit - view) : 0;

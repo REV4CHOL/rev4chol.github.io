@@ -2,7 +2,7 @@
  *
  *  - A strip per chapter: its films' panes, endless (no scrolling: the strip never ends and never jumps). A pane is half
  *    the screen, so two show at once (owner, 2026-11-24: "we should be able to see two panes on the phone screen at the
- *    same time"); a vertical film's is the whole screen; on a phone held on its side every pane is the screen. It arrives
+ *    same time"), a vertical film's too (owner, 2026-11-29); on a phone held on its side every pane is the screen. It arrives
  *    with film 1 at the screen's bottom (owner, 2026-11-24: "Film 1 in the lower half"), and from the first frame it
  *    rolls on, one screen's height every ROLL_SECONDS.
  *  - The roll runs on the compositor: each pane, its words and the rail's playhead run one linear animation a lap,
@@ -33,7 +33,7 @@ import { reelReturn, type ReelPlace } from './back-state';
 import { CHANNELS, type ChannelKey, channelProjects } from './channels';
 import {
   arrivalOffset, capKeyframes, coast, focusCentres, lanesToRetime, lapProgress, lapSeconds, lapUnits, loopKind, loopsAllowed, loopsPin, offsetForPane, offsetForPlace, offsetForRail, offsetFromLap,
-  onePlays, oneLineSize, paneInView, paneKeyframes, panePlay, paneTop, paneUnits, places, railProgress, railTicks, REEL_WORDS, releaseSpeed,
+  onePlays, oneLineSize, paneInView, paneKeyframes, panePlay, paneTop, PANE_UNITS, places, railProgress, railTicks, REEL_WORDS, releaseSpeed,
   paneLabel, roleLine, rollPace, screenUnits, shownSize, SIDE_QUERY, stripFilms, stripOrder, stripPlace, TAP_SLOP, TITLE_MAX, TITLE_MIN, wrapStart,
   type LoopKind, type PanePlay,
 } from './reel';
@@ -72,9 +72,8 @@ interface Strip {
   caps: HTMLElement[];
   spans: [number, number][];
   films: number;
-  /** the film behind each pane, and which films are vertical (works/reel.ts: stripOrder, paneUnits) */
+  /** the film behind each pane (works/reel.ts: stripOrder) */
   order: number[];
-  tall: boolean[];
   /** as the screen stands (measure): each pane's height in units and its place, the strip's lap and the chapter's */
   units: number[];
   at: number[];
@@ -96,9 +95,10 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
 
   // a pane: the picture over half the screen, and on it the film's name and its roles — nothing else (owner,
   // 2026-10-20: "only the Project name, and the Role names are enough. Do not clog this section up with texts"). A
-  // vertical film's pane is tall, two panes high: the whole screen (the styles size both; works/reel.ts counts them)
+  // vertical film's pane is half the screen like the others (owner, 2026-11-29: "the pane for GALAXY Fold is way too
+  // long in length, so it needs to be shortened"; "A: Half, cropped"): its picture covers it around the film's focus
   const frameOf = (p: Project, eager: boolean): HTMLLIElement => {
-    const li = el('li', `rl-frame${aspectRatio(p.aspect) < 1 ? ' is-tall' : ''}`);
+    const li = el('li', 'rl-frame');
     li.dataset.slug = p.slug;
     li.style.setProperty('--acc', p.accent);
     const a = el('a', 'rl-link');
@@ -136,9 +136,8 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     ol.dataset.ch = ch.key;
     ol.hidden = true;
     ol.setAttribute('aria-label', `${ch.index} ${ch.name}`);
-    const tall = films.map((p) => aspectRatio(p.aspect) < 1);
     // laid for the upright screen, the longer need of the two: a turn of the phone never rebuilds a strip
-    const order = stripOrder(tall.map((t) => paneUnits(t, false)), screenUnits(false));
+    const order = stripOrder(films.map(() => PANE_UNITS), screenUnits(false));
     const panes = order.map((f, i) => {
       const li = frameOf(films[f], i < 2 || i === order.length - 1); // (film 1, the next to come in, and the last film above film 1)
       if (i >= films.length) { // (a short chapter laid again: the repeats are for the eye only)
@@ -150,7 +149,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     ol.append(...panes);
     root.append(ol);
     const caps = panes.map((li) => li.querySelector<HTMLElement>('.rl-cap')!);
-    strips.set(ch.key, { ol, panes, caps, spans: caps.map(() => [0, 0]), films: films.length, order, tall, units: [], at: [], total: 0, chapter: 0 });
+    strips.set(ch.key, { ol, panes, caps, spans: caps.map(() => [0, 0]), films: films.length, order, units: [], at: [], total: 0, chapter: 0 });
   }
 
   /* --------------------------------------------------------------- the foot -- */
@@ -242,7 +241,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     view = strip.ol.clientHeight || window.innerHeight; // (no height yet under the LIST: the window's)
     side = window.matchMedia(SIDE_QUERY).matches; // (the styles' own line: on its side every pane is the screen)
     unit = view / screenUnits(side);
-    strip.units = strip.order.map((f) => paneUnits(strip.tall[f], side));
+    strip.units = strip.order.map(() => PANE_UNITS);
     strip.at = places(strip.units);
     strip.total = lapUnits(strip.units);
     strip.chapter = lapUnits(strip.units.slice(0, strip.films));

@@ -248,10 +248,11 @@ build step, no terminal.
   half the screen, filled with its loop (its poster until the loop plays), and
   on it stand only its **title and its `role`** — nothing else. The picture is
   cropped to the pane **around the film's `focus`** (the middle unless you set
-  one). A `"9:16"` film gets a tall pane, two panes high: it fills the whole
-  screen as it is. On a phone held sideways every pane is the whole screen, and
-  a `"9:16"` film stands whole in the middle. Nothing to set up; a tablet and a
-  computer keep the floor.
+  one). A `"9:16"` film's pane is half the screen like the others, so its
+  picture shows as a band across its middle: give the film a `focus` (for
+  example `"50% 30%"`) to move that band up or down. On a phone held sideways
+  every pane is the whole screen, and a `"9:16"` film stands whole in the
+  middle. Nothing to set up; a tablet and a computer keep the floor.
 - **Loops on an iPhone in Low Power Mode:** iOS refuses to start videos by
   themselves there. The site then shows the same loop files as moving images,
   on the homepage and in WORK — nothing for you to make.
