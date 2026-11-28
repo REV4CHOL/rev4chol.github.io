@@ -229,15 +229,18 @@ describe('shipped content files', () => {
 
   // (owner 2026-09-27: "Change JAECOO J5 to JAECOO J5: Every Road Leads Home, and also change its embed code for
   //  watch to" IXWAZwI5Xug. The old link, EGIm1gD-KTE, is gone from YouTube; the new cut runs 2:46, not 2:43.)
+  // (owner 2026-11-29: "Also here's the new embed for for the JAECOO project", zSxsxeCVTOY: the film's address only;
+  //  its title, its pictures and the rest stay. The running time is shown nowhere and was not given: left as it was.)
   it('JAECOO J5: its new title and cut; the rest of it as it was', () => {
     expect(parseFloor(rawProjects()).findIndex((it) => it.slug === 'jaecoo-j5')).toBe(8);
     const p = parseProjects(rawProjects()).find((q) => q.slug === 'jaecoo-j5')!;
     expect(p.title).toBe('JAECOO J5: Every Road Leads Home');
-    expect(p.film).toEqual({ type: 'youtube', src: 'https://www.youtube.com/embed/IXWAZwI5Xug' });
+    expect(p.film).toEqual({ type: 'youtube', src: 'https://www.youtube.com/embed/zSxsxeCVTOY' });
     expect(p.runtime).toBe('2:46');
     expect([p.year, p.role, p.tags, p.accent, p.aspect, p.category, p.tileSize]).toEqual(
       [2026, 'Director / Editor / Colorist / Sound Designer', ['spec advertisement'], '#FFA84D', '16:9', 'machine', 'large']);
     expect(read('projects.json')).not.toContain('EGIm1gD-KTE');
+    expect(read('projects.json')).not.toContain('IXWAZwI5Xug');
     expect(readdirSync(`${root}projects/jaecoo-j5/stills`)).toHaveLength(54); // its media stay
   });
 
