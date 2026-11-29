@@ -193,12 +193,27 @@ function liking(life: Life, k: Kind, p: P): number {
   return 1;
 }
 
+/** How much likelier a figure begins on a cell the visitor sees than on one out of sight. It stood at 6 while a
+ *  figure could begin behind the page's type (about 3.6 of the 18 did, on a 1920 px screen); with those cells all
+ *  but closed, 12 keeps the opening as full as the one the owner chose from (about 9 of the 18 on the screen). */
+const IN_SIGHT = 12;
+
+/** Would a figure of this kind, standing at p, have its picture behind a line of the page's own type? */
+function behindType(avoid: Life['avoid'], k: Kind, p: P): boolean {
+  if (!avoid.length) return false;
+  const w = toWorld(p.u, p.v);
+  return avoid.some((r) => w.x + k.half > r.x && w.x - k.half < r.x + r.w && w.y + k.down > r.y && w.y - k.up < r.y + r.h);
+}
+
 /** The cast takes the floor: each figure on a free cell, in what the visitor sees first where there is room, near the
- *  films rather than lost in the dark, and not on top of one another. */
-export function createLife(panes: Box[], world: WorldRect, kinds: Kind[], counts: number[], view: Senses['view'], seed: number, spots: Spot[] = []): Life {
+ *  films rather than lost in the dark, not on top of one another, and not behind the page's own type (`avoid`: a slow
+ *  floater that began behind the header's line took twelve seconds to drift out from under it). */
+export function createLife(
+  panes: Box[], world: WorldRect, kinds: Kind[], counts: number[], view: Senses['view'], seed: number, spots: Spot[] = [], avoid: Life['avoid'] = [],
+): Life {
   const grid = gridFor(world);
   const life: Life = {
-    panes, world, spots, view, avoid: [], grid, kinds, blocked: kinds.map((k) => blockedFor(grid, panes, world, k)), actors: [], step: 0, rand: stream(seed), awake: null,
+    panes, world, spots, view, avoid, grid, kinds, blocked: kinds.map((k) => blockedFor(grid, panes, world, k)), actors: [], step: 0, rand: stream(seed), awake: null,
   };
   kinds.forEach((k, kind) => {
     const cells: { p: P; score: number }[] = [];
@@ -206,7 +221,8 @@ export function createLife(panes: Box[], world: WorldRect, kinds: Kind[], counts
       if (!free(life, kind, c, r)) continue;
       const p = centre(grid, c, r);
       const near = toFilms(panes, p.u, p.v);
-      cells.push({ p, score: (inView(view, p.u, p.v, 60) ? 6 : 1) * (near < 500 ? 3 : near < 1100 ? 1.5 : 0.4) * liking(life, k, p) });
+      const seen = (inView(view, p.u, p.v, 60) ? IN_SIGHT : 1) * (behindType(avoid, k, p) ? 0.04 : 1);
+      cells.push({ p, score: seen * (near < 500 ? 3 : near < 1100 ? 1.5 : 0.4) * liking(life, k, p) });
     }
     for (let i = 0; i < counts[kind] && cells.length; i++) {
       // far from the figures already placed: a weighted draw over what is left
@@ -263,10 +279,7 @@ function leg(life: Life, a: Actor, want: { p: P; away: boolean } | null): boolea
       if (Math.hypot(p.u - mid.u, p.v - mid.v) < Math.hypot(a.u - mid.u, a.v - mid.v)) score *= 3;
     }
     for (const o of life.actors) if (o !== a && Math.hypot(o.u - p.u, o.v - p.v) < 200) score *= 0.3;
-    if (life.avoid.length) { // (its picture would stand behind a line of the page's own type)
-      const w = toWorld(p.u, p.v);
-      for (const r of life.avoid) if (w.x + k.half > r.x && w.x - k.half < r.x + r.w && w.y + k.down > r.y && w.y - k.up < r.y + r.h) score *= 0.04;
-    }
+    if (behindType(life.avoid, k, p)) score *= 0.04;
     if (want) {
       const gain = (far(p) - far({ u: a.u, v: a.v })) * (want.away ? 1 : -1);
       score *= gain > 0 ? 6 * (1 + gain / CELL) : 0.15;

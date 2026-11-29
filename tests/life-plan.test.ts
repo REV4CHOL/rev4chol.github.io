@@ -163,7 +163,7 @@ describe('the cast is alive', () => {
     const view = { x: CARPET.minX - 300, y: CARPET.minY - 500, w: 3840, h: 2160 };
     const band = { x: view.x, y: view.y + view.h - 420, w: view.w, h: 420 };
     const run = (avoid: Senses['avoid']): number => {
-      const life = createLife(PANES, WORLD, [kind({ up: 120 }), kind({ gait: 'float', up: 120 })], [8, 6], view, 31);
+      const life = createLife(PANES, WORLD, [kind({ up: 120 }), kind({ gait: 'float', up: 120 })], [8, 6], view, 31, [], avoid ?? []);
       let under = 0;
       everyStep(life, 150 * STEPS, () => ({ pointer: null, awake: null, view, avoid }), (i) => {
         if (i < 30 * STEPS) return; // (where they began is not their choice)
@@ -177,6 +177,30 @@ describe('the cast is alive', () => {
     const free = run([]), kept = run([band]);
     expect(free).toBeGreaterThan(200); // (left to themselves they do rest there)
     expect(kept).toBeLessThan(free * 0.25);
+  });
+  it('and does not begin there either, and the opening is no emptier for it', () => {
+    const page = { x: CARPET.minX - 300, y: CARPET.minY - 500, w: 3840, h: 2160 };
+    const bands = [{ x: page.x, y: page.y, w: page.w, h: 472 }, { x: page.x, y: page.y + page.h - 300, w: page.w, h: 300 }];
+    const view = { x: page.x, y: page.y + 472, w: page.w, h: page.h - 772 };
+    const kinds = [kind({ up: 120 }), kind({ gait: 'float', up: 120 })];
+    const over = (r: { x: number; y: number; w: number; h: number }, k: Kind, w: { x: number; y: number }): boolean =>
+      w.x + k.half > r.x && w.x - k.half < r.x + r.w && w.y + k.down > r.y && w.y - k.up < r.y + r.h;
+    const begin = (avoid: NonNullable<Senses['avoid']>): { behind: number; clear: number } => {
+      let behind = 0, clear = 0;
+      for (let seed = 1; seed <= 40; seed++) {
+        for (const a of createLife(PANES, WORLD, kinds, [9, 9], view, seed, [], avoid).actors) {
+          const w = toWorld(a.u, a.v), k = kinds[a.kind];
+          if (bands.some((r) => over(r, k, w))) behind++;
+          else if (over(page, k, w)) clear++;
+        }
+      }
+      return { behind: behind / 40, clear: clear / 40 };
+    };
+    const free = begin([]), kept = begin(bands);
+    expect(free.behind).toBeGreaterThan(1); // (left to the draw, some of the 18 do begin there)
+    expect(kept.behind).toBeLessThanOrEqual(free.behind * 0.1);
+    expect(kept.clear).toBeGreaterThan(free.clear); // (they went to the floor in sight, not out of it)
+    expect(kept.clear, `in sight and clear, of 18: ${kept.clear} (it was ${free.clear})`).toBeGreaterThan(11);
   });
   it('the same seed plays the same way', () => {
     const run = () => { const l = createLife(PANES, WORLD, [kind(), kind({ gait: 'float' })], [4, 3], VIEW, 77); everyStep(l, 300, () => quiet, () => undefined); return l.actors.map((a) => [a.u, a.v, a.state, a.frame]); };

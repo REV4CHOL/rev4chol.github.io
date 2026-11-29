@@ -67,7 +67,8 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
     if (layer.destroyed) return;
     base.source.scaleMode = 'nearest';
     const { kinds, counts } = castFor(figures, o.density);
-    life = createLife(o.panes, o.world, kinds, counts, o.senses().view, o.seed, spotsFor(o.carpet));
+    const first = o.senses();
+    life = createLife(o.panes, o.world, kinds, counts, first.view, o.seed, spotsFor(o.carpet), first.avoid ?? []);
     frames = kinds.map((k) => framesOf(k.figure, base));
     const tint = Math.round(255 * o.light) * 0x010101;
     sprites = life.actors.map((a) => {
