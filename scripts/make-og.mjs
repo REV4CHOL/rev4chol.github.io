@@ -1,8 +1,8 @@
 // THE LINK THUMBNAIL (npm run og). The one picture a chat app or a social network shows beside a pasted link to the
-// site: public/og/revachol-4.jpg, 1200 x 630. It is a photograph of the page scripts/og/card.html, taken by headless
+// site: public/og/revachol-5.jpg, 1200 x 630. It is a photograph of the page scripts/og/card.html, taken by headless
 // Chrome (no window) and encoded by ffmpeg with no metadata. The six page heads name it in their og:image lines.
 // While the card is served, /fonts/ is public/fonts and /content/ is public/content; everything else is the card's
-// own folder. Apps keep a link's picture for days: a changed card is saved under a new name (revachol-5.jpg next), and the
+// own folder. Apps keep a link's picture for days: a changed card is saved under a new name (revachol-6.jpg next), and the
 // six pages, this file and tests/link-preview.test.ts change with it. Commit what it writes.
 //   npm run og                                         the repo's own card and file
 //   node scripts/make-og.mjs --card <html> --out <jpg>   try a card that is not in the repo yet
@@ -19,7 +19,7 @@ const WIDTH = 1200;
 const HEIGHT = 630;
 const MAX_KB = 300;
 const CARD = 'scripts/og/card.html';
-const OUT = 'public/og/revachol-4.jpg';
+const OUT = 'public/og/revachol-5.jpg';
 const LIMIT_MS = 90_000;
 
 const repo = fileURLToPath(new URL('../', import.meta.url));

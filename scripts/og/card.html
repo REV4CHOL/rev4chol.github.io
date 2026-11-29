@@ -1,5 +1,11 @@
 <!doctype html>
-<!-- THE LINK THUMBNAIL'S CARD, round 4: round 3's picture with its negative space given back (owner, 2026-11-29, of
+<!-- THE LINK THUMBNAIL'S CARD, round 5: round 4's picture with the lime leading (owner, 2026-11-29, of round 4's card:
+     "I feel like the lime texts and motion graphics and titles (our main attraction) should pop out more. But
+     currently, the surrounding elements are drowning them out. WE can try playing with brightness, etc."; of three
+     steps of dimming they chose "3: Figures further", then: 'the "+" icons are allowed to be bright too'). The
+     orbits, trails and thrown blocks and the 8-bit figures are lit lower (two rules at the foot of the styles); the
+     lime name, the plate, the outlined twin and the plus sparks keep all their light. NOTHING MOVED.
+     ROUND 4: round 3's picture with its negative space given back (owner, of
      round 3's card: "The negative space are currently not respected, like for example on both sides the design
      literally took over all the negative space, which now make the thumbnail feel clogged up"; of three versions they
      chose "B", and: "Also remove the two lines in top left"). ABOUT 130 PX OF PLAIN NIGHT STAND AT EACH SIDE: round
@@ -64,6 +70,15 @@ body > * { position: absolute; }
 .scan { inset: 0; background: repeating-linear-gradient(0deg, rgba(6, 6, 6, 0.2) 0 1px, transparent 1px 4px); }
 .fall { inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 58%, rgba(0, 0, 0, 0.42) 100%); }
 .grain { left: 0; top: 0; opacity: 0.06; }
+/* ROUND 5: THE LIME LEADS (owner, of round 4's card: "the lime texts and motion graphics and titles (our main
+   attraction) should pop out more. But currently, the surrounding elements are drowning them out. WE can try playing
+   with brightness"). The lime is at full strength already, so what stands round the titles is lit lower instead. Of
+   three steps shown the owner chose the third: the orbits, beams, trails and thrown blocks at 0.55 of their
+   brightness, the 8-bit figures at 0.6. The small plus sparks keep all their light (owner: 'the "+" icons are allowed
+   to be bright too'). The lime name, the plate and the outlined twin are NOT dimmed. The city's pictures are inside
+   .sky, so the figures' rule does not reach them. Brightness only: nothing moved. */
+#far, #mid, #near { filter: brightness(0.55); }
+body > img.px:not([src$="plus.png"]) { filter: brightness(0.6); }
 </style></head>
 <body>
 

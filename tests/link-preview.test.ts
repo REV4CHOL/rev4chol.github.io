@@ -18,9 +18,12 @@ import { describe, expect, it } from 'vitest';
 // ROUND 4, the same day, of round 3's card: "The negative space are currently not respected, like for example on both
 // sides the design literally took over all the negative space, which now make the thumbnail feel clogged up". Of three
 // versions that gave the night back they chose "B", and: "Also remove the two lines in top left".
+// ROUND 5, the same day, of round 4's card: "I feel like the lime texts and motion graphics and titles (our main
+// attraction) should pop out more. But currently, the surrounding elements are drowning them out. WE can try playing
+// with brightness, etc." Of three steps of dimming round the titles they chose "3: Figures further".
 const read = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 const SITE = 'https://rev4chol.github.io';
-const IMAGE = '/og/revachol-4.jpg';
+const IMAGE = '/og/revachol-5.jpg';
 const PAGES = ['index.html', 'works.html', 'project.html', 'about.html', 'story.html', 'contact.html'];
 const head = (f: string) => { const h = read(f); return h.slice(h.indexOf('<head>'), h.indexOf('</head>')); };
 /** Every value a head gives for one tag (a `property` for Open Graph, a `name` for the others). */
@@ -103,7 +106,7 @@ describe('every page says what a pasted link shows', () => {
   });
 
   it('the cards before this one are gone: no page names them and their files are not served', () => {
-    for (const old of ['revachol-1.jpg', 'revachol-2.jpg', 'revachol-3.jpg']) {
+    for (const old of ['revachol-1.jpg', 'revachol-2.jpg', 'revachol-3.jpg', 'revachol-4.jpg']) {
       for (const f of PAGES) expect(read(f), `${f} ${old}`).not.toContain(old);
       expect(existsSync(`public/og/${old}`), old).toBe(false);
     }
@@ -168,7 +171,7 @@ describe('the card itself', () => {
     expect(card).not.toMatch(/#FFC53D/i); // (gold is the DIRECTED BY line's alone)
     expect(JSON.parse(read('package.json')).scripts.og).toBe('node scripts/make-og.mjs');
     expect(read('scripts/make-og.mjs')).toContain(IMAGE.slice(1));
-    for (const old of ['revachol-1.jpg', 'revachol-2.jpg', 'revachol-3.jpg']) expect(read('scripts/make-og.mjs'), old).not.toContain(old);
+    for (const old of ['revachol-1.jpg', 'revachol-2.jpg', 'revachol-3.jpg', 'revachol-4.jpg']) expect(read('scripts/make-og.mjs'), old).not.toContain(old);
   });
 
   // THE LIST's 8-bit artwork on the card (owner, 2026-11-29: "we can incorporate the 8bit pixel elements from the film
@@ -348,6 +351,39 @@ describe('the card itself', () => {
     expect(card).toContain('const onLime = (x, y, pad = 6) =>'); // (and what the script draws in front keeps off the letters)
   });
 
+  // ROUND 5: THE LIME LEADS (owner: "the lime texts and motion graphics and titles (our main attraction) should pop out
+  // more. But currently, the surrounding elements are drowning them out. WE can try playing with brightness"). The
+  // lime is at full strength already, so the pop comes from what stands round it being lit lower. Of three steps shown
+  // the owner chose "3: Figures further": the orbits, trails and thrown blocks at 0.55 of their brightness, the 8-bit
+  // figures at 0.6. THESE TWO NUMBERS ARE THEIR PICK OF THE THREE SHOWN, not a rule read out of their sentence. The
+  // lime name, the plate and the outlined twin are not dimmed. Nothing moved: the layout is round 4's.
+  // The step shown had dimmed the small lime plus sparks with the rest; the owner, as it was being built: 'the "+"
+  // icons are allowed to be bright too'. So the sparks keep all their light.
+  it('what surrounds the titles is lit lower than they are (owner, round 5: step 3 of three); the titles and the "+" sparks are not dimmed', () => {
+    const card = read(CARD);
+    const css = card.slice(card.indexOf('<style>'), card.indexOf('</style>'));
+    const dim = (sel: string) => Number(new RegExp(`(?:^|\\n)${sel.replace(/[.[\]$*>#"=():]/g, '\\$&')} \\{ filter: brightness\\(([0-9.]+)\\); \\}`).exec(css)?.[1]);
+    const FIGURES = 'body > img.px:not([src$="plus.png"])'; // (every figure but the sparks; the city's pictures are inside .sky and are not touched)
+    expect(dim('#far, #mid, #near')).toBe(0.55); // (the orbits, the beams, the trails, the thrown blocks)
+    expect(dim(FIGURES)).toBe(0.6);
+    // the brightest a figure can now show is under the lime's own brightness (lime #C8FF00: 225 of 255)
+    const lime = 0.2126 * 0xc8 + 0.7152 * 0xff;
+    expect(255 * dim(FIGURES)).toBeLessThan(lime * 0.75);
+    expect(255 * dim('#far, #mid, #near')).toBeLessThan(lime * 0.75);
+    // the sparks are on the card and nothing dims them: these two rules are the only filters in the card
+    expect(placed(card).filter((p) => p.file === 'plus.png').length).toBeGreaterThanOrEqual(4);
+    expect([...css.matchAll(/filter:/g)].length).toBe(2);
+    // (none set in a tag's style or by the script either; the grain's own SVG filter and the font probe's `opacity: 0` are not dimmings)
+    expect(card.slice(card.indexOf('<body>'))).not.toMatch(/style="[^"]*filter|\.style\.filter|filter\s*=\s*['"`]b|opacity:\s*0?\.[0-9]/);
+    // the titles keep all their light: no filter and no opacity on the two names, their canvases or the plate
+    for (const rule of css.matchAll(/([^{}]*)\{([^}]*)\}/g)) {
+      if (/#lime|#twin|\.names|\.plate/.test(rule[1])) expect(rule[2], rule[1].trim()).not.toMatch(/filter|opacity/);
+    }
+    const body = card.slice(card.indexOf('<body>'), card.indexOf('<script>'));
+    expect(body).toMatch(/<div class="sky">.*<img class="px city" src="art\/city\.png" alt=""><\/div>/); // (the city is no child of the body)
+    for (const id of ['lime', 'twin']) expect(body, id).toMatch(new RegExp(`<canvas id="${id}" class="names" width="910" height="260"></canvas>`)); // (no inline style on them either)
+  });
+
   it('the figures are at play (owner: "playing with the titles, wrapping around it ... playful, high energy"; "Wilder")', () => {
     const all = placed(read(CARD));
     // (round 4 gave the sides back by taking the outer ring away, one sheep and two loose sets with it: the play stays)
@@ -385,9 +421,10 @@ describe('the card itself', () => {
   it("the owner's guide says where the card is and how to make it again", () => {
     const guide = read('HOW-TO-EDIT.md');
     expect(guide).toContain('npm run og');
-    expect(guide).toContain('revachol-4.jpg');
-    expect(guide).toContain('revachol-5.jpg'); // (the next name, when the card changes again)
-    expect(guide).not.toContain('revachol-3.jpg');
+    expect(guide).toContain('revachol-5.jpg');
+    expect(guide).toContain('revachol-6.jpg'); // (the next name, when the card changes again)
+    expect(guide).not.toContain('revachol-4.jpg');
+    expect(guide).toMatch(/brightness\(0\.6\)/); // (where the figures' brightness is set, should the owner want it changed)
     expect(guide).toMatch(/three times its size/); // (how a small picture is sized on the card, as the test above holds)
     expect(guide).toMatch(/130 px/); // (and how much plain night each side keeps, as the tests above hold)
     expect(guide).toContain('`og:title`, `og:description`'); // (where the words beside the picture are, and their twins)

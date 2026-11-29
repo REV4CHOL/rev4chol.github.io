@@ -241,8 +241,8 @@ left".
 - **The two lines of code on top left are gone**, by the owner's word. Round 2 had kept them by their earlier word
   ("be sure to keep the two lines of code on top left"); the later word stands. The top left corner is plain night
   and nothing is thrown into it. The name and the plate are the only writing on the card.
-- **The file is `public/og/revachol-4.jpg`** (252.1 KB at quality 3); `revachol-3.jpg` is deleted. The next change
-  takes `revachol-5.jpg`.
+- **The file was `public/og/revachol-4.jpg`** (252.1 KB at quality 3); `revachol-3.jpg` was deleted. (Round 5's
+  picture is `revachol-5.jpg`: see below.)
 - **Tests.** No figure stands within 130 px of the left or right edge; no orbit swings into the sides (the test
   walks each ellipse as the card does); no trail, beam or dust is written there; the thrown blocks' bounds keep them
   out; the two lines and their cross are not in the card. The pixel measure above is made by hand, not by a test:
@@ -257,6 +257,58 @@ Calls made on the owner's behalf in this round:
   behind the name, never by pushing outward or shrinking.
 
 Not proven, as before: no chat app or social network was asked for the card.
+
+## Round 5 (the same day): the lime leads
+
+The owner, asking for a critique of round 4's card: "I feel like the lime texts and motion graphics and titles (our
+main attraction) should pop out more. But currently, the surrounding elements are drowning them out. WE can try
+playing with brightness, etc."
+
+What the card measured, layer by layer (each layer photographed alone on the night, then read off the whole card):
+
+| Layer | Area of the card | Its brightest parts (0 to 255) | Its share of the card's light |
+|---|---|---|---|
+| The lime name and the plate | 7.9 % | 225 | 48 % |
+| The 8-bit figures | 9.0 % | 226 | 30 % |
+| The orbits, trails and thrown blocks | 3.0 % | 236 | 12 % |
+| The outlined twin | 2.2 % | 236 | 10 % |
+
+The lime was the largest bright area but not the brightest thing: the figures' highlights matched it, the white of
+the orbits' dots stood above it, and the figures covered more of the card than it did. The lime is at full strength
+already, so it cannot be turned up; what stands round it is lit lower instead.
+
+"Motion graphics" could mean the glitch treatment under the name or the 8-bit figures, so the three steps shown were
+built to let the pick say which: 1, only the orbits, trails, blocks and sparks dimmed; 2, the figures too, by a fifth;
+3, the figures by two fifths. The owner chose "3: Figures further", and while it was being built: 'the "+" icons are
+allowed to be bright too'.
+
+- **What is lit lower.** Two rules at the foot of the card's styles: `#far, #mid, #near { filter: brightness(0.55); }`
+  (the orbits, beams, trails, thrown blocks) and `body > img.px:not([src$="plus.png"]) { filter: brightness(0.6); }`
+  (every figure but the sparks). These numbers are the owner's pick of the three shown, not a rule drawn from their
+  sentence.
+- **What keeps all its light.** The lime name, the plate, the outlined twin, and the plus sparks (by the owner's
+  word). The city is not touched: its pictures are inside `.sky`, out of the figures' rule.
+- **Nothing moved.** The layout, the sizes and the sides are round 4's (nothing drawn left of x 135 or right of
+  x 1067, measured again).
+- **The result, measured the same way.** The lime name and plate hold 81 % of the card's bright pixels (60 % before)
+  and 57 % of its light (48 %). The figures' brightest parts stand at 143 (226 before; that figure now includes the
+  full-strength sparks), the orbits' at 131 (236). At 360 px wide, the size a chat shows, 85 % of what is bright is
+  lime (71 % before).
+- **The file is `public/og/revachol-5.jpg`** (222.7 KB at quality 3); `revachol-4.jpg` is deleted. The next change
+  takes `revachol-6.jpg`.
+- **Tests.** One test holds the two rules and their numbers, that they are the card's only filters, that the sparks
+  are on the card and outside them, and that no rule, tag or script dims the two names or the plate.
+
+Calls made on the owner's behalf in this round:
+
+- The outlined twin was left at full brightness in every step: under either reading it is part of the titles. Its
+  white outline (236) is still the brightest thing on the card, directly under the lime's letters.
+- The small lime dots on the orbits, the prism's lime beam and the rack's dotted lime line are drawn with the
+  orbits, so they are dimmed with them. The owner's word named the "+" icons only.
+- The moon is dimmed with the figures.
+
+Not proven: no chat app or social network was asked for the card. The percentages are measurements made by hand on
+the photograph, not tests.
 
 ## The words beside the card (the same day)
 
