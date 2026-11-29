@@ -15,9 +15,12 @@ import { describe, expect, it } from 'vitest';
 // ROUND 3, the same day, of that card as a chat showed it: "art direction is good I confirmed. However, looking at
 // this, I can see that the title and graphics are way too small. Also, too much negative space at the foot of the
 // image, so we can consider shorten the length of the city to let our main attactions have more space to fill".
+// ROUND 4, the same day, of round 3's card: "The negative space are currently not respected, like for example on both
+// sides the design literally took over all the negative space, which now make the thumbnail feel clogged up". Of three
+// versions that gave the night back they chose "B", and: "Also remove the two lines in top left".
 const read = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 const SITE = 'https://rev4chol.github.io';
-const IMAGE = '/og/revachol-3.jpg';
+const IMAGE = '/og/revachol-4.jpg';
 const PAGES = ['index.html', 'works.html', 'project.html', 'about.html', 'story.html', 'contact.html'];
 const head = (f: string) => { const h = read(f); return h.slice(h.indexOf('<head>'), h.indexOf('</head>')); };
 /** Every value a head gives for one tag (a `property` for Open Graph, a `name` for the others). */
@@ -100,7 +103,7 @@ describe('every page says what a pasted link shows', () => {
   });
 
   it('the cards before this one are gone: no page names them and their files are not served', () => {
-    for (const old of ['revachol-1.jpg', 'revachol-2.jpg']) {
+    for (const old of ['revachol-1.jpg', 'revachol-2.jpg', 'revachol-3.jpg']) {
       for (const f of PAGES) expect(read(f), `${f} ${old}`).not.toContain(old);
       expect(existsSync(`public/og/${old}`), old).toBe(false);
     }
@@ -165,7 +168,7 @@ describe('the card itself', () => {
     expect(card).not.toMatch(/#FFC53D/i); // (gold is the DIRECTED BY line's alone)
     expect(JSON.parse(read('package.json')).scripts.og).toBe('node scripts/make-og.mjs');
     expect(read('scripts/make-og.mjs')).toContain(IMAGE.slice(1));
-    for (const old of ['revachol-1.jpg', 'revachol-2.jpg']) expect(read('scripts/make-og.mjs'), old).not.toContain(old);
+    for (const old of ['revachol-1.jpg', 'revachol-2.jpg', 'revachol-3.jpg']) expect(read('scripts/make-og.mjs'), old).not.toContain(old);
   });
 
   // THE LIST's 8-bit artwork on the card (owner, 2026-11-29: "we can incorporate the 8bit pixel elements from the film
@@ -196,7 +199,7 @@ describe('the card itself', () => {
     const card = read(CARD);
     expect(card).toContain('.px { image-rendering: pixelated; }');
     const all = placed(card);
-    expect(all.length).toBeGreaterThan(20);
+    expect(all.length).toBeGreaterThan(14); // (round 4 took the outer ring away: 17 where round 3 had 23)
     for (const p of all) {
       const [w, h] = ART[p.file];
       expect([p.width, p.height], `${p.file} at ${p.left}, ${p.top}`).toEqual([w * 3, h * 3]);
@@ -214,11 +217,61 @@ describe('the card itself', () => {
     expect(card).toContain('const BANDS = [[0, band(60), 0], [band(60), band(66), g3(s(14))], [band(66), band(76), 0], [band(76), band(80), -g3(s(12))], [band(80), band(88), 0], [band(88), H, -g3(s(8))]];');
   });
 
-  it('the figures fill the card (owner: "let our main attactions have more space to fill")', () => {
+  // ROUND 4: THE NIGHT AT EACH SIDE IS PART OF THE PICTURE (owner: "The negative space are currently not respected,
+  // like for example on both sides the design literally took over all the negative space, which now make the thumbnail
+  // feel clogged up"). Round 3 ran the figures to 30 px from each side, and a test in this place asked for it: that was
+  // a misreading of "more space to fill". Of three versions the owner chose "B": about 130 px of plain night a side,
+  // the name and every figure at the size they had. What was cleared was taken away or tucked in, never made smaller.
+  const SIDE = 130;
+  /** The orrery's numbers are the first layout's; the card sets each one so (the test below holds the line). */
+  const cardX = (x: number) => 600 + (x - 587) * (120 / 92);
+
+  it("the night keeps its sides: no figure stands within 130 px of the card's left or right edge", () => {
     const all = placed(read(CARD));
-    const span = (lo: number[], hi: number[]) => Math.max(...hi) - Math.min(...lo);
-    expect(span(all.map((p) => p.left), all.map((p) => p.left + p.width))).toBeGreaterThan(1200 * 0.9); // (95 % of the width; round 2: 80 %)
-    expect(span(all.map((p) => p.top), all.map((p) => p.top + p.height))).toBeGreaterThan(630 * 0.85); // (90 % of the height; round 2: 69 %)
+    for (const p of all) {
+      const side = /rotate\((90|270)deg\)/.test(p.style); // (a quarter turn about its middle swaps its sides)
+      const cx = p.left + p.width / 2, hw = (side ? p.height : p.width) / 2;
+      expect(cx - hw, `${p.file} at ${p.left}, ${p.top}: its left`).toBeGreaterThanOrEqual(SIDE);
+      expect(cx + hw, `${p.file} at ${p.left}, ${p.top}: its right`).toBeLessThanOrEqual(1200 - SIDE);
+    }
+  });
+
+  it('nor does what the script draws: no orbit swings into the sides, no trail, beam or dust starts there, and the thrown blocks keep out', () => {
+    const card = read(CARD);
+    expect(card).toContain('const GROW = 120 / 92, U = 3, X = (x) => 600 + (x - 587) * GROW, Y = (y) => 305 + (y - 294) * GROW;');
+    expect(card).toContain('wob = 1 + (o.w || 0) * Math.sin(3 * t + (o.ph || 0)) + (o.w || 0) * 0.5 * Math.sin(5 * t + 2);');
+    const orbits = [...card.matchAll(/\{ cx: (\d+), cy: \d+, rx: (\d+), ry: (\d+), rot: (-?\d+), c: C\.\w+, w: ([0-9.]+), ph: ([0-9.]+)/g)];
+    expect(orbits.length).toBe(4);
+    for (const o of orbits) {
+      const [cx, rx, ry, rot, w, ph] = o.slice(1).map(Number);
+      const r = rot * Math.PI / 180;
+      let lo = Infinity, hi = -Infinity;
+      for (let k = 0; k <= 4000; k++) { // (the card's own walk round the ellipse, wobble and all)
+        const t = k / 4000 * Math.PI * 2, wob = 1 + w * Math.sin(3 * t + ph) + w * 0.5 * Math.sin(5 * t + 2);
+        const x = cx + rx * wob * Math.cos(t) * Math.cos(r) - ry * wob * Math.sin(t) * Math.sin(r);
+        lo = Math.min(lo, x); hi = Math.max(hi, x);
+      }
+      expect(cardX(lo), `the orbit round ${cx}: its left end`).toBeGreaterThanOrEqual(SIDE);
+      expect(cardX(hi), `the orbit round ${cx}: its right end`).toBeLessThanOrEqual(1200 - SIDE);
+    }
+    // every trail, beam and puff of dust is written by its numbers: the x of each end (dust: its middle, give or take its width)
+    const calls = [...card.matchAll(/\b(trail|beam|dust)\((?:near|far|mid), ([^)]*)\)/g)];
+    expect(calls.length).toBeGreaterThan(12);
+    for (const c of calls) {
+      const n = c[2].split(',').map((v) => Number(v));
+      const xs = c[1] === 'trail' ? [n[0], n[2], n[4]] : c[1] === 'beam' ? [n[0], n[2]] : [n[0] - n[2], n[0] + n[2]];
+      for (const x of xs) {
+        expect(Number.isFinite(x), c[0]).toBe(true);
+        expect(cardX(x), c[0]).toBeGreaterThanOrEqual(SIDE);
+        expect(cardX(x), c[0]).toBeLessThanOrEqual(1200 - SIDE);
+      }
+    }
+    // the thrown blocks: the scatter leaves out whatever falls outside these four numbers
+    const keep = /if \(y < [0-9.]+ \|\| y > [0-9.]+ \|\| x < ([0-9.]+) \|\| x > ([0-9.]+)\) continue;/.exec(card)!;
+    expect(cardX(Number(keep[1]))).toBeGreaterThanOrEqual(SIDE);
+    expect(cardX(Number(keep[2])) + 9).toBeLessThanOrEqual(1200 - SIDE); // (a block is 9 px at the most, set from its left)
+    // round 3's outer ring is gone from the script too: the comet's tail on the lowest track, the two trails at the edges
+    expect(card).not.toMatch(/const o = ORBITS\[2\]|trail\(near, 199, 398|trail\(near, 962, 404/);
   });
 
   // THE CITY IS A LOW BAND AT THE FOOT (owner: "too much negative space at the foot of the image, so we can consider
@@ -270,6 +323,7 @@ describe('the card itself', () => {
     const between = card.slice(twin, lime);
     expect(between).toContain('art/totem.png'); // (round the name's end: in front of the outlined twin, behind the lime)
     expect(between).toContain('art/set-eye.png'); // (peeks over a letter from behind it)
+    expect(between).toContain('art/rack.png'); // (round 4: tucked behind the R's foot, where it stood clear of the name before)
   });
 
   // NOTHING COVERS THE LIME NAME (round 1's lesson: the outlined twin drawn across it made the name unreadable). Its
@@ -284,7 +338,7 @@ describe('the card itself', () => {
     expect(box).toEqual({ x0: 257, y0: 262, x1: 944, y1: 346 }); // (its middle: 600, 304 of 1200 x 630)
     const PAD = 6;
     const front = placed(card.slice(card.indexOf('<canvas id="lime"')));
-    expect(front.length).toBeGreaterThan(12);
+    expect(front.length).toBeGreaterThanOrEqual(10); // (12 since round 4: the rack went behind the name, the outer ring away)
     for (const p of front) {
       const side = /rotate\((90|270)deg\)/.test(p.style); // (a quarter turn about its middle swaps its sides)
       const cx = p.left + p.width / 2, cy = p.top + p.height / 2, hw = (side ? p.height : p.width) / 2, hh = (side ? p.width : p.height) / 2;
@@ -296,19 +350,27 @@ describe('the card itself', () => {
 
   it('the figures are at play (owner: "playing with the titles, wrapping around it ... playful, high energy"; "Wilder")', () => {
     const all = placed(read(CARD));
-    expect(all.filter((p) => p.file === 'sheep.png').length).toBeGreaterThanOrEqual(5); // (ELECTRIC SHEEPS, plural)
-    expect(all.filter((p) => /^set-/.test(p.file)).length).toBeGreaterThanOrEqual(4); // (loose sets, tumbling)
+    // (round 4 gave the sides back by taking the outer ring away, one sheep and two loose sets with it: the play stays)
+    expect(all.filter((p) => p.file === 'sheep.png').length).toBeGreaterThanOrEqual(4); // (ELECTRIC SHEEPS, plural)
+    expect(all.filter((p) => /^set-/.test(p.file)).length).toBeGreaterThanOrEqual(3); // (loose sets, tumbling)
     expect(all.some((p) => /rotate\((90|180|270)deg\)/.test(p.style))).toBe(true); // (something is upside down or on its side)
     expect(read(CARD)).toMatch(/const ORBITS = \[/); // (the tracks that wrap the titles)
   });
 
-  it('the strips are gone but for the two lines of code on top left (owner: "drop the black bar in the footer. But be sure to keep the two lines of code on top left")', () => {
+  // THE TWO LINES OF CODE ON TOP LEFT. Round 2 kept them by the owner's word ("drop the black bar in the footer. But be
+  // sure to keep the two lines of code on top left"); round 4 took them away by the owner's later word, choosing the
+  // card: "Also remove the two lines in top left". The later word stands. Their small corner cross went with them: it
+  // had stayed only as part of them (a reading, not the owner's word).
+  it('the strips are gone, and so are the two lines of code on top left (owner, round 4: "Also remove the two lines in top left")', () => {
     const card = read(CARD);
     const body = card.slice(card.indexOf('<body>'), card.indexOf('<script>'));
-    expect(body).toContain('//SYS.HOME ▸ REVACHOL.OS_v4.3');
-    expect(body).toContain('SIGNAL_LIVE');
+    for (const gone of ['SYS.HOME', 'REVACHOL.OS', 'SIGNAL_LIVE', 'class="m ', 'class="hw"']) expect(body, gone).not.toContain(gone);
     for (const gone of ['X:0000 Y:0000', 'RVL-77C6', 'PURPLE_DREAMS', 'class="band"']) expect(body, gone).not.toContain(gone);
     expect(card).toMatch(/\.sky \{ left: 0; top: 0; width: 1200px; height: 630px;/); // (the night runs from edge to edge)
+    // the plate is the only writing on the card besides the name
+    expect(body.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()).toBe('REVACHOL AI_GENERALIST · COLORIST · EDITOR · FILMMAKER ▮');
+    // and nothing is thrown into the corner they left: it is plain night
+    expect(card).toContain('if (x < 388 && y < 134) continue;');
   });
 
   // NOT the owner's word but a reading of it: they kept "the two lines of code on top left" out of the strips they said
@@ -323,10 +385,11 @@ describe('the card itself', () => {
   it("the owner's guide says where the card is and how to make it again", () => {
     const guide = read('HOW-TO-EDIT.md');
     expect(guide).toContain('npm run og');
-    expect(guide).toContain('revachol-3.jpg');
-    expect(guide).toContain('revachol-4.jpg'); // (the next name, when the card changes again)
-    expect(guide).not.toContain('revachol-2.jpg');
+    expect(guide).toContain('revachol-4.jpg');
+    expect(guide).toContain('revachol-5.jpg'); // (the next name, when the card changes again)
+    expect(guide).not.toContain('revachol-3.jpg');
     expect(guide).toMatch(/three times its size/); // (how a small picture is sized on the card, as the test above holds)
+    expect(guide).toMatch(/130 px/); // (and how much plain night each side keeps, as the tests above hold)
     expect(guide).toContain('`og:title`, `og:description`'); // (where the words beside the picture are, and their twins)
     expect(guide).toContain('AI Generalist • Colorist • Editor • Filmmaker');
   });

@@ -1,15 +1,22 @@
 <!doctype html>
-<!-- THE LINK THUMBNAIL'S CARD, round 3: round 2's picture set larger (owner, 2026-11-29, of round 2's card as a chat
-     showed it: "art direction is good I confirmed. However, looking at this, I can see that the title and graphics
-     are way too small. Also, too much negative space at the foot of the image, so we can consider shorten the length
-     of the city to let our main attactions have more space to fill"). The name is 120 px (it was 92), every figure
-     three times its picture's size (it was twice), the whole spread wider about the name, the city a low band.
+<!-- THE LINK THUMBNAIL'S CARD, round 4: round 3's picture with its negative space given back (owner, 2026-11-29, of
+     round 3's card: "The negative space are currently not respected, like for example on both sides the design
+     literally took over all the negative space, which now make the thumbnail feel clogged up"; of three versions they
+     chose "B", and: "Also remove the two lines in top left"). ABOUT 130 PX OF PLAIN NIGHT STAND AT EACH SIDE: round
+     3's outer ring is gone (a sheep, two loose sets, three sparks, a comet's tail), the rack and the totem are tucked
+     behind the name's ends, the two widest orbits are drawn in, and the two lines of code on top left are gone.
+     NOTHING WAS MADE SMALLER: the name is 120 px and every figure three times its picture's size, as in round 3.
+     ROUND 3 (owner, of round 2's card as a chat showed it: "art direction is good I confirmed. However, looking at
+     this, I can see that the title and graphics are way too small. Also, too much negative space at the foot of the
+     image, so we can consider shorten the length of the city to let our main attactions have more space to fill"):
+     the name went from 92 px to 120, every figure from twice its picture's size to three times, the city became a
+     low band. It also ran the figures to 30 px from each side: a misreading, set right in round 4.
      ROUND 2, whose composition this is (owner, of the card before that one: "the figures from both sides of
      the text need to look like they are interact with the titles, not slapped on top. Also right now this composition
      is reading like a slide, i dont like it. Also the titles are way too long in horizontal length and too big, should
      be more compact"; then: "these figures are super lively. It can be seen playing with the titles, wrapping around
      it, etc. in a playful, high energy way"; of three compositions they chose "C: The orbit", "Wilder", and: "yes drop
-     the black bar in the footer. But be sure to keep the two lines of code on top left").
+     the black bar in the footer. But be sure to keep the two lines of code on top left": they stayed until round 4).
      The name is the sun of an orrery; the film list's machines are its bodies and they are at play: tilted
      orbits of dots pass BEHIND the lime name on their far halves and IN FRONT of the outlined twin on their near
      halves, and the sheep, the sets, the prism, the rack and the flatbed race, leap, hang and tumble round the titles.
@@ -20,18 +27,10 @@
 @font-face { font-family: 'Clash Display'; src: url('/fonts/ClashDisplay-Bold.woff2') format('woff2'); font-weight: 700; }
 @font-face { font-family: 'Bodoni Moda'; src: url('/fonts/BodoniModa-Italic-Var.woff2') format('woff2'); font-weight: 400 900; font-style: italic; }
 @font-face { font-family: 'Geist Mono'; src: url('/fonts/GeistMono-Var.woff2') format('woff2'); font-weight: 100 900; }
-@font-face { font-family: 'Martian Mono'; src: url('/fonts/MartianMono-Var.woff2') format('woff2'); font-weight: 100 800; }
 
 html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
 body { position: relative; background: #060606; color: #EDEDE6; }
 body > * { position: absolute; }
-
-/* the micro voice: labels and codes */
-.m { font: 400 10px/1 'Martian Mono', monospace; letter-spacing: 0.2em; text-transform: uppercase; white-space: nowrap; }
-.lime { color: #C8FF00; }
-.dim { color: rgba(237, 237, 230, 0.56); }
-.sq { display: inline-block; width: 7px; height: 7px; margin-right: 8px; background: #C8FF00; vertical-align: 0; }
-.sq.pink { background: #FF2E63; }
 
 /* THE LIST's 8-bit pictures. Every figure: ONE picture pixel is THREE card pixels, at left and top numbers that divide
    by three, turned only by quarter turns. The city, far away at the foot: one picture pixel is two. */
@@ -65,7 +64,6 @@ body > * { position: absolute; }
 .scan { inset: 0; background: repeating-linear-gradient(0deg, rgba(6, 6, 6, 0.2) 0 1px, transparent 1px 4px); }
 .fall { inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 58%, rgba(0, 0, 0, 0.42) 100%); }
 .grain { left: 0; top: 0; opacity: 0.06; }
-svg.hw { left: 0; top: 0; }
 </style></head>
 <body>
 
@@ -76,7 +74,7 @@ svg.hw { left: 0; top: 0; }
 
 <!-- bodies on the far halves -->
 <img class="px" id="moon" src="art/moon.png" alt="" style="left:438px; top:69px; width:69px; height:81px">
-<img class="px" id="prism" src="art/prism.png" alt="" style="left:204px; top:105px; width:150px; height:195px">
+<img class="px" id="prism" src="art/prism.png" alt="" style="left:228px; top:105px; width:150px; height:195px">
 
 <!-- BACK: the outlined twin -->
 <span style="font: 700 10px 'Clash Display', sans-serif; opacity: 0; left: 0; top: 0">REVACHOL</span>
@@ -84,10 +82,12 @@ svg.hw { left: 0; top: 0; }
 
 <!-- BETWEEN the names: the prism's beams (they run into the letters), the totem -->
 <canvas id="mid" class="full" width="1200" height="630"></canvas>
-<img class="px" id="totem" src="art/totem.png" alt="" style="left:903px; top:105px; width:198px; height:291px">
+<img class="px" id="totem" src="art/totem.png" alt="" style="left:870px; top:105px; width:198px; height:291px">
 <!-- the eye set peeks over the O: its screen's top shows above the letter, the rest hides behind it -->
 <img class="px" id="peek" src="art/set-eye.png" alt="" style="left:789px; top:189px; width:84px; height:117px">
 
+<!-- the rack, tucked behind the R's foot (until round 4 it stood in front, clear of the name, 39 px further out) -->
+<img class="px" id="rack" src="art/rack.png" alt="" style="left:132px; top:288px; width:138px; height:180px">
 <!-- FRONT: the lime name. Nothing may cover it. -->
 <canvas id="lime" class="names" width="910" height="260"></canvas>
 
@@ -97,37 +97,25 @@ svg.hw { left: 0; top: 0; }
 <div class="plate">AI_GENERALIST · COLORIST · EDITOR · FILMMAKER ▮</div>
 
 <!-- bodies on the near halves -->
-<img class="px" id="rack" src="art/rack.png" alt="" style="left:93px; top:288px; width:138px; height:180px">
 <img class="px" id="flatbed" src="art/flatbed.png" alt="" style="left:837px; top:372px; width:204px; height:141px">
-<!-- the sheep at play: one mid-leap over the name, one hanging upside down from the plate, one diving off the rack -->
+<!-- the sheep at play: one mid-leap over the name, one hanging upside down from the plate, one landed on the rack's top -->
 <img class="px" id="sheepA" src="art/sheep.png" alt="" style="left:543px; top:111px; width:96px; height:102px">
 <img class="px" id="sheepB" src="art/sheep.png" alt="" style="left:750px; top:501px; width:96px; height:102px; transform: rotate(180deg)">
-<!-- one more chases the flung set over the name; one more races the lowest track on the right -->
+<!-- one more chases the flung set over the name -->
 <img class="px" id="sheepF" src="art/sheep.png" alt="" style="left:831px; top:33px; width:96px; height:102px; transform: scaleX(-1)">
-<img class="px" id="sheepG" src="art/sheep.png" alt="" style="left:1071px; top:324px; width:96px; height:102px; transform: scaleX(-1)">
-<img class="px" id="sheepC" src="art/sheep.png" alt="" style="left:36px; top:210px; width:96px; height:102px; transform: scaleX(-1)">
+<img class="px" id="sheepC" src="art/sheep.png" alt="" style="left:132px; top:186px; width:96px; height:102px; transform: scaleX(-1)">
 <!-- loose sets tumbling: a white one flung off the totem, a blue one rolled onto the plate's end -->
 <img class="px" id="setW" src="art/set-white.png" alt="" style="left:681px; top:90px; width:60px; height:60px; transform: rotate(90deg)">
-<img class="px" id="setB" src="art/set-blue.png" alt="" style="left:243px; top:378px; width:42px; height:54px; transform: rotate(270deg)">
-<img class="px" src="art/set-blue.png" alt="" style="left:30px; top:369px; width:42px; height:54px; transform: rotate(180deg)">
-<img class="px" src="art/set-white.png" alt="" style="left:1050px; top:519px; width:60px; height:60px; transform: rotate(270deg)">
+<img class="px" id="setB" src="art/set-blue.png" alt="" style="left:273px; top:378px; width:42px; height:54px; transform: rotate(270deg)">
 <!-- sparks -->
-<img class="px" src="art/plus.png" alt="" style="left:345px; top:222px; width:30px; height:30px">
-<img class="px" src="art/plus.png" alt="" style="left:465px; top:225px; width:30px; height:30px">
-<img class="px" src="art/plus.png" alt="" style="left:387px; top:354px; width:30px; height:30px">
-<img class="px" src="art/plus.png" alt="" style="left:852px; top:534px; width:30px; height:30px">
-<img class="px" src="art/plus.png" alt="" style="left:1116px; top:156px; width:30px; height:30px">
-<img class="px" src="art/plus.png" alt="" style="left:744px; top:45px; width:30px; height:30px">
-<img class="px" src="art/plus.png" alt="" style="left:1143px; top:453px; width:30px; height:30px">
-<img class="px" src="art/plus.png" alt="" style="left:42px; top:468px; width:30px; height:30px">
+<img class="px" id="plus1" src="art/plus.png" alt="" style="left:345px; top:222px; width:30px; height:30px">
+<img class="px" id="plus2" src="art/plus.png" alt="" style="left:465px; top:225px; width:30px; height:30px">
+<img class="px" id="plus3" src="art/plus.png" alt="" style="left:387px; top:354px; width:30px; height:30px">
+<img class="px" id="plus4" src="art/plus.png" alt="" style="left:852px; top:534px; width:30px; height:30px">
+<img class="px" id="plus6" src="art/plus.png" alt="" style="left:744px; top:45px; width:30px; height:30px">
 
-
-<!-- the two lines of code on top left (the owner: "be sure to keep the two lines of code on top left"), their corner cross -->
-<svg class="hw" width="1200" height="630" viewBox="0 0 1200 630">
-  <g stroke="#FF2E63" stroke-width="1" fill="none"><path d="M24.5 17V32M17 24.5H32"/></g>
-</svg>
-<div class="m lime" style="left:40px; top:46px; font-size:11px">//SYS.HOME ▸ REVACHOL.OS_v4.3</div>
-<div class="m dim" style="left:40px; top:67px"><i class="sq"></i>SIGNAL_LIVE</div>
+<!-- (two lines of code and their corner cross stood on top left until round 4; the owner: "Also remove the two lines
+     in top left". That corner is plain night now, and nothing is thrown into it.) -->
 
 <div class="scan"></div>
 <div class="fall"></div>
@@ -266,9 +254,9 @@ window.orrery = (limeCanvas) => {
     return pts;
   };
   const ORBITS = [
-    { cx: 604, cy: 318, rx: 404, ry: 50, rot: -3, c: C.lilac, w: 0.07, ph: 1 },   // wide and flat: the totem rides its right end
+    { cx: 587, cy: 318, rx: 326, ry: 50, rot: -3, c: C.lilac, w: 0.07, ph: 1 },   // wide and flat: the totem rides its right end
     { cx: 560, cy: 318, rx: 268, ry: 150, rot: 24, c: C.blue, w: 0.06, ph: 4 },   // steep: the moon and the prism on its far side
-    { cx: 600, cy: 338, rx: 410, ry: 108, rot: -3, c: C.lilac, w: 0.08, ph: 2.5 },  // the lowest: the rack, the plate, the flatbed ride its near arc
+    { cx: 587, cy: 338, rx: 322, ry: 108, rot: -3, c: C.lilac, w: 0.08, ph: 2.5 },  // the lowest: the rack, the plate, the flatbed ride its near arc
     { cx: 612, cy: 312, rx: 318, ry: 128, rot: -31, c: C.pink, w: 0.05, ph: 0.4, thin: true }, // steep the other way, thin: the sets fly it
   ];
   ORBITS.forEach((o, i) => {
@@ -289,13 +277,13 @@ window.orrery = (limeCanvas) => {
     const L = Math.hypot(x1 - x0, y1 - y0);
     for (let d = 0; d <= L; d += gap) sq(g, x0 + (x1 - x0) * d / L, y0 + (y1 - y0) * d / L, n, c, a);
   };
-  beam(far, 467, 151, 354, 152, C.bone, 4, 2, 0.9);
+  beam(far, 467, 151, 372.4, 152, C.bone, 4, 2, 0.9);
 
   // the prism's three beams, thrown from its head into the name: they run behind the lime and land where its ghosts are
-  beam(mid, 377, 170, 486, 280, C.pink, 4);
-  beam(mid, 386, 161, 560, 280, C.lime, 4);
-  beam(mid, 370, 179, 420, 290, C.blue, 4);
-  beam(mid, 379, 177, 432, 290, C.blue, 4);
+  beam(mid, 395.4, 170, 486, 280, C.pink, 4);
+  beam(mid, 404.4, 161, 560, 280, C.lime, 4);
+  beam(mid, 388.4, 179, 420, 290, C.blue, 4);
+  beam(mid, 397.4, 177, 432, 290, C.blue, 4);
 
   // the twin's 8-bit blocks drift off its end toward the totem
   for (const [x, y, n, c] of [[880, 366, 6, C.bone], [890, 372, 4, C.pink], [888, 356, 4, C.lilac], [896, 350, 4, C.bone], [902, 344, 2, C.lime]]) sq(near, x, y, n, c);
@@ -303,8 +291,8 @@ window.orrery = (limeCanvas) => {
   // the rack's dotted lime selection line, carried on across the twin's R
   // (in the card's own pixels: from the rack's right edge, level with the rack's own dotted line)
   near.fillStyle = C.lime; near.globalAlpha = 0.95;
-  for (let i = 0; i < 61; i++) for (let r = 0; r < 4; r++) if ((i + r) % 2 === 0) near.fillRect(231 + i * U, 363 + r * U, U, U);
-  for (const i of [25, 60]) { near.fillRect(231 + i * U, 363 - 3 * U, U, U); near.fillRect(231 + i * U, 363 + 5 * U, U, U); }
+  for (let i = 0; i < 61; i++) for (let r = 0; r < 4; r++) if ((i + r) % 2 === 0) near.fillRect(270 + i * U, 363 + r * U, U, U);
+  for (const i of [25, 60]) { near.fillRect(270 + i * U, 363 - 3 * U, U, U); near.fillRect(270 + i * U, 363 + 5 * U, U, U); }
   near.globalAlpha = 1;
   // TRAILS: fading blocks behind a moving figure, along a curve (quadratic), oldest first
   const trail = (g, x0, y0, cx, cy, x1, y1, n, cols, size = 4) => {
@@ -318,39 +306,29 @@ window.orrery = (limeCanvas) => {
   // sheep A took off from the E's top and is mid-leap over the name toward the H
   dust(near, 414, 256, 14);
   trail(near, 420, 248, 434, 150, 543, 177, 16, [C.lilac, C.bone, C.lilac, C.lime]);
-  // sheep C dived off the rack's top, out to the left
-  dust(near, 252, 276, 10);
-  trail(near, 264, 272, 240, 228, 219, 248, 8, [C.lilac, C.bone, C.lilac, C.lime]);
+  // sheep C landed on the rack's top
+  dust(near, 265, 283.3, 12);
   // the white set was flung off the totem's top and tumbles over the name
   trail(near, 832, 206, 790, 140, 700, 150, 13, [C.bone, C.lilac, C.bone, C.lime]);
   // the blue set rolled off the twin onto the plate's end
-  trail(near, 362, 372, 354, 360, 348, 377, 4, [C.blue, C.bone], 4);
-  dust(near, 330, 393, 12);
+  trail(near, 385, 372, 377, 360, 371, 377, 4, [C.blue, C.bone], 4);
+  dust(near, 353, 393, 12);
   // the rack skids in along the lowest track
-  dust(near, 252, 421, 18); trail(near, 366, 432, 336, 428, 307, 419, 6, [C.lilac, C.bone]);
-  // two more sheep are at it
+  dust(near, 281.9, 421, 18); trail(near, 395.9, 432, 365.9, 428, 336.9, 419, 6, [C.lilac, C.bone]);
+  // one more sheep is at it
   trail(near, 857, 146, 852, 100, 841, 117, 9, [C.lilac, C.bone, C.lilac, C.lime]);        // one chases the flung set
   dust(near, 864, 148, 10);
-  // a comet's tail behind the one racing the lowest track: big blocks close behind it, thinning round the bend
-  { const o = ORBITS[2], r = o.rot * Math.PI / 180;
-    for (let k = 0; k < 26; k++) {
-      const t = 0.36 - k * 0.045, ex = o.rx * Math.cos(t), ey = o.ry * Math.sin(t);
-      const x = o.cx + ex * Math.cos(r) - ey * Math.sin(r), y = o.cy + ex * Math.sin(r) + ey * Math.cos(r);
-      sq(Math.sin(t) < 0 ? far : near, x, y - (k < 8 ? 2 : 0), k < 5 ? 6 : k < 14 ? 4 : 2, [C.bone, C.lilac, C.lime, C.lilac][k % 4], 1 - k / 32);
-    } }
-  trail(near, 199, 398, 192, 392, 188, 366, 5, [C.blue, C.bone, C.lilac]);                 // a set flies out to the left
-  trail(near, 962, 404, 960, 432, 954, 454, 6, [C.bone, C.lilac]);                         // one falls off the track
   dust(near, 739, 451, 12);                                                               // where the hanging one caught the plate
   // 8-bit blocks thrown about by all this, in a ring round the titles (a fixed scatter: the same every time)
   { let seed = 4107; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
     const INKS = [C.bone, C.bone, C.bone, C.lilac, C.lilac, C.blue, C.blue, C.pink, C.lime];
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 80; i++) {
       const a = rnd() * Math.PI * 2, r = 0.62 + rnd() * 0.62, n = rnd() < 0.25 ? 6 : rnd() < 0.6 ? 4 : 2, c = INKS[Math.floor(rnd() * INKS.length)], al = 0.45 + rnd() * 0.55, g = rnd() < 0.5 ? far : near;
-      const x = 600 + Math.cos(a) * 420 * r, y = 318 + Math.sin(a) * 170 * r;
+      const x = 600 + Math.cos(a) * 330 * r, y = 318 + Math.sin(a) * 170 * r;
       if (x > 300 && x < 900 && y > 246 && y < 342) continue;      // never on the name
       if (x > 286 && x < 770 && y > 372 && y < 462) continue;      // nor on the plate
-      if (x < 388 && y < 134) continue;                            // nor on the two lines of code
-      if (y < 91 || y > 512 || x < 158 || x > 1016) continue;      // and inside the card
+      if (x < 388 && y < 134) continue;                            // nor in the top left corner: it is plain night
+      if (y < 120 || y > 511.7 || x < 228.2 || x > 938.9) continue;        // and off the sides: 132 px of night each, a block's own 9 px counted
       sq(g, x, y, n, c, al);
     } }
   // the flatbed's reels kick up dust as it walks

@@ -148,6 +148,7 @@ What this round changes, and what of the sections above it replaces:
 - **The strips.** The footer's bar with its codes and chips is gone and the night city runs to the card's edges. Of
   the top, the two lines of code on top left stay (`//SYS.HOME ▸ REVACHOL.OS_v4.3`, `SIGNAL_LIVE`) with their corner
   cross; the ticks and the `REC` line on top right went with the strip. The big ampersand and the ring are gone.
+  (Round 4 took the two lines and their cross away, by the owner's later word: see below.)
 
 Calls made on the owner's behalf in this round:
 
@@ -213,6 +214,49 @@ Calls made on the owner's behalf in this round:
 
 Not proven, as before: no chat app or social network was asked for the card. The name at 120 px has not been seen in
 any chat.
+
+## Round 4 (the same day): the negative space given back
+
+The owner, asking for a critique of round 3's card: "The negative space are currently not respected, like for example
+on both sides the design literally took over all the negative space, which now make the thumbnail feel clogged up".
+
+Round 3 caused it. It read "let our main attactions have more space to fill" as "fill the card": the figures ran to
+30 px from each side (round 2 kept about 120), and a test asked for a spread over 90 % of the width. That test is gone.
+
+Three versions were shown beside the live card, all with the name at 120 px and every figure at three times its
+picture's size; they differed only in how much was cleared. The owner: "go with B. Also remove the two lines in top
+left".
+
+- **The sides.** About 130 px of plain night stand at each side. Measured on the photograph against the same card
+  with everything but the night hidden: nothing is drawn left of x 135 or right of x 1067, so 135 px and 132 px
+  (round 3: 30 and 33). Above the city, the share of lit pixels in the outer 150 px a side fell from 14.4 % and 9.5 %
+  to 0.9 % and 1.2 % (round 2: 3.0 % and 1.6 %).
+- **How.** Nothing was made smaller. Round 3's outer ring went: the sheep racing the lowest track at the right edge,
+  the two loose sets at the edges, three sparks, the comet's tail and the two edge trails. The rack moved 39 px in and
+  stands behind the lime R's foot (between the two names, as the totem does); the totem moved 33 px in; the prism
+  24 px, with its beams; the sheep that dived off the rack to the left stands on the rack's top; the blue set moved
+  30 px along the plate. The two widest orbits were drawn in about the name's middle (half-widths 404 to 326 and 410
+  to 322, in the first layout's numbers). The thrown blocks: 80 tries where there were 120, a narrower ring, and none
+  outside the sides.
+- **The two lines of code on top left are gone**, by the owner's word. Round 2 had kept them by their earlier word
+  ("be sure to keep the two lines of code on top left"); the later word stands. The top left corner is plain night
+  and nothing is thrown into it. The name and the plate are the only writing on the card.
+- **The file is `public/og/revachol-4.jpg`** (252.1 KB at quality 3); `revachol-3.jpg` is deleted. The next change
+  takes `revachol-5.jpg`.
+- **Tests.** No figure stands within 130 px of the left or right edge; no orbit swings into the sides (the test
+  walks each ellipse as the card does); no trail, beam or dust is written there; the thrown blocks' bounds keep them
+  out; the two lines and their cross are not in the card. The pixel measure above is made by hand, not by a test:
+  the tests read the card's numbers, not the photograph.
+
+Calls made on the owner's behalf in this round:
+
+- The small red corner cross on top left went with the two lines: it had stayed in round 2 only as part of them.
+- The top and the foot are as version B showed them: a sheep stands 36 px from the top, the one hanging from the
+  plate reaches 27 px from the foot, over the city. The owner's example was the sides; B is what they chose.
+- The guide (HOW-TO-EDIT) now says to keep about 130 px of night a side and to make room by taking away or tucking
+  behind the name, never by pushing outward or shrinking.
+
+Not proven, as before: no chat app or social network was asked for the card.
 
 ## The words beside the card (the same day)
 
