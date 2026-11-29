@@ -112,6 +112,13 @@ map `src/shell/loader/cast.json`. They never enter the floor's cast: `npm run fi
 - The figures' clip lengths: the prism 48 frames, the rack 72, the flatbed 60, the totem and the sheep's rest 24, the
   sheep's run 12, the tumbling sets 16.
 
+## A known limit
+
+The name's pictures (`src/shell/loader/name.ts`, `public/content/loader/name/`), the moon and the "+" were cut from
+the link card by hand (a capture of the card's own canvases, then reduced to a palette). No script in the repo makes
+them again: when the card's name or plate changes, they are remade by hand, and until then the loader shows the old
+ones. The figures are not in this: `npm run figures:loader` remakes their sheet.
+
 ## Not seen
 
 - Safari, and any real phone or tablet. Every picture was taken in headless Chrome with the phone and tablet
