@@ -93,6 +93,8 @@ function readMask(): void {
   }).catch(() => {});
 }
 export const nameReady = (): boolean => !!limeAlpha;
+/** the figures' sheet has come (the picture waits for it before it plays: no body pops in half way) */
+export const sheetReady = (): boolean => !!sheet;
 
 /* ---------- drawing on the grid */
 export type G2 = CanvasRenderingContext2D;

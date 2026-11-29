@@ -17,6 +17,17 @@ describe('which picture plays: A and C take turns', () => {
     expect(nextScene(null)).toBe('A');
     expect(nextScene('junk')).toBe('A');
   });
+  it('only a load that plays the whole picture takes a turn: a later page and MOTION OFF show the last and write nothing', () => {
+    const s = memory();
+    expect(pickScene(() => s, true)).toBe('A'); // visit 1, first page
+    expect(pickScene(() => s, false)).toBe('A'); // visit 1, WORK (250 ms)
+    expect(pickScene(() => s, false)).toBe('A'); // visit 1, a film page
+    expect(s.m.get(SCENE_KEY)).toBe('A');
+    expect(pickScene(() => s, true)).toBe('C'); // visit 2
+    expect(pickScene(() => s, false)).toBe('C');
+    expect(pickScene(() => s, true)).toBe('A'); // visit 3
+    expect(pickScene(() => memory(), false)).toBe('A'); // nothing played yet
+  });
   it('storage that throws (a private window) never breaks the page: A', () => {
     const bad = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
     expect(pickScene(() => bad)).toBe('A');
@@ -216,11 +227,15 @@ describe('runBoot: the contract kept', () => {
       winListeners.keydown = [];
     }
   });
-  it('the pictures take turns, page load after page load', async () => {
+  it('the pictures take turns visit after visit; the later pages of a visit keep the one it played', async () => {
     const run = await boot();
     const scenes: string[] = [];
-    for (let i = 0; i < 3; i++) { session.setItem('rvl-booted', '1'); const p = run([quick('A')], neverStage); scenes.push(html.children[html.children.length - 1].dataset.scene); await settleTime(p); }
-    expect(scenes).toEqual(['A', 'C', 'A']);
+    const page = async (later: boolean) => { if (later) session.setItem('rvl-booted', '1'); else session.removeItem('rvl-booted'); const p = run([quick('A')], neverStage); scenes.push(html.children[html.children.length - 1].dataset.scene); await settleTime(p); };
+    await page(false); await page(true); await page(true); // visit 1: A, then two later pages
+    await page(false); await page(true); // visit 2: C
+    await page(false); // visit 3: A
+    expect(scenes).toEqual(['A', 'A', 'A', 'C', 'C', 'A']);
+    expect(local.getItem(SCENE_KEY)).toBe('A');
   });
   it('a ContentError still shows its readable FAIL state, and the promise rejects', async () => {
     const { ContentError } = await import('../src/lib/content');

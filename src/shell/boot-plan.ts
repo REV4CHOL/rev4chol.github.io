@@ -1,8 +1,8 @@
 /** THE LOADING SCREEN'S PLAN: everything about it that is not drawing, pure (no document), so the tests hold it.
  *
  *  - Which picture plays (owner, 2026-11-30, of the two drafts: "I love both A and C. We can switch between these two
- *    in-between the website loading"): A "THE ORBIT WAKES" and C "THE CAST BUILDS THE NAME" take turns, one page load
- *    after the other, remembered in localStorage; the first ever is A.
+ *    in-between the website loading"): A "THE ORBIT WAKES" and C "THE CAST BUILDS THE NAME" take turns, one visit
+ *    after the other (the first page of each), remembered in localStorage; the first ever is A.
  *  - How long (owner: "4 seconds"): the first page of a visit holds at least 4 s; a later page (sessionStorage
  *    `rvl-booted`) and MOTION OFF 250 ms, as before. A press or a key skips as before.
  *  - The beats: the picture has four beats (the four orbits of A, the four pairs of letters of C), spaced through the
@@ -22,10 +22,14 @@ interface Store { getItem(k: string): string | null; setItem(k: string, v: strin
 /** The scene after `last` (A when nothing was played before, or the note cannot be read). */
 export const nextScene = (last: string | null): SceneKey => (last === 'A' ? 'C' : 'A');
 
-/** Picks this page's scene and notes it; storage that throws (a private window) never breaks the page: then A. */
-export function pickScene(store: () => Store | null): SceneKey {
+/** Picks this page's scene. Only a load that plays the whole picture (`full`: the first page of a visit, motion on)
+ *  takes the next turn and notes it; a later page of the visit and a MOTION OFF load show the scene last played and
+ *  write nothing (so a 250 ms pass never uses up a turn the owner would not see). Storage that throws (a private
+ *  window) never breaks the page: then A. */
+export function pickScene(store: () => Store | null, full = true): SceneKey {
   let s: Store | null = null, last: string | null = null;
   try { s = store(); last = s ? s.getItem(SCENE_KEY) : null; } catch { s = null; }
+  if (!full) return last === 'A' || last === 'C' ? last : 'A';
   const next = nextScene(last);
   try { s?.setItem(SCENE_KEY, next); } catch { /* ok */ }
   return next;

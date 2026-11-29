@@ -1,13 +1,13 @@
 /** THE LOADER'S PICTURE (a lazy chunk: src/shell/boot.ts imports it when it can, and never waits for it). It draws
  *  A or C on one canvas under the boot's words, the frame for the time it is handed: the boot's shell owns the clock,
  *  the tasks and the beats. The inlined name stays standing until the picture has drawn the name itself. */
-import { loadAssets, nameReady, setOnAsset, setPicT, step, wantNames, C, type Sched, type St } from './engine';
+import { loadAssets, nameReady, sheetReady, setOnAsset, setPicT, step, wantNames, C, type Sched, type St } from './engine';
 import { drawA } from './scene-a';
 import { drawC } from './scene-c';
 import { stageFor, type Stage } from './layout';
 import type { SceneKey } from '../boot-plan';
 
-export interface Feed { t: number; S: Sched; arrive: number }
+export interface Feed { t: number; S: Sched; arrive?: number }
 export interface Picture { draw(f: Feed): void; destroy(): void }
 
 export function mountStage(root: HTMLElement, scene: SceneKey, nameImg: HTMLElement | null, base: string): Picture {
@@ -15,6 +15,7 @@ export function mountStage(root: HTMLElement, scene: SceneKey, nameImg: HTMLElem
   canvas.className = 'boot-stage';
   root.prepend(canvas);
   const g = canvas.getContext('2d')!;
+  let arriveAt: number | null = null;
   let L: Stage | null = null, key = '', dirty = true, lastN = -1, lastFail = false, shown = false;
   setOnAsset(() => { dirty = true; });
   loadAssets(base);
@@ -27,8 +28,14 @@ export function mountStage(root: HTMLElement, scene: SceneKey, nameImg: HTMLElem
     wantNames(scene === 'C' ? ['lime', 'twin', 'plate', ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `letter-${i}` as const)] : ['lime', 'twin', 'plate'], dens);
     dirty = true;
   };
+  relayout(); // (asks for the name's pictures at once)
   return {
-    draw({ t, S, arrive }) {
+    draw({ t, S }) {
+      // the picture joins only once its figures and the name's mask are in: until then (or for good, if the sheet
+      // never comes) the inlined name stands alone; the cast enters from that moment
+      if (!nameReady() || !sheetReady()) return;
+      if (arriveAt == null) arriveAt = t;
+      const arrive = arriveAt;
       relayout();
       const failed = S.failAt != null && t >= S.failAt;
       const tp = failed ? (S.failAt as number) : t; // the picture stops where the load failed

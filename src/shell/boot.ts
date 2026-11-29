@@ -38,7 +38,7 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
   let booted = false;
   try { booted = sessionStorage.getItem('rvl-booted') === '1'; } catch { /* ok */ }
   const calm = reducedMotion();
-  const scene = pickScene(() => localStorage);
+  const scene = pickScene(() => localStorage, !booted && !calm);
 
   const el = document.createElement('div');
   el.id = 'boot';
