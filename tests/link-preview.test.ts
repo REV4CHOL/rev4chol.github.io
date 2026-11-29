@@ -53,6 +53,19 @@ describe('every page says what a pasted link shows', () => {
     }
   });
 
+  // THE WORDS BESIDE THE CARD (owner, 2026-11-29, of the homepage's link as a chat showed it: 'First line: Remove
+  // "- Filmmaker"  Second line: Rewrite to AI Generalist - Colorist - Editor - Filmmaker'; then: 'for the second line,
+  // i want to replace "-" with bold dots. The kind of dots that sit in the center elevated, not the grounded dots').
+  // The bold raised dot is the bullet, U+2022: not the full stop on the line and not the thin middle dot U+00B7.
+  it("the homepage's link reads REVACHOL, then the four roles parted by bold raised dots", () => {
+    expect(one('index.html', 'og:title')).toBe('REVACHOL');
+    expect(one('index.html', 'og:description')).toBe('AI Generalist • Colorist • Editor • Filmmaker');
+    const h = head('index.html');
+    expect(h).toContain('<title>REVACHOL</title>'); // (the tab says the same: the card's words are the page's own)
+    expect(h).not.toMatch(/— Filmmaker|filmmaker\. Films/);
+    expect(one('index.html', 'og:description')).not.toMatch(/[·.-]/); // (no thin dot, no grounded dot, no dash)
+  });
+
   it("five pages give their own address; a film's page gives none (one file serves every film)", () => {
     expect(one('index.html', 'og:url')).toBe(`${SITE}/`);
     for (const f of ['works.html', 'about.html', 'story.html', 'contact.html']) expect(one(f, 'og:url'), f).toBe(`${SITE}/${f}`);
@@ -299,5 +312,7 @@ describe('the card itself', () => {
     expect(guide).toContain('revachol-4.jpg'); // (the next name, when the card changes again)
     expect(guide).not.toContain('revachol-2.jpg');
     expect(guide).toMatch(/three times its size/); // (how a small picture is sized on the card, as the test above holds)
+    expect(guide).toContain('`og:title`, `og:description`'); // (where the words beside the picture are, and their twins)
+    expect(guide).toContain('AI Generalist • Colorist • Editor • Filmmaker');
   });
 });

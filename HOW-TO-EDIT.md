@@ -333,6 +333,15 @@ name in the `og:image` line of the six pages (`index.html`, `works.html`,
 `scripts/make-og.mjs` and in `tests/link-preview.test.ts`. Then delete the
 old picture from `public/og/`.
 
+The words an app shows beside the picture are each page's own: its
+`<title>` line and its `description` line, near the top of the page's HTML
+file. Each has a twin a few lines below (`og:title`, `og:description`):
+change the two together, they must say the same. The homepage's read
+`REVACHOL` and `AI Generalist • Colorist • Editor • Filmmaker`. The dot
+between the roles is the bold raised one (•), not a full stop and not
+the thin dot (·). An app that already showed the link keeps its old words
+for a while, as it keeps the picture.
+
 The small 8-bit pictures on the card are in `scripts/og/art/`. Each is
 shown at exactly three times its size (`width` and `height` in the card
 are three times the picture's own), at `left` and `top` numbers that

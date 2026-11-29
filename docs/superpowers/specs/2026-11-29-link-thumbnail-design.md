@@ -213,3 +213,22 @@ Calls made on the owner's behalf in this round:
 
 Not proven, as before: no chat app or social network was asked for the card. The name at 120 px has not been seen in
 any chat.
+
+## The words beside the card (the same day)
+
+The owner, of the homepage's link as a chat showed it ("REVACHOL — Filmmaker" over "REVACHOL — filmmaker. Films,
+direction, cinematography."): 'First line: Remove "- Filmmaker"  Second line: Rewrite to AI Generalist - Colorist -
+Editor - Filmmaker'; then: 'for the second line, i want to replace "-" with bold dots. The kind of dots that sit in
+the center elevated, not the grounded dots'.
+
+- The homepage's title is `REVACHOL`; its description is `AI Generalist • Colorist • Editor • Filmmaker`. The dot is
+  the bullet, U+2022: bold and raised to the middle of the line. Not the full stop, not the thin middle dot U+00B7.
+- The rule above stands: a card's words are the page's own. So the homepage's `<title>` and `description` change with
+  their `og:` twins, and the browser's tab and a search result read the same words as the pasted link.
+- Only the homepage changes: the owner spoke of the link they were shown. The other five pages keep their titles
+  (`WORK — REVACHOL` and so on) and their descriptions.
+
+Calls made on the owner's behalf: the tab's title changes with the link's first line; the other five pages' words
+are left as they are.
+
+Not proven: no chat app was asked. One that already showed the link keeps its old words for a while.
