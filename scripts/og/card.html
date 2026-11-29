@@ -1,0 +1,217 @@
+<!doctype html>
+<!-- THE LINK THUMBNAIL'S CARD (owner, 2026-11-29: "When I give someone a link to the website, it must have a thumbnail
+     attached. Now we're gonna design the thumbnail. I definitely need my name REVACHOL on this, along with art designs
+     around my name."; of four designs they chose "A: The plate", then: "pls remove the whole element bar CH 01 02 20
+     film and website link beneath it ... I prefer the two texts to be more aesthetically overlap each other in an artsy
+     way. The lime REVACHOL can be placed a bit to the left, and the outlined a bit to the right. The outline text also
+     need more glitch effects and dithering effects to make it stand out ... we can incorporate the 8bit pixel elements
+     from the film LIST and integrate it into this design too").
+     One page of exactly 1200 x 630 px. `npm run og` (scripts/make-og.mjs) photographs it into public/og/revachol-1.jpg.
+     Nothing here moves and nothing comes from outside the site: the faces are public/fonts, and the pictures in art/
+     are THE LIST's own layers (works/list-deco.ts: the night city, the machines of the two bays) read back from the
+     built site at their own size, one picture pixel a city pixel, shown here at two card pixels each.
+     The words are the site's own. No gold: that colour is the DIRECTED BY line's alone. -->
+<html lang="en"><head><meta charset="utf-8">
+<title>REVACHOL</title>
+<style>
+@font-face { font-family: 'Clash Display'; src: url('/fonts/ClashDisplay-Bold.woff2') format('woff2'); font-weight: 700; }
+@font-face { font-family: 'Bodoni Moda'; src: url('/fonts/BodoniModa-Italic-Var.woff2') format('woff2'); font-weight: 400 900; font-style: italic; }
+@font-face { font-family: 'Geist Mono'; src: url('/fonts/GeistMono-Var.woff2') format('woff2'); font-weight: 100 900; }
+@font-face { font-family: 'Martian Mono'; src: url('/fonts/MartianMono-Var.woff2') format('woff2'); font-weight: 100 800; }
+
+html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+body { position: relative; background: #060606; color: #EDEDE6; }
+body > * { position: absolute; }
+
+/* ---- the micro voice: labels and codes ---- */
+.m { font: 400 10px/1 'Martian Mono', monospace; letter-spacing: 0.2em; text-transform: uppercase; white-space: nowrap; }
+.lime { color: #C8FF00; }
+.dim { color: rgba(237, 237, 230, 0.56); }
+.sq { display: inline-block; width: 7px; height: 7px; margin-right: 8px; background: #C8FF00; vertical-align: 0; }
+.sq.pink { background: #FF2E63; }
+
+/* ---- THE LIST's 8-bit artwork, its own layers: one city pixel is two of the card's ---- */
+.px { image-rendering: pixelated; }
+.sky { left: 0; top: 88px; width: 1200px; height: 484px; overflow: hidden; }
+.sky img { position: absolute; left: 0; width: 1200px; height: 630px; }
+.sky .city { top: 63px; }
+.sky .more { position: absolute; left: 0; top: 0; width: 1200px; height: 63px; overflow: hidden; }
+.sky .more img { top: 0; transform: scaleX(-1); }
+.bay { top: 60px; width: 240px; height: 540px; }
+.moon { left: 26px; top: 76px; width: 64px; height: 64px; mix-blend-mode: lighten; }
+.conduit { left: 240px; top: 546px; width: 728px; height: 16px; background: url('art/conduit.png') 0 0 / 168px 16px repeat-x; }
+
+/* ---- the & behind ---- */
+.amp { left: 694px; top: 36px; font: italic 400 564px/1 'Bodoni Moda', serif; color: #C8FF00; opacity: 0.1; }
+
+/* ---- the two names: drawn by the script at the foot of this page ---- */
+#names { left: 100px; top: 163px; }
+
+/* ---- the plate: the roles in black mono, centred under the names ---- */
+.plate { left: 600px; top: 389px; transform: translateX(-50%); background: #C8FF00; color: #060606; font: 500 18px/1 'Geist Mono', monospace; letter-spacing: 0.08em;
+  white-space: nowrap; padding: 11px 26px 11px 16px; clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 10px 100%); }
+
+/* ---- edge furniture ---- */
+.ticks { left: 1010px; top: 46px; width: 150px; height: 10px; opacity: 0.8; background: repeating-linear-gradient(90deg, #C8FF00 0 2px, transparent 2px 10px); }
+
+/* ---- over everything: scan lines, grain, the corners' fall-off ---- */
+.scan { inset: 0; background: repeating-linear-gradient(0deg, rgba(6, 6, 6, 0.2) 0 1px, transparent 1px 4px); }
+.fall { inset: 0; background: radial-gradient(ellipse at 50% 46%, transparent 58%, rgba(0, 0, 0, 0.42) 100%); }
+.grain { left: 0; top: 0; opacity: 0.06; }
+svg.hw { left: 0; top: 0; }
+</style></head>
+<body>
+
+<!-- THE LIST's night city, low under the names; over it the same sky's first rows once more, turned round -->
+<div class="sky"><div class="more"><img class="px" src="art/city.png" alt=""></div><img class="px city" src="art/city.png" alt=""></div>
+
+<div class="amp">&amp;</div>
+
+<!-- hardware over the city: the ring round the totem, the foot's rail, the registration marks -->
+<svg class="hw" width="1200" height="630" viewBox="0 0 1200 630">
+  <circle cx="1116" cy="292" r="118" fill="none" stroke="#2418FF" stroke-width="2" stroke-dasharray="86 16 8 16"/>
+  <circle cx="1116" cy="292" r="100" fill="none" stroke="#B79CFF" stroke-opacity="0.7" stroke-width="1.6" stroke-dasharray="1.6 13" stroke-linecap="round"/>
+
+  <path d="M40 572.5H1160" stroke="#EDEDE6" stroke-opacity="0.2"/>
+
+  <!-- registration: the corner crosses -->
+  <g stroke="#FF2E63" stroke-width="1" fill="none">
+    <path d="M24.5 17V32M17 24.5H32M1175.5 17V32M1168 24.5H1183M24.5 598V613M17 605.5H32M1175.5 598V613M1168 605.5H1183"/>
+  </g>
+
+  <!-- the colour chips at the foot -->
+  <g>
+    <rect x="240.5" y="590.5" width="17" height="8" fill="none" stroke="#EDEDE6" stroke-opacity="0.5"/>
+    <rect x="258" y="590" width="18" height="9" fill="#C8FF00"/><rect x="276" y="590" width="18" height="9" fill="#2418FF"/>
+    <rect x="294" y="590" width="18" height="9" fill="#FF2E63"/><rect x="312" y="590" width="18" height="9" fill="#B79CFF"/>
+    <rect x="330" y="590" width="18" height="9" fill="#EDEDE6"/>
+  </g>
+</svg>
+
+<!-- THE LIST's machines: the grade bay left (the moon, the prism's beam, the orrery, the swatch rack), the cut bay right
+     (the totem of sets, the sheep, the flatbed), the conduit between them -->
+<img class="px moon" src="art/moon.png" alt="">
+<img class="px bay" style="left:0" src="art/machines-left.png" alt="">
+<img class="px bay" style="left:968px" src="art/machines-right.png" alt="">
+<div class="px conduit"></div>
+
+<!-- header band -->
+<div class="m lime" style="left:40px; top:46px; font-size:11px">//SYS.HOME ▸ REVACHOL.OS_v4.3</div>
+<div class="m dim" style="left:40px; top:67px"><i class="sq"></i>SIGNAL_LIVE</div>
+<div class="ticks"></div>
+<div class="m dim" style="right:40px; top:67px"><i class="sq pink"></i>REC: 00:00:00:12</div>
+
+<!-- the two names -->
+<span style="font: 700 10px 'Clash Display', sans-serif; opacity: 0; left: 0; top: 0">REVACHOL</span>
+<canvas id="names" width="1000" height="230"></canvas>
+<div class="m lime" style="left:180px; top:181px; opacity:0.85">[01]</div>
+<div class="m lime" style="right:180px; top:375px; opacity:0.85">[02]</div>
+
+<!-- the plate -->
+<div class="plate">AI_GENERALIST · COLORIST · EDITOR · FILMMAKER ▮</div>
+
+<!-- the foot -->
+<div class="m dim" style="left:40px; top:590px">X:0000 Y:0000</div>
+<div class="m lime" style="left:400px; top:590px; opacity:0.62">PURPLE_DREAMS_&amp;_ELECTRIC_SHEEPS · RVL//HOME</div>
+<div class="m dim" style="right:40px; top:590px">RVL-77C6</div>
+
+<!-- scan lines, the corners' fall-off, grain -->
+<div class="scan"></div>
+<div class="fall"></div>
+<svg class="grain" width="1200" height="630">
+  <filter id="noise" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" stitchTiles="stitch"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.93  0 0 0 0 0.93  0 0 0 0 0.9  1 0 0 0 -0.3"/>
+  </filter>
+  <rect width="1200" height="630" filter="url(#noise)"/>
+</svg>
+
+<script>
+/* THE TWO NAMES, in the middle of the card (owner: "The titles need to go to the center middle of the composition,
+   no wide gap at the base please"). The lime REVACHOL a little to the left, its outlined twin a little to the right
+   and lower, the lime standing over the twin so the name is never cut. The twin is torn into shifted bands, split
+   into a pink and a blue ghost, filled from its foot with an ordered dither (the site's own 4 x 4 matrix) and broken
+   into 8-bit blocks at its end. Drawn once; nothing here moves. */
+(() => {
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const bayer = (x, y) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+  const FONT = "700 140px 'Clash Display'", WORD = 'REVACHOL';
+  const INK = { lime: '#C8FF00', bone: '#EDEDE6', pink: '#FF2E63', blue: '#2418FF', lilac: '#B79CFF', black: '#060606' };
+  const cv = document.getElementById('names'), W = cv.width, H = cv.height, g = cv.getContext('2d');
+  const draw = () => {
+  if (!document.fonts.check(FONT, WORD)) return; // (never with a stand-in face: the calls below come again)
+  g.clearRect(0, 0, W, H);
+  const layer = () => {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); x.font = FONT; x.letterSpacing = '-2.8px'; x.textBaseline = 'alphabetic';
+    return x;
+  };
+  const m = layer().measureText(WORD);
+  const inkW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, inkH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  /** Where to write the word so its ink starts at (left, top). */
+  const at = (left, top) => [left + m.actualBoundingBoxLeft, top + m.actualBoundingBoxAscent];
+  const tint = (src, colour) => { const x = layer(); x.drawImage(src.canvas, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = colour; x.fillRect(0, 0, W, H); return x; };
+  /** The picture in bands, each [from row, to row, shift]. */
+  const torn = (src, bands) => { const x = layer(); for (const [y0, y1, dx] of bands) x.drawImage(src.canvas, 0, y0, W, y1 - y0, dx, y0, W, y1 - y0); return x; };
+  /** A box of the picture as 8-bit blocks: a block stands where enough of it was drawn. */
+  const blocks = (x, x0, y0, w, h, B, enough) => {
+    const d = x.getImageData(x0, y0, w, h).data;
+    x.clearRect(x0, y0, w, h); x.fillStyle = '#fff';
+    for (let by = 0; by < h; by += B) for (let bx = 0; bx < w; bx += B) {
+      let a = 0, n = 0;
+      for (let j = by; j < Math.min(h, by + B); j++) for (let i = bx; i < Math.min(w, bx + B); i++) { a += d[(j * w + i) * 4 + 3]; n++; }
+      if (a / n / 255 > enough) x.fillRect(x0 + bx, y0 + by, B, B);
+    }
+  };
+
+  // where the two stand in this canvas (the canvas is at 100, 163 on the card)
+  const LIME = { left: 80, top: 38 }, TWIN = { left: 120, top: 102 };
+
+  // the lime name, one band of it slipped
+  const solid = layer(); solid.fillStyle = '#fff'; solid.fillText(WORD, ...at(LIME.left, LIME.top));
+  const l0 = Math.round(LIME.top + inkH * 0.22), l1 = Math.round(LIME.top + inkH * 0.4);
+  const lime = torn(solid, [[0, l0, 0], [l0, l1, 7], [l1, H, 0]]);
+
+  // the twin: its outline, two boxes of it fallen to 8-bit blocks
+  const T = TWIN.top, L = TWIN.left, R = L + Math.round(inkW);
+  const [tx, ty] = at(L, T);
+  const line = layer(); line.lineWidth = 3; line.lineJoin = 'round'; line.strokeStyle = '#fff'; line.strokeText(WORD, tx, ty);
+  blocks(line, R - 72, T + 66, 80, 40, 8, 0.2);
+  // an ordered dither rising from its foot, thicker to the right, inside the letters only
+  const body = layer(); body.fillStyle = '#fff'; body.fillText(WORD, tx, ty);
+  const CELL = 4, dots = layer(); dots.fillStyle = '#fff';
+  for (let cy = 0; cy * CELL < H; cy++) for (let cx = 0; cx * CELL < W; cx++) {
+    const u = Math.max(0, Math.min(1, (cx * CELL - L) / inkW)), v = (cy * CELL - T) / inkH;
+    if (v < 0 || v > 1.02) continue;
+    const dens = Math.max(0, Math.min(1, (v - 0.5) / 0.5)) * (0.24 + 0.26 * u);
+    if (dens > bayer(cx, cy)) dots.fillRect(cx * CELL, cy * CELL, CELL, CELL);
+  }
+  dots.globalCompositeOperation = 'destination-in'; dots.drawImage(body.canvas, 0, 0);
+  // torn into bands under the lime's foot
+  const BANDS = [[0, T + 60, 0], [T + 60, T + 66, 14], [T + 66, T + 76, 0], [T + 76, T + 80, -12], [T + 80, T + 88, 0], [T + 88, H, -8]];
+  const outline = torn(line, BANDS), fillin = torn(dots, BANDS);
+
+  // the picture, from the back: a soft dark under both, the twin (two ghosts, its dither, its outline), then the lime
+  // over it with its own split: the lime is never cut, and nothing is printed over it
+  g.save(); g.shadowColor = 'rgba(6, 6, 6, 0.85)'; g.shadowBlur = 14; g.shadowOffsetY = 2;
+  g.drawImage(tint(lime, INK.black).canvas, 0, 0); g.drawImage(tint(outline, INK.black).canvas, 0, 0); g.restore();
+  g.drawImage(tint(outline, INK.pink).canvas, 3, 0); g.drawImage(tint(outline, INK.blue).canvas, -3, 0);
+  g.drawImage(tint(fillin, INK.bone).canvas, 0, 0); g.drawImage(tint(outline, INK.bone).canvas, 0, 0);
+  g.save(); g.shadowColor = 'rgba(6, 6, 6, 0.9)'; g.shadowBlur = 6; g.drawImage(tint(lime, INK.black).canvas, 0, 0); g.restore();
+  g.drawImage(tint(lime, INK.pink).canvas, 4, 0); g.drawImage(tint(lime, INK.blue).canvas, -4, 0);
+  g.drawImage(tint(lime, INK.lime).canvas, 0, 0);
+
+  // what the tears left behind: bars at the bands' edges, blocks off the last letter
+  const bit = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  bit(R + 20, T + 61, 24, 3, INK.bone); bit(R + 50, T + 61, 8, 3, INK.pink);
+  bit(L - 46, T + 90, 30, 3, INK.bone); bit(L - 60, T + 90, 8, 3, INK.blue);
+  for (const [dx, dy, c] of [[4, 84, INK.bone], [12, 92, INK.bone], [4, 100, INK.lilac], [16, 76, INK.lime]]) bit(R + dx, T + dy, 8, 8, c);
+  document.documentElement.dataset.drawn = String(Math.round(inkW));
+  };
+  // the face is asked for by the hidden word above too; drawn when it is there, and again in case it came late
+  document.fonts.load(FONT, WORD).then(draw);
+  document.fonts.ready.then(draw);
+  for (const ms of [300, 1200, 3000]) setTimeout(draw, ms);
+})();
+</script>
+</body></html>

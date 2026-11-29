@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "walls": "node scripts/make-walls.mjs",
-    "threads": "node scripts/make-threads.mjs"
+    "threads": "node scripts/make-threads.mjs",
+    "og": "node scripts/make-og.mjs"
   },
   "dependencies": {
     "gsap": "^3.12.5",

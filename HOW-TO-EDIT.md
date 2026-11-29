@@ -314,6 +314,24 @@ redraw this one (say, after a new green in `tokens.css`), ask Claude to run
 `scripts/make-icons.py`. Browsers hold on to a tab icon: a new one can take a
 hard refresh, or a day, to show.
 
+## Link thumbnail
+
+When someone pastes a link to the site into a chat or a post, the app shows
+one picture beside it:
+
+    public/og/revachol-1.jpg    1200 × 630
+
+Every page shows the same picture, and so does every film's link. It is made
+from the page `scripts/og/card.html` by one command, `npm run og` (it needs
+Chrome and ffmpeg on the computer). Change the card, run the command, and
+the picture is made again.
+
+Apps keep a copy of a link's picture for days. So after changing the card,
+save the new picture under a new name (`revachol-2.jpg`), and change the
+name in the `og:image` line of the six pages (`index.html`, `works.html`,
+`project.html`, `about.html`, `story.html`, `contact.html`), in
+`scripts/make-og.mjs` and in `tests/link-preview.test.ts`.
+
 ## STORY without graphics acceleration
 
 The live city needs a graphics chip. A browser drawing without one (graphics
