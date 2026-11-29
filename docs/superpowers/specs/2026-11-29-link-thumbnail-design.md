@@ -338,32 +338,35 @@ the thumbnail attached. EVERY LINKS that came from this website in every section
 attached"; then: "https://rev4chol.github.io/ Even this link doesnt have the thumbnail attached. For your context,
 these links were sent over Facebook Messenger".
 
-What was found, in the order it was looked for:
+What was found, in the order it was looked for (two causes were named too early; the third is the owner's own test):
 
 - Both addresses were serving the tags and the picture, to a plain reader and to one calling itself each chat app's
   own (the same HTML, the picture 200 as a JPEG). So were all the site's address forms. Nothing was missing there.
-- The same day the picture's name had changed five times, and each older file had been deleted (the lines above that
-  say "is deleted"). The four older names answered 404. This was taken for the likely cause and closed first. It was
-  NOT the cause (next line), but it was a hole: anything holding an older address was left with no picture.
-- THE CAUSE, read by the owner in Facebook's Sharing Debugger before pressing anything: Facebook's record of the
-  homepage had last been read on October 29, a month before the site carried these tags. It held the old title and
-  description and no picture, with the warning that `og:image` should be provided. Facebook had not read the link
-  again since. After "Scrape Again" its record held the title, the roles line and
-  `https://rev4chol.github.io/og/revachol-5.jpg`, and its preview showed the card.
-- So a link Facebook has shown before keeps what Facebook read then, until it is told to read it again. That is
-  done in the Sharing Debugger, one link at a time, or in its Batch Invalidator, many at once (the owner's login).
-- Meta's own page on pictures in shared links says the first person to share an address may see no picture, since
-  its reader has to have seen a picture once before it shows it; giving the picture's width and height, as these
-  pages do, is one of the three cures it lists. A never-sent film link pasted before the debugger was used showed no
-  picture; whether that was this is not established.
+- NAMED FIRST, AND NOT IT: the same day the picture's name had changed five times, and each older file had been
+  deleted (the lines above that say "is deleted"). The four older names answered 404. A real hole (anything holding
+  an older address was left with no picture), mended below; not what the owner met.
+- NAMED SECOND, AND NOT IT: Facebook's Sharing Debugger, read by the owner, showed its record of the homepage last
+  read on October 29, a month before the site carried these tags: the old title and description, no picture. After
+  "Scrape Again" it held the card. But sent again in Messenger the homepage link still had no card, and for
+  `works.html?ch=machine`, sent in that chat the same day, the debugger said "This URL hasn't been shared on
+  Facebook before": the chat does not go through those records.
+- WHAT IT WAS, by the owner's own tests: pasted in Messenger on the phone, the links show the card as they should.
+  Pasted in Messenger in a browser on the PC, a link stands as plain text with no card, and so does a link to
+  another site. In that place Messenger made no preview for any site, so nothing on this site decides it. (The owner
+  recalls a card from the PC that morning; why the PC showed one then and none that evening is not known.)
+- THE ORDER TO LOOK IN NEXT TIME: where was the link pasted, and does another site's link show a card in that same
+  place? Then what the page serves. Then an app's own record. Only then the site's own files.
+- From Meta's own pages on shared links, read that day: pictures are kept by their address, so a replaced picture
+  needs a new one; the first person to share an address may see no picture unless the picture's width and height
+  are given (these pages give both); the tags must stand in the first 1 MB of the page.
 
 What changes on the site:
 
 - **No name is ever taken away.** `public/og/` holds every name the card has had: `revachol-1.jpg` to
   `revachol-4.jpg` are the card as it is now, byte for byte the same file as `revachol-5.jpg`. This overturns every
-  "is deleted" above. A changed card still takes a new name (Meta's page: pictures are kept by their address, so a
-  replaced picture needs a new one), and the name it leaves joins the `EARLIER` list in `scripts/make-og.mjs`, which
-  saves the new picture under every earlier name too. The pages give the newest name only.
+  "is deleted" above. A changed card still takes a new name (Meta's page: pictures are kept by their address), and
+  the name it leaves joins the `EARLIER` list in `scripts/make-og.mjs`, which saves the new picture under every
+  earlier name too. The pages give the newest name only.
 - **The not-found page carries the card.** `404.html` has the same tags as the six pages, under its own title
   (`SIGNAL LOST — REVACHOL`), with the roles line as its second line and no `og:url` (it answers for every unknown
   address). An app may show nothing for an address that answers "not found" whatever its tags say, and the host
@@ -372,8 +375,9 @@ What changes on the site:
   that no `about-old.*` file is touched. Asked, the owner: "Yes, tags only". The eleven tags stand after its own
   description (its own title, the roles line, its own address); nothing else of the page changes. Eight heads
   carry the tags.
-- **The guide** says never to delete an older picture, counts the eight pages, and says how Facebook is made to
-  read a link again.
+- **The guide** says never to delete an older picture, counts the eight pages, says what to try first when a link
+  shows no picture (another site's link in the same place; the phone), and how Facebook is made to read a link
+  again.
 
 Tests: every earlier name is on file and equal to the current picture, the folder holds nothing else, no page gives
 an older name; the maker's `EARLIER` list and its copy (never for a card tried with `--out`); the not-found page's
@@ -383,5 +387,5 @@ Calls made on the owner's behalf: the older names show the card as it is now (no
 not-found page's and the archive's second line is the roles line, and their own `description` lines are left as
 they are; the archive gives its own address as `og:url`.
 
-Not proven: what Facebook holds for any link but the homepage (each one sent before needs its own fresh read); why
-the never-sent film link showed no picture; any app but Messenger.
+Not proven: why Messenger on the PC showed a card that morning and none that evening; any app but Messenger; what
+Facebook holds for links other than the two the owner read there.

@@ -25,14 +25,16 @@ import { describe, expect, it } from 'vitest';
 // doesnt have the thumbnail attached. EVERY LINKS that came from this website in every section imaginable, must have
 // the thumbnail attached"; then "https://rev4chol.github.io/ Even this link doesnt have the thumbnail attached. For
 // your context, these links were sent over Facebook Messenger". Both pages were serving the tags and the picture.
-// THE CAUSE, read by the owner in Facebook's Sharing Debugger: Facebook's own record of the homepage had last been
-// read on October 29, a month before the site had these tags: the old words and no picture. It does not read a link
-// again by itself; "Scrape Again" there made it take the card. Nothing on the site was missing for that link.
-// What the look also turned up on the site's side, and what this round changes: the picture's name had changed five
-// times that day and each older file had been deleted, so anything holding an older address was left asking for a
-// file that answered 404 (NOT what Messenger met: a hole all the same). No name is ever taken away again: every name
-// the card has had answers with the card as it is now. And the two pages of the site without the tags carry them: the
-// not-found page, and the archive (asked, the owner: "Yes, tags only").
+// WHAT IT WAS, by the owner's own tests: pasted in Messenger on the phone the links show the card as they should;
+// pasted in Messenger in a browser on the PC a link stands as plain text with no card, AND SO DOES A LINK TO ANOTHER
+// SITE. In that place Messenger made no preview for any site: nothing on this site decides it.
+// Two causes were named before that test and neither was it: (1) the picture's name had changed five times that day
+// and each older file had been deleted, so the four older names answered 404; (2) Facebook's own record of the
+// homepage, read in its Sharing Debugger, was a month old, from before the site had these tags (the chat did not go
+// through those records: a link sent in it that day "hasn't been shared on Facebook before").
+// What the look turned up on the site's side stays mended: no name is ever taken away again (every name the card has
+// had answers with the card as it is now), and the two pages of the site without the tags carry them: the not-found
+// page, and the archive (asked, the owner: "Yes, tags only").
 const read = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 const SITE = 'https://rev4chol.github.io';
 const IMAGE = '/og/revachol-5.jpg';

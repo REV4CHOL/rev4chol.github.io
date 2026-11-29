@@ -341,14 +341,18 @@ a name that is gone leaves that link with no picture at all. `npm run og`
 saves the new picture under every earlier name too, so each of them shows
 the card as it is now.
 
-Facebook and Messenger keep their own copy of every link they have shown,
-for weeks, and do not read the page again by themselves. A link that was
-sent before the picture (or its words) changed keeps showing what it showed
-then, or nothing. To make Facebook read a link again, open its
+If a link shows no picture somewhere, try two things before anything else:
+paste a link to another site in the same place, and paste your link on the
+phone. In November 2026 Messenger in a browser on the PC showed no preview
+for any site's link, while Messenger on the phone showed yours as it
+should: that was Messenger, not the site.
+
+Facebook keeps its own copy of a link it has read (one was a month old)
+and reads the page again when told to: open its
 Sharing Debugger (developers.facebook.com/tools/debug, with your Facebook
 login), paste the link, press Debug, then Scrape Again. Its
-Batch Invalidator tab takes many links at once. Other apps renew their
-copy by themselves after a while.
+Batch Invalidator tab takes many links at once. That page also shows
+exactly what Facebook reads from your link.
 
 The words an app shows beside the picture are each page's own: its
 `<title>` line and its `description` line, near the top of the page's HTML
