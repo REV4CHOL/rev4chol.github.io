@@ -116,3 +116,48 @@ nothing that moves); the 8-bit pictures and the size each is shown at; the owner
 - The roles plate is centred under the names (it stood at the left in design A).
 - Which of THE LIST's elements stand on the card, and where: all four machines, the sheep, the moon and the conduit.
 - The city's sky is continued upward with its own first rows, turned round, so the stars reach the header.
+
+## Round 2 (the same day): a new composition
+
+The owner, of the card above once it was live: "the figures from both sides of the text need to look like they are
+interact with the titles, not slapped on top. Also right now this composition is reading like a slide, i dont like it.
+Also the titles are way too long in horizontal length and too big, should be more compact". While three new
+compositions were being drawn: "these figures are super lively. It can be seen playing with the titles, wrapping
+around it, etc. in a playful, high energy way". Shown the three beside the live card (A the playground, B the film
+loop, C the orbit), each large and at a chat's size, they chose "C: The orbit", "Wilder", and of the strips of codes:
+"yes drop the black bar in the footer. But be sure to keep the two lines of code on top left".
+
+What this round changes, and what of the sections above it replaces:
+
+- **The picture's name.** `public/og/revachol-2.jpg` (apps keep a link's picture, so a changed card takes a new
+  name); the six heads, `scripts/make-og.mjs`, the test and the guide name it. `revachol-1.jpg` is deleted.
+- **Compact titles.** The name is set at 92 px (it was 140): about 528 px wide of 1200 (it was 802). The twin's
+  offset and the plate (13 px, it was 18) shrank with it. The titles stay in the card's middle.
+- **Two layers.** The lime name and the outlined twin are drawn on two canvases of one size at one place. A figure
+  placed between them in the file stands between them in the picture: in front of the twin, behind the lime.
+  Nothing covers the lime: what is drawn in front keeps off its letters (`onLime` in the card's script).
+- **The orrery.** The name is the sun; four tilted orbits of dots (drawn in code on the pictures' 2 px grid, in lilac,
+  blue and pink) pass behind the lime on their far halves and in front of the twin on their near halves.
+- **The figures at play.** Each of THE LIST's figures is its own small picture now (`scripts/og/art/`: the prism,
+  the rack, the totem, the sheep, the flatbed, the moon, a plus, and three loose sets cut from the totem), shown at
+  twice its size on even numbers, turned only by quarter turns or mirrored. The prism stands half behind the R and
+  throws its beams into the letters; the totem stands round the name's end; a set peeks over the O; one sheep leaps
+  over the name, one hangs upside down from the plate and tips it, one dives off the rack, one chases a flung set,
+  one races the lowest track with a comet's tail; sets tumble; the flatbed walks the twin's foot with its film run
+  back through the twin's letters; the rack's selection line crosses the twin's R; 8-bit blocks and plus sparks fly.
+- **The strips.** The footer's bar with its codes and chips is gone and the night city runs to the card's edges. Of
+  the top, the two lines of code on top left stay (`//SYS.HOME ▸ REVACHOL.OS_v4.3`, `SIGNAL_LIVE`) with their corner
+  cross; the ticks and the `REC` line on top right went with the strip. The big ampersand and the ring are gone.
+
+Calls made on the owner's behalf in this round:
+
+- The top-right ticks and `REC` line went: their word kept "the two lines of code on top left" out of the strips
+  they said yes to dropping, and named nothing else to keep. They can come back on a word.
+- Of the four corner crosses only the top-left one stays, with the two lines it belongs to.
+- How wild "Wilder" is: five sheep, four loose sets, a fourth orbit, the plate tipped to 5 degrees, a scatter of
+  8-bit blocks.
+- Everything drawn in code in the 8-bit manner is new: the orbits, the beams, the trails, the dust, the film, the
+  flying blocks. The three loose sets are cut from the totem's own picture, not drawn.
+- The old picture's file is deleted rather than left beside the new one.
+
+Not proven, as before: no chat app or social network was asked for the card.

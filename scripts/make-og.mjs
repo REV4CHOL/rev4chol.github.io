@@ -1,5 +1,5 @@
 // THE LINK THUMBNAIL (npm run og). The one picture a chat app or a social network shows beside a pasted link to the
-// site: public/og/revachol-1.jpg, 1200 x 630. It is a photograph of the page scripts/og/card.html, taken by headless
+// site: public/og/revachol-2.jpg, 1200 x 630. It is a photograph of the page scripts/og/card.html, taken by headless
 // Chrome (no window) and encoded by ffmpeg with no metadata. The six page heads name it in their og:image lines.
 // While the card is served, /fonts/ is public/fonts and /content/ is public/content; everything else is the card's
 // own folder. Apps keep a link's picture for days: a changed card is saved under a new name (revachol-2.jpg), and the
@@ -19,7 +19,7 @@ const WIDTH = 1200;
 const HEIGHT = 630;
 const MAX_KB = 300;
 const CARD = 'scripts/og/card.html';
-const OUT = 'public/og/revachol-1.jpg';
+const OUT = 'public/og/revachol-2.jpg';
 const LIMIT_MS = 90_000;
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
