@@ -1,0 +1,91 @@
+/** THE LOADING SCREEN'S PLAN: everything about it that is not drawing, pure (no document), so the tests hold it.
+ *
+ *  - Which picture plays (owner, 2026-11-30, of the two drafts: "I love both A and C. We can switch between these two
+ *    in-between the website loading"): A "THE ORBIT WAKES" and C "THE CAST BUILDS THE NAME" take turns, one page load
+ *    after the other, remembered in localStorage; the first ever is A.
+ *  - How long (owner: "4 seconds"): the first page of a visit holds at least 4 s; a later page (sessionStorage
+ *    `rvl-booted`) and MOTION OFF 250 ms, as before. A press or a key skips as before.
+ *  - The beats: the picture has four beats (the four orbits of A, the four pairs of letters of C), spaced through the
+ *    4 s. A page has two to four real tasks; beat j comes when its time has come AND enough tasks are truly done, and
+ *    a log line's OK shows with the first beat that needs its task. Slower tasks hold the beats back (the picture
+ *    stays alive meanwhile); a skip, or the end, lets every beat come as soon as its tasks are done. */
+
+export type SceneKey = 'A' | 'C';
+export const SCENE_KEY = 'rvl-loader-v1';
+export const MIN_FIRST_MS = 4000;
+export const MIN_LATER_MS = 250;
+/** where the four beats fall on a first visit, seconds from the loader's start */
+export const BEATS_FIRST = [0.45, 1.25, 2.05, 2.85] as const;
+
+interface Store { getItem(k: string): string | null; setItem(k: string, v: string): void }
+
+/** The scene after `last` (A when nothing was played before, or the note cannot be read). */
+export const nextScene = (last: string | null): SceneKey => (last === 'A' ? 'C' : 'A');
+
+/** Picks this page's scene and notes it; storage that throws (a private window) never breaks the page: then A. */
+export function pickScene(store: () => Store | null): SceneKey {
+  let s: Store | null = null, last: string | null = null;
+  try { s = store(); last = s ? s.getItem(SCENE_KEY) : null; } catch { s = null; }
+  const next = nextScene(last);
+  try { s?.setItem(SCENE_KEY, next); } catch { /* ok */ }
+  return next;
+}
+
+/** The loader's least time in ms: 4 s on the first page of a visit, 250 ms on a later page or with MOTION OFF. */
+export const minFor = (booted: boolean, calm: boolean): number => (booted || calm ? MIN_LATER_MS : MIN_FIRST_MS);
+
+/** How many tasks must be done before beat j (0..3) may come, for a page of n tasks. */
+export const needFor = (j: number, n: number): number => Math.max(1, Math.ceil(((j + 1) * n) / 4));
+
+/** A task as it really ran, seconds from the loader's start (null: not yet). */
+export interface TaskRun { start: number | null; ok: number | null; fail: number | null }
+/** One beat of the picture: when it began (the beat before came), when it came (Infinity: not yet), whether its task
+ *  failed (then `ok` is when it failed). The drafts' engine reads exactly this. */
+export interface Beat { start: number; ok: number; fail: boolean }
+export type LineState = 'hidden' | 'run' | 'ok' | 'fail';
+export interface Shown { beats: Beat[]; lines: LineState[]; failAt: number | null }
+
+/**
+ * Where the picture and the log stand at t (seconds), from the tasks as they ran.
+ * `first`: the first page of a visit (beats on their times); otherwise every beat comes with its tasks.
+ * `rushAt`: a press, or the loader closing: from then on no beat waits for its time.
+ */
+export function shownAt(runs: TaskRun[], t: number, first: boolean, rushAt: number | null = null): Shown {
+  const n = runs.length;
+  const beats: Beat[] = [];
+  let prev = 0, failAt: number | null = null, failBeat = -1;
+  const failed = runs.findIndex((r) => r.fail != null && r.fail <= t);
+  if (failed >= 0) failAt = runs[failed].fail;
+  for (let j = 0; j < 4; j++) {
+    const need = needFor(j, n), task = runs[need - 1];
+    const start = j === 0 ? 0 : prev;
+    if (!Number.isFinite(start) || n === 0) { beats.push({ start: Infinity, ok: Infinity, fail: false }); prev = Infinity; continue; }
+    if (failAt != null && failed === need - 1 && failBeat < 0) {
+      failBeat = j;
+      beats.push({ start, ok: failAt, fail: true });
+      prev = Infinity;
+      continue;
+    }
+    if (failBeat >= 0) { beats.push({ start: Infinity, ok: Infinity, fail: false }); prev = Infinity; continue; }
+    let at = first ? BEATS_FIRST[j] : 0;
+    if (rushAt != null) at = Math.min(at, rushAt);
+    const done = task && task.ok != null && task.ok <= t ? task.ok : null;
+    const ok = done == null ? Infinity : Math.max(at, done, start);
+    beats.push({ start, ok: ok <= t ? ok : Infinity, fail: false });
+    prev = ok <= t ? ok : Infinity;
+  }
+  // the log: line i shows once its task began and the line before it says OK; its OK comes with its first beat
+  const firstBeat = (i: number) => { for (let j = 0; j < 4; j++) if (needFor(j, n) >= i + 1) return j; return 3; };
+  const lines: LineState[] = [];
+  let before = 0;
+  for (let i = 0; i < n; i++) {
+    const r = runs[i];
+    if (r.start == null || r.start > t || before > t) { lines.push('hidden'); before = Infinity; continue; }
+    if (r.fail != null && r.fail <= t) { lines.push('fail'); before = Infinity; continue; }
+    const b = beats[firstBeat(i)];
+    // a task whose first beat is shared with an earlier one (more tasks than beats cannot happen; fewer can) says OK
+    // when its beat comes
+    if (Number.isFinite(b.ok) && !b.fail && r.ok != null && r.ok <= t) { lines.push('ok'); before = b.ok; } else { lines.push('run'); before = Infinity; }
+  }
+  return { beats, lines, failAt };
+}

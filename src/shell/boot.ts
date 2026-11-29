@@ -1,60 +1,128 @@
 import { ContentError } from '../lib/content';
 import { finePointer, reducedMotion } from '../lib/env';
 import { escapeHtml } from '../lib/escape';
+import { minFor, pickScene, shownAt, type SceneKey, type TaskRun } from './boot-plan';
+import { FLAT_URL } from './loader/name';
+import { logBox, nameBox, stageFor } from './loader/layout';
 
 export interface BootTask { label: string; run: () => Promise<unknown> }
 
-const L = {
-  R: ['██████╗ ', '██╔══██╗', '██████╔╝', '██╔══██╗', '██║  ██║', '╚═╝  ╚═╝'],
-  E: ['███████╗', '██╔════╝', '█████╗  ', '██╔══╝  ', '███████╗', '╚══════╝'],
-  V: ['██╗   ██╗', '██║   ██║', '██║   ██║', '╚██╗ ██╔╝', ' ╚████╔╝ ', '  ╚═══╝  '],
-  A: [' █████╗ ', '██╔══██╗', '███████║', '██╔══██║', '██║  ██║', '╚═╝  ╚═╝'],
-  C: [' ██████╗', '██╔════╝', '██║     ', '██║     ', '╚██████╗', ' ╚═════╝'],
-  H: ['██╗  ██╗', '██║  ██║', '███████║', '██╔══██║', '██║  ██║', '╚═╝  ╚═╝'],
-  O: [' ██████╗ ', '██╔═══██╗', '██║   ██║', '██║   ██║', '╚██████╔╝', ' ╚═════╝ '],
-  L2: ['██╗     ', '██║     ', '██║     ', '██║     ', '███████╗', '╚══════╝'],
-};
-const ORDER = [L.R, L.E, L.V, L.A, L.C, L.H, L.O, L.L2];
-const LOGO = Array.from({ length: 6 }, (_, row) => ORDER.map((l) => l[row]).join(' ')).join('\n');
+/** The lazy picture, as boot.ts sees it (src/shell/loader/stage.ts) */
+interface Picture { draw(f: { t: number; S: { first: boolean; tasks: { start: number; ok: number; fail: boolean }[]; failAt: number | null }; arrive: number }): void; destroy(): void }
+type StageModule = { mountStage(root: HTMLElement, scene: SceneKey, nameImg: HTMLElement | null, base: string): Picture };
+/** How the picture's code is fetched (a test hands in its own: one that never comes, one that fails). */
+export type StageLoader = () => Promise<StageModule>;
+const loadStage: StageLoader = () => import('./loader/stage');
+/** The picture's chunk failing must not reload the page: Vite announces any failed dynamic import as
+ *  `vite:preloadError`, and the page's self-heal (shell/page.ts) answers that with a reload. This listener is added
+ *  first (this module runs before page.ts's body) and keeps the announcement to itself when it is the picture's. */
+let stagePending = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (e) => {
+    const why = String((e as Event & { payload?: unknown }).payload instanceof Error ? ((e as Event & { payload: Error }).payload.message) : (e as Event & { payload?: unknown }).payload);
+    if (stagePending && /stage/i.test(why)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  });
+}
 
-export function runBoot(tasks: BootTask[]): Promise<void> {
+/**
+ * THE LOADING SCREEN (owner, 2026-11-30: "loading screen need to have fun animation. More of the style and art
+ * direction from our thumbnail we made pls"; of the drafts, "I love both A and C. We can switch between these two
+ * in-between the website loading", and "4 seconds"). The tasks run and the promise resolves as before; the picture
+ * only follows them. This shell is what every page downloads first: the inlined lime name (frame 0 already shows
+ * it), the log, the skip words, the clock and the beats (boot-plan.ts). The picture (A or C, its figures and the
+ * card's pictures) is fetched after, joins when it arrives, and is never waited for: if it never comes, the name and
+ * the log stand alone and the page boots on time. MOTION OFF shows the name alone, still, for 250 ms.
+ * The screen hangs on <html>, outside the body's zoom (the poster lock), so it never jumps in size when that lands.
+ */
+export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Promise<void> {
   let booted = false;
   try { booted = sessionStorage.getItem('rvl-booted') === '1'; } catch { /* ok */ }
+  const calm = reducedMotion();
+  const scene = pickScene(() => localStorage);
 
   const el = document.createElement('div');
   el.id = 'boot';
-  el.innerHTML = `<pre class="boot-logo"></pre><div class="boot-log" aria-live="polite"></div><p class="boot-skip micro">${finePointer() ? 'CLICK TO SKIP' : 'TAP TO SKIP'}</p>`;
-  document.body.append(el);
-  (el.querySelector('.boot-logo') as HTMLElement).textContent = LOGO;
+  el.dataset.scene = scene;
+  el.innerHTML = `<img class="boot-name" alt="REVACHOL" src="${FLAT_URL}"><div class="boot-col"><div class="boot-log" aria-live="polite"></div><p class="boot-skip micro">${finePointer() ? 'CLICK TO SKIP' : 'TAP TO SKIP'}</p></div>`;
+  document.documentElement.append(el);
   const logEl = el.querySelector('.boot-log') as HTMLElement;
+  const nameEl = el.querySelector('.boot-name') as HTMLElement;
+  const col = el.querySelector('.boot-col') as HTMLElement;
+  const place = () => {
+    const L = stageFor(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1), n = nameBox(L), lb = logBox(L);
+    Object.assign(nameEl.style, { left: `${n.x}px`, top: `${n.y}px`, width: `${n.w}px`, height: `${n.h}px` });
+    Object.assign(col.style, { left: `${lb.x}px`, top: `${lb.y}px` });
+    logEl.style.width = `${lb.w}px`;
+  };
+  place();
+  window.addEventListener('resize', place);
 
   let skipped = false;
-  const MIN = booted || reducedMotion() ? 250 : 1400;
+  const MIN = minFor(booted, calm);
   const t0 = performance.now();
-  const skip = () => { skipped = true; };
+  const now = () => (performance.now() - t0) / 1000;
+  // (a debug handle for the checks: which picture, since when, how long at least, when it closed)
+  const handle = { scene, start: t0, min: MIN, closedAt: null as number | null, picture: false };
+  (window as unknown as { rvlBoot?: typeof handle }).rvlBoot = handle;
+  let rushAt: number | null = null;
+  const skip = () => { skipped = true; if (rushAt == null) rushAt = now(); };
   el.addEventListener('pointerdown', skip);
   window.addEventListener('keydown', skip, { once: true });
 
-  const line = (label: string) => {
+  // the tasks as they really run, and the log as the beats let it show (boot-plan.ts)
+  const runs: TaskRun[] = tasks.map(() => ({ start: null, ok: null, fail: null }));
+  const lines = tasks.map((t) => {
     const l = document.createElement('span');
     l.className = 'boot-line';
-    l.innerHTML = `&gt; ${escapeHtml(label)} <span class="dots">……</span>`;
+    l.hidden = true;
+    l.dataset.state = 'hidden';
+    l.innerHTML = `&gt; ${escapeHtml(t.label)} <span class="dots">……</span>`;
     logEl.append(l);
-    return {
-      ok: () => { l.innerHTML = `&gt; ${escapeHtml(label)} <span class="ok">OK</span>`; },
-      err: () => { l.innerHTML = `&gt; ${escapeHtml(label)} <span class="err">FAIL</span>`; },
-    };
+    return { l, label: t.label };
+  });
+  let picture: Picture | null = null, arrive = 0, ended = false, raf = 0, timer = 0;
+  const tick = () => {
+    const t = now(), first = !booted && !calm;
+    const shown = shownAt(runs, t, first, rushAt);
+    if (!booted) shown.lines.forEach((s, i) => {
+      const { l, label } = lines[i];
+      if (l.dataset.state === s) return;
+      l.dataset.state = s;
+      l.hidden = s === 'hidden';
+      if (s === 'ok') l.innerHTML = `&gt; ${escapeHtml(label)} <span class="ok">OK</span>`;
+      if (s === 'fail') l.innerHTML = `&gt; ${escapeHtml(label)} <span class="err">FAIL</span>`;
+    });
+    if (picture) { try { picture.draw({ t, S: { first, tasks: shown.beats, failAt: shown.failAt }, arrive }); } catch { picture = null; } }
   };
+  const loop = () => { tick(); if (!ended) raf = requestAnimationFrame(loop); };
+  raf = requestAnimationFrame(loop);
+  timer = window.setInterval(tick, 100); // (a hidden tab gets no animation frames: the log still keeps up)
+  const stop = () => { ended = true; cancelAnimationFrame(raf); clearInterval(timer); window.removeEventListener('resize', place); picture?.destroy(); picture = null; };
+
+  // the picture: fetched now, joined when it comes; a failure leaves the name and the log as they stand
+  if (!calm) {
+    stagePending = true;
+    stage().finally(() => { stagePending = false; }).then((m) => {
+      if (ended || !el.isConnected) return;
+      picture = m.mountStage(el, scene, nameEl, `${import.meta.env.BASE_URL}content/loader/`);
+      arrive = now();
+      handle.picture = true;
+      tick();
+    }).catch(() => { /* the page never waits for the picture */ });
+  }
 
   const runAll = (async () => {
-    for (const t of tasks) {
-      const l = booted ? null : line(t.label);
+    for (const [i, t] of tasks.entries()) {
+      runs[i].start = now();
       try {
         await t.run();
-        l?.ok();
+        runs[i].ok = now();
       } catch (e) {
-        l?.err();
+        runs[i].fail = now();
+        if (rushAt == null) rushAt = now(); // a failure is shown at once: every done task says OK, this one FAIL
         throw e;
+      } finally {
+        tick();
       }
       if (!booted && !skipped) await new Promise((r) => setTimeout(r, 90));
     }
@@ -65,10 +133,15 @@ export function runBoot(tasks: BootTask[]): Promise<void> {
       const remain = MIN - (performance.now() - t0);
       if (remain > 0 && !skipped) await new Promise((r) => setTimeout(r, remain));
       try { sessionStorage.setItem('rvl-booted', '1'); } catch { /* ok */ }
+      if (rushAt == null) rushAt = now(); // whatever beat is still due lands as the screen fades
+      tick();
+      handle.closedAt = performance.now();
       el.classList.add('hidden');
-      setTimeout(() => el.remove(), 450);
+      setTimeout(() => { stop(); el.remove(); }, 450);
     })
     .catch((e: unknown) => {
+      tick();
+      ended = true; cancelAnimationFrame(raf); clearInterval(timer); // the picture stands still where the load failed
       el.classList.remove('hidden');
       el.classList.add('error');
       const box = document.createElement('div');

@@ -1,0 +1,256 @@
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BEATS_FIRST, MIN_FIRST_MS, MIN_LATER_MS, SCENE_KEY, minFor, needFor, nextScene, pickScene, shownAt, type TaskRun } from '../src/shell/boot-plan';
+import { logBox, nameBox, stageFor } from '../src/shell/loader/layout';
+
+// THE LOADING SCREEN (owner, 2026-11-30: "loading screen need to have fun animation. More of the style and art direction
+// from our thumbnail we made pls"; of the drafts: "I love both A and C. We can switch between these two in-between the
+// website loading"; the first visit: "4 seconds").
+
+const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m }; };
+
+describe('which picture plays: A and C take turns', () => {
+  it('the first ever is A, then C, then A', () => {
+    const s = memory();
+    expect([pickScene(() => s), pickScene(() => s), pickScene(() => s), pickScene(() => s)]).toEqual(['A', 'C', 'A', 'C']);
+    expect(s.m.get(SCENE_KEY)).toBe('C');
+    expect(nextScene(null)).toBe('A');
+    expect(nextScene('junk')).toBe('A');
+  });
+  it('storage that throws (a private window) never breaks the page: A', () => {
+    const bad = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
+    expect(pickScene(() => bad)).toBe('A');
+    expect(pickScene(() => { throw new Error('no storage'); })).toBe('A');
+    expect(pickScene(() => null)).toBe('A');
+  });
+});
+
+describe('how long it stands', () => {
+  it('4 s on the first page of a visit; 250 ms on a later page and with MOTION OFF', () => {
+    expect(MIN_FIRST_MS).toBe(4000);
+    expect(MIN_LATER_MS).toBe(250);
+    expect(minFor(false, false)).toBe(4000);
+    expect(minFor(true, false)).toBe(250);
+    expect(minFor(false, true)).toBe(250);
+    expect(minFor(true, true)).toBe(250);
+  });
+  it('the four beats fall inside the 4 s, apart enough to breathe', () => {
+    expect(BEATS_FIRST.length).toBe(4);
+    for (let i = 1; i < 4; i++) expect(BEATS_FIRST[i] - BEATS_FIRST[i - 1]).toBeGreaterThanOrEqual(0.6);
+    expect(BEATS_FIRST[3]).toBeLessThan(3.3); // (the finale lands before the screen closes at 4 s)
+  });
+});
+
+describe('the beats follow the real tasks', () => {
+  const fast: TaskRun[] = [{ start: 0, ok: 0.08, fail: null }, { start: 0.17, ok: 0.4, fail: null }, { start: 0.49, ok: 0.55, fail: null }, { start: 0.64, ok: 0.85, fail: null }];
+  it('fast tasks: an OK shows only when its beat has come', () => {
+    const at = (t: number) => shownAt(fast, t, true);
+    expect(at(0.3).lines).toEqual(['run', 'hidden', 'hidden', 'hidden']); // done at 0.08, but its beat is 0.45
+    expect(at(0.5).lines).toEqual(['ok', 'run', 'hidden', 'hidden']);
+    expect(at(0.5).beats[0].ok).toBeCloseTo(0.45);
+    expect(at(1.3).lines).toEqual(['ok', 'ok', 'run', 'hidden']);
+    expect(at(3).lines).toEqual(['ok', 'ok', 'ok', 'ok']);
+    expect(at(3).beats.map((b) => b.ok)).toEqual([...BEATS_FIRST]);
+  });
+  it('a slow task holds its beat back (the picture waits for the task, not the other way)', () => {
+    const slow: TaskRun[] = [{ start: 0, ok: 0.1, fail: null }, { start: 0.19, ok: 2.6, fail: null }, { start: 2.69, ok: null, fail: null }, { start: null, ok: null, fail: null }];
+    const s = shownAt(slow, 2.0, true);
+    expect(s.lines).toEqual(['ok', 'run', 'hidden', 'hidden']);
+    expect(s.beats[1].ok).toBe(Infinity);
+    const s2 = shownAt(slow, 2.7, true);
+    expect(s2.beats[1].ok).toBeCloseTo(2.6);
+    expect(s2.beats[2].ok).toBe(Infinity);
+  });
+  it('a later page: every beat comes with its task', () => {
+    const s = shownAt(fast, 0.9, false);
+    expect(s.beats.map((b) => b.ok)).toEqual([0.08, 0.4, 0.55, 0.85]);
+  });
+  it('a press (or the close) lets every beat come as soon as its task is done', () => {
+    const s = shownAt(fast, 1.0, true, 0.9);
+    expect(s.beats.map((b) => b.ok)).toEqual([0.45, 0.9, 0.9, 0.9]);
+    expect(s.lines).toEqual(['ok', 'ok', 'ok', 'ok']);
+  });
+  it('two tasks (a page with no extra task) still reach all four beats', () => {
+    expect([0, 1, 2, 3].map((j) => needFor(j, 2))).toEqual([1, 1, 2, 2]);
+    expect([0, 1, 2, 3].map((j) => needFor(j, 3))).toEqual([1, 2, 3, 3]);
+    const two: TaskRun[] = [{ start: 0, ok: 0.1, fail: null }, { start: 0.19, ok: 0.5, fail: null }];
+    const s = shownAt(two, 3, true);
+    expect(s.beats.every((b) => Number.isFinite(b.ok))).toBe(true);
+    expect(s.lines).toEqual(['ok', 'ok']);
+    expect(shownAt(two, 1.5, true).lines).toEqual(['ok', 'run']); // its OK waits for the beat that needs it (2.05 s)
+  });
+  it('a failed task shows FAIL at once and the picture stops there', () => {
+    const bad: TaskRun[] = [{ start: 0, ok: 0.1, fail: null }, { start: 0.19, ok: 0.3, fail: null }, { start: 0.39, ok: null, fail: 0.5 }];
+    const s = shownAt(bad, 0.6, true);
+    expect(s.lines).toEqual(['ok', 'run', 'hidden']); // line 0 OK at its beat 0.45; line 1 waits for its beat (1.25)
+    expect(shownAt(bad, 2.5, true).lines).toEqual(['ok', 'ok', 'fail']);
+    expect(shownAt(bad, 2.5, true).failAt).toBe(0.5);
+    expect(shownAt(bad, 2.5, true).beats[2]).toEqual({ start: 1.25, ok: 0.5, fail: true });
+  });
+});
+
+describe('the stage: the inlined name stands where the picture draws it', () => {
+  it('the name and the log sit inside the screen at every size the owner uses', () => {
+    for (const [w, h, d] of [[1920, 1080, 1], [1366, 768, 1], [390, 844, 3], [820, 1180, 2], [1440, 900, 2]]) {
+      const L = stageFor(w, h, d), n = nameBox(L), l = logBox(L);
+      expect(n.x, `${w}x${h}`).toBeGreaterThanOrEqual(0);
+      expect(n.x + n.w, `${w}x${h}`).toBeLessThanOrEqual(w);
+      expect(l.y, `${w}x${h}`).toBeLessThan(h - 40);
+      expect(Number.isInteger(L.U)).toBe(true);
+    }
+    expect(stageFor(390, 844, 3).portrait).toBe(true);
+    expect(stageFor(1920, 1080, 1).portrait).toBe(false);
+  });
+});
+
+/* ---------- runBoot itself, on a small stand-in for the page (the tests run in node) */
+class FakeEl {
+  children: FakeEl[] = []; style: Record<string, string> = {}; dataset: Record<string, string> = {}; hidden = false; id = ''; className = '';
+  isConnected = true; parent: FakeEl | null = null; listeners: Record<string, (() => void)[]> = {}; html = ''; after_: FakeEl[] = [];
+  private q = new Map<string, FakeEl>();
+  classList = { set: new Set<string>(), add: (c: string) => this.classList.set.add(c), remove: (c: string) => this.classList.set.delete(c), contains: (c: string) => this.classList.set.has(c), toggle: () => false };
+  set innerHTML(v: string) { this.html = v; } get innerHTML() { return this.html; }
+  get textContent() { return this.html.replace(/<[^>]+>/g, ''); }
+  querySelector(sel: string): FakeEl { let e = this.q.get(sel); if (!e) { e = new FakeEl(); this.q.set(sel, e); } return e; }
+  append(...c: FakeEl[]) { for (const x of c) { x.parent = this; this.children.push(x); } }
+  prepend(c: FakeEl) { this.children.unshift(c); }
+  after(c: FakeEl) { this.after_.push(c); }
+  remove() { this.isConnected = false; }
+  addEventListener(type: string, f: () => void) { (this.listeners[type] ??= []).push(f); }
+  fire(type: string) { for (const f of this.listeners[type] ?? []) f(); }
+}
+let html: FakeEl, local: ReturnType<typeof memory>, session: ReturnType<typeof memory>, winListeners: Record<string, ((e?: unknown) => void)[]>;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'Date'] });
+  html = new FakeEl(); local = memory(); session = memory(); winListeners = {};
+  const made: FakeEl[] = [];
+  vi.stubGlobal('document', { documentElement: html, body: new FakeEl(), createElement: () => { const e = new FakeEl(); made.push(e); return e; } });
+  vi.stubGlobal('window', {
+    innerWidth: 1920, innerHeight: 1080, devicePixelRatio: 1, matchMedia: () => ({ matches: true }),
+    addEventListener: (t: string, f: () => void) => { (winListeners[t] ??= []).push(f); }, removeEventListener: () => {},
+    setInterval: (f: () => void, ms: number) => setInterval(f, ms),
+  });
+  vi.stubGlobal('localStorage', local);
+  vi.stubGlobal('sessionStorage', session);
+  vi.stubGlobal('requestAnimationFrame', (f: () => void) => setTimeout(f, 16));
+  vi.stubGlobal('cancelAnimationFrame', (id: ReturnType<typeof setTimeout>) => clearTimeout(id));
+});
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+const boot = async () => (await import('../src/shell/boot')).runBoot;
+const quick = (label: string, ms = 20) => ({ label, run: () => new Promise((r) => setTimeout(r, ms)) });
+/** when the promise settles, in ms of the fake clock */
+async function settleTime(p: Promise<void>, until = 12000): Promise<{ at: number; error: unknown }> {
+  let done: { at: number; error: unknown } | null = null;
+  const t0 = performance.now();
+  p.then(() => { done = { at: performance.now() - t0, error: null }; }, (e) => { done = { at: performance.now() - t0, error: e }; });
+  for (let t = 0; t < until && !done; t += 10) await vi.advanceTimersByTimeAsync(10);
+  return done ?? { at: Infinity, error: null };
+}
+const neverStage = () => new Promise<never>(() => {});
+
+describe('runBoot: the contract kept', () => {
+  it('a first visit stands at least 4 s, then resolves', async () => {
+    const run = await boot();
+    const r = await settleTime(run([quick('LOAD SITE MANIFEST'), quick('MOUNT TYPEFACES')], neverStage));
+    expect(r.error).toBeNull();
+    expect(r.at).toBeGreaterThanOrEqual(4000);
+    expect(r.at).toBeLessThan(4100);
+    expect(session.getItem('rvl-booted')).toBe('1');
+  });
+  it('a later page resolves at 250 ms', async () => {
+    session.setItem('rvl-booted', '1');
+    const run = await boot();
+    const r = await settleTime(run([quick('A'), quick('B')], neverStage));
+    expect(r.at).toBeGreaterThanOrEqual(250);
+    expect(r.at).toBeLessThan(300);
+  });
+  it('MOTION OFF: 250 ms, and the picture is never fetched (one still: the name)', async () => {
+    html.classList.add('rvl-calm');
+    const stage = vi.fn(neverStage);
+    const run = await boot();
+    const r = await settleTime(run([quick('A')], stage));
+    expect(r.at).toBeLessThan(300);
+    expect(stage).not.toHaveBeenCalled();
+  });
+  it('never waits for the picture: its code failing, or never coming, changes nothing', async () => {
+    const run = await boot();
+    const failing = vi.fn(() => Promise.reject(new Error('Failed to fetch dynamically imported module: /assets/stage-x.js')));
+    const r1 = await settleTime(run([quick('A'), quick('B')], failing));
+    expect(failing).toHaveBeenCalledOnce();
+    expect(r1.error).toBeNull();
+    expect(r1.at).toBeLessThan(4100);
+    session.removeItem('rvl-booted');
+    const r2 = await settleTime(run([quick('A'), quick('B')], neverStage));
+    expect(r2.at).toBeLessThan(4100);
+    // a picture whose drawing throws (its sheet missing, anything) is dropped, the boot goes on
+    session.removeItem('rvl-booted');
+    const broken = () => Promise.resolve({ mountStage: () => ({ draw: () => { throw new Error('no sheet'); }, destroy: () => {} }) });
+    const r3 = await settleTime(run([quick('A'), quick('B')], broken));
+    expect(r3.error).toBeNull();
+    expect(r3.at).toBeLessThan(4100);
+  });
+  it('a press skips: the boot closes as soon as the tasks are done', async () => {
+    const run = await boot();
+    const p = run([quick('A', 300), quick('B', 300)], neverStage);
+    const el = html.children[html.children.length - 1];
+    el.fire('pointerdown');
+    const r = await settleTime(p);
+    expect(r.at).toBeLessThan(700);
+  });
+  it('the pictures take turns, page load after page load', async () => {
+    const run = await boot();
+    const scenes: string[] = [];
+    for (let i = 0; i < 3; i++) { session.setItem('rvl-booted', '1'); const p = run([quick('A')], neverStage); scenes.push(html.children[html.children.length - 1].dataset.scene); await settleTime(p); }
+    expect(scenes).toEqual(['A', 'C', 'A']);
+  });
+  it('a ContentError still shows its readable FAIL state, and the promise rejects', async () => {
+    const { ContentError } = await import('../src/lib/content');
+    const run = await boot();
+    const err = new ContentError('projects.json', 'projects[7].aspect must be one of 16:9');
+    const r = await settleTime(run([quick('LOAD SITE MANIFEST'), { label: 'LOAD PROJECT INDEX', run: () => Promise.reject(err) }], neverStage));
+    expect(r.error).toBe(err);
+    const el = html.children[html.children.length - 1];
+    expect(el.classList.contains('error')).toBe(true);
+    const log = el.querySelector('.boot-log');
+    expect(log.after_[0].innerHTML).toContain('CONTENT ERROR — projects.json');
+    expect(log.after_[0].innerHTML).toContain('FIX THE FILE AND REFRESH.');
+    expect(log.children.map((l) => l.innerHTML).join('|')).toContain('<span class="err">FAIL</span>');
+  });
+});
+
+describe('the boot path stays small, and keeps its words', () => {
+  const src = readFileSync('src/shell/boot.ts', 'utf8');
+  it('the skip words are as they were', () => {
+    expect(src).toContain("finePointer() ? 'CLICK TO SKIP' : 'TAP TO SKIP'");
+  });
+  it('the picture, its figures and the card\'s pictures are fetched lazily, never imported up front', () => {
+    expect(src).toMatch(/import\('\.\/loader\/stage'\)/);
+    expect(src).not.toMatch(/^import[^\n]*loader\/(stage|engine|scene-[ac])/m);
+    expect(src).not.toMatch(/^import[^\n]*cast\.json/m);
+    // the inlined name is a palette picture, a few KB
+    expect(readFileSync('src/shell/loader/name.ts', 'utf8').length).toBeLessThan(12000);
+  });
+  it('the picture is canvas 2D: no WebGL, no ctx.filter, no three.js', () => {
+    for (const f of ['engine', 'scene-a', 'scene-c', 'stage']) {
+      const s = readFileSync(`src/shell/loader/${f}.ts`, 'utf8');
+      expect(s, f).not.toMatch(/webgl|from 'three'|\.filter\s*=/i);
+    }
+  });
+  it('the screen hangs on <html>, outside the body\'s zoom (the poster lock), so it never jumps in size', () => {
+    expect(src).toContain('document.documentElement.append(el)');
+  });
+  it('the loader\'s cast is its own sheet: never the floor\'s', () => {
+    const map = JSON.parse(readFileSync('src/shell/loader/cast.json', 'utf8'));
+    expect(map.file).toBe('cast.png');
+    expect(Object.keys(map.figures).sort()).toEqual(['flatbed', 'prism', 'rack', 'set-blue', 'set-eye', 'set-white', 'sheep', 'totem']);
+    const floor = JSON.parse(readFileSync('src/lib/cast.json', 'utf8'));
+    for (const k of Object.keys(map.figures)) if (k !== 'sheep') expect(floor.figures[k], k).toBeUndefined();
+    // every figure moves in itself: more than one frame in every clip, and the card's place known
+    for (const [k, f] of Object.entries(map.figures) as [string, { clips: Record<string, unknown[]>; card?: unknown }][]) {
+      for (const [c, fr] of Object.entries(f.clips)) expect(fr.length, `${k}.${c}`).toBeGreaterThanOrEqual(12);
+      expect(f.card, k).toBeTruthy();
+    }
+  });
+});
