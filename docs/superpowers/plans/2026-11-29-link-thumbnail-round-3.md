@@ -47,6 +47,6 @@ Spec: `docs/superpowers/specs/2026-11-29-link-thumbnail-design.md`, section "Rou
 
 - [x] **Step 1:** `npm run check`, `npm test`, `npx vite build`: all clean; the six built pages name the new picture
   and the built folder holds it byte for byte and not the old one. The phone checks pass on that build.
-- [ ] **Step 2:** Commit the explicit paths and push.
-- [ ] **Step 3:** On the live site, without running script: each page's HTML names the new picture; it answers 200
+- [x] **Step 2:** Commit the explicit paths and push.
+- [x] **Step 3:** On the live site, without running script: each page's HTML names the new picture; it answers 200
   as `image/jpeg` and matches the committed file byte for byte; the old address answers 404.
