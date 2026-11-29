@@ -1,0 +1,381 @@
+/** THE FLOOR'S LIFE, the part that thinks (owner, 2026-11-29: "more of those 3D pixel animated elements ... floating
+ *  around in the Work section in the dark space, completely with idle animations and moving around and interacting
+ *  with their surrounding environment"). Pure: where a figure may stand, where it goes next, what it does when the
+ *  pointer comes near, when a film wakes, when two of them meet. works/life.ts draws what this decides.
+ *
+ *  Everything here is in FLOOR coordinates: u runs along the panes' long edges (toward the screen's lower right), v
+ *  across them (toward its lower left). In them every pane is an upright box, and the four ways a figure can walk
+ *  along the floor's grain are the four ways its frames were baked (scripts/figures/).
+ *
+ *  THE ONE RULE OF PLACE: no figure's picture ever stands over a film. A figure's picture rises from its ground point,
+ *  so in front of a pane (toward the eye) it keeps its own height away; behind a pane it may come right up to the
+ *  edge, which is where it perches. The floor's layer for them lies under the panes, so even a mistake here hides a
+ *  figure and never a film. */
+import { ISO } from './constants';
+
+export interface P { u: number; v: number }
+export interface Box { u0: number; v0: number; u1: number; v1: number }
+export interface WorldRect { minX: number; maxX: number; minY: number; maxY: number }
+export type Facing = 'sw' | 'se' | 'ne' | 'nw';
+/** What a figure makes of company: it runs off, it comes to look, it carries on, it performs. */
+export type Temper = 'shy' | 'curious' | 'calm' | 'show';
+
+const DET = ISO.a * ISO.d - ISO.b * ISO.c;
+export const toFloor = (x: number, y: number): P => ({ u: (ISO.d * x - ISO.c * y) / DET, v: (ISO.a * y - ISO.b * x) / DET });
+export const toWorld = (u: number, v: number): { x: number; y: number } => ({ x: ISO.a * u + ISO.c * v, y: ISO.b * u + ISO.d * v });
+
+/** The 12-step clock every 8-bit thing on the site moves by. */
+export const STEPS = 12;
+/** The grid the figures walk: floor units a cell. */
+export const CELL = 80;
+/** Clear of a pane's edge by this much, floor units. */
+const PAD = 12;
+/** How near the pointer wakes a figure, world px from the middle of its picture. */
+export const NEAR = 150;
+/** Seconds before the same figure answers again. */
+const COOL = 7;
+/** A film that wakes is noticed this far off, world px from its middle. */
+const NOTICE = 1500;
+
+export interface Kind {
+  figure: string;
+  gait: 'walk' | 'float';
+  temper: Temper;
+  /** floor units a second on a journey */
+  speed: number;
+  /** seconds it rests between journeys */
+  rest: [number, number];
+  /** how far one leg of a journey goes, cells */
+  legs: [number, number];
+  /** its picture's reach from its ground point, world px: up, down, and to either side */
+  up: number;
+  down: number;
+  half: number;
+  /** frames of each clip; 0 where it has none */
+  frames: { idle: number; move: number; act: number };
+  /** drawn to a film that wakes (the moth to the light) */
+  drawn?: boolean;
+  /** the furniture it likes to be on or by (works/fields.ts: 'slab', 'ring', 'rail', 'arc') */
+  likes?: string[];
+  /** the part of each stride in which it covers ground (a hopper is in the air for it); all of it when unset */
+  travel?: [number, number];
+}
+
+export interface Actor {
+  kind: number;
+  u: number;
+  v: number;
+  state: 'idle' | 'move' | 'act';
+  facing: Facing;
+  /** frame of the clip it is in */
+  frame: number;
+  /** where the leg it is on ends, and how many more legs follow */
+  goal: P | null;
+  more: number;
+  /** steps left of its rest, of its silence, of its hurry */
+  wait: number;
+  cool: number;
+  hurry: number;
+  /** what it does when its trick ends: 'flee' from, 'seek' toward `mind` */
+  after: 'flee' | 'seek' | null;
+  mind: P | null;
+}
+
+/** A place on the floor a figure may like: a piece of the furniture, by its name. */
+export interface Spot { name: string; p: P; r: number }
+export type Reach = Pick<Kind, 'up' | 'down' | 'half'>;
+export interface Grid { u0: number; v0: number; cols: number; rows: number }
+export interface Life {
+  panes: Box[];
+  world: WorldRect;
+  spots: Spot[];
+  view: Senses['view'];
+  avoid: NonNullable<Senses['avoid']>;
+  grid: Grid;
+  kinds: Kind[];
+  /** per kind: 1 where a figure of that kind may not stand */
+  blocked: Uint8Array[];
+  actors: Actor[];
+  step: number;
+  rand: () => number;
+  awake: Box | null;
+}
+export interface Senses {
+  /** where the pointer touches the floor, world px; null when there is none */
+  pointer: { x: number; y: number } | null;
+  /** the film that is awake */
+  awake: Box | null;
+  /** what the visitor sees of the floor, world px */
+  view: { x: number; y: number; w: number; h: number };
+  /** where the page's own type lies over the floor (the header's lines, the chapter tabs), world px: no figure
+   *  chooses to stop there */
+  avoid?: { x: number; y: number; w: number; h: number }[];
+}
+
+/** A small seeded stream (mulberry32): the same visit plays the same way, and a test can hold it. */
+export function stream(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Where a figure of this kind may not put its ground point because of one pane. Its picture is an upright box round
+ *  that point; in floor coordinates the box leans toward -u and -v as it rises. So the pane's box grows at the front
+ *  (toward the eye: +u and +v) by the picture's height, and at the back by what hangs under the ground point. Outside
+ *  this box no pixel of the picture can lie over the film. */
+export function keepOut(pane: Box, k: Reach): Box {
+  const side = k.half / (2 * ISO.a), back = side + k.down / (2 * ISO.b) + PAD, front = side + k.up / (2 * ISO.b) + PAD;
+  return { u0: pane.u0 - back, v0: pane.v0 - back, u1: pane.u1 + front, v1: pane.v1 + front };
+}
+const inside = (b: Box, u: number, v: number): boolean => u > b.u0 && u < b.u1 && v > b.v0 && v < b.v1;
+
+/** A pane's box on the floor: its middle in world px, its card's size and how many times that it lies. */
+export function paneBox(x: number, y: number, cw: number, ch: number, mul: number): Box {
+  const m = toFloor(x, y), hu = (cw * mul) / 2, hv = (ch * mul) / 2;
+  return { u0: m.u - hu, v0: m.v - hv, u1: m.u + hu, v1: m.v + hv };
+}
+
+/** May a figure of this kind stand at (u, v)? Clear of every film, and its whole picture inside the floor's bounds. */
+export function mayStand(panes: Box[], world: WorldRect, k: Reach, u: number, v: number): boolean {
+  const { x, y } = toWorld(u, v);
+  if (x - k.half < world.minX || x + k.half > world.maxX || y - k.up < world.minY || y + k.down > world.maxY) return false;
+  for (const p of panes) if (inside(keepOut(p, k), u, v)) return false;
+  return true;
+}
+
+export function gridFor(world: WorldRect): Grid {
+  const cs = [toFloor(world.minX, world.minY), toFloor(world.maxX, world.minY), toFloor(world.minX, world.maxY), toFloor(world.maxX, world.maxY)];
+  const u0 = Math.floor(Math.min(...cs.map((c) => c.u)) / CELL) * CELL, v0 = Math.floor(Math.min(...cs.map((c) => c.v)) / CELL) * CELL;
+  const u1 = Math.max(...cs.map((c) => c.u)), v1 = Math.max(...cs.map((c) => c.v));
+  return { u0, v0, cols: Math.ceil((u1 - u0) / CELL), rows: Math.ceil((v1 - v0) / CELL) };
+}
+const centre = (g: Grid, col: number, row: number): P => ({ u: g.u0 + (col + 0.5) * CELL, v: g.v0 + (row + 0.5) * CELL });
+const cellAt = (g: Grid, u: number, v: number): [number, number] => [Math.floor((u - g.u0) / CELL), Math.floor((v - g.v0) / CELL)];
+
+function blockedFor(g: Grid, panes: Box[], world: WorldRect, k: Reach): Uint8Array {
+  const out = new Uint8Array(g.cols * g.rows);
+  for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
+    const p = centre(g, c, r);
+    if (!mayStand(panes, world, k, p.u, p.v)) out[r * g.cols + c] = 1;
+  }
+  return out;
+}
+const free = (life: Life, kind: number, col: number, row: number): boolean =>
+  col >= 0 && row >= 0 && col < life.grid.cols && row < life.grid.rows && life.blocked[kind][row * life.grid.cols + col] === 0;
+
+const inView = (view: Senses['view'], u: number, v: number, margin = 0): boolean => {
+  const { x, y } = toWorld(u, v);
+  return x > view.x + margin && x < view.x + view.w - margin && y > view.y + margin && y < view.y + view.h - margin;
+};
+/** How far (u, v) is from the nearest film, floor units (0 inside one). */
+function toFilms(panes: Box[], u: number, v: number): number {
+  let best = Infinity;
+  for (const p of panes) {
+    const du = Math.max(p.u0 - u, 0, u - p.u1), dv = Math.max(p.v0 - v, 0, v - p.v1);
+    best = Math.min(best, Math.hypot(du, dv));
+  }
+  return best;
+}
+const DIRS: { du: number; dv: number; facing: Facing }[] = [
+  { du: 1, dv: 0, facing: 'se' }, { du: -1, dv: 0, facing: 'nw' }, { du: 0, dv: 1, facing: 'sw' }, { du: 0, dv: -1, facing: 'ne' },
+];
+const secs = (life: Life, [lo, hi]: [number, number]): number => Math.round((lo + (hi - lo) * life.rand()) * STEPS);
+
+/** How much a figure of this kind likes to be at p: more on or by the furniture it favours. */
+function liking(life: Life, k: Kind, p: P): number {
+  if (!k.likes) return 1;
+  for (const s of life.spots) if (k.likes.includes(s.name) && Math.hypot(p.u - s.p.u, p.v - s.p.v) < s.r) return 2.5;
+  return 1;
+}
+
+/** The cast takes the floor: each figure on a free cell, in what the visitor sees first where there is room, near the
+ *  films rather than lost in the dark, and not on top of one another. */
+export function createLife(panes: Box[], world: WorldRect, kinds: Kind[], counts: number[], view: Senses['view'], seed: number, spots: Spot[] = []): Life {
+  const grid = gridFor(world);
+  const life: Life = {
+    panes, world, spots, view, avoid: [], grid, kinds, blocked: kinds.map((k) => blockedFor(grid, panes, world, k)), actors: [], step: 0, rand: stream(seed), awake: null,
+  };
+  kinds.forEach((k, kind) => {
+    const cells: { p: P; score: number }[] = [];
+    for (let r = 0; r < grid.rows; r++) for (let c = 0; c < grid.cols; c++) {
+      if (!free(life, kind, c, r)) continue;
+      const p = centre(grid, c, r);
+      const near = toFilms(panes, p.u, p.v);
+      cells.push({ p, score: (inView(view, p.u, p.v, 60) ? 6 : 1) * (near < 500 ? 3 : near < 1100 ? 1.5 : 0.4) * liking(life, k, p) });
+    }
+    for (let i = 0; i < counts[kind] && cells.length; i++) {
+      // far from the figures already placed: a weighted draw over what is left
+      let total = 0;
+      const w = cells.map((s) => {
+        const apart = Math.min(1, ...life.actors.map((a) => Math.hypot(a.u - s.p.u, a.v - s.p.v) / 520));
+        const x = s.score * apart * apart;
+        total += x;
+        return x;
+      });
+      let pick = life.rand() * total, at = 0;
+      for (; at < w.length - 1; at++) { pick -= w[at]; if (pick <= 0) break; }
+      const { p } = cells.splice(at, 1)[0];
+      life.actors.push({
+        kind, u: p.u, v: p.v, state: 'idle', facing: life.rand() < 0.5 ? 'sw' : 'se', frame: Math.floor(life.rand() * Math.max(1, k.frames.idle)),
+        goal: null, more: 0, wait: secs(life, [0.5, k.rest[1]]), cool: 0, hurry: 0, after: null, mind: null,
+      });
+    }
+  });
+  return life;
+}
+
+/** One leg from where it stands: the best of the four ways along the grain (a walker) or of eight (a floater), as
+ *  far as the floor is free. Toward what the visitor sees, near the films, and toward `want` when it has one. */
+function leg(life: Life, a: Actor, want: { p: P; away: boolean } | null): boolean {
+  const k = life.kinds[a.kind], view = life.view;
+  const [c0, r0] = cellAt(life.grid, a.u, a.v);
+  const ways = k.gait === 'walk' ? DIRS : [...DIRS,
+    { du: 1, dv: 1, facing: 'sw' as Facing }, { du: 1, dv: -1, facing: 'se' as Facing }, { du: -1, dv: 1, facing: 'sw' as Facing }, { du: -1, dv: -1, facing: 'ne' as Facing },
+  ];
+  let best: { p: P; facing: Facing; score: number } | null = null;
+  for (const d of ways) {
+    // (with somewhere to be, or to be away from, it goes as far as its legs take it)
+    const reach = want ? k.legs[1] + (want.away ? 2 : 0) : Math.round(k.legs[0] + (k.legs[1] - k.legs[0]) * life.rand());
+    let n = 0;
+    // (a slanting way needs the cells on both sides of each step free too, or it would cut a film's corner)
+    const open = (m: number): boolean => free(life, a.kind, c0 + d.du * m, r0 + d.dv * m)
+      && (d.du === 0 || d.dv === 0 || (free(life, a.kind, c0 + d.du * m, r0 + d.dv * (m - 1)) && free(life, a.kind, c0 + d.du * (m - 1), r0 + d.dv * m)));
+    while (n < reach && open(n + 1)) n++;
+    if (!n) continue;
+    const far = (q: P): number => (want ? Math.hypot(q.u - want.p.u, q.v - want.p.v) : 0);
+    if (want && !want.away) { // toward a place: it stops where this way brings it nearest
+      let at = n;
+      for (let m = n - 1; m >= 1; m--) if (far(centre(life.grid, c0 + d.du * m, r0 + d.dv * m)) < far(centre(life.grid, c0 + d.du * at, r0 + d.dv * at))) at = m;
+      n = at;
+    }
+    const p = centre(life.grid, c0 + d.du * n, r0 + d.dv * n);
+    let score = (0.6 + life.rand()) * Math.sqrt(n);
+    score *= inView(view, p.u, p.v, 80) ? 3 : inView(view, a.u, a.v) ? 0.5 : 1;
+    const films = toFilms(life.panes, p.u, p.v);
+    score *= (films < 500 ? 2 : films < 1100 ? 1 : 0.5) * liking(life, k, p);
+    if (!inView(view, a.u, a.v)) { // out of sight: come back to where someone is looking
+      const mid = toFloor(view.x + view.w / 2, view.y + view.h / 2);
+      if (Math.hypot(p.u - mid.u, p.v - mid.v) < Math.hypot(a.u - mid.u, a.v - mid.v)) score *= 3;
+    }
+    for (const o of life.actors) if (o !== a && Math.hypot(o.u - p.u, o.v - p.v) < 200) score *= 0.3;
+    if (life.avoid.length) { // (its picture would stand behind a line of the page's own type)
+      const w = toWorld(p.u, p.v);
+      for (const r of life.avoid) if (w.x + k.half > r.x && w.x - k.half < r.x + r.w && w.y + k.down > r.y && w.y - k.up < r.y + r.h) score *= 0.04;
+    }
+    if (want) {
+      const gain = (far(p) - far({ u: a.u, v: a.v })) * (want.away ? 1 : -1);
+      score *= gain > 0 ? 6 * (1 + gain / CELL) : 0.15;
+    }
+    if (!best || score > best.score) best = { p, facing: d.facing, score };
+  }
+  if (!best) return false;
+  a.goal = best.p; a.facing = best.facing; a.state = 'move'; a.frame = 0;
+  return true;
+}
+
+const middle = (a: Actor, k: Kind): { x: number; y: number } => { const w = toWorld(a.u, a.v); return { x: w.x, y: w.y - (k.up - k.down) / 2 }; };
+function perform(life: Life, a: Actor, after: Actor['after'], mind: P | null): void {
+  const k = life.kinds[a.kind];
+  a.cool = COOL * STEPS;
+  a.after = after; a.mind = mind;
+  if (k.frames.act) { a.state = 'act'; a.frame = 0; a.goal = null; a.more = 0; } else react(life, a);
+}
+/** What it does once its trick is over (or at once, if it has none). */
+function react(life: Life, a: Actor): void {
+  const k = life.kinds[a.kind];
+  const [after, mind] = [a.after, a.mind];
+  a.after = null; a.mind = null;
+  a.state = 'idle'; a.frame = 0; a.wait = secs(life, k.rest);
+  if (!after || !mind) return;
+  a.hurry = (after === 'flee' ? 3 : 4) * STEPS;
+  a.mind = mind; // (kept in mind for as long as it hurries)
+  if (leg(life, a, { p: mind, away: after === 'flee' })) a.more = after === 'flee' ? 1 : 0;
+}
+
+/** A press on the floor's dark: the figure under it (if any) does its trick at once. */
+export function poke(life: Life, x: number, y: number): boolean {
+  let hit: Actor | null = null, best = NEAR;
+  for (const a of life.actors) {
+    const k = life.kinds[a.kind], m = middle(a, k), d = Math.hypot(m.x - x, m.y - y);
+    if (d < best && a.state !== 'act') { best = d; hit = a; }
+  }
+  if (!hit) return false;
+  const k = life.kinds[hit.kind];
+  perform(life, hit, k.temper === 'shy' ? 'flee' : null, toFloor(x, y));
+  return true;
+}
+
+/** One step of the 12-step clock for the whole cast. */
+export function stepLife(life: Life, s: Senses): void {
+  life.step++;
+  life.view = s.view;
+  life.avoid = s.avoid ?? [];
+  // a film wakes: the showmen perform for it, the moths go to its light
+  const woke = s.awake && (!life.awake || life.awake.u0 !== s.awake.u0 || life.awake.v0 !== s.awake.v0) ? s.awake : null;
+  life.awake = s.awake;
+  if (woke) {
+    const mid = toWorld((woke.u0 + woke.u1) / 2, (woke.v0 + woke.v1) / 2);
+    for (const a of life.actors) {
+      const k = life.kinds[a.kind], m = middle(a, k);
+      if (a.state === 'act' || Math.hypot(m.x - mid.x, m.y - mid.y) > NOTICE) continue;
+      // (the back edge of the film: where a figure can stand closest to it)
+      const perch: P = { u: (woke.u0 + woke.u1) / 2, v: woke.v0 - 60 };
+      if (k.temper === 'show' && a.cool === 0) perform(life, a, null, null);
+      else if (k.drawn) { a.hurry = 5 * STEPS; if (leg(life, a, { p: perch, away: false })) a.more = 2; a.mind = perch; }
+    }
+  }
+  for (const a of life.actors) {
+    const k = life.kinds[a.kind];
+    if (a.cool > 0) a.cool--;
+    if (a.hurry > 0) a.hurry--;
+    // the pointer comes near: it answers once, in its own way
+    if (s.pointer && a.state !== 'act' && a.cool === 0) {
+      const m = middle(a, k);
+      if (Math.hypot(m.x - s.pointer.x, m.y - s.pointer.y) < NEAR) {
+        const at = toFloor(s.pointer.x, s.pointer.y);
+        perform(life, a, k.temper === 'shy' ? 'flee' : k.temper === 'curious' ? 'seek' : null, at);
+        if (k.temper === 'shy' && k.frames.act === 0) continue;
+      }
+    }
+    if (a.state === 'act') {
+      a.frame++;
+      if (a.frame >= k.frames.act) react(life, a);
+      continue;
+    }
+    if (a.state === 'idle') {
+      a.frame = (a.frame + 1) % Math.max(1, k.frames.idle);
+      if (--a.wait > 0) continue;
+      // two that rest side by side greet each other before going on
+      const mate = life.actors.find((o) => o !== a && o.state === 'idle' && o.cool === 0 && Math.hypot(o.u - a.u, o.v - a.v) < 190);
+      if (mate && a.cool === 0 && k.frames.act && life.rand() < 0.5) { perform(life, a, null, null); perform(life, mate, null, null); continue; }
+      if (leg(life, a, a.mind && k.drawn ? { p: a.mind, away: false } : null)) a.more = life.rand() < 0.4 ? 1 : 0;
+      else a.wait = secs(life, k.rest);
+      continue;
+    }
+    // on a leg
+    const n = Math.max(1, k.frames.move || k.frames.idle);
+    a.frame = (a.frame + 1) % n;
+    const part = a.frame / n;
+    const covering = !k.travel || (part >= k.travel[0] && part < k.travel[1]);
+    if (a.goal && covering) {
+      const share = k.travel ? 1 / (k.travel[1] - k.travel[0]) : 1;
+      const stride = (k.speed * (a.hurry > 0 ? 1.7 : 1) * share) / STEPS;
+      const du = a.goal.u - a.u, dv = a.goal.v - a.v, d = Math.hypot(du, dv);
+      if (d <= stride) { a.u = a.goal.u; a.v = a.goal.v; a.goal = null; } else { a.u += (du / d) * stride; a.v += (dv / d) * stride; }
+    }
+    if (!a.goal) {
+      const want = a.hurry > 0 && a.mind ? { p: a.mind, away: k.temper === 'shy' } : null;
+      if (a.more > 0 && leg(life, a, want)) { a.more--; continue; }
+      a.state = 'idle'; a.frame = 0; a.more = 0; a.wait = secs(life, k.rest);
+      if (a.hurry === 0) a.mind = null;
+    }
+  }
+}
+
+/** The clip an actor is showing: `idle`, `act`, or `move.` and the way it faces. */
+export const clipOf = (a: Actor): string => (a.state === 'move' ? `move.${a.facing}` : a.state);

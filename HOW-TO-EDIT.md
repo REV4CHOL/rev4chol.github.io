@@ -384,6 +384,34 @@ leads. Two lines at the foot of the card's styles set it:
 a smaller number is darker). The name, the plate under it, the
 outlined name behind it and the small plus sparks are not dimmed.
 
+## The figures on the WORK floor
+
+On a computer or a tablet, small 3D-pixel figures live in the dark round the
+films on the WORK floor: the electric sheep and thirteen more (a clapperboard
+crow, a chart moth, a camera heron, a fader frog and so on). They wander,
+rest, do a trick when the pointer comes near or when you press one, and
+never stand over a film. A phone shows the film strip instead, so it has
+none. MOTION OFF holds them still.
+
+Their manners are one table, `MANNERS` in `src/works/life-cast.ts`: one
+line a figure. On each line `count: [1, 2, 3]` says how many of it take
+the floor. The middle number is the one in use (18 figures in all); the
+first is used on a weak computer. Set a figure's three numbers to `0` and
+it stays off the floor. `speed` is how fast it goes. In the same file,
+`CAST_LIGHT = 0.8` is how bright they stand against the films (1 is full).
+
+Their pictures are one sheet, `public/content/figures/cast.png`, made by
+one command from the 3D models in `scripts/figures/rigs/`:
+
+    npm run figures
+
+It needs Chrome on the computer, opens no window, and takes about two
+minutes. Run it only after a model there has changed, or a new one was
+added (the guide for that is `scripts/figures/README.md`), and publish
+the two files it writes: the sheet and `src/lib/cast.json`. To look at
+every figure by name, start the site locally and open
+`/scripts/figures/gallery.html`.
+
 ## STORY without graphics acceleration
 
 The live city needs a graphics chip. A browser drawing without one (graphics

@@ -25,7 +25,7 @@ import { captionSpot } from './caption';
 import { captionMeta, markFloorOpened } from './legend';
 import { openingFor } from './opening';
 import {
-  CARD_W, HOVER_LIFT, HOVER_M, ISO, SEAM, STEP_W, WORLD_PAD, cardSize, hoverFit, hoverFitIn, previewBox, rowAxisWorld,
+  CARD_H, CARD_W, HOVER_LIFT, HOVER_M, ISO, SEAM, STEP_W, WORLD_PAD, cardSize, hoverFit, hoverFitIn, previewBox, rowAxisWorld,
 } from './constants';
 import { buildDebris } from './debris';
 import { buildFields } from './fields';
@@ -34,6 +34,10 @@ import { paneToWake } from './hover';
 import { PanController } from './input';
 import { BlankPane } from './blank';
 import { layoutProjects, packRows, paneBand, rowsOf, type Placed } from './layout';
+
+import { mountLife, type FloorLife } from './life';
+import { CAST_LIGHT, FEW, USUAL } from './life-cast';
+import { paneBox, type Senses } from './life-plan';
 import { LoopHealth, type HealthReading, type LoopSample } from './loop-health';
 import { PlaybackManager, releaseAfterMs } from './playback';
 import { loadPosterCanvas } from './poster';
@@ -99,8 +103,30 @@ export class WorksWorld {
 
   /** the floor's held places — unlit screens keeping spots for films to come */
   protected blanks: BlankPane[] = [];
+  life: FloorLife | null = null;
   /** the floor's open gaps — measured like held places, never put on the floor: nothing drawn, nothing to hover */
   protected gaps: BlankPane[] = [];
+
+  /** where a mouse's pointer is on the floor's canvas, screen px; null when it is off it */
+  private pointerAt: { x: number; y: number } | null = null;
+
+  /** What the cast can tell of the floor (works/life-plan.ts): the pointer, the film that is awake, what is in view. */
+  private senses(): Senses {
+    const s = this.worldC.scale.x || 1;
+    const tile = this.hoveredSlug ? this.tiles.get(this.hoveredSlug) : undefined;
+    // (what is in view AND clear of the page's chrome: under the header, its hint and the list button, over the chapter
+    // tabs; the cast keeps to it where it can, so no figure idles behind a line of type)
+    // (a touch screen's hint runs to two lines, so its header stands lower)
+    const v = this.viewRect(), h = this.app.screen.height;
+    const top = Math.min(finePointer() ? 236 : 330, h * 0.3) / s, foot = Math.min(150, h * 0.16) / s;
+    return {
+      pointer: this.pointerAt && !this.pan.dragging
+        ? { x: (this.pointerAt.x - this.worldC.x) / s, y: (this.pointerAt.y - this.worldC.y) / s } : null,
+      awake: tile ? paneBox(tile.x, tile.y, tile.cw, tile.ch, tile.sizeMul) : null,
+      view: { x: v.x, y: v.y + top, w: v.w, h: Math.max(0, v.h - top - foot) },
+      avoid: [{ x: v.x, y: v.y, w: v.w, h: top }, { x: v.x, y: v.y + v.h - foot, w: v.w, h: foot }],
+    };
+  }
 
   /** every pane on the floor, lit or not — what the flights and the bounds move over */
   protected panes(): Array<Container & { placed: Placed; extentX(): number; extentY(): number }> {
@@ -206,12 +232,17 @@ export class WorksWorld {
     app.stage.hitArea = app.screen;
     app.renderer.on('resize', () => { app.stage.hitArea = app.screen; });
     app.stage.on('pointertap', (e) => {
-      if (e.target === app.stage && w.pan.lastGestureDist <= 8) w.unhover();
+      if (e.target !== app.stage || w.pan.lastGestureDist > 8) return;
+      // a press on the floor's dark: the figure standing there does its trick
+      const zs = w.worldC.scale.x || 1;
+      w.life?.poke((e.global.x - w.worldC.x) / zs, (e.global.y - w.worldC.y) / zs);
+      w.unhover();
     });
     // hover follows the pointer: on every move, the pane under it is the one awake (paneToWake says why the panes'
     // own pointerover/pointerout could not be trusted)
     app.stage.on('globalpointermove', (e) => {
       if (!finePointer()) return;
+      w.pointerAt = document.elementFromPoint(e.clientX, e.clientY) === app.canvas ? { x: e.global.x, y: e.global.y } : null;
       let hit: string | null = null;
       for (let o = e.target as Container | null; o; o = o.parent) if (o instanceof ProjectTile) { hit = o.project.slug; break; }
       // only the floor itself wakes a pane: Pixi hit-tests every pointer move on the whole document, so a pane lying
@@ -225,6 +256,7 @@ export class WorksWorld {
     });
     // the pointer left the floor's canvas, for the page's chrome or out of the window: no pane stays awake
     app.canvas.addEventListener('pointerleave', () => { if (finePointer()) w.unhover(); });
+    app.canvas.addEventListener('pointerleave', () => { w.pointerAt = null; }); // (and the cast loses sight of it)
 
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const t of [...w.panes(), ...w.gaps]) {
@@ -243,6 +275,23 @@ export class WorksWorld {
     w.fieldsC = buildFields(carpet);
     w.debrisC = buildDebris(placed);
     w.worldC.addChild(w.fieldsC, w.debrisC, w.tilesLayer, w.fxLayer);
+    // THE FLOOR'S LIFE (works/life.ts; owner 2026-11-29: "more of those 3D pixel animated elements ... floating around
+    // in the Work section in the dark space"): the cast, on one layer over the furniture and under every pane, so
+    // nothing of it can stand over a film. A held place counts as a film; an open gap is free ground. The owner chose
+    // "The usual · 18" of three shown; a floor built at LITE takes the few (works/life-cast.ts).
+    w.life = mountLife(app, w.worldC, {
+      panes: [
+        ...[...w.tiles.values()].map((t) => paneBox(t.x, t.y, t.cw, t.ch, t.sizeMul)),
+        ...w.blanks.map((b) => paneBox(b.x, b.y, CARD_W, CARD_H, b.sizeMul)),
+      ],
+      carpet,
+      world: { minX, maxX, minY, maxY },
+      seed: (Math.random() * 0xffffffff) >>> 0,
+      density: quality.tier() > 0 ? USUAL : FEW,
+      light: CAST_LIGHT,
+      senses: () => w.senses(),
+    });
+    w.worldC.addChildAt(w.life.layer, 2);
     app.stage.addChild(w.worldC);
 
     // full pinch-out on any device reveals what a ~1920px desktop sees —
@@ -287,6 +336,7 @@ export class WorksWorld {
         coordsClock = 0;
         w.hooks.onCoords(-w.pan.pos.x, -w.pan.pos.y);
       }
+      w.life?.tick(tk.deltaMS);
       w.afterTick(tk.deltaMS);
     });
     // THE FLOOR'S VIDEO, from the machine's class and the tier (lib/quality.ts)
@@ -547,6 +597,7 @@ export class WorksWorld {
     this.tilesLayer.filters = quality.tier() > 0 ? [this.desat] : [];
     gsap.killTweensOf(this.tilesLayer);
     gsap.to(this.tilesLayer, { alpha: 0.62, duration: 0.35 });
+    if (this.life) gsap.to(this.life.layer, { alpha: 0.62, duration: 0.35, overwrite: 'auto' }); // (the cast stands back with the carpet)
     tile.wake();
     tile.swapToMontage();
     // THE PREVIEW FITS THE SCREEN. A tall pane (a vertical film's) stands up twice a landscape pane's height: its hover
@@ -600,6 +651,7 @@ export class WorksWorld {
     this.tilesLayer.filters = [];
     gsap.killTweensOf(this.tilesLayer);
     gsap.to(this.tilesLayer, { alpha: 1, duration: 0.3 });
+    if (this.life) gsap.to(this.life.layer, { alpha: 1, duration: 0.3, overwrite: 'auto' });
     if (tile) {
       tile.restorePreview();
       tile.exitHover();
@@ -754,6 +806,7 @@ export class WorksWorld {
       tweens.push(pull(tile, dir, (Math.abs(band) % 3) * 0.035 + Math.random() * 0.04, ease, span));
     }
     tweens.push(pull(this.fieldsC, 1, 0.02, 'power2.in', span * 1.9));
+    if (this.life) tweens.push(pull(this.life.layer, 1, 0.02, 'power2.in', span * 1.9)); // (the cast leaves with the furniture it stands on)
     tweens.push(pull(this.debrisC, -1, 0.05, 'power2.in', span * 1.9));
     return Promise.all(tweens).then(() => undefined);
   }
@@ -784,6 +837,7 @@ export class WorksWorld {
       drop(tile, dir, (Math.abs(band) % 3) * 0.045 + Math.random() * 0.05, ease, span);
     }
     drop(this.fieldsC, -1, 0.03, 'power3.out', span * 1.6);
+    if (this.life) drop(this.life.layer, -1, 0.03, 'power3.out', span * 1.6);
     drop(this.debrisC, 1, 0.06, 'power3.out', span * 1.6);
   }
 
@@ -801,7 +855,7 @@ export class WorksWorld {
     this.bursts = [];
     gsap.killTweensOf(this.pan.pos);
     gsap.killTweensOf(this.app.stage.position);
-    gsap.killTweensOf([this.tilesLayer, this.fieldsC, this.debrisC, ...this.blanks]);
+    gsap.killTweensOf([this.tilesLayer, this.fieldsC, this.debrisC, ...this.blanks, ...(this.life ? [this.life.layer] : [])]);
     this.dropWall();
     for (const tile of this.tiles.values()) {
       tile.killTweens(); // no tween may outlive the scene graph it writes into
