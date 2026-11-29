@@ -51,7 +51,7 @@ export interface Machines {
 
 /* --------------------------------------------------------------- shaders -- */
 
-const PART_VERT = /* glsl */ `
+export const PART_VERT = /* glsl */ `
 varying vec3 vN;
 varying vec2 vUv;
 void main() {
@@ -59,7 +59,7 @@ void main() {
   vUv = uv;
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
 }`;
-const PART_FRAG = /* glsl */ `
+export const PART_FRAG = /* glsl */ `
 uniform vec3 uDark;
 uniform vec3 uMid;
 uniform vec3 uLight;
@@ -96,10 +96,10 @@ void main() {
   }
   gl_FragColor = vec4(c, uId / 255.0);
 }`;
-const INK_VERT = /* glsl */ `
+export const INK_VERT = /* glsl */ `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-const INK_FRAG = /* glsl */ `
+export const INK_FRAG = /* glsl */ `
 uniform sampler2D tCol;
 uniform sampler2D tDepth;
 uniform vec2 uPx;
@@ -122,11 +122,11 @@ void main() {
 
 /* ---------------------------------------------------------------- inks -- */
 
-const v3 = (hex: string): Vector3 => new Vector3(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
+export const v3 = (hex: string): Vector3 => new Vector3(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
 const LIGHT_V = new Vector3(...LIGHT);
-const GLOW_ID0 = 240;
-interface MatOpts { flat?: boolean; keep?: number; map?: CanvasTexture; rect?: [number, number, number, number]; scroll?: [number, number]; side?: boolean }
-function partMat(tones: readonly [string, string, string], id: number, o: MatOpts = {}): ShaderMaterial {
+export const GLOW_ID0 = 240;
+export interface MatOpts { flat?: boolean; keep?: number; map?: CanvasTexture; rect?: [number, number, number, number]; scroll?: [number, number]; side?: boolean }
+export function partMat(tones: readonly [string, string, string], id: number, o: MatOpts = {}): ShaderMaterial {
   const m = new ShaderMaterial({
     vertexShader: PART_VERT, fragmentShader: PART_FRAG,
     uniforms: {
@@ -140,12 +140,12 @@ function partMat(tones: readonly [string, string, string], id: number, o: MatOpt
   return m;
 }
 /** Three tones from one colour: the side as it is, the top lit, the far face in shadow. */
-const tonesOf = (hex: string): [string, string, string] => {
+export const tonesOf = (hex: string): [string, string, string] => {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const f = (k: number) => '#' + c.map((v) => Math.max(0, Math.min(255, Math.round(v * k))).toString(16).padStart(2, '0')).join('');
   return [f(0.55), f(0.8), hex];
 };
-const setTones = (m: ShaderMaterial, t: readonly [string, string, string]) => {
+export const setTones = (m: ShaderMaterial, t: readonly [string, string, string]) => {
   (m.uniforms.uDark.value as Vector3).copy(v3(t[0])); (m.uniforms.uMid.value as Vector3).copy(v3(t[1])); (m.uniforms.uLight.value as Vector3).copy(v3(t[2]));
 };
 
@@ -153,46 +153,46 @@ const setTones = (m: ShaderMaterial, t: readonly [string, string, string]) => {
 
 const geoms = new Map<string, BufferGeometry>();
 const cached = (k: string, make: () => BufferGeometry): BufferGeometry => { let g = geoms.get(k); if (!g) { g = make(); geoms.set(k, g); } return g; };
-const boxG = (w: number, h: number, d: number) => cached(`b${w},${h},${d}`, () => new BoxGeometry(w, h, d));
-function cylG(r: number, h: number, axis: 'x' | 'y' | 'z', seg = 12): BufferGeometry {
+export const boxG = (w: number, h: number, d: number) => cached(`b${w},${h},${d}`, () => new BoxGeometry(w, h, d));
+export function cylG(r: number, h: number, axis: 'x' | 'y' | 'z', seg = 12): BufferGeometry {
   return cached(`c${r},${h},${axis},${seg}`, () => {
     const g = new CylinderGeometry(r, r, h, seg, 1);
     if (axis === 'x') g.rotateZ(-Math.PI / 2); else if (axis === 'z') g.rotateX(Math.PI / 2);
     return g;
   });
 }
-function ringG(r: number, tube: number, axis: 'x' | 'y' | 'z'): BufferGeometry {
+export function ringG(r: number, tube: number, axis: 'x' | 'y' | 'z'): BufferGeometry {
   return cached(`r${r},${tube},${axis}`, () => {
     const g = new TorusGeometry(r, tube, 5, 28);
     if (axis === 'y') g.rotateX(Math.PI / 2); else if (axis === 'x') g.rotateY(Math.PI / 2);
     return g;
   });
 }
-const ballG = (r: number) => cached(`s${r}`, () => new SphereGeometry(r, 12, 8));
+export const ballG = (r: number) => cached(`s${r}`, () => new SphereGeometry(r, 12, 8));
 
 /* ------------------------------------------------------------- textures -- */
 
-const tex = (c: HTMLCanvasElement): CanvasTexture => {
+export const tex = (c: HTMLCanvasElement): CanvasTexture => {
   const t = new CanvasTexture(c);
   t.magFilter = NearestFilter; t.minFilter = NearestFilter; t.generateMipmaps = false;
   return t;
 };
-const canvas2d = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => {
+export const canvas2d = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   return [c, c.getContext('2d', { willReadFrequently: true })!];
 };
 /** The site's calibration bars (CAL ▸ C8FF00 · FF2E63 · 2418FF · B79CFF · EDEDE6 · 0A0A12 · 060606): NO SIGNAL. */
 const CAL = ['#C8FF00', '#FF2E63', '#2418FF', '#B79CFF', '#EDEDE6', '#0A0A12', '#060606'];
-function paintNoSignal(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+export function paintNoSignal(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
   CAL.forEach((c, i) => { g.fillStyle = c; g.fillRect(x + Math.round((i * w) / 7), y, Math.round(((i + 1) * w) / 7) - Math.round((i * w) / 7), h); });
 }
 
 /* ------------------------------------------------------------------ rigs -- */
 
-interface RigPart { obj: Object3D; base: Vector3; boom: Vector3 }
-interface Ctx { t: number; f: number; open: number; still: boolean; cue: number; films: MachineFilm[]; look: [number, number] | null; rig: Rig }
+export interface RigPart { obj: Object3D; base: Vector3; boom: Vector3 }
+export interface Ctx { t: number; f: number; open: number; still: boolean; cue: number; films: MachineFilm[]; look: [number, number] | null; rig: Rig }
 /** A machine: its parts round a pivot, where each sits and where it floats to, its callouts, and its own motion. */
-class Rig {
+export class Rig {
   readonly group = new Group();
   /** the part of the rig that turns in 3D (the LUT cube), inside the group */
   readonly spin = new Group();
@@ -227,7 +227,7 @@ class Rig {
 }
 
 /** Everything a machine's build needs: its ids, its textures, the films. */
-class Kit {
+export class Kit {
   private next = 1;
   private glow = GLOW_ID0;
   readonly mats: ShaderMaterial[] = [];
@@ -254,10 +254,10 @@ class Kit {
   /** a light: one flat tone, dithered see-through, no ink line */
   beam(g: BufferGeometry, hex: string, keep: number): Mesh { return new Mesh(g, this.mat([hex, hex, hex], this.glowId(), { flat: true, keep })); }
 }
-const F = { px: 0, nx: 1, py: 2, ny: 3, pz: 4, nz: 5 } as const;
-const UP = new Vector3(0, 1, 0);
+export const F = { px: 0, nx: 1, py: 2, ny: 3, pz: 4, nz: 5 } as const;
+export const UP = new Vector3(0, 1, 0);
 /** point a unit cylinder (along y) from a to b */
-function stretch(m: Object3D, a: Vector3, b: Vector3): void {
+export function stretch(m: Object3D, a: Vector3, b: Vector3): void {
   const d = new Vector3().subVectors(b, a), len = d.length();
   m.position.copy(a).addScaledVector(d, 0.5);
   m.quaternion.copy(new Quaternion().setFromUnitVectors(UP, d.normalize()));
@@ -266,7 +266,7 @@ function stretch(m: Object3D, a: Vector3, b: Vector3): void {
 
 /* ---------------------------------------------------- THE PRISM ORRERY -- */
 
-function buildOrrery(k: Kit): Rig {
+export function buildOrrery(k: Kit): Rig {
   const r = new Rig('orrery');
   r.period = 10; r.phase = 0;
   r.add(k.solid(cylG(3.2, 32, 'y', 10), 'brass'), [0, 0, 0]);
@@ -316,7 +316,7 @@ function buildOrrery(k: Kit): Rig {
 
 /* ------------------------------------------------------- THE LUT CUBE -- */
 
-function buildLut(k: Kit): Rig {
+export function buildLut(k: Kit): Rig {
   const r = new Rig('lut');
   r.period = 11; r.phase = 3.2;
   const n = 4, g = 6;
@@ -355,7 +355,7 @@ function buildLut(k: Kit): Rig {
 
 /* ------------------------------------------------------- THE CRT TOTEM -- */
 
-function buildTotem(k: Kit): Rig {
+export function buildTotem(k: Kit): Rig {
   const r = new Rig('totem');
   r.period = 9; r.phase = 1.4;
   r.add(k.solid(cylG(1.4, 78, 'y', 8), 'steel'), [0, 2, 0]);
@@ -397,7 +397,7 @@ function buildTotem(k: Kit): Rig {
 
 /* ------------------------------------------------------- THE FLATBED -- */
 
-function buildFlatbed(k: Kit, nFilms: number): Rig {
+export function buildFlatbed(k: Kit, nFilms: number): Rig {
   const r = new Rig('flatbed');
   r.period = 12; r.phase = 6.1;
   // the platters in a row across the screen (along the view's right), each wound with film; the strip unwound from the
@@ -472,7 +472,7 @@ function buildFlatbed(k: Kit, nFilms: number): Rig {
 
 /* ------------------------------------------------- THE ELECTRIC SHEEP -- */
 
-function buildSheep(k: Kit): Rig {
+export function buildSheep(k: Kit): Rig {
   const r = new Rig('sheep');
   r.period = 7; r.phase = 2;
   const puffs: [Vec, number][] = [[[0, 0, 0], 5.5], [[5.5, 1, 2], 4.6], [[-5.5, 1, -1], 4.8], [[2, 5, -2], 4.4], [[-2, 5, 2.5], 4.4], [[0, -2, 5], 4.2], [[3.5, -1, -4.5], 4.2], [[-3.5, -1.5, 4.5], 4]];
@@ -499,8 +499,8 @@ function buildSheep(k: Kit): Rig {
 
 /* ---------------------------------------------------------- loose parts -- */
 
-interface LooseBit { obj: Object3D; spin: Vec; reach: number; period: number; phase: number; at: [number, number]; side: 'left' | 'right'; scale: number }
-function looseFor(k: Kit, side: 'left' | 'right', films: number): Omit<LooseBit, 'at' | 'side' | 'scale'>[] {
+export interface LooseBit { obj: Object3D; spin: Vec; reach: number; period: number; phase: number; at: [number, number]; side: 'left' | 'right'; scale: number }
+export function looseFor(k: Kit, side: 'left' | 'right', films: number): Omit<LooseBit, 'at' | 'side' | 'scale'>[] {
   const cross = (): Object3D => { // (the site's registration mark: built flat to the eye, and never tumbled)
     const id = k.id(), g = new Group();
     g.add(new Mesh(boxG(9, 2, 2), k.ink('sgn', id)), new Mesh(boxG(2, 9, 2), k.ink('sgn', id)));

@@ -1,0 +1,108 @@
+<!doctype html>
+<!-- THE CAST, to look at (not shipped): every baked figure by name, playing its clips in turn at three times.
+     Open it from the dev server: /scripts/figures/gallery.html  (add ?still=1 for one resting frame of each). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>THE CAST</title>
+<style>
+  @font-face { font-family: 'Clash Display'; src: url('/fonts/ClashDisplay-Bold.woff2') format('woff2'); font-weight: 700; }
+  @font-face { font-family: 'Geist Mono'; src: url('/fonts/GeistMono-Var.woff2') format('woff2'); font-weight: 100 900; }
+  html, body { margin: 0; background: #060606; color: #EDEDE6; }
+  body { width: 1920px; height: 1080px; overflow: hidden; font-family: 'Geist Mono', monospace; position: relative; }
+  h1 { position: absolute; left: 64px; top: 40px; margin: 0; font: 700 44px/1 'Clash Display', sans-serif; letter-spacing: 0.01em; color: #C8FF00; }
+  .sub { position: absolute; left: 66px; top: 96px; font-size: 13px; letter-spacing: 0.16em; color: #8a8a84; text-transform: uppercase; }
+  .grid { position: absolute; left: 40px; right: 40px; top: 150px; bottom: 30px; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: 1fr 1fr; }
+  .cell { position: relative; border-left: 1px solid #1b1b1b; }
+  .cell:nth-child(7n + 1) { border-left: 0; }
+  .cell canvas { position: absolute; image-rendering: pixelated; }
+  .floor { position: absolute; left: 22%; right: 22%; height: 1px; background: #26262a; }
+  .name { position: absolute; left: 0; right: 0; bottom: 58px; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: 0.14em; color: #C8FF00; }
+  .what { position: absolute; left: 12px; right: 12px; bottom: 26px; text-align: center; font-size: 11.5px; letter-spacing: 0.04em; color: #b9b9b2; line-height: 1.25; height: 28px; }
+  .clip { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 10px; letter-spacing: 0.18em; color: #FF2E63; text-transform: uppercase; }
+  .tag { position: absolute; left: 14px; top: 10px; font-size: 10px; letter-spacing: 0.18em; color: #5d5d58; }
+</style>
+</head>
+<body>
+<h1>THE CAST</h1>
+<div class="sub" id="sub"></div>
+<div class="grid" id="grid"></div>
+<script type="module">
+  import cast from '/src/lib/cast.json';
+  const S = 3, STEP = 1000 / cast.fps;
+  // (in the order the floor's table lists them: works/life-cast.ts)
+  const WHO = [
+    ['sheep', 'ELECTRIC SHEEP', 'the one you know, from the list and the thumbnail', 'here already'],
+    ['beetle', 'CHIP BEETLE', 'a chip that walks, its status light blinking', 'new'],
+    ['slatebird', 'SLATE BIRD', 'a crow whose beak is a clapperboard', 'new'],
+    ['chartmoth', 'CHART MOTH', 'its wings are colour charts; it brings its own lamp', 'new'],
+    ['dronefly', 'DRONE DRAGONFLY', 'four rotors, a gimbal eye, a REC dot', 'new'],
+    ['camheron', 'CAMERA HERON', 'a cine camera wading on tripod legs', 'new'],
+    ['ballcrab', 'TRACKBALL CRAB', 'a grading panel that scuttles sideways', 'new'],
+    ['scopeturtle', 'SCOPE TURTLE', 'a vectorscope for a shell', 'new'],
+    ['reelsnail', 'REEL SNAIL', 'its shell is a film reel, trailing film', 'new'],
+    ['cutworm', 'CUT WORM', 'a caterpillar of timeline clips, a playhead for a head', 'new'],
+    ['faderfrog', 'FADER FROG', 'a channel strip; its croak runs the meter into the red', 'new'],
+    ['lensjelly', 'LENS JELLY', 'a lens with an iris, cables and film for tentacles', 'new'],
+    ['micfish', 'MIC ANGLERFISH', 'its lure is a boom mic with a record light', 'new'],
+    ['saucer', 'PROJECTOR SAUCER', 'it beams the NO SIGNAL bars onto the floor', 'new'],
+  ].filter(([n]) => cast.figures[n]);
+  const still = new URLSearchParams(location.search).has('still');
+  const img = new Image();
+  img.src = `/content/figures/${cast.file}?v=${cast.v}`;
+  await img.decode();
+  await document.fonts.ready;
+  document.getElementById('sub').textContent = `${WHO.length} figures · every one a 3D rig baked to pixels · idle, four ways of going, a trick`;
+  const grid = document.getElementById('grid');
+  const cells = WHO.map(([name, title, what, tag], i) => {
+    const f = cast.figures[name];
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.innerHTML = `<div class="tag">${String(i + 1).padStart(2, '0')} · ${tag}</div><div class="floor"></div><div class="name">${title}</div><div class="what">${what}</div><div class="clip"></div>`;
+    const c = document.createElement('canvas');
+    c.width = f.w; c.height = f.h;
+    c.style.width = `${f.w * S}px`; c.style.height = `${f.h * S}px`;
+    cell.append(c);
+    grid.append(cell);
+    // the play list: at rest, going two ways, the trick, at rest, the other two ways
+    const order = ['idle', 'idle', 'move.sw', 'move.sw', 'move.se', 'move.se', 'act', 'idle', 'move.ne', 'move.ne', 'move.nw', 'move.nw', 'act', 'turn']
+      .filter((k) => f.clips[k]);
+    return { f, cell, c, g: c.getContext('2d'), order, at: 0, frame: 0, label: cell.querySelector('.clip'), off: (i * 5) % 12 };
+  });
+  const place = () => {
+    for (const x of cells) {
+      const base = x.cell.clientHeight - 150, mid = x.cell.clientWidth / 2;
+      x.c.style.left = `${Math.round(mid - x.f.anchor[0] * S)}px`;
+      x.c.style.top = `${Math.round(base - x.f.anchor[1] * S)}px`;
+      x.cell.querySelector('.floor').style.top = `${base}px`;
+    }
+  };
+  place();
+  const draw = (x) => {
+    const clip = x.order[x.at], fr = x.f.clips[clip][x.frame];
+    x.g.clearRect(0, 0, x.f.w, x.f.h);
+    x.g.drawImage(img, fr.x, fr.y, x.f.w, x.f.h, 0, 0, x.f.w, x.f.h);
+    x.label.textContent = still ? '' : clip.replace('move.', 'going ').replace('act', 'its trick').replace('idle', 'at rest');
+  };
+  cells.forEach(draw);
+  window.galleryReady = true;
+  if (!still) {
+    let last = performance.now(), acc = 0;
+    const tick = (now) => {
+      acc += Math.min(250, now - last); last = now;
+      while (acc >= STEP) {
+        acc -= STEP;
+        for (const x of cells) {
+          if (x.off > 0) { x.off--; continue; }
+          x.frame++;
+          if (x.frame >= x.f.clips[x.order[x.at]].length) { x.frame = 0; x.at = (x.at + 1) % x.order.length; }
+          draw(x);
+        }
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+</script>
+</body>
+</html>
