@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // THE LINK THUMBNAIL (owner, 2026-11-29: "When I give someone a link to the website, it must have a thumbnail attached.
@@ -21,9 +21,19 @@ import { describe, expect, it } from 'vitest';
 // ROUND 5, the same day, of round 4's card: "I feel like the lime texts and motion graphics and titles (our main
 // attraction) should pop out more. But currently, the surrounding elements are drowning them out. WE can try playing
 // with brightness, etc." Of three steps of dimming round the titles they chose "3: Figures further".
+// ROUND 6, the same day, the card unchanged: "https://rev4chol.github.io/works.html?ch=machine For example, this link
+// doesnt have the thumbnail attached. EVERY LINKS that came from this website in every section imaginable, must have
+// the thumbnail attached"; then "https://rev4chol.github.io/ Even this link doesnt have the thumbnail attached. For
+// your context, these links were sent over Facebook Messenger". Both pages were serving the tags and the picture. What
+// the site had done that day: changed the picture's name five times and deleted each older file. An app that holds a
+// link's picture by its ADDRESS is then left asking for a file that answers 404 (the likely cause; Messenger's own
+// record could not be read from outside it). So no name is ever taken away again: every name the card has had answers
+// with the card as it is now. And the not-found page, the one page of the site's own without the tags, carries them.
 const read = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 const SITE = 'https://rev4chol.github.io';
 const IMAGE = '/og/revachol-5.jpg';
+/** Every name the card had before this one: `revachol-1.jpg` up to the one before `IMAGE`. */
+const EARLIER = Array.from({ length: Number(/revachol-(\d+)\.jpg$/.exec(IMAGE)![1]) - 1 }, (_, i) => `revachol-${i + 1}.jpg`);
 const PAGES = ['index.html', 'works.html', 'project.html', 'about.html', 'story.html', 'contact.html'];
 const head = (f: string) => { const h = read(f); return h.slice(h.indexOf('<head>'), h.indexOf('</head>')); };
 /** Every value a head gives for one tag (a `property` for Open Graph, a `name` for the others). */
@@ -98,18 +108,49 @@ describe('every page says what a pasted link shows', () => {
     for (const f of ['src/shell/page.ts', 'src/pages/index.ts', 'src/pages/project.ts']) expect(read(f), f).not.toMatch(/og:image|og:title/);
   });
 
-  it('the archive and the not-found page carry no card', () => {
-    for (const f of ['about-old.html', '404.html']) {
-      expect(read(f), f).not.toContain('property="og:');
-      expect(read(f), f).not.toContain('name="twitter:card"');
-    }
+  // THE NOT-FOUND PAGE IS A PAGE OF THE SITE TOO (owner, round 6: "EVERY LINKS that came from this website in every
+  // section imaginable, must have the thumbnail attached"). It answers for every unknown address, so it gives no
+  // address of its own. Its first line is its own title; its second is the line every page carries (a call made on
+  // the owner's behalf: its own description says "This page does not exist" in the dashes they had removed elsewhere).
+  it('the not-found page carries the card too, under its own title and with no address of its own', () => {
+    const f = '404.html';
+    expect(one(f, 'og:image')).toBe(SITE + IMAGE);
+    expect(one(f, 'og:image:width')).toBe('1200');
+    expect(one(f, 'og:image:height')).toBe('630');
+    expect(one(f, 'og:image:type')).toBe('image/jpeg');
+    expect(one(f, 'og:image:alt')).toBe(one('index.html', 'og:image:alt'));
+    expect(one(f, 'twitter:card')).toBe('summary_large_image');
+    expect(one(f, 'og:type')).toBe('website');
+    expect(one(f, 'og:site_name')).toBe('REVACHOL');
+    expect(one(f, 'og:title')).toBe('SIGNAL LOST — REVACHOL');
+    expect(head(f)).toContain(`<title>${one(f, 'og:title')}</title>`);
+    expect(one(f, 'og:description')).toBe('AI Generalist • Colorist • Editor • Filmmaker');
+    expect(metas(head(f), 'og:url')).toEqual([]);
+    expect(read(f).indexOf('property="og:image"')).toBeLessThan(read(f).indexOf('</head>'));
+    expect(read('src/pages/lost.ts')).not.toMatch(/og:image|og:title/);
   });
 
-  it('the cards before this one are gone: no page names them and their files are not served', () => {
-    for (const old of ['revachol-1.jpg', 'revachol-2.jpg', 'revachol-3.jpg', 'revachol-4.jpg']) {
-      for (const f of PAGES) expect(read(f), `${f} ${old}`).not.toContain(old);
-      expect(existsSync(`public/og/${old}`), old).toBe(false);
+  // THE ONE PAGE LEFT WITHOUT: no `about-old.*` file is ever touched (the owner's standing word), and nothing on the
+  // site links to the archive. Whether it gets the card is the owner's to say: until they do, this holds it as it is.
+  it('the archive is not touched: it carries no card until the owner says so', () => {
+    expect(read('about-old.html')).not.toContain('property="og:');
+    expect(read('about-old.html')).not.toContain('name="twitter:card"');
+  });
+
+  // EVERY NAME THE CARD HAS HAD STILL ANSWERS (round 6). A changed card takes a new name so that an app shows the new
+  // picture; the older names were deleted, and a link an app had already read was left pointing at nothing. Now each
+  // older name is the card as it is now, byte for byte, and no name is ever removed.
+  it('every name the card has had still answers with the card as it is now: no link is left pointing at a deleted picture', () => {
+    const now = readFileSync(`public${IMAGE}`);
+    expect(EARLIER.length).toBeGreaterThanOrEqual(4);
+    for (const old of EARLIER) {
+      expect(existsSync(`public/og/${old}`), `${old} is on file`).toBe(true);
+      expect(readFileSync(`public/og/${old}`).equals(now), `${old} is the card as it is now`).toBe(true);
     }
+    // the pages give the newest name only (that is what makes an app take the new picture)
+    for (const old of EARLIER) for (const f of [...PAGES, '404.html']) expect(read(f), `${f} ${old}`).not.toContain(old);
+    // and the folder holds the card's names and nothing else
+    expect(readdirSync('public/og').sort()).toEqual([...EARLIER, IMAGE.slice('/og/'.length)].sort());
   });
 });
 
@@ -171,7 +212,15 @@ describe('the card itself', () => {
     expect(card).not.toMatch(/#FFC53D/i); // (gold is the DIRECTED BY line's alone)
     expect(JSON.parse(read('package.json')).scripts.og).toBe('node scripts/make-og.mjs');
     expect(read('scripts/make-og.mjs')).toContain(IMAGE.slice(1));
-    for (const old of ['revachol-1.jpg', 'revachol-2.jpg', 'revachol-3.jpg', 'revachol-4.jpg']) expect(read('scripts/make-og.mjs'), old).not.toContain(old);
+  });
+
+  it('the command saves the new picture under every earlier name too (never when it only tries a card elsewhere)', () => {
+    const maker = read('scripts/make-og.mjs');
+    expect(maker).toContain(`const OUT = 'public${IMAGE}';`);
+    expect(maker).toContain(`const EARLIER = [${EARLIER.map((n) => `'${n}'`).join(', ')}];`);
+    expect(maker).toMatch(/const also = arg\('--out'\) \? \[\] : EARLIER\.map\(\(name\) => join\(dirname\(outPath\), name\)\);/);
+    expect(maker).toMatch(/for \(const p of also\) copyFileSync\(jpg, p\);/);
+    expect(maker).not.toMatch(/rmSync\([^)]*og|unlinkSync/); // (it never removes a picture)
   });
 
   // THE LIST's 8-bit artwork on the card (owner, 2026-11-29: "we can incorporate the 8bit pixel elements from the film
@@ -424,6 +473,11 @@ describe('the card itself', () => {
     expect(guide).toContain('revachol-5.jpg');
     expect(guide).toContain('revachol-6.jpg'); // (the next name, when the card changes again)
     expect(guide).not.toContain('revachol-4.jpg');
+    // an older picture is never deleted: the guide says so, names the list the maker keeps, and counts the seventh page
+    expect(guide).toMatch(/Never delete an older picture/);
+    expect(guide).not.toMatch(/delete the\s+old picture/);
+    expect(guide).toContain('`EARLIER`');
+    expect(guide).toMatch(/seven pages \(`index\.html`, `works\.html`,\s+`project\.html`, `about\.html`, `story\.html`, `contact\.html`, `404\.html`\)/);
     expect(guide).toMatch(/brightness\(0\.6\)/); // (where the figures' brightness is set, should the owner want it changed)
     expect(guide).toMatch(/three times its size/); // (how a small picture is sized on the card, as the test above holds)
     expect(guide).toMatch(/130 px/); // (and how much plain night each side keeps, as the tests above hold)

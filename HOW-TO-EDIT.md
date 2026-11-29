@@ -321,17 +321,25 @@ one picture beside it:
 
     public/og/revachol-5.jpg    1200 × 630
 
-Every page shows the same picture, and so does every film's link. It is made
+Every page shows the same picture, and so does every film's link (the
+"not found" page too). It is made
 from the page `scripts/og/card.html` by one command, `npm run og` (it needs
 Chrome and ffmpeg on the computer). Change the card, run the command, and
 the picture is made again.
 
 Apps keep a copy of a link's picture for days. So after changing the card,
 save the new picture under a new name (`revachol-6.jpg`), and change the
-name in the `og:image` line of the six pages (`index.html`, `works.html`,
-`project.html`, `about.html`, `story.html`, `contact.html`), in
-`scripts/make-og.mjs` and in `tests/link-preview.test.ts`. Then delete the
-old picture from `public/og/`.
+name in the `og:image` line of the seven pages (`index.html`, `works.html`,
+`project.html`, `about.html`, `story.html`, `contact.html`, `404.html`), in
+`scripts/make-og.mjs` and in `tests/link-preview.test.ts`. In
+`scripts/make-og.mjs` also add the name you are leaving (`revachol-5.jpg`)
+to the `EARLIER` list.
+
+Never delete an older picture from `public/og/`. An app that showed a link
+before the change still asks for the picture by the name it had then, and
+a name that is gone leaves that link with no picture at all. `npm run og`
+saves the new picture under every earlier name too, so each of them shows
+the card as it is now.
 
 The words an app shows beside the picture are each page's own: its
 `<title>` line and its `description` line, near the top of the page's HTML

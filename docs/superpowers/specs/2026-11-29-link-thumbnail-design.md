@@ -330,3 +330,46 @@ Calls made on the owner's behalf: the homepage's tab title changes with the link
 description is left as it is.
 
 Not proven: no chat app was asked. One that already showed the link keeps its old words for a while.
+
+## Round 6 (the same day): every link keeps its picture
+
+The owner, the card unchanged: "https://rev4chol.github.io/works.html?ch=machine For example, this link doesnt have
+the thumbnail attached. EVERY LINKS that came from this website in every section imaginable, must have the thumbnail
+attached"; then: "https://rev4chol.github.io/ Even this link doesnt have the thumbnail attached. For your context,
+these links were sent over Facebook Messenger".
+
+What was found, in the order it was looked for:
+
+- Both addresses were serving the tags and the picture, to a plain reader and to one calling itself each chat app's
+  own (the same HTML, the picture 200 as a JPEG). So the tags were not missing on those pages.
+- The same day the picture's name had changed five times, and each older file had been deleted (the lines above that
+  say "is deleted"). The four older names answered 404.
+- An app that holds a link's picture by its address is then left asking for a file that is gone. That is the likely
+  cause. It is NOT proven: what Messenger had on record for the two links cannot be read from outside Facebook. Its
+  Sharing Debugger shows it, and "Scrape Again" there makes it read the link afresh (the owner's login).
+- A page's HTML is kept by the host's cache for ten minutes. For that long after each change a reader could be
+  handed a page naming a picture already deleted.
+
+What changes:
+
+- **No name is ever taken away.** `public/og/` holds every name the card has had: `revachol-1.jpg` to
+  `revachol-4.jpg` are the card as it is now, byte for byte the same file as `revachol-5.jpg`. This overturns every
+  "is deleted" above. A changed card still takes a new name (that is what makes an app take the new picture), and
+  the name it leaves joins the `EARLIER` list in `scripts/make-og.mjs`, which saves the new picture under every
+  earlier name too. The pages give the newest name only.
+- **The not-found page carries the card.** `404.html` has the same tags as the six pages, under its own title
+  (`SIGNAL LOST — REVACHOL`), with the roles line as its second line and no `og:url` (it answers for every unknown
+  address). Seven heads carry the tags now. Most apps show nothing for an address that answers "not found" whatever
+  its tags say, and the host gives no way to answer otherwise: this is for the ones that read the page anyway.
+- **The archive (`about-old.html`) is not touched** and carries no card. Nothing on the site links to it. Whether it
+  gets the card is the owner's to say.
+
+Tests: every earlier name is on file and equal to the current picture, the folder holds nothing else, no page gives
+an older name; the maker's `EARLIER` list and its copy (never for a card tried with `--out`); the not-found page's
+tags; the archive as it is; the guide says "Never delete an older picture" and counts seven pages.
+
+Calls made on the owner's behalf: the older names show the card as it is now (not the cards they once were); the
+not-found page's second line is the roles line and its own `description` is left as it is.
+
+Not proven: that the deleted names were what left Messenger without a picture; that Messenger shows the card again
+without a fresh read of each link.

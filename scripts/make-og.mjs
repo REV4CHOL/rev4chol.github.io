@@ -1,9 +1,12 @@
 // THE LINK THUMBNAIL (npm run og). The one picture a chat app or a social network shows beside a pasted link to the
 // site: public/og/revachol-5.jpg, 1200 x 630. It is a photograph of the page scripts/og/card.html, taken by headless
-// Chrome (no window) and encoded by ffmpeg with no metadata. The six page heads name it in their og:image lines.
-// While the card is served, /fonts/ is public/fonts and /content/ is public/content; everything else is the card's
-// own folder. Apps keep a link's picture for days: a changed card is saved under a new name (revachol-6.jpg next), and the
-// six pages, this file and tests/link-preview.test.ts change with it. Commit what it writes.
+// Chrome (no window) and encoded by ffmpeg with no metadata. The seven page heads (the six pages and 404.html) name
+// it in their og:image lines. While the card is served, /fonts/ is public/fonts and /content/ is public/content;
+// everything else is the card's own folder. Apps keep a link's picture for days: a changed card is saved under a new
+// name (revachol-6.jpg next), and the seven pages, this file and tests/link-preview.test.ts change with it.
+// AN OLDER NAME IS NEVER DELETED: an app that read a link before the change still asks for the picture by the name it
+// had then, and a name that is gone leaves that link with no picture. So the new picture is also saved under every
+// earlier name (EARLIER below: add the name being left to it). Commit what it writes.
 //   npm run og                                         the repo's own card and file
 //   node scripts/make-og.mjs --card <html> --out <jpg>   try a card that is not in the repo yet
 // Chrome is found through the CHROME environment variable, else in its usual places. ffmpeg must be on the PATH.
@@ -20,6 +23,7 @@ const HEIGHT = 630;
 const MAX_KB = 300;
 const CARD = 'scripts/og/card.html';
 const OUT = 'public/og/revachol-5.jpg';
+const EARLIER = ['revachol-1.jpg', 'revachol-2.jpg', 'revachol-3.jpg', 'revachol-4.jpg']; // every name the card had before OUT, kept beside it
 const LIMIT_MS = 90_000;
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
@@ -148,5 +152,9 @@ if (kb >= MAX_KB) stop(`the JPEG weighs ${kb.toFixed(1)} KB; it must stay under 
 
 mkdirSync(dirname(outPath), { recursive: true });
 copyFileSync(jpg, outPath);
+// the repo's own card is saved under every earlier name too; a card tried elsewhere (--out) is one file
+const also = arg('--out') ? [] : EARLIER.map((name) => join(dirname(outPath), name));
+for (const p of also) copyFileSync(jpg, p);
 try { clean(); } catch { /* the profile may still be held for a moment */ }
 console.log(`${relative(repo, outPath).split('\\').join('/')}: ${WIDTH} x ${HEIGHT} px, ${kb.toFixed(1)} KB`);
+if (also.length) console.log(`the same picture under ${also.length} earlier names: ${EARLIER.join(', ')}`);
