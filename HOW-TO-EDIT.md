@@ -319,7 +319,7 @@ hard refresh, or a day, to show.
 When someone pastes a link to the site into a chat or a post, the app shows
 one picture beside it:
 
-    public/og/revachol-2.jpg    1200 × 630
+    public/og/revachol-3.jpg    1200 × 630
 
 Every page shows the same picture, and so does every film's link. It is made
 from the page `scripts/og/card.html` by one command, `npm run og` (it needs
@@ -327,15 +327,17 @@ Chrome and ffmpeg on the computer). Change the card, run the command, and
 the picture is made again.
 
 Apps keep a copy of a link's picture for days. So after changing the card,
-save the new picture under a new name (`revachol-3.jpg`), and change the
+save the new picture under a new name (`revachol-4.jpg`), and change the
 name in the `og:image` line of the six pages (`index.html`, `works.html`,
 `project.html`, `about.html`, `story.html`, `contact.html`), in
 `scripts/make-og.mjs` and in `tests/link-preview.test.ts`. Then delete the
 old picture from `public/og/`.
 
 The small 8-bit pictures on the card are in `scripts/og/art/`. Each is
-shown at exactly twice its size (`width` and `height` in the card are
-twice the picture's own), at even `left` and `top` numbers.
+shown at exactly three times its size (`width` and `height` in the card
+are three times the picture's own), at `left` and `top` numbers that
+divide by three. The city at the foot is the one exception: it is shown
+at twice its size.
 
 ## STORY without graphics acceleration
 

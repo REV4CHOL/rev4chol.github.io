@@ -161,3 +161,55 @@ Calls made on the owner's behalf in this round:
 - The old picture's file is deleted rather than left beside the new one.
 
 Not proven, as before: no chat app or social network was asked for the card.
+
+## Round 3 (the same day): the same picture, set larger
+
+The owner, of round 2's card as a chat showed it: "art direction is good I confirmed. However, looking at this, I can
+see that the title and graphics are way too small. Also, too much negative space at the foot of the image, so we can
+consider shorten the length of the city to let our main attactions have more space to fill".
+
+The composition stays: they confirmed it. What this round changes:
+
+- **The picture's name.** `public/og/revachol-3.jpg`; the six heads, `scripts/make-og.mjs`, the test and the guide
+  name it. `revachol-2.jpg` is deleted. The next change takes `revachol-4.jpg`.
+- **The name's size.** 120 px: 687 px wide of 1200 (57 %). The owner has spoken from both sides: at 140 px (802 px
+  wide, 67 %) it was "way too long in horizontal length and too big", at 92 px (528 px wide, 44 %) "way too small".
+  120 is a call between the two. The twin's offset, the outline's width (3 px), the glitch's steps and the plate
+  (17 px, it was 13) grow with it.
+- **The figures.** Every figure is shown at three times its picture's size (it was twice), at left and top numbers
+  that divide by three, turned only by quarter turns or mirrored. A pixel picture is shown only at a whole number of
+  card pixels a picture pixel, so three is the next step after two: the figures grew by half, the name by 30 %.
+- **The spread.** The layout is spread by the name's own growth (120 / 92) about the name's middle, which moves from
+  (587, 294) to (600, 305). The figures now reach across 95 % of the card's width and 90 % of its height (they
+  reached 80 % and 69 %).
+- **One grid.** All that is drawn in code in the 8-bit manner stands on the figures' 3 px grid: the orbits, the
+  beams, the trails, the dust, the film and the flying blocks (the orrery's numbers in the script are still the first
+  layout's; `sq` sets each on the card as it is now, through `X`, `Y`, `on`), and the outlined name's dither, blocks,
+  bits and the bands that tear it (the two canvases stand at (162, 210), numbers that divide by three, and those
+  parts are set through `g3`). The lime name's own tear and colour fringes are not 8-bit parts and are not on it.
+- **The city.** A low band at the foot: its picture's top stands at 236 (it was 150), so its roofs begin 86 px
+  lower, near 510 of 630 (they began near 424). The lit city takes about a fifth of the card's height (it took about
+  a third). It is the one layer still at two card pixels a picture pixel: it is far away. The dim layer that stood
+  over the city's top is gone: no orbit runs over the lit city any more.
+- **The sky's strips.** The sky over the city is the city picture's own first rows, shown twice more: rows 0 to 58
+  mirrored, then rows 32 to 90 upside down. Only rows 0 to 91 of that picture are plain night with stars; its blue
+  haze begins at row 92. This round's first draft used one strip of 118 rows, which ran into the haze and drew a hard
+  blue edge across the whole card at 236. No strip may show a row from 92 on; the test holds it.
+- **Nothing covers the lime name**, as before. Its ink is x 257..944, y 262..346. What the script draws in front
+  keeps 6 px off the letters (`onLime`); a picture placed in front keeps 6 px off the box.
+- **The weight.** 275.1 KB at ffmpeg's quality 3 (round 2's card weighed 233 KB): 25 KB under the line the make
+  script refuses at. A trial at quality 4 weighed 233 KB; go there if a later change comes near 290 KB.
+
+Calls made on the owner's behalf in this round:
+
+- 120 px for the name: between the two sizes they turned down, nearer the larger.
+- The figures at three times, so they grew more than the name did.
+- How low the city stands.
+- After the spread, by hand: the hanging sheep moved to the plate's far end, the racing sheep clear of the totem's
+  white set, the diving sheep off the left edge, the chasing sheep down off the top edge; one plus moved off a
+  sheep's ear into the open corner on the right, two a grid step further off the lime's letters; the widest orbit
+  narrowed (its half-width 448 to 410 in the first layout's numbers) so it stays on the card.
+- The dim layer over the city's top removed.
+
+Not proven, as before: no chat app or social network was asked for the card. The name at 120 px has not been seen in
+any chat.

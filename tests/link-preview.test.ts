@@ -12,9 +12,12 @@ import { describe, expect, it } from 'vitest';
 // are super lively. It can be seen playing with the titles, wrapping around it, etc. in a playful, high energy way".
 // Of three compositions they chose "C: The orbit", "Wilder", and: "yes drop the black bar in the footer. But be sure
 // to keep the two lines of code on top left". A changed card takes a new file name: apps keep a link's picture.
+// ROUND 3, the same day, of that card as a chat showed it: "art direction is good I confirmed. However, looking at
+// this, I can see that the title and graphics are way too small. Also, too much negative space at the foot of the
+// image, so we can consider shorten the length of the city to let our main attactions have more space to fill".
 const read = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 const SITE = 'https://rev4chol.github.io';
-const IMAGE = '/og/revachol-2.jpg';
+const IMAGE = '/og/revachol-3.jpg';
 const PAGES = ['index.html', 'works.html', 'project.html', 'about.html', 'story.html', 'contact.html'];
 const head = (f: string) => { const h = read(f); return h.slice(h.indexOf('<head>'), h.indexOf('</head>')); };
 /** Every value a head gives for one tag (a `property` for Open Graph, a `name` for the others). */
@@ -68,9 +71,11 @@ describe('every page says what a pasted link shows', () => {
     }
   });
 
-  it('the card before this one is gone: no page names it and its file is not served', () => {
-    for (const f of PAGES) expect(read(f), f).not.toContain('revachol-1.jpg');
-    expect(existsSync('public/og/revachol-1.jpg')).toBe(false);
+  it('the cards before this one are gone: no page names them and their files are not served', () => {
+    for (const old of ['revachol-1.jpg', 'revachol-2.jpg']) {
+      for (const f of PAGES) expect(read(f), `${f} ${old}`).not.toContain(old);
+      expect(existsSync(`public/og/${old}`), old).toBe(false);
+    }
   });
 });
 
@@ -132,7 +137,7 @@ describe('the card itself', () => {
     expect(card).not.toMatch(/#FFC53D/i); // (gold is the DIRECTED BY line's alone)
     expect(JSON.parse(read('package.json')).scripts.og).toBe('node scripts/make-og.mjs');
     expect(read('scripts/make-og.mjs')).toContain(IMAGE.slice(1));
-    expect(read('scripts/make-og.mjs')).not.toContain('revachol-1.jpg');
+    for (const old of ['revachol-1.jpg', 'revachol-2.jpg']) expect(read('scripts/make-og.mjs'), old).not.toContain(old);
   });
 
   // THE LIST's 8-bit artwork on the card (owner, 2026-11-29: "we can incorporate the 8bit pixel elements from the film
@@ -157,18 +162,58 @@ describe('the card itself', () => {
     for (const f of ['machines-left.png', 'machines-right.png', 'conduit.png']) expect(existsSync(`scripts/og/art/${f}`), f).toBe(false);
   });
 
-  it('every one is shown at two card pixels a picture pixel, on even numbers, turned only by quarter turns', () => {
+  // ROUND 3 ("the title and graphics are way too small"): every figure went from twice its picture's size to three
+  // times. A pixel picture is only ever shown at a whole number of card pixels a picture pixel, so three is the step.
+  it('every figure is shown at three card pixels a picture pixel, on numbers that divide by three, turned only by quarter turns', () => {
     const card = read(CARD);
     expect(card).toContain('.px { image-rendering: pixelated; }');
-    expect(card).toMatch(/\.sky img \{[^}]*width: 1200px; height: 630px;/); // (the city: 600 x 315, twice)
     const all = placed(card);
     expect(all.length).toBeGreaterThan(20);
     for (const p of all) {
       const [w, h] = ART[p.file];
-      expect([p.width, p.height], `${p.file} at ${p.left}, ${p.top}`).toEqual([w * 2, h * 2]);
-      expect([p.left % 2, p.top % 2], `${p.file} at ${p.left}, ${p.top}`).toEqual([0, 0]);
+      expect([p.width, p.height], `${p.file} at ${p.left}, ${p.top}`).toEqual([w * 3, h * 3]);
+      expect([p.left % 3, p.top % 3], `${p.file} at ${p.left}, ${p.top}`).toEqual([0, 0]);
       for (const turn of p.style.matchAll(/rotate\((-?[0-9.]+)deg\)/g)) expect(Number(turn[1]) % 90, `${p.file} turned`).toBe(0);
     }
+    // the outlined name's own 8-bit parts stand on the same grid: the canvases' place divides by three, and so does
+    // every number its dither, its blocks, its bits and the bands that tear it are set by (`g3`, `band`)
+    const at = /\.names \{ left: (\d+)px; top: (\d+)px; \}/.exec(card)!;
+    expect([Number(at[1]) % 3, Number(at[2]) % 3]).toEqual([0, 0]);
+    expect(card).toContain('const CELL = 3, dots = layer();');
+    expect(card).toContain('const g3 = (n) => Math.round(n / 3) * 3, band = (n) => g3(T + s(n));');
+    expect(card).toContain('blocks(line, g3(R - s(72)), band(66), s(80), s(40), 9, 0.2);');
+    expect(card).toContain('gt.fillRect(g3(x), g3(y), w, h); };');
+    expect(card).toContain('const BANDS = [[0, band(60), 0], [band(60), band(66), g3(s(14))], [band(66), band(76), 0], [band(76), band(80), -g3(s(12))], [band(80), band(88), 0], [band(88), H, -g3(s(8))]];');
+  });
+
+  it('the figures fill the card (owner: "let our main attactions have more space to fill")', () => {
+    const all = placed(read(CARD));
+    const span = (lo: number[], hi: number[]) => Math.max(...hi) - Math.min(...lo);
+    expect(span(all.map((p) => p.left), all.map((p) => p.left + p.width))).toBeGreaterThan(1200 * 0.9); // (95 % of the width; round 2: 80 %)
+    expect(span(all.map((p) => p.top), all.map((p) => p.top + p.height))).toBeGreaterThan(630 * 0.85); // (90 % of the height; round 2: 69 %)
+  });
+
+  // THE CITY IS A LOW BAND AT THE FOOT (owner: "too much negative space at the foot of the image, so we can consider
+  // shorten the length of the city"). It is the one layer still at two card pixels a picture pixel: it is far away.
+  // The sky over it is the city picture's own first rows, shown twice more. ONLY rows 0 to 91 of that picture are
+  // plain night with stars; its blue haze begins at row 92. A strip that ran into the haze drew a hard blue edge
+  // across the whole card (seen while this round was drawn), so no strip may show a row from 92 on.
+  it('the city is a low band at the foot, and the sky over it never shows a row of the haze', () => {
+    const card = read(CARD);
+    expect(card).toMatch(/\.sky img \{[^}]*width: 1200px; height: 630px;/); // (600 x 315, twice)
+    const HAZE = 92;
+    const cityTop = Number(/\.sky \.city \{ top: (\d+)px; \}/.exec(card)![1]);
+    expect(cityTop).toBeGreaterThanOrEqual(230); // (it was 150: the tallest roof stood near 424 of 630, now near 510)
+    const stripH = Number(/\.sky \.more \{[^}]*height: (\d+)px;/.exec(card)![1]);
+    expect(/\.sky \.more img \{ top: 0; transform: scaleX\(-1\); \}/.test(card)).toBe(true);
+    expect(stripH / 2).toBeLessThanOrEqual(HAZE); // (the first strip: rows 0 up to its height)
+    const second = /\.sky \.more\.b \{ top: (\d+)px; \}\n\.sky \.more\.b img \{ top: (-?\d+)px; transform: scaleY\(-1\); \}/.exec(card)!;
+    expect(Number(second[1])).toBe(stripH); // (directly under the first)
+    expect(Number(second[1]) + stripH).toBe(cityTop); // (and the city directly under it: no gap, no overlap)
+    const lastRow = (630 + Number(second[2])) / 2; // (upside down: the picture's row at the strip's own top edge, exclusive)
+    expect(lastRow).toBeLessThanOrEqual(HAZE);
+    expect(lastRow - stripH / 2).toBeGreaterThanOrEqual(0);
+    expect((card.match(/<div class="more(?: b)?"><img class="px" src="art\/city\.png" alt=""><\/div>/g) ?? []).length).toBe(2);
   });
 
   it("the name is drawn only in the site's display face, and the card never moves", () => {
@@ -178,12 +223,15 @@ describe('the card itself', () => {
     expect(card).not.toMatch(/@keyframes|animation:|transition:|requestAnimationFrame/);
   });
 
-  it('the titles are compact (owner: "way too long in horizontal length and too big, should be more compact")', () => {
+  // THE NAME'S SIZE has the owner's word from both sides. Round 1's card had it at 140 px (802 px wide of 1200): "way
+  // too long in horizontal length and too big, should be more compact". Round 2's at 92 px (528 px wide), seen in a
+  // chat: "the title and graphics are way too small". 120 px (687 px wide) is between the two: a call, not their number.
+  it('the titles are between the two sizes the owner turned down: larger than "way too small", smaller than "too big"', () => {
     const card = read(CARD);
     const size = Number(/const SIZE = (\d+),/.exec(card)![1]);
-    expect(size).toBeLessThanOrEqual(100); // (it was 140: a name 802 px wide of 1200; at 92 it is about 528)
-    expect(size).toBeGreaterThanOrEqual(84); // (and it is still the first thing read at a chat's size)
-    expect(card).toMatch(/\.plate \{[^}]*font: 500 13px\/1 'Geist Mono'/); // (the plate shrank with it: it was 18 px)
+    expect(size).toBeGreaterThanOrEqual(112); // (92 was "way too small")
+    expect(size).toBeLessThanOrEqual(128); // (140 was "way too long in horizontal length and too big")
+    expect(card).toMatch(/\.plate \{[^}]*font: 500 17px\/1 'Geist Mono'/); // (the plate grows with the name: 18, then 13, now 17 px)
   });
 
   it('the figures stand among the titles, not beside them: the two names are two layers and figures stand between', () => {
@@ -197,23 +245,25 @@ describe('the card itself', () => {
   });
 
   // NOTHING COVERS THE LIME NAME (round 1's lesson: the outlined twin drawn across it made the name unreadable). Its
-  // ink is 528 x 64 px at 92 px, starting where the canvases stand plus the script's LIME numbers.
-  it('nothing covers the lime name: no picture placed in front of it reaches its letters', () => {
+  // ink is 687 x 84 px at 120 px (the page's own reading), starting where the canvases stand plus the script's LIME
+  // numbers. What the script draws in front keeps 6 px off the letters; a picture placed in front keeps 6 px off the box.
+  it('nothing covers the lime name: no picture placed in front of it comes within 6 px of its letters', () => {
     const card = read(CARD);
-    expect(Number(/const SIZE = (\d+),/.exec(card)![1])).toBe(92); // (the box below is measured at this size)
+    expect(Number(/const SIZE = (\d+),/.exec(card)![1])).toBe(120); // (the box below is measured at this size)
     const at = /\.names \{ left: (\d+)px; top: (\d+)px; \}/.exec(card)!, lime = /const LIME = \{ left: (\d+), top: (\d+) \}/.exec(card)!;
     const box = { x0: Number(at[1]) + Number(lime[1]), y0: Number(at[2]) + Number(lime[2]), x1: 0, y1: 0 };
-    box.x1 = box.x0 + 528; box.y1 = box.y0 + 64;
-    expect(box).toEqual({ x0: 323, y0: 262, x1: 851, y1: 326 }); // (the middle of the card: 587, 294)
+    box.x1 = box.x0 + 687; box.y1 = box.y0 + 84;
+    expect(box).toEqual({ x0: 257, y0: 262, x1: 944, y1: 346 }); // (its middle: 600, 304 of 1200 x 630)
+    const PAD = 6;
     const front = placed(card.slice(card.indexOf('<canvas id="lime"')));
     expect(front.length).toBeGreaterThan(12);
     for (const p of front) {
       const side = /rotate\((90|270)deg\)/.test(p.style); // (a quarter turn about its middle swaps its sides)
       const cx = p.left + p.width / 2, cy = p.top + p.height / 2, hw = (side ? p.height : p.width) / 2, hh = (side ? p.width : p.height) / 2;
-      const clear = cx + hw <= box.x0 || cx - hw >= box.x1 || cy + hh <= box.y0 || cy - hh >= box.y1;
+      const clear = cx + hw <= box.x0 - PAD || cx - hw >= box.x1 + PAD || cy + hh <= box.y0 - PAD || cy - hh >= box.y1 + PAD;
       expect(clear, `${p.file} at ${p.left}, ${p.top} stands on the lime name`).toBe(true);
     }
-    expect(card).toContain('const onLime = (x, y, pad = 4) =>'); // (and what the script draws in front keeps off the letters)
+    expect(card).toContain('const onLime = (x, y, pad = 6) =>'); // (and what the script draws in front keeps off the letters)
   });
 
   it('the figures are at play (owner: "playing with the titles, wrapping around it ... playful, high energy"; "Wilder")', () => {
@@ -245,7 +295,9 @@ describe('the card itself', () => {
   it("the owner's guide says where the card is and how to make it again", () => {
     const guide = read('HOW-TO-EDIT.md');
     expect(guide).toContain('npm run og');
-    expect(guide).toContain('revachol-2.jpg');
-    expect(guide).toContain('revachol-3.jpg'); // (the next name, when the card changes again)
+    expect(guide).toContain('revachol-3.jpg');
+    expect(guide).toContain('revachol-4.jpg'); // (the next name, when the card changes again)
+    expect(guide).not.toContain('revachol-2.jpg');
+    expect(guide).toMatch(/three times its size/); // (how a small picture is sized on the card, as the test above holds)
   });
 });
