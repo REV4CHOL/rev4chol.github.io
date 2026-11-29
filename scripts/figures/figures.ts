@@ -26,6 +26,12 @@ export interface FigureDef {
    *  here, so no clip leaves its acting in the next one (the rig's own placing only puts positions back) */
   rest?(): void;
   clips: Record<string, ClipDef>;
+  /** a figure of the loading screen's own sheet (scripts/figures/loader/, `npm run figures:loader`): never baked into
+   *  the floor's cast */
+  loader?: boolean;
+  /** the loader's figures: the name of the link card's still of it (scripts/og/art/<card>.png), to stand it where the
+   *  card has it */
+  card?: string;
 }
 
 export const TAU = Math.PI * 2;

@@ -13,7 +13,8 @@
     "walls": "node scripts/make-walls.mjs",
     "threads": "node scripts/make-threads.mjs",
     "og": "node scripts/make-og.mjs",
-    "figures": "node scripts/make-figures.mjs"
+    "figures": "node scripts/make-figures.mjs",
+    "figures:loader": "node scripts/make-figures.mjs --loader"
   },
   "dependencies": {
     "gsap": "^3.12.5",

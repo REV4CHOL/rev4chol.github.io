@@ -8,17 +8,26 @@ import type { FigureDef } from './figures';
 import { ISO } from '../../src/works/machines';
 
 interface Frame { x: number; y: number }
-export interface BakedFigure { w: number; h: number; anchor: [number, number]; clips: Record<string, Frame[]> }
+/** the loader's figures: the card's still of it (its size) and where the figure's first frame stands against it */
+export interface CardFit { w: number; h: number; dx: number; dy: number }
+export interface BakedFigure { w: number; h: number; anchor: [number, number]; clips: Record<string, Frame[]>; card?: CardFit }
 export interface Baked { size: [number, number]; fps: number; figures: Record<string, BakedFigure> }
 
 const STAGE = 320, CX = 160, CY = 200, PAD = 1, MAX_W = 2048, SHEET_K = 3;
 
-const found = import.meta.glob<{ figure?: FigureDef; figures?: FigureDef[] }>('./rigs/*.ts', { eager: true });
-const only = new URLSearchParams(location.search).get('only')?.split(',').filter(Boolean) ?? null;
+type RigFile = { figure?: FigureDef; figures?: FigureDef[] };
+/** `?set=loader`: the loading screen's own sheet (loader/, every figure marked `loader`); otherwise the floor's cast
+ *  (rigs/, never a figure marked `loader`) */
+const LOADER = new URLSearchParams(location.search).get('set') === 'loader';
+const found: Record<string, RigFile> = LOADER
+  ? import.meta.glob<RigFile>('./loader/*.ts', { eager: true })
+  : import.meta.glob<RigFile>('./rigs/*.ts', { eager: true });
+const onlyList = new URLSearchParams(location.search).get('only')?.split(',').filter(Boolean) ?? [];
+const only = onlyList.length ? onlyList : null; // (an empty ?only= is the whole set)
 /** `?scale=1`: every figure at this many picture pixels a rig unit, whatever its own file says (a trial bake only) */
 const SCALE = Number(new URLSearchParams(location.search).get('scale')) || 0;
 const DEFS = Object.keys(found).sort().flatMap((k) => [...(found[k].figure ? [found[k].figure!] : []), ...(found[k].figures ?? [])])
-  .filter((d) => !only || only.includes(d.name));
+  .filter((d) => !!d.loader === LOADER && (!only || only.includes(d.name)));
 
 interface Shot { clip: string; img: ImageData }
 interface Cut { def: FigureDef; shots: Shot[]; x0: number; y0: number; w: number; h: number; anchor: [number, number] }
@@ -83,6 +92,28 @@ function indexed(g: CanvasRenderingContext2D, w: number, h: number): { palette: 
   return { palette, data: btoa(text) };
 }
 
+/** Where a figure's first frame stands against the card's still of it: the offset (frame's top left from the still's)
+ *  where the most inked pixels of the two meet. */
+async function fitCard(c: Cut): Promise<CardFit | undefined> {
+  if (!c.def.card) return undefined;
+  const img = new Image();
+  img.src = `/scripts/og/art/${c.def.card}.png`;
+  await img.decode();
+  const [cc, cg] = canvasOf(img.naturalWidth, img.naturalHeight);
+  cg.drawImage(img, 0, 0);
+  const a = cg.getImageData(0, 0, cc.width, cc.height).data, cw = cc.width, ch = cc.height;
+  const f = c.shots[0].img.data, inked = (x: number, y: number) => f[((c.y0 + y) * STAGE + c.x0 + x) * 4 + 3] > 0;
+  let best = { n: -1, dx: 0, dy: 0 };
+  const R = 40;
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+    let n = 0;
+    for (let y = 0; y < c.h; y++) { const cy = y + dy; if (cy < 0 || cy >= ch) continue;
+      for (let x = 0; x < c.w; x++) { const cx = x + dx; if (cx < 0 || cx >= cw) continue; if (inked(x, y) && a[(cy * cw + cx) * 4 + 3] > 0) n++; } }
+    if (n > best.n) best = { n, dx, dy };
+  }
+  return { w: cw, h: ch, dx: best.dx, dy: best.dy };
+}
+
 async function bake(): Promise<void> {
   if (!DEFS.length) throw new Error(only ? `no figure is named ${only.join(', ')}` : 'rigs/ holds no figure');
   const names = DEFS.map((d) => d.name);
@@ -110,11 +141,13 @@ async function bake(): Promise<void> {
     }
     y += c.h;
   }
+  const fits = new Map<Cut, CardFit>();
+  for (const c of cast) { const fit = await fitCard(c); if (fit) fits.set(c, fit); }
   const [atlas, ag] = canvasOf(W, y);
   const baked: Baked = { size: [W, y], fps: 12, figures: {} };
   for (const p of places) {
     cell(p.c, p.s.img, ag, p.x, p.y);
-    const f = (baked.figures[p.c.def.name] ??= { w: p.c.w, h: p.c.h, anchor: p.c.anchor, clips: {} });
+    const f = (baked.figures[p.c.def.name] ??= { w: p.c.w, h: p.c.h, anchor: p.c.anchor, clips: {}, ...(fits.get(p.c) ? { card: fits.get(p.c) } : {}) });
     (f.clips[p.s.clip] ??= []).push({ x: p.x, y: p.y });
   }
 
