@@ -22,7 +22,9 @@ Design: `docs/superpowers/specs/2026-11-29-floor-cast-design.md`.
 - [x] Routes, in a headless visit to the dev server and to the built site: a chapter flip, THE LIST and back,
       MOTION OFF. The cast's own probe each time: 18 figures, none over a film.
 - [x] The draft's address switches removed; LITE takes the few.
-- [ ] Gates, publish, the live read.
+- [x] Gates, publish, the live read: live at 072f388 (the bake at cad6146); on the live site, headless, the cast
+      through a chapter flip, THE LIST and back and MOTION OFF, and as a tablet: 18 figures, none over a film.
+- [x] Seen in the live film and changed after it (28992ed): no figure begins behind the page's own type.
 
 ## Adding a figure later
 
