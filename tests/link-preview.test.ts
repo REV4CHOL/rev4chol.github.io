@@ -24,11 +24,15 @@ import { describe, expect, it } from 'vitest';
 // ROUND 6, the same day, the card unchanged: "https://rev4chol.github.io/works.html?ch=machine For example, this link
 // doesnt have the thumbnail attached. EVERY LINKS that came from this website in every section imaginable, must have
 // the thumbnail attached"; then "https://rev4chol.github.io/ Even this link doesnt have the thumbnail attached. For
-// your context, these links were sent over Facebook Messenger". Both pages were serving the tags and the picture. What
-// the site had done that day: changed the picture's name five times and deleted each older file. An app that holds a
-// link's picture by its ADDRESS is then left asking for a file that answers 404 (the likely cause; Messenger's own
-// record could not be read from outside it). So no name is ever taken away again: every name the card has had answers
-// with the card as it is now. And the not-found page, the one page of the site's own without the tags, carries them.
+// your context, these links were sent over Facebook Messenger". Both pages were serving the tags and the picture.
+// THE CAUSE, read by the owner in Facebook's Sharing Debugger: Facebook's own record of the homepage had last been
+// read on October 29, a month before the site had these tags: the old words and no picture. It does not read a link
+// again by itself; "Scrape Again" there made it take the card. Nothing on the site was missing for that link.
+// What the look also turned up on the site's side, and what this round changes: the picture's name had changed five
+// times that day and each older file had been deleted, so anything holding an older address was left asking for a
+// file that answered 404 (NOT what Messenger met: a hole all the same). No name is ever taken away again: every name
+// the card has had answers with the card as it is now. And the two pages of the site without the tags carry them: the
+// not-found page, and the archive (asked, the owner: "Yes, tags only").
 const read = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 const SITE = 'https://rev4chol.github.io';
 const IMAGE = '/og/revachol-5.jpg';
@@ -130,11 +134,32 @@ describe('every page says what a pasted link shows', () => {
     expect(read('src/pages/lost.ts')).not.toMatch(/og:image|og:title/);
   });
 
-  // THE ONE PAGE LEFT WITHOUT: no `about-old.*` file is ever touched (the owner's standing word), and nothing on the
-  // site links to the archive. Whether it gets the card is the owner's to say: until they do, this holds it as it is.
-  it('the archive is not touched: it carries no card until the owner says so', () => {
-    expect(read('about-old.html')).not.toContain('property="og:');
-    expect(read('about-old.html')).not.toContain('name="twitter:card"');
+  // THE ARCHIVE. No `about-old.*` file is ever touched (the owner's standing word), and nothing on the site links to
+  // it; it was the one live page without the card. Asked whether it should get the tags, the owner: "Yes, tags only".
+  // So the tags stand directly after its own description and NOTHING ELSE of the page changes: its title, its
+  // description and its head's other lines are as they were (it still has no music boot: tests/music-boot.test.ts).
+  it('the archive carries the card too, by the owner\'s yes: the tags only, after its own description, nothing else changed', () => {
+    const f = 'about-old.html';
+    expect(one(f, 'og:image')).toBe(SITE + IMAGE);
+    expect(one(f, 'og:image:width')).toBe('1200');
+    expect(one(f, 'og:image:height')).toBe('630');
+    expect(one(f, 'og:image:type')).toBe('image/jpeg');
+    expect(one(f, 'og:image:alt')).toBe(one('index.html', 'og:image:alt'));
+    expect(one(f, 'twitter:card')).toBe('summary_large_image');
+    expect(one(f, 'og:type')).toBe('website');
+    expect(one(f, 'og:site_name')).toBe('REVACHOL');
+    expect(one(f, 'og:title')).toBe('ABOUT_OLD — REVACHOL');
+    expect(one(f, 'og:description')).toBe('AI Generalist • Colorist • Editor • Filmmaker');
+    expect(one(f, 'og:url')).toBe(`${SITE}/about-old.html`);
+    // its own two lines are as they were, and the tags are the head's last eleven lines, in the six pages' order
+    const lines = head(f).split('\n').map((l) => l.trim()).filter(Boolean);
+    const at = lines.indexOf('<meta name="description" content="About REVACHOL — colorist, editor, AI generalist." />');
+    expect(lines[at - 1]).toBe('<title>ABOUT_OLD — REVACHOL</title>');
+    expect(lines.slice(at + 1).map((l) => /(?:property|name)="([^"]+)"/.exec(l)?.[1])).toEqual([
+      'og:type', 'og:site_name', 'og:title', 'og:description', 'og:url', 'og:image', 'og:image:width', 'og:image:height',
+      'og:image:type', 'og:image:alt', 'twitter:card',
+    ]);
+    expect(read('src/pages/about-old.ts')).not.toMatch(/og:image|og:title/);
   });
 
   // EVERY NAME THE CARD HAS HAD STILL ANSWERS (round 6). A changed card takes a new name so that an app shows the new
@@ -148,7 +173,7 @@ describe('every page says what a pasted link shows', () => {
       expect(readFileSync(`public/og/${old}`).equals(now), `${old} is the card as it is now`).toBe(true);
     }
     // the pages give the newest name only (that is what makes an app take the new picture)
-    for (const old of EARLIER) for (const f of [...PAGES, '404.html']) expect(read(f), `${f} ${old}`).not.toContain(old);
+    for (const old of EARLIER) for (const f of [...PAGES, '404.html', 'about-old.html']) expect(read(f), `${f} ${old}`).not.toContain(old);
     // and the folder holds the card's names and nothing else
     expect(readdirSync('public/og').sort()).toEqual([...EARLIER, IMAGE.slice('/og/'.length)].sort());
   });
@@ -473,11 +498,15 @@ describe('the card itself', () => {
     expect(guide).toContain('revachol-5.jpg');
     expect(guide).toContain('revachol-6.jpg'); // (the next name, when the card changes again)
     expect(guide).not.toContain('revachol-4.jpg');
-    // an older picture is never deleted: the guide says so, names the list the maker keeps, and counts the seventh page
+    // an older picture is never deleted: the guide says so, names the list the maker keeps, and counts all eight pages
     expect(guide).toMatch(/Never delete an older picture/);
     expect(guide).not.toMatch(/delete the\s+old picture/);
     expect(guide).toContain('`EARLIER`');
-    expect(guide).toMatch(/seven pages \(`index\.html`, `works\.html`,\s+`project\.html`, `about\.html`, `story\.html`, `contact\.html`, `404\.html`\)/);
+    expect(guide).toMatch(/eight pages \(`index\.html`, `works\.html`,\s+`project\.html`, `about\.html`, `story\.html`, `contact\.html`, `404\.html`,\s+`about-old\.html`\)/);
+    // and what round 6 found: Facebook keeps its own copy of a link and must be told to read it again
+    expect(guide).toMatch(/Sharing Debugger/);
+    expect(guide).toMatch(/Scrape Again/);
+    expect(guide).toMatch(/Batch Invalidator/);
     expect(guide).toMatch(/brightness\(0\.6\)/); // (where the figures' brightness is set, should the owner want it changed)
     expect(guide).toMatch(/three times its size/); // (how a small picture is sized on the card, as the test above holds)
     expect(guide).toMatch(/130 px/); // (and how much plain night each side keeps, as the tests above hold)

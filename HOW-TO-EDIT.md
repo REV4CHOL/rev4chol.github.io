@@ -321,25 +321,34 @@ one picture beside it:
 
     public/og/revachol-5.jpg    1200 × 630
 
-Every page shows the same picture, and so does every film's link (the
-"not found" page too). It is made
-from the page `scripts/og/card.html` by one command, `npm run og` (it needs
-Chrome and ffmpeg on the computer). Change the card, run the command, and
-the picture is made again.
+Every page shows the same picture, and so does every film's link (the "not
+found" page and the old ABOUT archive too). It is made from the page
+`scripts/og/card.html` by one command, `npm run og` (it needs Chrome and
+ffmpeg on the computer). Change the card, run the command, and the picture
+is made again.
 
 Apps keep a copy of a link's picture for days. So after changing the card,
 save the new picture under a new name (`revachol-6.jpg`), and change the
-name in the `og:image` line of the seven pages (`index.html`, `works.html`,
-`project.html`, `about.html`, `story.html`, `contact.html`, `404.html`), in
-`scripts/make-og.mjs` and in `tests/link-preview.test.ts`. In
-`scripts/make-og.mjs` also add the name you are leaving (`revachol-5.jpg`)
-to the `EARLIER` list.
+name in the `og:image` line of the eight pages (`index.html`, `works.html`,
+`project.html`, `about.html`, `story.html`, `contact.html`, `404.html`,
+`about-old.html`), in `scripts/make-og.mjs` and in
+`tests/link-preview.test.ts`. In `scripts/make-og.mjs` also add the name
+you are leaving (`revachol-5.jpg`) to the `EARLIER` list.
 
 Never delete an older picture from `public/og/`. An app that showed a link
-before the change still asks for the picture by the name it had then, and
+before the change may still ask for the picture by its name of then, and
 a name that is gone leaves that link with no picture at all. `npm run og`
 saves the new picture under every earlier name too, so each of them shows
 the card as it is now.
+
+Facebook and Messenger keep their own copy of every link they have shown,
+for weeks, and do not read the page again by themselves. A link that was
+sent before the picture (or its words) changed keeps showing what it showed
+then, or nothing. To make Facebook read a link again, open its
+Sharing Debugger (developers.facebook.com/tools/debug, with your Facebook
+login), paste the link, press Debug, then Scrape Again. Its
+Batch Invalidator tab takes many links at once. Other apps renew their
+copy by themselves after a while.
 
 The words an app shows beside the picture are each page's own: its
 `<title>` line and its `description` line, near the top of the page's HTML

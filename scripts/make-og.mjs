@@ -1,9 +1,9 @@
 // THE LINK THUMBNAIL (npm run og). The one picture a chat app or a social network shows beside a pasted link to the
 // site: public/og/revachol-5.jpg, 1200 x 630. It is a photograph of the page scripts/og/card.html, taken by headless
-// Chrome (no window) and encoded by ffmpeg with no metadata. The seven page heads (the six pages and 404.html) name
-// it in their og:image lines. While the card is served, /fonts/ is public/fonts and /content/ is public/content;
+// Chrome (no window) and encoded by ffmpeg with no metadata. The eight page heads (the six pages, 404.html and about-old.html)
+// name it in their og:image lines. While the card is served, /fonts/ is public/fonts and /content/ is public/content;
 // everything else is the card's own folder. Apps keep a link's picture for days: a changed card is saved under a new
-// name (revachol-6.jpg next), and the seven pages, this file and tests/link-preview.test.ts change with it.
+// name (revachol-6.jpg next), and the eight pages, this file and tests/link-preview.test.ts change with it.
 // AN OLDER NAME IS NEVER DELETED: an app that read a link before the change still asks for the picture by the name it
 // had then, and a name that is gone leaves that link with no picture. So the new picture is also saved under every
 // earlier name (EARLIER below: add the name being left to it). Commit what it writes.
