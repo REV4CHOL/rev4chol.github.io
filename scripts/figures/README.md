@@ -89,3 +89,11 @@ it goes (`walk` along the floor's grain, or `float`), its temper (`shy`, `curiou
 floor units a second (a rig's stride in picture pixels a frame along the floor, times 42.4, keeps its feet from
 skating), its rests, its legs, and how many of it there are. `tests/life-plan.test.ts` fails while a baked figure
 has none.
+
+## The loading screen's own cast
+
+`loader/cast.ts` holds the figures of the loading screen (the link card's cast: the sheep, the prism, the rack, the
+totem, the flatbed, three loose sets), each marked `loader: true` and naming its still on the card (`card`, a file in
+`scripts/og/art/`). `npm run figures:loader` bakes them alone into `public/content/loader/cast.png` and
+`src/shell/loader/cast.json`; `npm run figures` never reads `loader/` and the loader's bake never writes the floor's
+two files. Commit both after a change there.
