@@ -65,7 +65,11 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
   const handle = { scene, start: t0, min: MIN, closedAt: null as number | null, picture: false };
   (window as unknown as { rvlBoot?: typeof handle }).rvlBoot = handle;
   let rushAt: number | null = null;
-  const skip = () => { skipped = true; if (rushAt == null) rushAt = now(); };
+  // a press or a key closes the loader at once, whenever it comes: the wait it is in (the hold, a pause between tasks)
+  // is released; the tasks themselves are never cut short (the page needs them)
+  let release: (() => void) | null = null;
+  const wait = (ms: number) => new Promise<void>((r) => { const id = setTimeout(() => { release = null; r(); }, ms); release = () => { clearTimeout(id); release = null; r(); }; });
+  const skip = () => { skipped = true; if (rushAt == null) rushAt = now(); release?.(); };
   el.addEventListener('pointerdown', skip);
   window.addEventListener('keydown', skip, { once: true });
 
@@ -124,14 +128,14 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
       } finally {
         tick();
       }
-      if (!booted && !skipped) await new Promise((r) => setTimeout(r, 90));
+      if (!booted && !skipped) await wait(90);
     }
   })();
 
   return runAll
     .then(async () => {
       const remain = MIN - (performance.now() - t0);
-      if (remain > 0 && !skipped) await new Promise((r) => setTimeout(r, remain));
+      if (remain > 0 && !skipped) await wait(remain);
       try { sessionStorage.setItem('rvl-booted', '1'); } catch { /* ok */ }
       if (rushAt == null) rushAt = now(); // whatever beat is still due lands as the screen fades
       tick();

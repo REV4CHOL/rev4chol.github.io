@@ -199,6 +199,23 @@ describe('runBoot: the contract kept', () => {
     const r = await settleTime(p);
     expect(r.at).toBeLessThan(700);
   });
+  it('a press or a key DURING THE HOLD closes the loader at once (tasks done at ~0.1 s, press at 1 s)', async () => {
+    const run = await boot();
+    for (const how of ['press', 'key'] as const) {
+      session.removeItem('rvl-booted');
+      const p = run([quick('A'), quick('B')], neverStage);
+      const el = html.children[html.children.length - 1];
+      let done = -1; const t0 = performance.now();
+      p.then(() => { done = performance.now() - t0; });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(done, how).toBe(-1);
+      if (how === 'press') el.fire('pointerdown'); else for (const f of winListeners.keydown ?? []) f();
+      await vi.advanceTimersByTimeAsync(20);
+      expect(done, how).toBeGreaterThanOrEqual(1000);
+      expect(done, how).toBeLessThan(1050);
+      winListeners.keydown = [];
+    }
+  });
   it('the pictures take turns, page load after page load', async () => {
     const run = await boot();
     const scenes: string[] = [];
