@@ -225,10 +225,12 @@ the center elevated, not the grounded dots'.
   the bullet, U+2022: bold and raised to the middle of the line. Not the full stop, not the thin middle dot U+00B7.
 - The rule above stands: a card's words are the page's own. So the homepage's `<title>` and `description` change with
   their `og:` twins, and the browser's tab and a search result read the same words as the pasted link.
-- Only the homepage changes: the owner spoke of the link they were shown. The other five pages keep their titles
-  (`WORK — REVACHOL` and so on) and their descriptions.
+- The other five pages, by the owner's next word ("Other pages: Keep the title intact. Only change the description
+  to be just like homepage"): their titles stay (`WORK — REVACHOL` and so on) and their descriptions are the same
+  roles line, in the page's own `description` and in its `og:description`. The not-found page and the archive carry
+  no card and keep their own descriptions.
 
-Calls made on the owner's behalf: the tab's title changes with the link's first line; the other five pages' words
-are left as they are.
+Calls made on the owner's behalf: the homepage's tab title changes with the link's first line; the not-found page's
+description is left as it is.
 
 Not proven: no chat app was asked. One that already showed the link keeps its old words for a while.

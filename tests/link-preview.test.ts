@@ -66,6 +66,21 @@ describe('every page says what a pasted link shows', () => {
     expect(one('index.html', 'og:description')).not.toMatch(/[·.-]/); // (no thin dot, no grounded dot, no dash)
   });
 
+  // Asked whether the other pages' links should carry the roles line too, the owner: "Other pages: Keep the title
+  // intact. Only change the description to be just like homepage".
+  it('the other five pages keep their titles and take the same second line as the homepage', () => {
+    const TITLES: Record<string, string> = {
+      'works.html': 'WORK — REVACHOL', 'project.html': 'PROJECT — REVACHOL', 'about.html': 'ABOUT — REVACHOL',
+      'story.html': 'STORY — REVACHOL', 'contact.html': 'CONTACT — REVACHOL',
+    };
+    for (const [f, title] of Object.entries(TITLES)) {
+      expect(one(f, 'og:title'), f).toBe(title);
+      expect(head(f), f).toContain(`<title>${title}</title>`);
+      expect(one(f, 'og:description'), f).toBe('AI Generalist • Colorist • Editor • Filmmaker');
+      expect(one(f, 'description'), f).toBe('AI Generalist • Colorist • Editor • Filmmaker');
+    }
+  });
+
   it("five pages give their own address; a film's page gives none (one file serves every film)", () => {
     expect(one('index.html', 'og:url')).toBe(`${SITE}/`);
     for (const f of ['works.html', 'about.html', 'story.html', 'contact.html']) expect(one(f, 'og:url'), f).toBe(`${SITE}/${f}`);
