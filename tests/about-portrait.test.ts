@@ -1,5 +1,7 @@
-import { readFileSync, statSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { portraitCandidates } from '../src/about/operator';
 
 // THE PORTRAIT AS IT IS (owner, 2026-11-25: "change my picture in ABOUT section to this ... Also remove the effect on
@@ -39,7 +41,7 @@ describe('ABOUT: the portrait is the photograph, no machine on it', () => {
     expect(page).not.toContain('specimen');
     expect(page).not.toContain('mountSpecimen');
     expect(page).not.toContain('burst');
-    expect(page).toContain('probeFirst(portraitCandidates())');
+    expect(page).toContain('aboutPortrait()');
     expect(page).toContain("document.createElement('img')");
     expect(page).toContain("img.className = 'a-photo'");
     // the caption's words stay true for a plain photo: the subject, verified; the no-file line stays as it was
@@ -113,6 +115,72 @@ describe('ABOUT: the portrait is the photograph, no machine on it', () => {
     expect(about).not.toContain('dithered');
     expect(about).not.toContain('glitches');
     expect(about).toContain('shown as it is');
+  });
+});
+
+// THE PORTRAIT IS LISTED AT BUILD TIME, NEVER PROBED (2026-12-09; the rulebook's content law: a file a visitor's network
+// could fail to fetch is listed in the media manifest, never probed at runtime). ABOUT asked HEAD of portrait.jpg,
+// .jpeg, .png and .webp in turn before the picture's own request: a round trip more on every visit, and one dropped
+// HEAD left the frame black under AWAITING SUBJECT until a reload. The build now names the file in the manifest, the
+// page asks for it at once, and a failed load is tried once more before the caption gives up.
+describe('ABOUT: the portrait is listed by the build, never probed', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('the page sends no HEAD request and probes nothing: it asks for the listed file, read under the loader', () => {
+    expect(page).not.toContain("method: 'HEAD'");
+    expect(page).not.toContain('probeFirst');
+    expect(page).not.toContain('portraitCandidates');
+    // the manifest is read by the boot's own task, so the picture's request starts as the page is drawn
+    expect(page).toMatch(/label: 'LOAD OPERATOR FILE', run: \(\) => Promise\.all\(\[loadAbout\(\), loadLoopManifest\(\)\]\)/);
+    // one honest retry, as the film page's stills have, before the frame says it has no subject
+    expect(page).toMatch(/setTimeout\(\w+, 900\)/);
+  });
+
+  it('the address: the listed file, none when the build found none, the canonical file without a listing', async () => {
+    const { portraitUrl } = await import('../src/lib/content');
+    expect(portraitUrl('portrait.jpg')).toBe('/content/about/portrait.jpg');
+    expect(portraitUrl('portrait.webp')).toBe('/content/about/portrait.webp');
+    expect(portraitUrl(null)).toBeNull(); // (the build looked and found none: AWAITING SUBJECT at once, as before)
+    // no manifest, an older one, or an entry that is not a portrait's name: the canonical file, never a guess
+    for (const odd of [undefined, '../site.json', 'me.jpg', 5, {}]) expect(portraitUrl(odd), String(odd)).toBe('/content/about/portrait.jpg');
+  });
+
+  /** lib/content.ts with a manifest of this body loaded (or none: the fetch fails) */
+  const loaded = async (body: unknown) => {
+    vi.resetModules();
+    vi.stubGlobal('fetch', async () => {
+      if (body === undefined) throw new Error('offline');
+      return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+    });
+    const content = await import('../src/lib/content');
+    await content.loadLoopManifest();
+    return content.aboutPortrait();
+  };
+
+  it('the page reads the manifest\'s listing; a dropped or older manifest still finds the canonical file', async () => {
+    expect(await loaded({ projects: {}, about: { portrait: 'portrait.png' } })).toBe('/content/about/portrait.png');
+    expect(await loaded({ projects: {}, about: { portrait: null } })).toBeNull();
+    expect(await loaded({ projects: {}, home: [], stills: {} })).toBe('/content/about/portrait.jpg');
+    expect(await loaded(undefined)).toBe('/content/about/portrait.jpg');
+  });
+
+  it('the build lists the first portrait on file, in the old probe\'s order, and says so when there is none', async () => {
+    const { scanAbout, scanMedia } = await import('../vite.config');
+    expect(scanAbout()).toEqual({ portrait: 'portrait.jpg' });
+    expect(scanMedia().about).toEqual({ portrait: 'portrait.jpg' });
+    const dir = mkdtempSync(join(tmpdir(), 'rvl-about-'));
+    try {
+      expect(scanAbout(dir)).toEqual({ portrait: null });
+      writeFileSync(join(dir, 'portrait.webp'), '');
+      writeFileSync(join(dir, 'portrait.png'), '');
+      expect(scanAbout(dir)).toEqual({ portrait: 'portrait.png' });
+      expect(scanAbout(join(dir, 'missing'))).toEqual({ portrait: null });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

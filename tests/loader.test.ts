@@ -252,6 +252,102 @@ describe('runBoot: the contract kept', () => {
   });
 });
 
+/* ---------- the picture's failed chunk and the page's self-heal (2026-12-09). Vite announces any failed dynamic import
+ * as `vite:preloadError` on the window, and the page's self-heal (shell/page.ts) answers that with a reload. Safari's
+ * words for a failed import name no file ("Importing a module script failed."), so the picture's failure was told from
+ * the others by its words only in Chrome and Firefox: on an iPhone it reloaded the page under the loader, which then
+ * played its whole first visit again and took another turn. */
+
+/** Vite 7's wrapper round a dynamic import in the build (its preload helper, with no file to preload, as the build
+ *  writes it round `import('./loader/stage')`): a failure is announced on the window, and only an announcement that
+ *  nobody prevented rejects the import; a prevented one resolves it to undefined. */
+const viaVite = <T>(load: () => Promise<T>): Promise<T> =>
+  Promise.resolve().then(() => load().catch((err: unknown) => {
+    const e = Object.assign(new Event('vite:preloadError', { cancelable: true }), { payload: err });
+    window.dispatchEvent(e);
+    if (!e.defaultPrevented) throw err;
+  })) as Promise<T>;
+const after = <T>(ms: number, then: () => T) => new Promise<T>((res, rej) => setTimeout(() => { try { res(then()); } catch (e) { rej(e); } }, ms));
+const pictureModule = { mountStage: () => ({ draw: () => {}, destroy: () => {} }) };
+
+describe('a failed picture never reloads the page; another failed chunk still reaches the self-heal', () => {
+  let reloads = 0;
+  beforeEach(() => {
+    reloads = 0;
+    // a window that really carries events, so boot.ts's listener and the self-heal meet as they do in the page
+    vi.stubGlobal('window', Object.assign(new EventTarget(), {
+      innerWidth: 1920, innerHeight: 1080, devicePixelRatio: 1, matchMedia: () => ({ matches: true }),
+      setInterval: (f: () => void, ms: number) => setInterval(f, ms),
+    }));
+    vi.resetModules();
+  });
+  /** runBoot, with the self-heal listening after boot.ts, as in the page (page.ts imports boot.ts, whose listener is
+   *  added when the module first runs) */
+  const bootAndHeal = async () => {
+    const run = await boot();
+    window.addEventListener('vite:preloadError', () => { reloads++; });
+    return run;
+  };
+
+  it('the picture failing, in any browser\'s words, leaves the loader standing: no reload, the page boots on time', async () => {
+    const run = await bootAndHeal();
+    for (const words of [
+      'Importing a module script failed.', // Safari, every browser on iOS: no file named
+      "'text/html' is not a valid JavaScript MIME type.", // a host answering the chunk's address with a page
+      'Failed to fetch dynamically imported module: https://rev4chol.github.io/assets/stage-C7dPXgRw.js', // Chrome
+      'error loading dynamically imported module: https://rev4chol.github.io/assets/stage-C7dPXgRw.js', // Firefox
+    ]) {
+      session.removeItem('rvl-booted');
+      const stage = () => viaVite(() => after(300, () => { throw new TypeError(words); }));
+      const r = await settleTime(run([quick('A'), quick('B')], stage));
+      expect(r.error, words).toBeNull();
+      expect(r.at, words).toBeGreaterThanOrEqual(4000);
+      expect(r.at, words).toBeLessThan(4100);
+      expect(reloads, words).toBe(0);
+    }
+  });
+
+  it('another chunk failing while the picture is on its way still heals the page, once the picture has come', async () => {
+    const run = await bootAndHeal();
+    const stage = () => viaVite(() => after(600, () => pictureModule));
+    const p = run([quick('A'), quick('B')], stage);
+    let other: unknown = 'pending';
+    void viaVite(() => after(200, () => { throw new TypeError('Importing a module script failed.'); })).then((m) => { other = m; }, (e) => { other = e; });
+    const r = await settleTime(p);
+    expect(r.error).toBeNull();
+    expect(other).toBeUndefined(); // (held while the picture was on its way: the import resolved empty, as Vite does)
+    expect(reloads).toBe(1);
+  });
+
+  it('a picture that never comes holds nothing once the loader has closed: a later failure still heals', async () => {
+    const run = await bootAndHeal();
+    const p = run([quick('A'), quick('B')], () => viaVite(() => new Promise<typeof pictureModule>(() => { /* a stalled request */ })));
+    const r = await settleTime(p);
+    expect(r.error).toBeNull();
+    await viaVite(() => Promise.reject(new TypeError('Importing a module script failed.'))).catch(() => {});
+    expect(reloads).toBe(1);
+  });
+
+  it('a failure held while a picture that never comes was on its way reaches the self-heal when the loader closes', async () => {
+    const run = await bootAndHeal();
+    const p = run([quick('A'), quick('B')], () => viaVite(() => new Promise<typeof pictureModule>(() => { /* a stalled request */ })));
+    void viaVite(() => after(200, () => { throw new TypeError('Importing a module script failed.'); })).catch(() => {});
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(reloads).toBe(0); // (held while the picture is on its way)
+    await settleTime(p);
+    expect(reloads).toBe(1);
+  });
+
+  it('a chunk failing after the picture has come goes straight to the self-heal', async () => {
+    const run = await bootAndHeal();
+    const p = run([quick('A'), quick('B')], () => viaVite(() => after(100, () => pictureModule)));
+    await vi.advanceTimersByTimeAsync(1000);
+    await viaVite(() => Promise.reject(new TypeError('Importing a module script failed.'))).catch(() => {});
+    expect(reloads).toBe(1);
+    await settleTime(p);
+  });
+});
+
 describe('the boot path stays small, and keeps its words', () => {
   const src = readFileSync('src/shell/boot.ts', 'utf8');
   it('the skip words are as they were', () => {

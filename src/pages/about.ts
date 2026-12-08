@@ -1,9 +1,9 @@
-import { AboutContent, loadAbout, SiteContent } from '../lib/content';
+import { AboutContent, aboutPortrait, loadAbout, loadLoopManifest, SiteContent } from '../lib/content';
 import { crossedHtml } from '../lib/cross';
 import { escapeHtml } from '../lib/escape';
 import { scrambleEl } from '../lib/scramble';
 import { armStamps } from '../lib/stamps';
-import { capabilitiesFromTagline, portraitCandidates } from '../about/operator';
+import { capabilitiesFromTagline } from '../about/operator';
 import { rackKeepsCaps } from '../about/rack';
 import { armPosterLock, posterZoom } from '../lib/poster-lock';
 import { armGlideNav, navNeighbors } from '../lib/swipe-nav';
@@ -35,22 +35,11 @@ startPage(
     const about = await loadAbout();
     render(site, about);
   },
-  [{ label: 'LOAD OPERATOR FILE', run: () => loadAbout() }],
+  // (the media manifest names the portrait: read under the loader, the picture's request starts as the page is drawn)
+  [{ label: 'LOAD OPERATOR FILE', run: () => Promise.all([loadAbout(), loadLoopManifest()]) }],
 );
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
-
-/** HEAD-probe a list of urls; first real hit wins. Dev servers answer missing
- *  files with the SPA's index.html, so a text/html body is a miss. */
-async function probeFirst(urls: string[]): Promise<string | null> {
-  for (const url of urls) {
-    try {
-      const res = await fetch(url, { method: 'HEAD' });
-      if (res.ok && !(res.headers.get('content-type') ?? '').includes('text/html')) return url;
-    } catch { /* next */ }
-  }
-  return null;
-}
 
 function render(site: SiteContent, about: AboutContent): void {
   // -- hero -------------------------------------------------------------
@@ -217,15 +206,18 @@ function armRackCaps(rack: HTMLElement): void {
 
 /** THE PORTRAIT AS IT IS (owner, 2026-11-25: "remove the effect on the picture in about section"). The photograph is
  *  a plain <img> in the 4:5 frame, cover-fitted, in colour: no dither, no glitch, no echo plates, no sweep. It joins
- *  the frame once decoded (the frame holds its size from the first paint, black until then). No file on hand: the
- *  frame stays black and says so. The archive (about-old) keeps its glitch machine. */
+ *  the frame once decoded (the frame holds its size from the first paint, black until then). The file is the one the
+ *  build listed in the media manifest (lib/content.ts, aboutPortrait), asked for at once and never probed. No file on
+ *  hand, or none that loads after one more try: the frame stays black and says so. The archive (about-old) keeps its
+ *  glitch machine. */
 async function mountPortrait(site: SiteContent): Promise<void> {
   const fig = document.getElementById('a-portrait')!;
   const cap = document.getElementById('a-portrait-cap')!;
   const resync = armPhotoHole(fig);
   const awaiting = () => { cap.textContent = 'AWAITING SUBJECT // DROP PORTRAIT.JPG'; resync(); };
 
-  const url = await probeFirst(portraitCandidates());
+  await loadLoopManifest(); // (read by the boot's task already: this only makes sure)
+  const url = aboutPortrait();
   if (!url) { awaiting(); return; }
   const img = document.createElement('img');
   img.className = 'a-photo';
@@ -233,21 +225,35 @@ async function mountPortrait(site: SiteContent): Promise<void> {
   img.decoding = 'async';
   img.draggable = false;
   img.src = url;
-  try {
-    await img.decode();
-  } catch {
-    // a browser may refuse decode() for a picture it can still show: wait for the load itself
-    const shown = img.complete
-      ? img.naturalWidth > 0
-      : await new Promise<boolean>((done) => {
-        img.addEventListener('load', () => done(img.naturalWidth > 0), { once: true });
-        img.addEventListener('error', () => done(false), { once: true });
-      });
-    if (!shown) { awaiting(); return; }
+  let shown = await decoded(img);
+  if (!shown) {
+    // one honest retry, as the film page's stills have: a phone's network drops a request now and then, and a portrait
+    // that failed once never came back without a reload
+    await new Promise((wait) => setTimeout(wait, 900));
+    img.removeAttribute('src');
+    img.src = url;
+    shown = await decoded(img);
   }
+  if (!shown) { awaiting(); return; }
   fig.prepend(img);
   cap.textContent = `SUBJECT :: ${site.name.toUpperCase()} // VERIFIED`;
   resync(); // (the caption is words the readouts step aside for)
+}
+
+/** Whether the picture has loaded and can be shown: its decode, or, where a browser refuses decode() for a picture it
+ *  can still show, the load itself. */
+async function decoded(img: HTMLImageElement): Promise<boolean> {
+  try {
+    await img.decode();
+    return true;
+  } catch {
+    return img.complete
+      ? img.naturalWidth > 0
+      : new Promise<boolean>((done) => {
+        img.addEventListener('load', () => done(img.naturalWidth > 0), { once: true });
+        img.addEventListener('error', () => done(false), { once: true });
+      });
+  }
 }
 
 /** The site's film layers (grain + scanlines, src/shell/grain.ts) off the photograph: the overlay grain lands hardest

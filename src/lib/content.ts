@@ -417,6 +417,23 @@ let wallsManifest: Record<string, WallEntry> = {};
 let hoverManifest: string[] = [];
 /** each film's thread pictures (npm run threads): empty until a manifest lists them */
 let threadsManifest: Record<string, ThreadEntry[]> = {};
+/** ABOUT's portrait as the manifest lists it (the build's `about.portrait`): undefined until a manifest says */
+let aboutListing: unknown;
+
+const PORTRAIT_FILE = /^portrait\.(jpe?g|png|webp)$/i;
+/** ABOUT's portrait address from the manifest's listing: the listed file; null when the build looked and found none
+ *  (the frame says AWAITING SUBJECT at once); the canonical portrait.jpg without a listing (no manifest, an older one,
+ *  anything that is not a portrait's name). The page asks for it straight away: it never probes (the rulebook's
+ *  content law; a dropped HEAD once left the frame black until a reload). */
+export function portraitUrl(listed: unknown): string | null {
+  if (listed === null) return null;
+  return `${CONTENT_BASE}/about/${typeof listed === 'string' && PORTRAIT_FILE.test(listed) ? listed : 'portrait.jpg'}`;
+}
+
+/** ABOUT's portrait address, once loadLoopManifest has run (portraitUrl). */
+export function aboutPortrait(): string | null {
+  return portraitUrl(aboutListing);
+}
 
 /** The manifest's thread pictures as the page may use them: per film, the entries that are a still's code (digits,
  *  with a part before a hyphen), a width and a height. Anything else is dropped; a film left with none is not listed. */
@@ -476,6 +493,7 @@ export async function loadLoopManifest(): Promise<void> {
       walls?: unknown;
       hover?: unknown;
       threads?: unknown;
+      about?: unknown;
     };
     loopManifest = data.projects ?? null;
     homeManifest = Array.isArray(data.home) ? data.home : null;
@@ -483,6 +501,7 @@ export async function loadLoopManifest(): Promise<void> {
     wallsManifest = readWalls(data.walls);
     hoverManifest = Array.isArray(data.hover) ? data.hover.filter((s): s is string => typeof s === 'string') : [];
     threadsManifest = readThreads(data.threads);
+    aboutListing = data.about && typeof data.about === 'object' ? (data.about as { portrait?: unknown }).portrait : undefined;
   } catch {
     loopManifest = null;
     homeManifest = null;
@@ -522,6 +541,35 @@ export function getSlugFromSearch(search: string): string | null {
   return new URLSearchParams(search).get('p');
 }
 
+/* THE CONTENT FILES' VERSIONS. GitHub Pages serves every file for ten minutes under its own name, and Chrome's normal
+ * reload revalidates the page but not the JSON it fetches: after a publish the new code ran on the old content until a
+ * hard reload. The build writes each file's version (the first 8 hex of the sha256 of its text) into every page's
+ * head, `<meta name="rvl-data" content="site:…,projects:…,about:…">` (vite.config.ts, contentVersion), and the page
+ * asks for `<file>?v=<version>`, so the page and its content always come from the same publish. Without the meta (the
+ * dev server, the archived ABOUT, the build itself reading projects.json in node) a file keeps its plain name. */
+export const DATA_META = 'rvl-data';
+/** The content files the pages fetch by name, by the key the meta uses: one list for the build and the page. */
+export const DATA_FILES = { site: 'site.json', projects: 'projects.json', about: 'about/about.json' } as const;
+export type DataKey = keyof typeof DATA_FILES;
+
+/** The meta's `key:version` pairs: only the files listed above, only 8 lower-case hex; anything else is left out
+ *  (that file is then asked for by its plain name, never refused). */
+export function readDataVersions(meta: string | null | undefined): Partial<Record<DataKey, string>> {
+  const out: Partial<Record<DataKey, string>> = {};
+  for (const pair of (meta ?? '').split(',')) {
+    const [key, version] = pair.trim().split(':');
+    if (Object.keys(DATA_FILES).includes(key) && /^[0-9a-f]{8}$/.test(version ?? '')) out[key as DataKey] = version;
+  }
+  return out;
+}
+
+/** A content file's address, with the version this page's head names for it. */
+function dataUrl(key: DataKey): string {
+  const meta = typeof document === 'undefined' ? null : document.querySelector?.(`meta[name="${DATA_META}"]`)?.getAttribute('content');
+  const version = readDataVersions(meta)[key];
+  return `${CONTENT_BASE}/${DATA_FILES[key]}${version ? `?v=${version}` : ''}`;
+}
+
 async function fetchParsed(path: string, file: string): Promise<unknown> {
   const res = await fetch(path);
   if (!res.ok) fail(file, `could not load (HTTP ${res.status})`);
@@ -530,11 +578,11 @@ async function fetchParsed(path: string, file: string): Promise<unknown> {
 
 let sitePromise: Promise<SiteContent> | null = null;
 export function loadSite(): Promise<SiteContent> {
-  return (sitePromise ??= fetchParsed(`${CONTENT_BASE}/site.json`, 'site.json').then(parseSite));
+  return (sitePromise ??= fetchParsed(dataUrl('site'), 'site.json').then(parseSite));
 }
 
 let projectsRaw: Promise<unknown> | null = null;
-const rawProjects = () => (projectsRaw ??= fetchParsed(`${CONTENT_BASE}/projects.json`, 'projects.json'));
+const rawProjects = () => (projectsRaw ??= fetchParsed(dataUrl('projects'), 'projects.json'));
 
 let projectsPromise: Promise<Project[]> | null = null;
 export function loadProjects(): Promise<Project[]> {
@@ -606,7 +654,7 @@ let aboutPromise: Promise<AboutContent> | null = null;
  *  designed defaults), but a malformed file that actually exists stays loud. */
 export function loadAbout(): Promise<AboutContent> {
   return (aboutPromise ??= (async () => {
-    const res = await fetch(`${CONTENT_BASE}/about/about.json`).catch(() => null);
+    const res = await fetch(dataUrl('about')).catch(() => null);
     if (!res || !res.ok) return ABOUT_FALLBACK;
     // dev servers answer missing files with the SPA's index.html — that is
     // an absent file, not a broken one

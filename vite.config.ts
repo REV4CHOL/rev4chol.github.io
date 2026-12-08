@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
-import { parseFloor, parseJson } from './src/lib/content';
+import { PHOTO_EXTS } from './src/about/operator';
+import { DATA_FILES, DATA_META, parseFloor, parseJson } from './src/lib/content';
 import { UNTOUCHED_PAGES, withCsp } from './src/lib/csp';
 import { pickLoopFiles } from './src/lib/loop-files';
 import { narrowCss } from './src/lib/narrow-css';
@@ -93,12 +95,24 @@ function scanThreads(): Record<string, ThreadEntry[]> {
   return out;
 }
 
+/** ABOUT's portrait, listed instead of probed: the first `portrait.<ext>` on file in the order the page once probed
+ *  (jpg, jpeg, png, webp: src/about/operator.ts), or null when there is none. The page asked HEAD of each in turn, a
+ *  round trip more before the picture's own request, and one dropped HEAD left the frame black until a reload. */
+export function scanAbout(dir = p('public/content/about/')): { portrait: string | null } {
+  let files: string[] = [];
+  try {
+    files = readdirSync(dir);
+  } catch { /* no folder: no portrait */ }
+  return { portrait: PHOTO_EXTS.map((e) => `portrait.${e}`).find((f) => files.includes(f)) ?? null };
+}
+
 /** The whole manifest: the loops, the reel and the stills (scanLoops), then each chapter's wall video with only the
- *  tiles that are still good, the films that have a hover clip (src/lib/wall-scan.ts) and each film's thread pictures:
- *  { projects, home, stills, walls, hover, threads }. The pages read walls, hover clips and threads from here and never probe. */
-function scanMedia() {
+ *  tiles that are still good, the films that have a hover clip (src/lib/wall-scan.ts), each film's thread pictures and
+ *  ABOUT's portrait: { projects, home, stills, walls, hover, threads, about }. The pages read walls, hover clips,
+ *  threads and the portrait from here and never probe. */
+export function scanMedia() {
   const root = p('public/content/');
-  return { ...scanLoops(), walls: scanWalls(root), hover: scanHover(root), threads: scanThreads() };
+  return { ...scanLoops(), walls: scanWalls(root), hover: scanHover(root), threads: scanThreads(), about: scanAbout() };
 }
 
 function mediaManifest(): Plugin {
@@ -138,6 +152,36 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
+/** Each content file the pages fetch by name, with its version: the first 8 hex of the sha256 of its text with LF line
+ *  ends, as `site:…,projects:…,about:…` (src/lib/content.ts reads it). Taken from the content alone, so every build of
+ *  the same content agrees: a Windows checkout holds the files with CR LF, the deploy with LF. A file that is not there
+ *  (about.json is optional) is left out. */
+export function dataVersions(root = p('public/content/')): string {
+  return (Object.entries(DATA_FILES) as [string, string][])
+    .filter(([, file]) => existsSync(join(root, file)))
+    .map(([key, file]) => {
+      const text = readFileSync(join(root, file), 'utf8').replace(/\r\n/g, '\n');
+      return `${key}:${createHash('sha256').update(text).digest('hex').slice(0, 8)}`;
+    })
+    .join(',');
+}
+
+/** Every built page but the archived ABOUT carries the content files' versions in its head (`<meta name="rvl-data">`),
+ *  and the page asks for each file at its version: GitHub Pages serves the JSON for ten minutes under its own name, and
+ *  Chrome's normal reload refreshed the page but not the JSON, so new code ran on old content until a hard reload. The
+ *  version rides in the HTML, never in the JS: a content-only publish renames no chunk. Build only: the dev server
+ *  reads the files fresh, and its pages ask for the plain names. */
+export function contentVersion(): Plugin {
+  return {
+    name: 'revachol-content-version',
+    apply: 'build',
+    transformIndexHtml: (html, ctx) =>
+      UNTOUCHED_PAGES.includes(basename(ctx.filename))
+        ? html
+        : { html, tags: [{ tag: 'meta', attrs: { name: DATA_META, content: dataVersions() }, injectTo: 'head' }] },
+  };
+}
+
 /** robots.txt and sitemap.xml (src/lib/sitemap.ts), written into the build from projects.json, so every film page
  *  is listed without a hand-kept copy. Build only. It first reads the file with the pages' own reader: a file they
  *  would refuse (CONTENT ERROR on WORK and every film page) fails the build, so it never goes live (the deploy runs
@@ -173,7 +217,7 @@ function narrowWindowCss(): Plugin {
 
 export default defineConfig({
   appType: 'mpa',
-  plugins: [narrowWindowCss(), mediaManifest(), contentSecurityPolicy(), siteMap()],
+  plugins: [narrowWindowCss(), mediaManifest(), contentVersion(), contentSecurityPolicy(), siteMap()],
   build: {
     target: 'es2022',
     rollupOptions: {

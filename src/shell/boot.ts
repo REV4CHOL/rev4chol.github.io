@@ -15,13 +15,31 @@ export type StageLoader = () => Promise<StageModule>;
 const loadStage: StageLoader = () => import('./loader/stage');
 /** The picture's chunk failing must not reload the page: Vite announces any failed dynamic import as
  *  `vite:preloadError`, and the page's self-heal (shell/page.ts) answers that with a reload. This listener is added
- *  first (this module runs before page.ts's body) and keeps the announcement to itself when it is the picture's. */
+ *  first (this module runs before page.ts's body) and keeps to itself every announcement made while the picture is on
+ *  its way. It cannot ask the words which chunk failed: Safari's ("Importing a module script failed.") name no file,
+ *  and telling them apart by the word "stage" reloaded iPhones under the loader. Vite then resolves the prevented
+ *  import to undefined, so the picture that failed is simply never mounted. If the picture comes after all, what was
+ *  held was another chunk's failure, and it is announced again for the self-heal. */
 let stagePending = false;
+let held: unknown[] = [];
 if (typeof window !== 'undefined') {
   window.addEventListener('vite:preloadError', (e) => {
-    const why = String((e as Event & { payload?: unknown }).payload instanceof Error ? ((e as Event & { payload: Error }).payload.message) : (e as Event & { payload?: unknown }).payload);
-    if (stagePending && /stage/i.test(why)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    if (!stagePending) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    held.push((e as Event & { payload?: unknown }).payload);
   });
+}
+/** The picture has settled: had it come, nothing held was its own failure, so the first is announced again. The
+ *  loader's close settles it too, as come: a picture still on its way then is never mounted (`ended`), and a stalled
+ *  request must not keep every later failure from the self-heal for the rest of the page's life. */
+function settleHeld(came: boolean): void {
+  const first = held[0];
+  const any = held.length > 0;
+  held = [];
+  stagePending = false;
+  if (!came || !any) return;
+  window.dispatchEvent(Object.assign(new Event('vite:preloadError', { cancelable: true }), { payload: first }));
 }
 
 /**
@@ -110,8 +128,9 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
 
   // the picture: fetched now, joined when it comes; a failure leaves the name and the log as they stand
   if (!calm) {
+    held = [];
     stagePending = true;
-    stage().finally(() => { stagePending = false; }).then((m) => {
+    stage().then((m) => { settleHeld(!!m); return m; }, (e: unknown) => { settleHeld(false); throw e; }).then((m) => {
       if (ended || !el.isConnected) return;
       picture = m.mountStage(el, scene, nameEl, `${import.meta.env.BASE_URL}content/loader/`);
       arrive = now();
@@ -145,12 +164,14 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
       if (rushAt == null) rushAt = now(); // whatever beat is still due lands as the screen fades
       tick();
       handle.closedAt = performance.now();
+      if (stagePending) settleHeld(true);
       el.classList.add('hidden');
       setTimeout(() => { stop(); el.remove(); }, 450);
     })
     .catch((e: unknown) => {
       tick();
       ended = true; cancelAnimationFrame(raf); clearInterval(timer); // the picture stands still where the load failed
+      if (stagePending) settleHeld(true);
       el.classList.remove('hidden');
       el.classList.add('error');
       const box = document.createElement('div');
