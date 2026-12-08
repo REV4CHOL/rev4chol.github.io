@@ -13,6 +13,8 @@ const root = fileURLToPath(new URL('../public/content/', import.meta.url));
 const read = (f: string) => readFileSync(root + f, 'utf8');
 const onDisk = (url: string) => existsSync(root + url.replace('/content/', ''));
 const rawProjects = () => parseJson(read('projects.json'), 'projects.json');
+/** The owner's guide to these files, HOW-TO-EDIT.md at the repo's root. */
+const guide = () => readFileSync(fileURLToPath(new URL('../HOW-TO-EDIT.md', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
 
 /** An mp4's top-level boxes in file order, and the movie's length in seconds from moov/mvhd. */
 function mp4Facts(file: string): { boxes: string[]; seconds: number; bytes: number } {
@@ -402,6 +404,34 @@ describe('shipped content files', () => {
     }
     const folders = readdirSync(`${root}projects`, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
     expect(folders.sort()).toEqual(films.map((p) => p.slug).sort());
+  });
+
+  // (every folder under projects/ is published and listed in the media manifest whatever projects.json says, so a film
+  //  removed by its entry alone kept its poster, loop and stills live and named; review 2026-12-09)
+  it("the owner's guide removes a film's folder with its entry, and rebuilds the threads and the walls", () => {
+    const text = guide();
+    const at = text.indexOf('- **Remove a film:**');
+    expect(at, 'the guide says how to remove a film').toBeGreaterThan(-1);
+    const end = text.indexOf('\n- **', at + 1);
+    const bullet = text.slice(at, end < 0 ? undefined : end).replace(/\s+/g, ' ');
+    expect(bullet).not.toMatch(/folder can stay/);
+    expect(bullet).toMatch(/delete its folder|delete the folder/i);
+    expect(bullet).toContain('public/content/projects/');
+    expect(bullet).toContain('npm run threads');
+    expect(bullet).toContain('npm run walls');
+  });
+
+  // (the owner adds a film by copying an entry and changing every field: a field the guide never names stays as it
+  //  was, and a copied `short` put the old film's name on the new pane's strip and caption; review 2026-12-09)
+  it("the owner's guide names every field an entry of projects.json carries", () => {
+    const text = guide();
+    const keys = new Set((rawProjects() as Record<string, unknown>[]).flatMap((e) => Object.keys(e)));
+    const unnamed = [...keys].filter((k) => !text.includes(`| ${k} |`) && !text.includes(`"${k}"`));
+    expect(unnamed).toEqual([]);
+    const short = text.split('\n').find((l) => l.startsWith('| short |'));
+    expect(short, 'the field table has a short row').toBeDefined();
+    expect(short).toMatch(/strip/);
+    expect(short).toMatch(/cop(y|ies)/);
   });
 
   // a chapter's floor as the layout lays it (a vertical film stands tall): slug → [column, row] of its pane slot

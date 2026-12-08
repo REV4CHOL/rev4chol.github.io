@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { embedSrc, iframeSrc, vimeoId, youtubeId } from '../src/lib/embeds';
 
@@ -118,5 +119,62 @@ describe('embedSrc', () => {
     expect(embedSrc({ type: 'vimeo', src: 'https://vimeo.com/76979871' }, { autoplay: false })).toBe(
       'https://player.vimeo.com/video/76979871?autoplay=0',
     );
+  });
+});
+
+// An unlisted Vimeo video plays only with the code its links carry after the number (`h`): without it Vimeo shows
+// its "does not exist" error where the film should be. The share link carries the code as a path part, the Share ▸
+// Embed code as `h=`; the player wants it first in its address (review, 2026-12-09).
+describe('an unlisted Vimeo film keeps its code', () => {
+  const vimeo = (src: string, autoplay = false) => embedSrc({ type: 'vimeo', src }, { autoplay });
+  const PLAYER = 'https://player.vimeo.com/video/123456789?h=abcdef1234&autoplay=0';
+
+  it("from the share link, with or without Vimeo's own ending", () => {
+    expect(vimeo('https://vimeo.com/123456789/abcdef1234')).toBe(PLAYER);
+    expect(vimeo('https://vimeo.com/123456789/abcdef1234?share=copy')).toBe(PLAYER);
+    expect(vimeo('https://vimeo.com/123456789/abcdef1234/')).toBe(PLAYER);
+  });
+
+  it('from the pasted embed code, its ampersands written as &amp; or not, and from the bare player address', () => {
+    expect(
+      vimeo(
+        '<iframe src="https://player.vimeo.com/video/123456789?h=abcdef1234&amp;badge=0&amp;autopause=0&amp;player_id=0&amp;app_id=58479" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" title="Film"></iframe>',
+      ),
+    ).toBe(PLAYER);
+    expect(vimeo('https://player.vimeo.com/video/123456789?h=abcdef1234')).toBe(PLAYER);
+    expect(vimeo('https://player.vimeo.com/video/123456789?badge=0&amp;h=abcdef1234&amp;autopause=0')).toBe(PLAYER);
+    expect(vimeo('https://player.vimeo.com/video/123456789?badge=0&h=abcdef1234')).toBe(PLAYER);
+    expect(
+      vimeo('<iframe src="https://player.vimeo.com/video/76979871?h=8272103f6e&badge=0" width="640" height="360" frameborder="0" allowfullscreen></iframe>', true),
+    ).toBe('https://player.vimeo.com/video/76979871?h=8272103f6e&autoplay=1');
+  });
+
+  it('a public link stays as it was', () => {
+    expect(vimeo('https://vimeo.com/76979871')).toBe('https://player.vimeo.com/video/76979871?autoplay=0');
+    expect(vimeo('https://vimeo.com/video/76979871', true)).toBe('https://player.vimeo.com/video/76979871?autoplay=1');
+    expect(vimeo('https://player.vimeo.com/video/76979871?badge=0&autopause=0')).toBe(
+      'https://player.vimeo.com/video/76979871?autoplay=0',
+    );
+  });
+
+  it('only a whole code of plain letters a to f and digits is taken: never a cut one, never markup', () => {
+    for (const src of [
+      'https://vimeo.com/123456789/abcdef1234xyz', // (a part of the path that is not a code)
+      'https://vimeo.com/123456789/likes',
+      'https://player.vimeo.com/video/123456789?h=abcdef1234xyz',
+      'https://player.vimeo.com/video/123456789?h=',
+      'https://player.vimeo.com/video/123456789?hh=abcdef1234',
+      'https://player.vimeo.com/video/123456789?th=abcdef1234',
+    ]) {
+      expect(vimeo(src), src).toBe('https://player.vimeo.com/video/123456789?autoplay=0');
+    }
+    expect(vimeo('https://vimeo.com/123456789/abcdef1234"><script>alert(1)</script>')).toBe(PLAYER);
+  });
+
+  it("the owner's guide names the unlisted share link, and its example keeps its code", () => {
+    const guide = readFileSync('HOW-TO-EDIT.md', 'utf8').replace(/\r\n/g, '\n').replace(/\s+/g, ' ');
+    const said = /[Uu]nlisted Vimeo[^.]*`(vimeo\.com\/\d+\/[0-9a-f]+)`/.exec(guide);
+    expect(said, 'the guide says how to link an unlisted Vimeo video').not.toBeNull();
+    expect(vimeo(`https://${said![1]}`)).toMatch(/^https:\/\/player\.vimeo\.com\/video\/\d+\?h=[0-9a-f]+&autoplay=0$/);
   });
 });

@@ -17,7 +17,8 @@ You never need to rebuild the site for content changes — edit, save, refresh.
                         hover.mp4 and your film file are reserved
           hover.mp4     8–15 s montage, 960px wide, silent (optional)
           film.mp4      the full film, only if you self-host it (optional)
-          stills/       gallery images (each one listed in projects.json)
+          stills/       gallery images, 01.jpg, 02.jpg … (found by
+                        themselves: no field to edit)
 
 ## Add a new film (5 steps)
 
@@ -28,7 +29,6 @@ You never need to rebuild the site for content changes — edit, save, refresh.
    (Or export by hand using the recipes below.) Drop gallery stills into
    `projects/midnight-run/stills/` as `01.jpg`, `02.jpg`, …
 3. Open `projects.json` and copy an existing entry. Change every field.
-   List your stills by file name: `"stills": ["01.jpg", "02.jpg"]`.
 4. Save. Refresh the site. The new tile is on the floor. Before you publish,
    run `npm run walls` once (see "Change / reorder / remove" below) and
    `npm run threads` once (it makes the six small pictures the film's page
@@ -42,6 +42,7 @@ You never need to rebuild the site for content changes — edit, save, refresh.
 |---|---|---|
 | slug | folder name, lowercase-with-hyphens | `"neon-dream"` |
 | title | film title as shown. A film with a name in two languages is written `English / Vietnamese` (space, slash, space): the site stands it as two lines, the English name above and the Vietnamese name beneath it, smaller and in the film's accent colour (no slash shown). The film page's ticker and the browser tab run them with a dot between; screen readers keep the slash | `"Neon Dream"`, `"Temptation / Xiêu Lòng"` |
+| short | optional: the film's name on the WORK floor only. It stands alone on the pane's strip (instead of the year and the slug) and in the caption beside the pane when you point at it (instead of the title). Leave it out normally; use it when the slug no longer names the film. When you copy an entry that has one, delete it or change it, or the new pane wears the old film's name | `"The Betrothal"` |
 | year | number, no quotes | `2026` |
 | role | your roles on the film, with ` / ` between them, in any order: the site shows them A to Z. Write `Director` among them when you directed the film: it is not shown as a role, the film gets the line **DIRECTED BY REVACHOL** above its roles instead (on its page and on its panes) | `"Director / Colorist / Editor"` |
 | runtime | free text; kept in the file, shown nowhere on the site | `"12:40"` |
@@ -57,9 +58,9 @@ You never need to rebuild the site for content changes — edit, save, refresh.
 | category | which works channel: `"human"` or `"machine"` (leave out = human) | `"machine"` |
 | credits | list of `{ "role": …, "name": … }` | |
 | film | where the full film lives — see below | |
-| stills | gallery file names, in order | `["01.jpg","02.jpg"]` |
-| bigStills | the stills that each take a full-width row on the film's wall, by their number in it (1 is `01.jpg`); the others pair up between them. Leave it out for the usual two, two, one rhythm | `[1, 6, 12]` |
-| position | leave out (auto layout) or pin a pane slot on the band: `{ "col": 4, "row": 0 }` = the 5th pane of the top row | |
+| stills | leave it out: the film's wall shows every picture in its `stills/` folder (up to 60) by itself. A list here would hold the wall to that list (a still added later would not show), and the tests refuse it | |
+| bigStills | the stills that each take a full-width row on the film's wall, by their place on the wall, counted in number order (1 is the first picture, which is `01.jpg` when the numbers have no gaps); the others pair up between them. Leave it out for the usual two, two, one rhythm | `[1, 6, 12]` |
+| position | leave out (auto layout) or pin the pane to a slot on its chapter's band. Slots are counted from the middle of the band, a minus number to the left or up: CH·01's band is 5 panes wide and 3 high today, so its columns run -2 to 2 and its rows -1 to 1, and `{ "col": 2, "row": -1 }` = the 5th pane of the top row. Check a pin again whenever its chapter gains or loses a film | |
 | phoneOrder | the film's place on a **phone's** rolling strip in WORK, counted from 1 inside its chapter: the films with a number come first, lowest first, and the films without one follow in this file's order. Use each number once per chapter. Leave it out for none. It changes nothing on a tablet or a computer, in THE LIST or in the next-film links | `1` |
 
 **film** is the player that stands under the film's thread (the thin line of
@@ -93,7 +94,10 @@ For vimeo/youtube, `src` accepts a watch URL (`youtube.com/watch?v=…`,
 `vimeo.com/123456789`), a share link (`youtu.be/…`), a Shorts address,
 or the **full embed code** pasted straight from the platform's
 Share ▸ Embed box (the video id is extracted from it either way; for
-YouTube, leave privacy-enhanced mode off). A link the site cannot read
+YouTube, leave privacy-enhanced mode off). An unlisted Vimeo video works
+too: use its share link, `vimeo.com/123456789/abcdef1234` (the number,
+then a code), or its embed code. The site keeps that code: the video
+plays only with it. A link the site cannot read
 a player from (a live link, say) is refused: the site's build stops with
 **CONTENT ERROR**, naming the film and its `src`, so nothing is published
 and the live site stays as it was until the file is fixed (on a local
@@ -116,20 +120,21 @@ from the fields above — nothing extra to maintain:
 
 - The page chrome always uses the site's fixed acid palette (green/pink/
   blue/lavender). Your `accent` is the *specimen's* color: it drives the
-  pixel-dither reveals and is printed as the HUE chip in the spec sheet.
-- The machine codes (CODE, SIG, the barcodes) are generated from the slug —
-  stable per film, no field to edit.
+  pixel-dither reveals.
+- The small codes on the page are made by the site — no field to edit:
+  the film's place in the list (`P·03/20`, from its place in
+  `projects.json`) and each still's `STL·` code (from its place on the wall).
 - **The footage wall finds your stills by itself** — no field to edit. Drop
   numbered files into the film's `stills/` folder: `01.jpg`, `02.jpg`, …
   (also `.png`, `.webp`, and **`.gif` — GIFs animate right in the wall**).
   Any count, up to 60: 30 files = six full rhythm cycles, 7 files = a
-  shorter wall, the layout adapts automatically. Number them without gaps —
-  discovery stops at the first missing number. Delete files to shorten.
+  shorter wall, the layout adapts automatically. Gaps in the numbers are
+  fine: every picture in the folder shows, in number order. Delete files
+  to shorten.
   The rhythm: two half-width side-by-side, two side-by-side, one
   full-width, repeat — edge to edge, no gaps, every frame in the film's own
   ratio (`aspect`: 16:9, 4:3, 3:2 or 2.39:1). A lone
-  leftover goes full-width. (A `stills` list in projects.json still works
-  as a manual override.)
+  leftover goes full-width.
 - **A vertical film (`"aspect": "9:16"`) gets a portrait wall**: 4 stills
   across on a wide screen, 3 on a tablet, 2 on a phone. For a film in
   parts, name each still by its part — `1-01.jpg`, `1-02.jpg`, … for part 1,
@@ -140,9 +145,9 @@ from the fields above — nothing extra to maintain:
   every still is the same size; the shorter part's pillar ends in a hatch
   and its end mark (`EOF ▪` and its label). On a phone they stack, part 1
   first.
-- The bottom bar is navigation: `◂ RETURN TO FLOOR` on the left,
-  `(NEXT FILM) ▸` on the right (next = the following entry in
-  `projects.json`).
+- The bottom bar is navigation: `◂ BACK TO ALL FILMS` on the left,
+  `NEXT FILM ▸` and the next film's name on the right (next = the
+  following entry in `projects.json`).
 - `credits` stays in the schema but is not rendered on the page right now.
 
 ## The About page (the operator file)
@@ -232,7 +237,14 @@ build step, no terminal.
   poster). Every pane on the floor is the same size, featured or not —
   except a vertical (`"9:16"`) film's, which stands two rows tall.
   Six featured films make the best centre block.
-- **Remove a film:** delete its entry from `projects.json` (the folder can stay).
+- **Remove a film:** delete its entry from `projects.json`, and delete its
+  folder from `public/content/projects/` too. Every folder there is
+  published whatever `projects.json` says, so a folder left behind keeps
+  the film's poster, loop and stills on the live site. (To keep a copy,
+  move the folder into `media-originals/`, beside `public/` in the site's
+  folder: nothing in it is ever published.) Then run `npm run threads` and
+  `npm run walls`, and publish what they write. The files stay in the
+  site's history on GitHub: if they must go from there too, ask Claude.
 - **Hold a place for a film to come:** put `{ "blank": true, "category": "human",
   "tileSize": "large" }` where the entry was. The floor shows an unlit screen in
   that exact spot (no page, not counted), and nothing else moves. To fill it,
@@ -258,7 +270,8 @@ build step, no terminal.
   and down and throws it, and it eases straight back into its roll. A tap
   opens the film. Each film's pane is
   half the screen, filled with its loop (its poster until the loop plays), and
-  on it stand only its **title and its `role`** — nothing else. The picture is
+  on it stand only its **title**, the gold **DIRECTED BY** line when the
+  film has one, and its **`role`** — nothing else. The picture is
   cropped to the pane **around the film's `focus`** (the middle unless you set
   one). A `"9:16"` film's pane is half the screen like the others, so its
   picture shows as a band across its middle: give the film a `focus` (for
@@ -303,9 +316,9 @@ is missing, the page stays on the void and says so in the console.)
 
 The site plays full motion for everyone — it does NOT follow the operating
 system's "reduce animations" flag (many Windows machines have it off without
-the owner knowing, which would show visitors a frozen site). The `MTN` button
-in the top-right HUD switches any visitor to a fully still, calm version, and
-the choice is remembered on their browser.
+the owner knowing, which would show visitors a frozen site). The `MOTION`
+switch in the top-right HUD (MOTION ON / MOTION OFF) switches any visitor to
+a fully still, calm version, and the choice is remembered on their browser.
 
 ## Site text and menu
 

@@ -10,6 +10,17 @@ export function vimeoId(url: string): string | null {
   return m ? m[1] : null;
 }
 
+/** An unlisted Vimeo video's code, which its player needs beside the number: without it Vimeo shows its "does not
+ *  exist" error where the film should be (review, 2026-12-09). The share link carries it after the number
+ *  (vimeo.com/<number>/<code>), the Share ▸ Embed code as `h=`. Only a whole code of hex digits is taken, so nothing
+ *  else of a pasted link reaches the player's address. Null for a public video, whose links carry none. */
+export function vimeoHash(url: string): string | null {
+  const m =
+    url.match(/vimeo\.com\/(?:video\/)?\d{6,12}\/([0-9a-f]{6,20})(?![\w-])/i) ??
+    url.match(/vimeo\.com\/video\/\d{6,12}\?(?:[^"'\s<>]*?&(?:amp;)?)?h=([0-9a-f]{6,20})(?![\w-])/i);
+  return m ? m[1] : null;
+}
+
 /** The platforms a pasted player may come from: the ones the films play from, with or without www (security review
  *  2026-10-07: any https site could put itself inside a film page). A new platform is one more name here. */
 const EMBED_HOSTS: ReadonlySet<string> = new Set([
@@ -52,7 +63,10 @@ export function embedSrc(film: FilmRef, opts: { autoplay?: boolean; origin?: str
   }
   if (film.type === 'vimeo') {
     const id = vimeoId(film.src);
-    return id ? `https://player.vimeo.com/video/${id}?autoplay=${auto}` : null;
+    if (!id) return null;
+    // (an unlisted video's code stands first: Vimeo asks for the other parameters after it)
+    const h = vimeoHash(film.src);
+    return `https://player.vimeo.com/video/${id}?${h ? `h=${h}&` : ''}autoplay=${auto}`;
   }
   if (film.type === 'embed') return iframeSrc(film.src);
   return null;

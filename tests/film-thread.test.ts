@@ -116,6 +116,20 @@ describe('the thread is drawn from the film and the manifest', () => {
     expect(page).not.toContain('body.append(s);');
   });
 
+  // (a `stills` list in projects.json freezes the wall to it and makes a frame's code differ from the wall's, so
+  //  tests/threads.test.ts refuses one; the guide told the owner to write one at every new film, review 2026-12-09)
+  it("the owner's guide never asks for a hand list of stills: the folder is the list", () => {
+    const guide = read('HOW-TO-EDIT.md');
+    expect(guide).not.toMatch(/"stills":\s*\[/);
+    expect(guide).not.toMatch(/listed in projects\.json/);
+    expect(guide).not.toMatch(/manual override/);
+    const row = guide.split('\n').find((l) => l.startsWith('| stills |'));
+    if (row) {
+      expect(row).not.toMatch(/\[/);
+      expect(row).toMatch(/leave it out/i);
+    }
+  });
+
   it('the drawing is still: nothing in its page code animates, and it measures in layout px', () => {
     const src = read('src/project/thread.ts');
     expect(src).not.toMatch(/\.animate\(|transition|setInterval|gsap|scroll/i);

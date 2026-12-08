@@ -309,6 +309,7 @@ describe('a film link the page cannot play is refused, naming the film and the f
     ['youtube', '<iframe width="560" height="315" src="https://www.youtube.com/embed/aqz-KE-bpKQ?si=x1Y_z" title="YouTube video player" frameborder="0" allowfullscreen></iframe>'],
     ['vimeo', 'https://vimeo.com/76979871'],
     ['vimeo', '<iframe src="https://player.vimeo.com/video/76979871?h=8272103f6e&badge=0" width="640" height="360" frameborder="0" allowfullscreen></iframe>'],
+    ['vimeo', 'https://vimeo.com/76979871/8272103f6e'], // (an unlisted video's share link: the number, then its code)
     ['embed', '<iframe src="https://www.facebook.com/plugins/video.php?height=314&href=x&show_text=false" width="560" height="314"></iframe>'],
     ['embed', 'https://www.facebook.com/plugins/video.php?href=x'],
   ];

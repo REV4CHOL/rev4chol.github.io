@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { aspectRatio, isBlank, parseFloor, parseJson } from '../src/lib/content';
 import { layoutProjects, packRows, paneBand, Placed, rowsOf } from '../src/works/layout';
 
 const W169 = 400;
@@ -214,6 +216,31 @@ describe('layoutProjects (a carpet of equal panes)', () => {
     // neighbouring slots on the band: the same band row, one pane (two cells) apart
     expect(b.row).toBe(a.row);
     expect(b.col - a.col).toBe(2);
+    noOverlaps(placed);
+  });
+
+  // (a pin's slot is counted from the middle of its chapter's band: c0 = -floor(cols / 2), r0 = -floor(rows / 2). The
+  //  guide's own example once sent a pane two slots past CH·01's right edge, leaving a middle row of six; review
+  //  2026-12-09)
+  it("the owner's guide's example pin lands where the guide says, on today's CH·01", () => {
+    const guide = readFileSync('HOW-TO-EDIT.md', 'utf8').replace(/\r\n/g, '\n');
+    const row = guide.split('\n').find((l) => l.startsWith('| position |'))!;
+    expect(row).toMatch(/middle/);
+    expect(row).toMatch(/5th pane of the top row/);
+    const ex = /`(\{ "col": -?\d+, "row": -?\d+ \})`/.exec(row);
+    expect(ex, 'the row gives an example pin').not.toBeNull();
+    const pin = JSON.parse(ex![1]) as { col: number; row: number };
+    const human = parseFloor(parseJson(readFileSync('public/content/projects.json', 'utf8'), 'projects.json'))
+      .filter((it) => it.category === 'human');
+    const target = human.find((it) => !isBlank(it) && it.tileSize === 'normal' && !it.position)!.slug;
+    const placed = layoutProjects(human.map((it) => ({
+      slug: it.slug, tileSize: it.tileSize, position: it.slug === target ? pin : it.position,
+      tall: !isBlank(it) && aspectRatio(it.aspect) < 1,
+    })));
+    const top = Math.min(...placed.map((p) => p.row));
+    const topRow = placed.filter((p) => p.row === top).sort((a, b) => a.col - b.col);
+    expect(topRow.map((p) => p.slug).indexOf(target), `${target} pinned at ${ex![1]}`).toBe(4);
+    expect(topRow).toHaveLength(5);
     noOverlaps(placed);
   });
 
