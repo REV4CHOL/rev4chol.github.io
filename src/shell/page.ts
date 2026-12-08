@@ -21,13 +21,24 @@ const TEXT_FACE_PAGES: PageKey[] = ['about', 'contact'];
 // and leaves. Reaching this line proves the module graph loaded, so flag it
 // for the inline watchdog in each page's <head>; if boot still fails (a
 // flaky first fetch, a stale dynamic chunk), reload ONCE for fresh HTML —
-// the sessionStorage guard stops any loop, and a successful boot clears it.
+// the sessionStorage guard stops any loop, and a boot that met no break clears it.
 (window as unknown as { rvlBooted?: boolean }).rvlBooted = true;
 
+// THE HEAL BELONGS TO THE BOOT (the review of 2026-12-09). Vite announces every failed dynamic import, before the
+// caller's own catch runs, and the flag used to be cleared as soon as main resolved: a lazy chunk failing after the
+// boot (THE LIST's city and machines, ?stats=1, STORY's LOAD THE LIVE CITY ANYWAY) reloaded the page under the
+// visitor, at every load while the failure lasted. Now, after the boot, the import's own catch carries on, and one
+// late reload per tab, on a key a good boot never clears, still cures a tab left open across a publish; never into
+// the browser's offline page. A load that met a break during its boot never clears the flag either, even if main
+// then resolves: a chunk fired during the boot (the readout's, as the shell mounts) costs one reload, not a loop.
+let up = false, broke = false;
 function heal(): void {
+  if (!up) broke = true;
+  else if (navigator.onLine === false) return;
+  const key = up ? 'rvl-heal-late' : 'rvl-heal';
   try {
-    if (sessionStorage.getItem('rvl-heal')) return; // one attempt per break
-    sessionStorage.setItem('rvl-heal', '1');
+    if (sessionStorage.getItem(key)) return; // one attempt per break (after the boot: per tab)
+    sessionStorage.setItem(key, '1');
   } catch {
     return; // no storage = no loop guard = no auto-reload
   }
@@ -71,7 +82,8 @@ export function startPage(
       const site = await loadSite();
       const { hud } = mountShell(site, active, opts);
       await main({ site, hud });
-      try { sessionStorage.removeItem('rvl-heal'); } catch { /* ok */ }
+      up = true;
+      if (!broke) { try { sessionStorage.removeItem('rvl-heal'); } catch { /* ok */ } }
     })
     .catch((e: unknown) => {
       console.error('[revachol] boot failed', e);

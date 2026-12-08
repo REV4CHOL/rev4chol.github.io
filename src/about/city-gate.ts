@@ -2,13 +2,16 @@
  *  on the live city). Such a browser draws the city on its CPU: 4.5 million triangles a frame even at the low tier,
  *  fifteen seconds a frame, and the page answers nothing in between — the governor's render scale cannot help a frame
  *  that is triangles, not pixels. It gets the city's still instead, and can load the live city anyway. A browser with
- *  no WebGL at all gets the still and nothing to load. Pure but for probeGpu(). */
+ *  no WebGL 2 gets the still and nothing to load: three.js (0.185) makes no other context, so a browser with WebGL 1
+ *  alone passed a WebGL 1 probe and then stood black when the city's renderer was refused (the review of 2026-12-09).
+ *  Pure but for probeGpu(). */
 import { SOFTWARE_GPU } from '../lib/quality';
 
 export type Gate = 'live' | 'still' | 'no-3d';
 
-/** What a browser draws with: whether it has WebGL, the renderer's name when it tells (WEBGL_debug_renderer_info), and
- *  whether it refused a context that must not carry a major performance caveat (its own word for a software renderer). */
+/** What a browser draws with: whether it has WebGL 2 (the only kind the city can use), the renderer's name when it
+ *  tells (WEBGL_debug_renderer_info), and whether it refused a context that must not carry a major performance caveat
+ *  (its own word for a software renderer). */
 export interface GpuProbe { webgl: boolean; renderer?: string; caveat: boolean }
 
 export function cityGate(p: GpuProbe): Gate {
@@ -17,16 +20,17 @@ export function cityGate(p: GpuProbe): Gate {
   return 'live';
 }
 
-/** Throwaway contexts, released at once: the renderer's name, then a strict context the browser refuses on software. */
+/** Throwaway contexts, released at once: the renderer's name, then a strict context the browser refuses on software.
+ *  Both are WebGL 2, the kind the city's renderer asks for: a WebGL 1 answer would let through a browser the city
+ *  cannot draw in. */
 export function probeGpu(): GpuProbe {
   try {
-    const gl = (document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl')) as WebGLRenderingContext | null;
+    const gl = document.createElement('canvas').getContext('webgl2');
     if (!gl) return { webgl: false, caveat: false };
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     const renderer = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : undefined;
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    const strictOpts = { failIfMajorPerformanceCaveat: true };
-    const strict = (document.createElement('canvas').getContext('webgl2', strictOpts) ?? document.createElement('canvas').getContext('webgl', strictOpts)) as WebGLRenderingContext | null;
+    const strict = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
     strict?.getExtension('WEBGL_lose_context')?.loseContext();
     return { webgl: true, renderer, caveat: !strict };
   } catch {

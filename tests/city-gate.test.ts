@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { cityGate, LIVE_ANYWAY, LOADING_LINE, NO_3D_LINE, STILL_LINE, STILL_SRC } from '../src/about/city-gate';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cityGate, LIVE_ANYWAY, LOADING_LINE, NO_3D_LINE, probeGpu, STILL_LINE, STILL_SRC } from '../src/about/city-gate';
 
 /** A JPEG's width and height, from its first start-of-frame marker. */
 function jpegSize(b: Buffer): [number, number] {
@@ -54,6 +54,36 @@ describe("STORY's gate", () => {
     const jpg = readFileSync('public' + STILL_SRC);
     expect(jpegSize(jpg)).toEqual([1920, 1080]);
     expect(jpg.length).toBeLessThan(450_000);
+  });
+
+  describe('the probe asks for what the city draws with: WebGL 2 (three.js 0.185 makes no other context)', () => {
+    afterEach(() => { vi.unstubAllGlobals(); });
+    /** A browser whose canvases answer only the kinds of context it is given (an option list is handed on). */
+    const browser = (kinds: Record<string, (opts?: { failIfMajorPerformanceCaveat?: boolean }) => unknown>) =>
+      vi.stubGlobal('document', { createElement: () => ({ getContext: (kind: string, opts?: object) => kinds[kind]?.(opts) ?? null }) });
+    /** A context that names its renderer and can be let go. */
+    const gl = (renderer: string) => ({
+      getExtension: (name: string) =>
+        name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: 0x9246 } : name === 'WEBGL_lose_context' ? { loseContext: () => undefined } : null,
+      getParameter: () => renderer,
+    });
+    const chip = 'ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)';
+
+    it('flies the live city where WebGL 2 stands on a graphics chip', () => {
+      browser({ webgl2: () => gl(chip), webgl: () => gl(chip) });
+      expect(probeGpu()).toEqual({ webgl: true, renderer: chip, caveat: false });
+      expect(cityGate(probeGpu())).toBe('live');
+    });
+
+    it('takes a browser with WebGL 1 alone to the still with nothing to load: a WebGL 1 yes once left STORY black', () => {
+      browser({ webgl: () => gl(chip) });
+      expect(cityGate(probeGpu())).toBe('no-3d');
+    });
+
+    it("reads the performance caveat from WebGL 2's own strict context", () => {
+      browser({ webgl2: (opts) => (opts?.failIfMajorPerformanceCaveat ? null : gl(chip)), webgl: () => gl(chip) });
+      expect(cityGate(probeGpu())).toBe('still');
+    });
   });
 
   it('is asked before the lock arms, and the still is exempt from the lock with the canvas', () => {

@@ -2,6 +2,7 @@ import { music } from '../lib/music';
 import { armPosterLock } from '../lib/poster-lock';
 import { cityGate, Gate, LIVE_ANYWAY, LOADING_LINE, NO_3D_LINE, probeGpu, STILL_LINE, STILL_SRC } from '../about/city-gate';
 import { LOOKS, nextTime, parseTime, TimeOfDay, TIMES } from '../about/city-sky';
+import { keyFocusWatch, spacePresses } from '../about/flight-keys';
 import { sound } from '../lib/sound';
 import { armGlideNav, navNeighbors } from '../lib/swipe-nav';
 import { hashSlug } from '../project/dossier';
@@ -12,6 +13,9 @@ import '../styles/story.css';
  *  platform): AUTO drifts the city on its own, FREE hands over the stick. */
 type Mode = 'auto' | 'free';
 let mode: Mode = 'auto';
+// Who last moved the focus (about/flight-keys.ts): watched from the first moment, so a Tab pressed while the city
+// loads counts too
+const keyFocus = keyFocusWatch(window);
 
 startPage('story', async ({ site }) => {
   // A BROWSER WITHOUT GRAPHICS ACCELERATION gets the city's still (about/city-gate.ts) — in place before the lock, so
@@ -27,7 +31,10 @@ startPage('story', async ({ site }) => {
     ...navNeighbors(site.nav, location.pathname),
     enabled: () => mode === 'auto',
   });
-  if (gate === 'live') await armFlight();
+  // A city that cannot mount (its chunk failed twice, or the context was refused) leaves the still, never a black page.
+  // The failure is passed on: the boot's self-heal (shell/page.ts) still gives it its one reload per break (a flaky
+  // line's second try), and never takes this boot for a good one that may clear its flag
+  if (gate === 'live') await armFlight().catch((e: unknown) => { backToStill(); throw e; });
   else offerLive(gate);
 }, [], { govern: false }); // the city governs its own quality (about/city-governor.ts); the site's sampler stays off here
 
@@ -43,6 +50,16 @@ function mountStill(): void {
   canvas.hidden = true;
   canvas.after(img);
   filmLayersOff(); // (the still is the city's own glass)
+}
+
+/** The live city did not come: the still stands in the canvas's seat again (one still, never a second), with no line
+ *  of its own (no words exist for it yet: they are the owner's to write). A still that came after the poster lock armed
+ *  is counter-zoomed by the lock's next fit, which reads its exempt list afresh. */
+function backToStill(): void {
+  const canvas = document.getElementById('a3c');
+  if (document.querySelector('.a3-still')) { if (canvas) canvas.hidden = true; }
+  else mountStill();
+  window.dispatchEvent(new Event('resize'));
 }
 
 /** THE FILM LAYERS OFF THE CITY (owner: "the whole city is having this window glitch" — the site's grain, a 1:1 noise
@@ -72,7 +89,9 @@ function offerLive(gate: Gate): void {
     sound.click();
     fly.innerHTML = '';
     hint.textContent = LOADING_LINE;
-    void armFlight();
+    // after the boot a failure is the page's own to answer: the still and its line come back, and no second try is
+    // offered (a failed import stays failed until the page is fetched afresh)
+    void armFlight().catch(() => { backToStill(); hint.textContent = STILL_LINE; });
   }, { once: true });
 }
 
@@ -117,7 +136,12 @@ async function armFlight(): Promise<void> {
     if (m !== 'free') ride.setStick(0, 0, 0);
     hint.hidden = false;
     hint.textContent = m === 'free' ? FREE_HINT : AUTO_HINT;
-    for (const b of fly.querySelectorAll('button')) b.classList.toggle('on', b.dataset.m === m);
+    // the seat is drawn by the class (the ▸ mark); aria-pressed says it to a screen reader, as the HUD's switches do
+    for (const b of fly.querySelectorAll('button')) {
+      const on = b.dataset.m === m;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
     if (!boot) sound.click(); // (the opening seat is set by the house, not a click)
   };
   setMode('auto', true); // every platform opens mid-drift
@@ -133,7 +157,11 @@ async function armFlight(): Promise<void> {
   const setTime = (t: TimeOfDay, instant = false) => {
     tod = t;
     ride.setTime(t, instant);
-    for (const b of clock.querySelectorAll('button')) b.classList.toggle('on', b.dataset.t === t);
+    for (const b of clock.querySelectorAll('button')) {
+      const on = b.dataset.t === t;
+      b.classList.toggle('on', on); // (the ◐ mark)
+      b.setAttribute('aria-pressed', String(on));
+    }
   };
   setTime(tod, true);
   clock.addEventListener('click', (e) => {
@@ -202,6 +230,8 @@ async function armFlight(): Promise<void> {
     }
   }
   window.addEventListener('keydown', (e) => {
+    // Space on a button the keyboard focused presses it, as on any page; a mouse visitor's Space still rises
+    if (spacePresses(e.key.toLowerCase(), mode, !!(e.target as Element).closest?.('button'), keyFocus())) return;
     ride.keys.add(e.key.toLowerCase());
     if (e.key.toLowerCase() === 't' && !e.repeat && !(e.target as Element).closest?.('input, textarea')) { setTime(nextTime(tod)); sound.click(); }
     // the windshield owns these keys mid-flight — the page must not scroll
