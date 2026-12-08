@@ -568,6 +568,10 @@ export function armBar(film: BigFilm, programme: Programme): void {
   // come to the catcher once it stands (keysFree: never taken from where the visitor's keyboard went)
   const freeKeys = () => keysFree(document.activeElement, frame, bar);
   let wasStarted = false;
+  // a hold uncovered by its clock before the film was seen playing owes it the keys at its start; and the keys
+  // follow the part that plays: a part's every start pauses the others (parts.ts)
+  let keysOwed = false;
+  let lastState: number | null = null;
   let loadedAt = 0;
   let answered = false;
   const unwatch = programme.watch(frame, (i, talks) => {
@@ -581,6 +585,8 @@ export function armBar(film: BigFilm, programme: Programme): void {
       silenceNote(notes, false);
     }
     const first = i.started && !wasStarted;
+    const into1 = i.state === 1 && lastState !== 1;
+    lastState = i.state;
     if (first) beginHold(i);
     wasStarted = i.started;
     if (held) stepHold();
@@ -599,6 +605,12 @@ export function armBar(film: BigFilm, programme: Programme): void {
     paint();
     // (after the paint: a hidden catcher takes no focus; a held film hands them over when its cover lifts, endHold)
     if (first && !held && freeKeys()) catcher.focus({ preventScroll: true });
+    else if (!first && !held && into1) {
+      const a = document.activeElement;
+      const other = !!a && a !== catcher && a.classList.contains('p-film-catch');
+      if (keysOwed ? freeKeys() : other) catcher.focus({ preventScroll: true });
+    }
+    if (keysOwed && (into1 || i.state === 2 || i.state === 0)) keysOwed = false;
     if (view.phase !== before) wake();
   });
 
@@ -617,6 +629,7 @@ export function armBar(film: BigFilm, programme: Programme): void {
     // frame: in a film in parts the visitor has just resumed the other part, and its catcher keeps the keys
     const st = info().state;
     if (pressedOn || (st === 1 || st === 3 ? freeKeys() : document.activeElement === frame)) catcher.focus({ preventScroll: true });
+    else if (st !== 0 && st !== 1 && st !== 2 && st !== 3) keysOwed = true; // (uncovered by the clock before it was seen playing)
     pressedOn = false;
   };
   const askAgain = (ask: 'reload' | 'restart', how: 'reload' | 'restart' | 'skip') => {
