@@ -1,0 +1,364 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Project } from '../src/lib/content';
+
+// THE WORK PAGE ITSELF (src/pages/works.ts), driven as a visitor would: its chapter tabs, its list button, the keys
+// and the hidden list of films, over a stand-in DOM and a stand-in floor. The floor needs a GPU, so it is a fake that
+// is built running, as WorksWorld.create builds it (not paused, its ticker on, its videos taken), and that records
+// what the page asks of it. Every other module the page imports is a stand-in too, except the pure ones it reads its
+// rules from (channels, back-state, index-list, floor-keys); content and title keep their pure helpers.
+
+type Call = [string, ...unknown[]];
+const h = vi.hoisted(() => {
+  /** A class list, enough for the page's toggles. */
+  class Classes {
+    s = new Set<string>();
+    toggle(c: string, on?: boolean): boolean {
+      const v = on ?? !this.s.has(c);
+      if (v) this.s.add(c); else this.s.delete(c);
+      return v;
+    }
+    add(...cs: string[]): void { for (const c of cs) this.s.add(c); }
+    remove(...cs: string[]): void { for (const c of cs) this.s.delete(c); }
+    contains(c: string): boolean { return this.s.has(c); }
+  }
+  /** An element, enough for what the page builds and reads. */
+  class El {
+    tagName: string;
+    children: El[] = [];
+    parent: El | null = null;
+    listeners = new Map<string, ((e: unknown) => void)[]>();
+    dataset: Record<string, string> = {};
+    style = { fontSize: '', setProperty: (_k: string, _v: string) => undefined };
+    classList = new Classes();
+    attrs = new Map<string, string>();
+    found = new Map<string, El>();
+    hidden = false;
+    textContent = '';
+    innerHTML = '';
+    scrollTop = 0;
+    scrollWidth = 0;
+    scrollHeight = 0;
+    clientHeight = 0;
+    constructor(tag = 'div') { this.tagName = tag.toUpperCase(); }
+    append(...xs: (El | string)[]): void {
+      for (const x of xs) if (typeof x !== 'string') { x.parent = this; this.children.push(x); }
+    }
+    prepend(...xs: (El | string)[]): void {
+      for (const x of xs.reverse()) if (typeof x !== 'string') { x.parent = this; this.children.unshift(x); }
+    }
+    replaceChildren(...xs: (El | string)[]): void {
+      for (const c of this.children) c.parent = null;
+      this.children = [];
+      this.append(...xs);
+    }
+    addEventListener(type: string, f: (e: unknown) => void): void {
+      this.listeners.set(type, [...(this.listeners.get(type) ?? []), f]);
+    }
+    removeEventListener(): void { /* (the page never removes one this test needs) */ }
+    dispatch(type: string, e: unknown = {}): void { for (const f of this.listeners.get(type) ?? []) f(e); }
+    setAttribute(k: string, v: unknown): void { this.attrs.set(k, String(v)); }
+    getAttribute(k: string): string | null { return this.attrs.get(k) ?? null; }
+    toggleAttribute(k: string, on: boolean): void { if (on) this.attrs.set(k, ''); else this.attrs.delete(k); }
+    /** (a tab's inner spans, written as HTML: one stand-in per selector) */
+    querySelector(sel: string): El {
+      let e = this.found.get(sel);
+      if (!e) this.found.set(sel, (e = new El()));
+      return e;
+    }
+    querySelectorAll(sel: string): El[] {
+      const all: El[] = [];
+      const walk = (e: El) => { for (const c of e.children) { all.push(c); walk(c); } };
+      walk(this);
+      return sel === 'button' ? all.filter((e) => e.tagName === 'BUTTON') : [];
+    }
+    contains(n: unknown): boolean {
+      for (let e = n as El | null; e; e = e.parent) if (e === this) return true;
+      return false;
+    }
+    closest(): El | null { return null; }
+    focus(): void { /* (focus is the test's to say, by events) */ }
+  }
+  /** The floor: built running, as WorksWorld.create builds it. */
+  class World {
+    paused = false;
+    ticking = true;
+    videos = true;
+    calls: Call[] = [];
+    constructor(public chapter: string) {}
+    static async create(_host: unknown, _stream: unknown, _hooks: unknown, chapter: string): Promise<World> {
+      if (h.createHeld) await h.createHeld;
+      const w = new World(chapter);
+      h.worlds.push(w);
+      return w;
+    }
+    pause(): void {
+      this.calls.push(['pause']);
+      if (this.paused) return;
+      this.paused = true;
+      this.ticking = false;
+      this.videos = false;
+    }
+    resume(): void {
+      this.calls.push(['resume']);
+      if (!this.paused) return;
+      this.paused = false;
+      this.ticking = true;
+      this.videos = true;
+    }
+    exit(): Promise<void> { this.calls.push(['exit']); return h.exitHeld ?? Promise.resolve(); }
+    destroy(): void { this.calls.push(['destroy']); this.ticking = false; this.videos = false; }
+    arrive(): void { this.calls.push(['arrive']); }
+    unhover(): void { this.calls.push(['unhover']); }
+    panBy(dx: number, dy: number): void { this.calls.push(['panBy', dx, dy]); }
+    enterHovered(): void { this.calls.push(['enterHovered']); }
+    focusProject(slug: string): void { this.calls.push(['focusProject', slug]); }
+    blurProject(slug: string): void { this.calls.push(['blurProject', slug]); }
+  }
+  return {
+    El,
+    World,
+    worlds: [] as World[],
+    exitHeld: null as Promise<void> | null,
+    createHeld: null as Promise<void> | null,
+    projects: [] as Project[],
+    page: null as null | ((ctx: { hud: unknown }) => Promise<void>),
+    /** the phone strip's hooks into the page: its chapter tune and its ALL */
+    strip: null as null | { onTune(key: string): void; onAll(): void },
+  };
+});
+
+vi.mock('gsap', () => ({ default: {} }));
+vi.mock('../src/shell/page', () => ({
+  startPage: (_key: string, run: (ctx: { hud: unknown }) => Promise<void>) => { h.page = run; },
+}));
+vi.mock('../src/lib/content', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/lib/content')>()),
+  loadProjects: async () => h.projects,
+  loadFloor: async () => h.projects,
+  loadLoopManifest: async () => undefined,
+  projectAssetUrl: (slug: string, file: string) => `/content/${slug}/${file}`,
+}));
+vi.mock('../src/lib/env', () => ({ finePointer: () => true, touchLayout: () => false, reducedMotion: () => true }));
+vi.mock('../src/lib/cross', () => ({ fillCrossed: (el: unknown) => el }));
+vi.mock('../src/lib/escape', () => ({ softBreaks: (s: string) => s }));
+vi.mock('../src/lib/title', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/lib/title')>()),
+  settleAll: () => undefined,
+  titleSpan: () => new h.El('span'),
+}));
+vi.mock('../src/lib/poster-lock', () => ({ armPosterLock: () => undefined, NARROW_EVENT: 'rvl-narrow', posterZoom: () => 1 }));
+vi.mock('../src/lib/scramble', () => ({ scrambleEl: async () => undefined, stopScramble: () => undefined }));
+vi.mock('../src/lib/sound', () => ({ sound: { click: () => undefined, chime: () => undefined } }));
+vi.mock('../src/works/legend', () => ({ floorOpened: () => true, legendText: () => 'DRAG TO MOVE' }));
+vi.mock('../src/works/list-art', () => ({ listPointer: () => 'mouse', listTight: () => false }));
+vi.mock('../src/works/overlay', () => ({ mountWorksOverlay: () => undefined }));
+vi.mock('../src/works/reel-view', () => ({
+  mountReel: (_main: unknown, _projects: unknown, opts: { onTune(key: string): void; onAll(): void }) => {
+    h.strip = opts;
+    return { tune: () => undefined, park: () => undefined };
+  },
+}));
+vi.mock('../src/works/list-deco', () => ({ mountListDeco: () => ({ start: () => undefined, stop: () => undefined }) }));
+vi.mock('../src/works/world', () => ({ WorksWorld: h.World }));
+
+type El = InstanceType<typeof h.El>;
+type World = InstanceType<typeof h.World>;
+
+const proj = (slug: string, category: 'human' | 'machine'): Project => ({
+  slug, title: slug.toUpperCase(), year: 2026, role: 'COLORIST', runtime: '', client: '', artist: '', productionHouse: '',
+  director: '', short: '', tags: [], accent: '#C8FF00', tileSize: 'normal', aspect: '16:9', filmPending: false,
+  filmPrivate: false, category, credits: [], film: null, films: [], stills: [], bigStills: [], phoneOrder: null,
+  position: null, focus: '50% 50%',
+});
+// three films in CH·01, two in CH·02: five in THE LIST
+const FILMS = [proj('a-one', 'human'), proj('b-two', 'machine'), proj('c-three', 'human'), proj('d-four', 'machine'), proj('e-five', 'human')];
+
+/** One visit to WORK, on a PC (or a phone: the strip), at the address given: the page run as its boot runs it. */
+async function visit(search: string, phone = false) {
+  h.worlds.length = 0;
+  h.exitHeld = null;
+  h.createHeld = null;
+  h.strip = null;
+  h.projects = FILMS;
+  const ids = new Map<string, El>();
+  for (const id of ['floor-hint', 'floor', 'app', 'film-list', 'sr-projects', 'ch-switch', 'ch-static', 'ch-ident-name', 'ch-ident-idx']) ids.set(id, new h.El());
+  const win = Object.assign(new h.El('window'), {
+    innerWidth: 1440,
+    matchMedia: () => ({ matches: phone }),
+    setTimeout: (f: () => void, ms?: number) => setTimeout(f, ms),
+  });
+  // the history: a stack of entries whose state is copied as a browser copies it; a Back fires popstate
+  const entries: { state: unknown; url: URL }[] = [{ state: null, url: new URL(`https://site.test/works.html${search}`) }];
+  let at = 0;
+  const go = (state: unknown, url: string | undefined) => ({ state: structuredClone(state), url: new URL(url ?? entries[at].url.href, entries[at].url) });
+  const hist = {
+    get state() { return entries[at].state; },
+    replaceState(state: unknown, _t: string, url?: string) { entries[at] = go(state, url); },
+    pushState(state: unknown, _t: string, url?: string) { const e = go(state, url); entries.splice(at + 1); entries.push(e); at++; },
+    back() { if (at > 0) { at--; setTimeout(() => win.dispatch('popstate', {}), 0); } },
+  };
+  const loc = {
+    get search() { return entries[at].url.search; },
+    get href() { return entries[at].url.href; },
+    get pathname() { return entries[at].url.pathname; },
+  };
+  const store = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
+  vi.stubGlobal('window', win);
+  vi.stubGlobal('document', {
+    getElementById: (id: string) => ids.get(id) ?? null,
+    createElement: (tag: string) => new h.El(tag),
+    documentElement: new h.El('html'),
+    body: new h.El('body'),
+    fonts: { ready: Promise.resolve() },
+  });
+  vi.stubGlobal('history', hist);
+  vi.stubGlobal('location', loc);
+  vi.stubGlobal('sessionStorage', store());
+  vi.stubGlobal('localStorage', store());
+  const counts: number[] = [];
+  await h.page!({ hud: { setCount: (n: number) => counts.push(n), setCoords: () => undefined } });
+  for (const w of h.worlds) w.calls.length = 0; // (the load's own setView: what follows is the visitor's)
+  const hint = ids.get('floor-hint')!;
+  return {
+    win,
+    hist,
+    loc,
+    counts,
+    main: ids.get('app')!,
+    toggle: hint.children[1],
+    tab: (ch: 'human' | 'machine') => ids.get('ch-switch')!.children.find((b) => b.dataset.ch === ch)!,
+    links: () => ids.get('sr-projects')!.children.map((li) => li.children[0]),
+    world: () => h.worlds[h.worlds.length - 1],
+  };
+}
+
+/** Lets every pending step of the page run: its promises, and its short waits (MOTION OFF here: 60 and 80 ms). */
+const settle = (ms = 0) => new Promise<void>((r) => setTimeout(r, ms));
+const held = () => { let open!: () => void; const p = new Promise<void>((r) => { open = r; }); return { p, open }; };
+const running = (w: World) => !w.paused && w.ticking && w.videos;
+
+beforeAll(async () => {
+  await import('../src/pages/works');
+  expect(h.page).not.toBeNull();
+});
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe('a chapter flip that THE LIST overlaps (its button stays live: the static takes no press)', () => {
+  it('pressed while the old floor leaves: the new floor stands still under the list, and the count is every film', async () => {
+    const v = await visit('');
+    const exit = held();
+    h.exitHeld = exit.p;
+    v.tab('machine').dispatch('click');
+    await settle();
+    v.toggle.dispatch('click'); // LIST ALL 5 FILMS, while CH·01's floor is still leaving
+    expect(v.main.classList.contains('is-list')).toBe(true);
+    exit.open();
+    await settle(150);
+    const now = v.world();
+    expect(now.chapter).toBe('machine');
+    expect(now.paused).toBe(true);
+    expect(running(now)).toBe(false);
+    expect(v.counts[v.counts.length - 1]).toBe(5);
+    // and back at the wall: the floor runs again, counting its chapter
+    v.toggle.dispatch('click');
+    await settle(20);
+    expect(v.main.classList.contains('is-list')).toBe(false);
+    expect(running(v.world())).toBe(true);
+    expect(v.counts[v.counts.length - 1]).toBe(2);
+  });
+
+  it('pressed while no floor stands (the new one is being built): it stands still under the list too', async () => {
+    const v = await visit('');
+    const build = held();
+    h.createHeld = build.p;
+    v.tab('machine').dispatch('click');
+    await settle();
+    expect(h.worlds.length).toBe(1); // (CH·01's floor is gone, CH·02's not yet built)
+    v.toggle.dispatch('click');
+    build.open();
+    await settle(150);
+    expect(v.world().chapter).toBe('machine');
+    expect(v.world().paused).toBe(true);
+    expect(running(v.world())).toBe(false);
+    expect(v.counts[v.counts.length - 1]).toBe(5);
+  });
+
+  it('a flip that lands before the list opens is as before: it arrives running, the list pauses it', async () => {
+    const v = await visit('');
+    v.tab('machine').dispatch('click');
+    await settle(150);
+    expect(v.world().calls.map((c) => c[0])).toEqual(['arrive']);
+    expect(running(v.world())).toBe(true);
+    expect(v.counts[v.counts.length - 1]).toBe(2);
+    v.toggle.dispatch('click');
+    expect(v.world().paused).toBe(true);
+    expect(v.counts[v.counts.length - 1]).toBe(5);
+  });
+
+  it("on a phone, ALL pressed during the strip's wait: the count is every film", async () => {
+    const v = await visit('', true);
+    expect(h.worlds.length).toBe(0); // (a phone builds no floor)
+    h.strip!.onTune('machine');
+    await settle();
+    h.strip!.onAll();
+    await settle(150);
+    expect(v.main.classList.contains('is-list')).toBe(true);
+    expect(v.counts[v.counts.length - 1]).toBe(5);
+  });
+});
+
+describe("a chapter flip keeps the address's other parameters", () => {
+  it("only ch changes, and the entry's state is passed through", async () => {
+    const v = await visit('?stats=1&gfx=lite');
+    const before = structuredClone(v.hist.state);
+    v.tab('machine').dispatch('click');
+    await settle(150);
+    expect(v.loc.search).toBe('?stats=1&gfx=lite&ch=machine');
+    expect(v.hist.state).toEqual(before);
+    v.tab('human').dispatch('click');
+    await settle(150);
+    expect(v.loc.search).toBe('?stats=1&gfx=lite&ch=human');
+  });
+});
+
+describe("the floor's keys on the page", () => {
+  const press = (v: Awaited<ReturnType<typeof visit>>, key: string, mods: Partial<Record<'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey', boolean>> = {}) => {
+    const e = { key, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, target: null, prevented: false, ...mods,
+      preventDefault() { e.prevented = true; } };
+    v.win.dispatch('keydown', e);
+    return e.prevented;
+  };
+
+  it("leaves an arrow held with Alt, Ctrl or Cmd to the browser: not cancelled, no pan", async () => {
+    const v = await visit('');
+    expect(press(v, 'ArrowLeft', { altKey: true })).toBe(false);
+    expect(press(v, 'ArrowRight', { altKey: true })).toBe(false);
+    expect(press(v, 'ArrowLeft', { metaKey: true })).toBe(false);
+    expect(press(v, 'ArrowRight', { ctrlKey: true })).toBe(false);
+    expect(v.world().calls.filter((c) => c[0] === 'panBy')).toEqual([]);
+  });
+
+  it('pans on a bare or shifted arrow and opens the pointed pane on Enter, Ctrl+Enter too, as before', async () => {
+    const v = await visit('');
+    expect(press(v, 'ArrowLeft')).toBe(true);
+    expect(press(v, 'ArrowDown', { shiftKey: true })).toBe(true);
+    expect(press(v, 'Enter', { ctrlKey: true })).toBe(false);
+    expect(v.world().calls).toEqual([['panBy', 140, 0], ['panBy', 0, -140], ['enterHovered']]);
+  });
+});
+
+describe('the hidden list of films (#sr-projects) and the pane its focus wakes', () => {
+  it('a focus leaving the list puts the pane to sleep; a step to the next film does not', async () => {
+    const v = await visit('');
+    const [one, two] = v.links();
+    one.dispatch('focus');
+    one.dispatch('blur', { relatedTarget: two });
+    two.dispatch('focus');
+    expect(v.world().calls).toEqual([['focusProject', 'a-one'], ['focusProject', 'c-three']]);
+    two.dispatch('blur', { relatedTarget: v.toggle }); // (a Tab or a press out of the list)
+    expect(v.world().calls[2]).toEqual(['blurProject', 'c-three']);
+    two.dispatch('focus');
+    two.dispatch('blur', { relatedTarget: null }); // (out of the window)
+    expect(v.world().calls.slice(3)).toEqual([['focusProject', 'c-three'], ['blurProject', 'c-three']]);
+  });
+});

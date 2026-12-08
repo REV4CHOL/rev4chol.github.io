@@ -8,8 +8,9 @@ import { armPosterLock, NARROW_EVENT, posterZoom } from '../lib/poster-lock';
 import { scrambleEl } from '../lib/scramble';
 import { sound } from '../lib/sound';
 import { startPage } from '../shell/page';
-import { CHANNELS, ChannelKey, channelFromSearch, channelProjects } from '../works/channels';
+import { CHANNELS, ChannelKey, channelFromSearch, channelProjects, searchForChannel } from '../works/channels';
 import { entryOf, listStartTop, restoredTop, returning, viewOnLoad, wallByBack } from '../works/back-state';
+import { floorKey } from '../works/floor-keys';
 import { chapterTabLabel, listGroups, searchForView, toggleText, type WorkView } from '../works/index-list';
 import { floorOpened, legendText } from '../works/legend';
 import { listPointer, listTight } from '../works/list-art';
@@ -250,7 +251,8 @@ startPage(
       flipping = true;
       active = key;
       paint();
-      history.replaceState(history.state, '', `?ch=${key}`); // (the entry keeps what it shows: works/back-state.ts)
+      // (the entry keeps what it shows: works/back-state.ts; the address keeps its other parameters: works/channels.ts)
+      history.replaceState(history.state, '', searchForChannel(location.search, key));
       // the channel ident stamps over the static while the floor swaps —
       // the words scramble in while the plate copies (data-text) show the
       // tuned-in name underneath; scrambleEl self-gates on calm mode
@@ -276,7 +278,6 @@ startPage(
         // the reel: the other chapter's strip under the static, from its first film
         await new Promise((r) => setTimeout(r, reducedMotion() ? 60 : 240));
         reel.tune(key);
-        hud.setCount(channelProjects(projects, key).length);
       } else {
         // the whole world leaves physically — panes, furniture and lattice
         // tearing off along the floor's grain under the misregistration rig
@@ -285,8 +286,16 @@ startPage(
         world?.destroy();
         world = null;
         await mount(key);
-        world!.arrive();
+        // THE LIST may have opened while the floors swapped (its button stays live, as the static takes no press, and a
+        // Back or a Forward can land meanwhile). setView then paused the floor that was leaving, or none while this one
+        // was built, so this one stands still under the list as any floor does there, and resume() brings it back when
+        // the visitor returns to the wall
+        if (view === 'list') world!.pause();
+        else world!.arrive();
       }
+      // the count says what shows: every film under the list, else the chapter's (mount set the chapter's before the
+      // list could open, and the strip's wait leaves time to press ALL)
+      hud.setCount(view === 'list' ? projects.length : channelProjects(projects, key).length);
       await new Promise((r) => setTimeout(r, reducedMotion() ? 80 : 380));
       staticEl.classList.remove('on');
       flipping = false;
@@ -312,13 +321,11 @@ startPage(
 
     window.addEventListener('keydown', (e) => {
       if (!world || view === 'list') return; // (in the list the keys scroll the list)
-      const step = 140;
-      const onInteractive = (e.target as Element | null)?.closest?.('a, button') != null;
-      if (e.key === 'ArrowLeft') { e.preventDefault(); world.panBy(step, 0); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); world.panBy(-step, 0); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); world.panBy(0, step); }
-      else if (e.key === 'ArrowDown') { e.preventDefault(); world.panBy(0, -step); }
-      else if (e.key === 'Enter' && !onInteractive) world.enterHovered();
+      // an arrow held with Alt, Ctrl or Cmd is the browser's Back or Forward, so it is neither panned nor cancelled
+      // (works/floor-keys.ts)
+      const k = floorKey(e);
+      if (k === 'enter') { if ((e.target as Element | null)?.closest?.('a, button') == null) world.enterHovered(); }
+      else if (k) { e.preventDefault(); world.panBy(k.dx, k.dy); }
     });
   },
   [
@@ -402,6 +409,11 @@ function buildSemanticList(projects: Project[], world: WorksWorld): void {
     a.href = `/project.html?p=${p.slug}`;
     a.textContent = `${p.title} (${p.year})${isPlaceholder(p) ? ' — placeholder' : ''}`;
     a.addEventListener('focus', () => world.focusProject(p.slug));
+    // the focus leaving the list (a Tab past its last film, a Shift+Tab above its first, a press elsewhere, another
+    // window) puts the pane it woke to sleep again, as the pointer leaving the floor does. A step to the next film is
+    // no leave: that film's own focus wakes its pane. The listener is the link's, not the list's, since the list
+    // outlives each chapter's floor
+    a.addEventListener('blur', (e) => { if (!ul.contains(e.relatedTarget as Node | null)) world.blurProject(p.slug); });
     li.append(a);
     ul.append(li);
   }

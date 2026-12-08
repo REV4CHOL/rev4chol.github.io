@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../src/lib/content';
 import { readFileSync } from 'node:fs';
-import { CHANNELS, channelFromSearch, channelProjects } from '../src/works/channels';
+import { CHANNELS, channelFromSearch, channelProjects, searchForChannel } from '../src/works/channels';
+import { pinnedTier } from '../src/lib/quality';
+import { fxOff, statsWanted } from '../src/lib/readout';
+import { winPin } from '../src/lib/window-fit';
+import { loopsPin } from '../src/works/reel';
+import { viewFromSearch } from '../src/works/index-list';
 
 const proj = (slug: string, category: 'human' | 'machine'): Project => ({
   slug,
@@ -57,6 +62,43 @@ describe('the two channels', () => {
     expect(channelFromSearch('?ch=MACHINE')).toBe('human'); // exact key only
     expect(channelFromSearch('?ch=junk')).toBe('human');
     expect(channelFromSearch('')).toBe('human');
+  });
+});
+
+// A chapter flip wrote `?ch=<key>` over the whole address, so a tester's ?stats=1, ?gfx=, ?loops=, ?fx=, ?win= and
+// ?hold= were gone after the next reload, and the wall stopped counting its pictures at once (the readout's wish is
+// read from the address at every wall build). Only `ch` changes now, as searchForView changes only `view`.
+describe('the address after a chapter flip', () => {
+  it('a plain address reads as before', () => {
+    expect(searchForChannel('', 'machine')).toBe('?ch=machine');
+    expect(searchForChannel('?ch=machine', 'human')).toBe('?ch=human');
+    expect(searchForChannel('?ch=junk', 'machine')).toBe('?ch=machine');
+  });
+
+  it("keeps every other parameter, in its place, and every pin still reads", () => {
+    const pins = '?stats=1&gfx=lite&fx=off&win=narrow&loops=one&hold=1&view=list';
+    const there = searchForChannel(pins, 'machine');
+    expect(there).toBe(`${pins}&ch=machine`);
+    expect(searchForChannel('?ch=human&stats=1&loops=one', 'machine')).toBe('?ch=machine&stats=1&loops=one');
+    const back = searchForChannel(there, 'human');
+    expect(back).toBe(`${pins}&ch=human`);
+    for (const [s, ch] of [[there, 'machine'], [back, 'human']] as const) {
+      expect(channelFromSearch(s)).toBe(ch);
+      expect(statsWanted(s)).toBe(true);
+      expect(pinnedTier(s)).toBe(pinnedTier('?gfx=lite'));
+      expect(pinnedTier(s)).not.toBeNull();
+      expect(fxOff(s)).toBe(true);
+      expect(winPin(s)).toBe('narrow');
+      expect(loopsPin(s)).toBe('one');
+      expect(new URLSearchParams(s).get('hold')).toBe('1');
+      expect(viewFromSearch(s, null)).toBe('list');
+    }
+  });
+
+  it('the page flips with it, the entry\'s state passed through (pin)', () => {
+    const page = readFileSync('src/pages/works.ts', 'utf8');
+    expect(page).toContain("history.replaceState(history.state, '', searchForChannel(location.search, key));");
+    expect(page).not.toContain('`?ch=${key}`');
   });
 });
 

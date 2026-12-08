@@ -22,3 +22,13 @@ export function channelProjects<T extends { category: ChannelKey }>(all: T[], ke
 export function channelFromSearch(search: string): ChannelKey {
   return new URLSearchParams(search).get('ch') === 'machine' ? 'machine' : 'human';
 }
+
+/** The address after a chapter flip: only `ch` changes, as searchForView changes only `view`. The view and the
+ *  testers' pins (?stats=1, ?gfx=, ?loops=, ?fx=, ?win=, ?hold=) stay, because each is read from the address when the
+ *  page or the wall is built, and a flip that dropped them lost them at the next reload. A plain address still reads
+ *  `?ch=machine` or `?ch=human`. */
+export function searchForChannel(search: string, key: ChannelKey): string {
+  const q = new URLSearchParams(search);
+  q.set('ch', key);
+  return `?${q}`;
+}
