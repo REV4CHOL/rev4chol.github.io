@@ -16,6 +16,12 @@ import { reducedMotion } from '../lib/env';
 import { castFor, K, spotsFor, type BakedFigure, type Density } from './life-cast';
 import { clipOf, createLife, poke, stepLife, STEPS, toWorld, type Box, type Life, type Senses, type WorldRect } from './life-plan';
 
+// The sheet is fetched and decoded on the page, never on Pixi's image worker. Before using a worker, Pixi starts a
+// small one that fetches a data: picture to see whether workers can decode; the site's policy allows connections to
+// the site only (connect-src 'self', lib/csp.ts), so that fetch was refused with two console errors on every floor,
+// and Pixi then fell back to this same path on the page. Asking for it directly skips the check and keeps the policy.
+Assets.setPreferences({ preferWorkers: false });
+
 export interface LifeOptions {
   panes: Box[];
   /** the carpet's box and the floor's whole bounds, world px */

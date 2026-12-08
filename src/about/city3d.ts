@@ -30,7 +30,7 @@ import {
   AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, ClampToEdgeWrapping, Color, ConeGeometry, DataTexture,
   CylinderGeometry, DirectionalLight, DoubleSide, FogExp2, Group, HemisphereLight, InstancedBufferAttribute,
   InstancedBufferGeometry, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, LineBasicMaterial, LineSegments, Material, Matrix4, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, MeshStandardMaterial, NearestFilter, NeutralToneMapping, NoColorSpace, Object3D, PCFSoftShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Points, Shape, ShapeGeometry,
+  MeshLambertMaterial, MeshStandardMaterial, NearestFilter, NeutralToneMapping, NoColorSpace, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Points, Shape, ShapeGeometry,
   PointsMaterial, RepeatWrapping, RGBAFormat, RingGeometry, Scene, UniformsUtils, UniformsLib, ShaderMaterial, ShaderChunk, SphereGeometry, Sprite, SpriteMaterial,
   SRGBColorSpace, TorusGeometry, Vector2, Vector3, WebGLRenderer,
 } from 'three';
@@ -1342,7 +1342,9 @@ export function mountCity3D(canvas: HTMLCanvasElement, seed: number): CityRide {
   // a lost context (a phone under memory pressure) is restored, at the lowest tier, instead of freezing the last frame
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); }, false);
   canvas.addEventListener('webglcontextrestored', () => { tier = 0; gov.tier = 0; gov.ceiling = 0; gov.scale = 1; gov.until = performance.now() + 30000; applyTier(); fit(); }, false);
-  renderer.shadowMap.type = PCFSoftShadowMap; // (soft edges do not crawl as the frustum steps)
+  // Filtered edges do not crawl as the frustum steps. three 0.185 retired the soft type this once named: it warned in
+  // the console on every visit and drew this one in its place, so naming this one changes no pixel (tests/city-shadows).
+  renderer.shadowMap.type = PCFShadowMap;
   // CINEMATIC LIGHT (owner: contrast, shadow, highlights): a blue hemisphere
   // (sky above, the streets' sodium below) and the moon as a key light that
   // CASTS SHADOWS — its shadow camera rides with the eye. The facades keep
