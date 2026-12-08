@@ -71,8 +71,12 @@ export class WorksWorld {
    *  the list (blurProject), so a glide still on its way wakes nothing */
   private focusSlug: string | null = null;
   /** the pane the keyboard's glide woke, while it is still the one awake: the focus leaving puts it back to sleep. Any
-   *  sleep ends it (unhover), so a pane the pointer has woken since is never taken for the keyboard's */
+   *  sleep ends it (unhover), and so does the pointer moving onto it (followPointer), so a pane the pointer has woken
+   *  or come onto since is never taken for the keyboard's */
   private keySlug: string | null = null;
+  /** a mouse's or a pen's press, of any button, is under way on the pane the keyboard woke (watchPress), and its own
+   *  mousedown has not yet taken the focus (blurProject); its release, or the pane put down, ends it */
+  private keyPressed = false;
   /** the quality subscription (lib/quality.ts) — dropped in destroy(), or a dead world would keep re-tuning */
   private offQuality: (() => void) | null = null;
   /** the page's lifecycle listeners (watchPage) — dropped in destroy() */
@@ -245,6 +249,7 @@ export class WorksWorld {
         if (w.hoveredSlug === slug) w.enter(slug);
         else w.hover(slug);
       });
+      w.watchPress(tile, slug);
     }
     app.stage.eventMode = 'static';
     app.stage.hitArea = app.screen;
@@ -269,9 +274,7 @@ export class WorksWorld {
       // on a chapter tab (found fixing the owner's stuck SWITCH ▸, 2026-09-27)
       const onFloor = hit !== null && document.elementFromPoint(e.clientX, e.clientY) === app.canvas;
       const next = paneToWake(hit, onFloor, w.hoveredSlug, w.pan.dragging);
-      if (next === w.hoveredSlug) return;
-      if (next) w.hover(next);
-      else w.unhover();
+      w.followPointer(next);
     });
     // the pointer left the floor's canvas, for the page's chrome or out of the window: no pane stays awake
     app.canvas.addEventListener('pointerleave', () => { if (finePointer()) w.unhover(); });
@@ -664,6 +667,7 @@ export class WorksWorld {
     if (!slug) return;
     this.hoveredSlug = null;
     this.keySlug = null; // (the keyboard's wake, if this was it, is over)
+    this.keyPressed = false; // (and a press on it, whose release Pixi may no longer bring to a pane put down mid-press)
     const tile = this.tiles.get(slug);
     document.getElementById('app')?.classList.remove('is-awake');
     setCursorLabel(null);
@@ -797,15 +801,46 @@ export class WorksWorld {
   /** The keyboard's focus left the floor's hidden list of films from this film's link (pages/works.ts): a Tab past the
    *  last film, a Shift+Tab above the first, a press elsewhere, another window. Its glide, if still on its way, wakes
    *  nothing, and the pane the keyboard woke sleeps again, as when the pointer leaves the floor. A pane the pointer has
-   *  woken is the pointer's and stays awake. */
+   *  woken, or has come onto since, is the pointer's and stays awake. */
   blurProject(slug: string): void {
     if (this.focusSlug === slug) this.focusSlug = null;
+    const keyPressed = this.keyPressed;
+    this.keyPressed = false; // (this blur is that press's own: its mousedown's)
     // A press on the floor is under way: its own mousedown took the focus (the canvas takes none). The press decides,
     // as the pointer's always has: a tap on the pane opens it, a drag lets it go, a tap on the dark puts it down.
     // Putting the pane down here would move it out of the layer Pixi saw it pressed in, and the tap would never reach it.
-    if (this.pan.dragging) { this.keySlug = null; return; }
+    // The main button's press, anywhere, is the floor's drag; another button's counts on the keyboard's pane alone (a
+    // middle click there opens the film in a new tab). Pressed on the dark, it would keep the pane awake for good: the
+    // floor leaves a middle or a right tap there to the browser.
+    if (this.pan.dragging || keyPressed) { this.keySlug = null; return; }
     if (this.keySlug !== null && this.hoveredSlug === this.keySlug) this.unhover();
     this.keySlug = null;
+  }
+
+  /** The pointer moved (the floor's globalpointermove): `next` is the pane that should be awake now, as paneToWake
+   *  found it from what lies under the pointer. */
+  followPointer(next: string | null): void {
+    if (next === this.hoveredSlug) {
+      // the pointer on the pane awake makes it the pointer's, whoever woke it: a pane the keyboard woke that the mouse
+      // has come onto stays awake under the resting mouse when the focus leaves the list (blurProject), as any pane the
+      // pointer woke (before, a Shift+Tab out put it to sleep under the cursor, and the next move woke it again)
+      if (next !== null) this.keySlug = null;
+      return;
+    }
+    if (next) this.hover(next);
+    else this.unhover();
+  }
+
+  /** A press on this film's pane, of any button, from its pointerdown to its release: noted, never acted on here (the
+   *  pane's own pointerover/pointerout stay unused: the pointer's moves alone wake a pane, works/hover.ts). */
+  watchPress(tile: Container, slug: string): void {
+    tile.on('pointerdown', (e) => {
+      // (a mouse's or a pen's press takes the focus with its mousedown, mid-press; a finger's only after its release)
+      this.keyPressed = e.pointerType !== 'touch' && slug === this.keySlug;
+    });
+    const over = () => { this.keyPressed = false; };
+    tile.on('pointerup', over);
+    tile.on('pointerupoutside', over);
   }
 
   enterHovered(): void {

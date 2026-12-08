@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // quick Shift+Tab out of the list woke a pane 2 s later with the focus on a chapter tab. The page now tells the floor
 // when the focus leaves (blurProject): the glide on its way wakes nothing, and the pane the keyboard woke sleeps again,
 // as when the pointer leaves the floor; a pane the pointer has woken is the pointer's and stays awake.
-// The real focusProject, blurProject and unhover run here, with gsap's own glide, on a stand-in floor.
+// The real focusProject, blurProject, unhover, followPointer (the pointer's moves) and watchPress (each pane's presses)
+// run here, with gsap's own glide, on a stand-in floor.
 
 vi.mock('../src/lib/transitions', () => ({ leaveTo: vi.fn() }));
 vi.mock('../src/lib/sound', () => ({ sound: { click: vi.fn(), hover: vi.fn() } }));
@@ -56,10 +57,11 @@ function floor() {
   /** The floor's drag (PanController): its main button's pointerdown sets `dragging`, the release clears it. */
   const pan = { pos, dragging: false };
   Object.assign(w, {
-    entering: false, exiting: false, paused: false, hoveredSlug: null, focusSlug: null, keySlug: null,
+    entering: false, exiting: false, paused: false, hoveredSlug: null, focusSlug: null, keySlug: null, keyPressed: false,
     tiles, worldC, tilesLayer, fxLayer, pan, app: { screen: { width: 1920, height: 1080 } },
     life: null, labelEl: null, playback: { update: vi.fn() },
   });
+  for (const [slug, t] of tiles) w.watchPress(t, slug); // (each pane's presses, as create() has them noted)
   const hover = vi.fn((slug: string) => {
     if (w.hoveredSlug === slug) return;
     w.unhover();
@@ -71,24 +73,30 @@ function floor() {
   /** The glide on its way lands (gsap runs its onComplete). */
   const land = () => { for (const t of gsap.getTweensOf(pos)) t.progress(1); };
   const boundary = new EventBoundary(stage);
-  /** A mouse's main button pressed and released at (x, y) on the floor, as the browser sends it to the canvas. The
-   *  pointerdown starts the floor's drag before the press's mousedown moves the focus; `meanwhile` runs while the
-   *  button is down; the release ends the drag. */
-  const press = (x: number, y: number, meanwhile: () => void) => {
-    const send = (type: string) => {
+  /** A press at (x, y) on the floor and its release, as the browser sends them to the canvas: a mouse's main button
+   *  unless told otherwise. The main button's pointerdown starts the floor's drag (no other button's does: PanController)
+   *  before a mouse's mousedown moves the focus; `meanwhile` runs while the button is down; the release ends the drag.
+   *  The release comes at `to` (the press's own place unless told), or off the canvas (`'outside'`, Pixi's
+   *  pointerupoutside), or never (`null`: the browser's menu took it). */
+  const press = (
+    x: number, y: number, meanwhile: () => void,
+    { button = 0, pointerType = 'mouse', to = [x, y] }: { button?: number; pointerType?: string; to?: [number, number] | 'outside' | null } = {},
+  ) => {
+    const send = (type: string, at: [number, number]) => {
       const e = new FederatedPointerEvent(boundary);
       e.type = type;
-      e.pointerType = 'mouse';
+      e.pointerType = pointerType;
       e.pointerId = 1;
-      e.button = 0;
-      e.global.set(x, y);
-      e.screen.set(x, y);
+      e.button = button;
+      e.global.set(at[0], at[1]);
+      e.screen.set(at[0], at[1]);
       boundary.mapEvent(e);
     };
-    send('pointerdown');
-    pan.dragging = true;
+    send('pointerdown', [x, y]);
+    if (button === 0) pan.dragging = true;
     meanwhile();
-    send('pointerup');
+    if (to === 'outside') send('pointerupoutside', [x, y]);
+    else if (to) send('pointerup', to);
     pan.dragging = false;
   };
   return { w, hover, unhover, land, tiles, tilesLayer, fxLayer, press };
@@ -193,6 +201,108 @@ describe("a keyboard's focus on the floor's hidden list", () => {
     w.focusProject('a');
     w.blurProject('a');
     expect(w.hoveredSlug).toBe('b');
+  });
+
+  // A MIDDLE CLICK ON THE PANE THE KEYBOARD WOKE OPENED NOTHING AND DROPPED THE PANE. Its mousedown takes the focus
+  // mid-press as the main button's does, but only the main button starts the floor's drag (PanController), so the press
+  // went unseen: the pane was put down mid-press and Pixi gave the tap to the floor, not the pane (no new tab). A press
+  // of any button on that very pane now decides for itself; a press of another button anywhere else does not, or a
+  // middle or right press on the dark (whose tap the floor leaves to the browser) would keep the pane awake for good.
+  it('a middle or a right click on the pane the keyboard woke reaches the pane, which stays awake, the pointer\'s now', () => {
+    for (const button of [1, 2]) {
+      const { w, land, tiles, fxLayer, press } = floor();
+      w.focusProject('b');
+      land();
+      const taps: number[] = [];
+      tiles.get('b')!.on('pointertap', (e) => taps.push(e.button));
+      press(0, 0, () => w.blurProject('b'), { button });
+      expect(taps, `button ${button}`).toEqual([button]); // (the middle one: world.ts opens the film in a new tab)
+      expect(w.hoveredSlug, `button ${button}`).toBe('b');
+      expect(tiles.get('b')!.parent, `button ${button}`).toBe(fxLayer);
+      w.focusProject('a');
+      w.blurProject('a');
+      expect(w.hoveredSlug, `button ${button}`).toBe('b');
+    }
+  });
+
+  it('a middle or a right press on the dark, or on another pane, still puts the pane the keyboard woke down', () => {
+    for (const button of [1, 2]) {
+      for (const at of [[0, 300], [400, 0]] as const) {
+        const { w, land, tiles, tilesLayer, press } = floor();
+        w.focusProject('b');
+        land();
+        press(at[0], at[1], () => w.blurProject('b'), { button });
+        expect(w.hoveredSlug, `button ${button} at ${at}`).toBeNull();
+        expect(tiles.get('b')!.parent, `button ${button} at ${at}`).toBe(tilesLayer);
+      }
+    }
+  });
+
+  it('a press that is over keeps nothing awake: the focus leaving later puts the pane the keyboard woke down', () => {
+    // released on the pane, on the dark, off the canvas; and a finger's, which takes the focus only after its release
+    // (its compat mousedown), even one the browser cancels (Pixi passes on no pointercancel: no release reaches the pane)
+    const ends: Array<{ to?: [number, number] | 'outside' | null; pointerType?: string }> = [
+      { to: [0, 0] }, { to: [0, 300] }, { to: 'outside' }, { pointerType: 'touch' }, { pointerType: 'touch', to: null },
+    ];
+    for (const end of ends) {
+      const { w, land, press } = floor();
+      w.focusProject('b');
+      land();
+      press(0, 0, () => {}, { button: 1, ...end });
+      w.blurProject('b');
+      expect(w.hoveredSlug, JSON.stringify(end)).toBeNull();
+    }
+  });
+
+  it('a press Pixi gives no release, or that the browser never releases, is no press on a later wake by the keyboard', () => {
+    // the pane put down mid-press (the pointer moved to the dark), the release on the dark: Pixi sends the pane nothing
+    const first = floor();
+    first.w.focusProject('b');
+    first.land();
+    first.press(0, 0, () => first.w.followPointer(null), { button: 1, to: [0, 300] });
+    first.w.focusProject('b');
+    first.land();
+    expect(first.w.hoveredSlug).toBe('b');
+    first.w.blurProject('b');
+    expect(first.w.hoveredSlug).toBeNull();
+    // a right press on the pane whose release the browser's menu took; the pointer moves off, the keyboard comes back
+    const second = floor();
+    second.w.focusProject('b');
+    second.land();
+    second.press(0, 0, () => second.w.blurProject('b'), { button: 2, to: null });
+    expect(second.w.hoveredSlug).toBe('b');
+    second.w.followPointer(null);
+    second.w.focusProject('b');
+    second.land();
+    expect(second.w.hoveredSlug).toBe('b');
+    second.w.blurProject('b');
+    expect(second.w.hoveredSlug).toBeNull();
+  });
+
+  // A PANE THE KEYBOARD WOKE THAT THE MOUSE HAD SINCE COME ONTO STILL COUNTED AS THE KEYBOARD'S: a Shift+Tab out of the
+  // list put it to sleep under the resting cursor, and the next move woke it again. A move that finds the pane awake
+  // under the pointer (paneToWake keeps it) makes it the pointer's.
+  it("a move onto the pane the keyboard woke makes it the pointer's: the focus leaving keeps it awake under the mouse", () => {
+    const { w, land, tiles, fxLayer } = floor();
+    w.focusProject('b');
+    land();
+    w.followPointer('b'); // (paneToWake found the pane awake under the pointer)
+    w.blurProject('b');
+    expect(w.hoveredSlug).toBe('b');
+    expect(tiles.get('b')!.parent).toBe(fxLayer);
+    // and it sleeps as any pane the pointer woke: when the pointer leaves it
+    w.followPointer(null);
+    expect(w.hoveredSlug).toBeNull();
+  });
+
+  it('a move onto another pane wakes that one, as before, and the keyboard\'s pane sleeps', () => {
+    const { w, land } = floor();
+    w.focusProject('b');
+    land();
+    w.followPointer('c');
+    expect(w.hoveredSlug).toBe('c');
+    w.blurProject('b');
+    expect(w.hoveredSlug).toBe('c');
   });
 
   it("a blur that names another film than the one focused leaves the newer focus's glide to wake its pane", () => {
