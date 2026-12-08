@@ -69,10 +69,15 @@ picture at the top of the page, plays it). It is one of:
 - `{ "type": "vimeo", "src": "https://vimeo.com/123456789" }`
 - `{ "type": "youtube", "src": "https://youtu.be/XXXXXXXXXXX" }`
 - `{ "type": "embed", "src": "<iframe …></iframe>" }` — Facebook, TikTok or
-  Instagram: paste the platform's full Share ▸ Embed iframe code straight in,
-  the player address is pulled out of it. A player from any other site is
-  refused (see below); a new platform is one more name in
-  `src/lib/embeds.ts` (`EMBED_HOSTS`)
+  Instagram. Facebook: paste its full Share ▸ Embed code (an `<iframe …>`)
+  straight in; the player address is pulled out of it. TikTok and Instagram
+  give a quote block and a script, not an iframe, so the site cannot read
+  their embed code: write the player's address instead, TikTok's
+  `https://www.tiktok.com/embed/v2/<video number>` (the long number at the
+  end of the video's link) or Instagram's
+  `https://www.instagram.com/reel/<code>/embed` (the code in the reel's
+  link). A player from any other site is refused (see below); a new
+  platform is one more name in `src/lib/embeds.ts` (`EMBED_HOSTS`)
 - `{ "type": "local", "src": "film.mp4" }` — put `film.mp4` in the folder
 - `null` — no film at all: the pane is a **placeholder** (its floor strip
   and its dossier say PLACEHOLDER). For a real film without a link, add
@@ -89,9 +94,10 @@ For vimeo/youtube, `src` accepts a watch URL (`youtube.com/watch?v=…`,
 or the **full embed code** pasted straight from the platform's
 Share ▸ Embed box (the video id is extracted from it either way; for
 YouTube, leave privacy-enhanced mode off). A link the site cannot read
-a player from (a live link, say) is refused: WORK and every film page
-boot into **CONTENT ERROR**, naming the film and its `src`, until it is
-fixed.
+a player from (a live link, say) is refused: the site's build stops with
+**CONTENT ERROR**, naming the film and its `src`, so nothing is published
+and the live site stays as it was until the file is fixed (on a local
+preview, WORK and every film page show the same CONTENT ERROR).
 
 No link yet but the film is coming? Set `"film": null` plus
 `"filmPending": true` — where the player would stand, the dossier says
