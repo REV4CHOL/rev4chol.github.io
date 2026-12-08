@@ -1,7 +1,7 @@
 import { ContentError } from '../lib/content';
 import { finePointer, reducedMotion } from '../lib/env';
 import { escapeHtml } from '../lib/escape';
-import { minFor, pickScene, shownAt, type SceneKey, type TaskRun } from './boot-plan';
+import { laterPage, minFor, pickScene, shownAt, type SceneKey, type TaskRun } from './boot-plan';
 import { FLAT_URL } from './loader/name';
 import { logBox, nameBox, stageFor } from './loader/layout';
 
@@ -35,8 +35,13 @@ if (typeof window !== 'undefined') {
  * The screen hangs on <html>, outside the body's zoom (the poster lock), so it never jumps in size when that lands.
  */
 export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Promise<void> {
-  let booted = false;
-  try { booted = sessionStorage.getItem('rvl-booted') === '1'; } catch { /* ok */ }
+  // a later page of the visit: the tab's note; only where site data is blocked and the note cannot be read, the way
+  // this page was reached (boot-plan.ts). It sets the least time, the log, the pauses and whether a turn is taken.
+  const booted = laterPage(() => sessionStorage.getItem('rvl-booted'), () => ({
+    referrer: document.referrer,
+    origin: location.origin,
+    type: (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type ?? '',
+  }));
   const calm = reducedMotion();
   const scene = pickScene(() => localStorage, !booted && !calm);
 
