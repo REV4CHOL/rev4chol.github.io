@@ -55,6 +55,14 @@ export function scrollEdge(dir: 1 | -1, scrollTop: number, viewH: number, scroll
   return dir > 0 ? scrollTop + viewH >= scrollH - 6 : scrollTop <= 6;
 }
 
+/** Is this wheel a zoom? Ctrl held with the wheel is the browser's own zoom, and Chrome, Edge and Firefox hand a
+ *  trackpad's pinch to the page as a wheel with Ctrl held (works/input.ts reads it the same way). A zoom is never a
+ *  scroll on: the glide counted it as one, so three Ctrl notches on the homepage went to WORK and zooming in at the
+ *  top of ABOUT or CONTACT went back a page (the 2026-12-08 round's check). The key decides, never the wheel's numbers. */
+export function wheelIsZoom(e: Pick<WheelEvent, 'ctrlKey'>): boolean {
+  return e.ctrlKey;
+}
+
 /** What the cue at the screen's foot says (the review's walkthroughs, 2026-09-30: "SCROLL DOWN ▾ CONTACT" stood over the ABOUT
  *  page from its first screen to its last, printed across the text being read, and at the top it named a page a
  *  scroll would not yet reach):
@@ -355,6 +363,8 @@ export function armGlideNav(opts: GlideOptions): void {
   }, { passive: true });
   window.addEventListener('wheel', (e) => {
     if (committed || calm) return;
+    // a zoom is not counted, and it ends a scroll counted before it, so a notch after the zoom starts a fresh count
+    if (wheelIsZoom(e)) { wheelSum = 0; return; }
     const now = performance.now();
     if (now - wheelAt > 700 || now - restAt < 450) wheelSum = 0; // a fresh gesture; nothing while the page still moves
     wheelAt = now;
@@ -363,6 +373,24 @@ export function armGlideNav(opts: GlideOptions): void {
     wheelSum = Math.sign(wheelSum) === dir ? wheelSum + e.deltaY : e.deltaY;
     if (Math.abs(wheelSum) >= 360) { wheelSum = 0; commit(dir); }
   }, { passive: true });
+
+  // ---- Back into a page the glide left: the browser's back cache shows it exactly as it left, the body slid 108vh
+  // away (the header and the HUD with it), the glide latched and its card up, so the page came back black and dead to
+  // the wheel and the finger until a reload (the 2026-12-08 round's check). Put the page back and arm the glide again.
+  // The transition is cleared before the transform, so the body stands in place at once and never slides back in. A
+  // fresh load's pageshow is left alone: a glide that has already started to leave must finish.
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    committed = false;
+    engaged = 0;
+    id = null;
+    wheelSum = 0;
+    document.body.style.transition = '';
+    document.body.style.transform = '';
+    document.body.style.willChange = '';
+    panel.classList.remove('on', 'commit');
+    panel.style.opacity = '0';
+  });
 
   // debug handle for verification
   (window as unknown as { rvlGlide: unknown }).rvlGlide = {

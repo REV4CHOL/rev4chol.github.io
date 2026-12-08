@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { classifySwipe, glideCommit, navNeighbors, scrollEdge } from '../src/lib/swipe-nav';
+import { classifySwipe, glideCommit, navNeighbors, scrollEdge, wheelIsZoom } from '../src/lib/swipe-nav';
 
 // dx/dy are net pointer travel in px (screen coords: up is negative dy), dtMs gesture duration.
 describe('classifySwipe — the calm-mode swipe gesture', () => {
@@ -114,5 +114,18 @@ describe('scrollEdge: a page that scrolls passes a swipe on only at its end', ()
   it('CONTACT arms the glide with that check (it was armed with none)', () => {
     const src = readFileSync('src/pages/contact.ts', 'utf8');
     expect(src).toMatch(/armGlideNav\(\{[\s\S]*?allow: \(dir\) => scrollEdge\(dir, /);
+  });
+});
+
+// The 2026-12-08 round's check: Ctrl + wheel (the browser's zoom) and a trackpad's pinch (a wheel with Ctrl held) were
+// counted as a scroll on, and left the page. The key decides, never the wheel's numbers. tests/glide-wheel.test.ts
+// runs the glide itself.
+describe('wheelIsZoom: a wheel with Ctrl held is a zoom, never a scroll on', () => {
+  it('Ctrl held: a zoom', () => {
+    expect(wheelIsZoom({ ctrlKey: true })).toBe(true);
+  });
+
+  it('no Ctrl: a scroll, as it always was', () => {
+    expect(wheelIsZoom({ ctrlKey: false })).toBe(false);
   });
 });
