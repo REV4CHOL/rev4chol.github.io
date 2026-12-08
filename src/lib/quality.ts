@@ -307,9 +307,10 @@ export function openAt(st: State, max: Tier, pinned: Tier | null): { tier: Tier;
 
 /* ------------------------------------------------------------------------- the knobs -- */
 
-/** Live loops on the floor: 14 · 14 · 3 on a desktop, 4 · 3 · 2 on a tablet or a window under 820 px (a phone has its
- *  strip, works/reel.ts). A desktop's 14 is a whole chapter (12 while CH·01 held 12; 14 since THE LOVERS and XIÊU LÒNG
- *  joined it, 2026-11-24: it grows with the largest chapter), so at FULL and BALANCED every pane in the view plays and
+/** Live loops on the floor: 14 · 14 · 3 on a desktop, 4 · 3 · 2 on a tablet or a narrow window under 820 px (a wide
+ *  window zoomed in is still a desktop: lib/env.ts isMobile; a phone has its strip, works/reel.ts). A desktop's 14 is
+ *  a whole chapter (12 while CH·01 held 12; 14 since THE LOVERS and XIÊU LÒNG joined it, 2026-11-24: it grows with
+ *  the largest chapter), so at FULL and BALANCED every pane in the view plays and
  *  only the far ones, past the window's margin (works/priority.ts), keep their posters until the view comes near —
  *  owner 2026-11-08: "almost all panes to load at once", the old 10 · 6 left five posters on a BALANCED screen. The
  *  loops were never the floor's cost (the 09-27 lag: uploads, blurs, sleeping decodes; 09-28: the resting glows), and

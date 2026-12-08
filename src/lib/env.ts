@@ -1,5 +1,6 @@
+import { POSTER_W } from './poster-lock';
 import { quality, resolutionFor, videoCapFor } from './quality';
-import { NARROW_CLASS } from './window-fit';
+import { NARROW_CLASS, narrowWindow, winPin } from './window-fit';
 
 // Calm mode is a SITE choice, not the OS's. Motion is this site's identity, so it
 // runs full by default: Windows commonly ships with "animation effects" off, which
@@ -19,8 +20,18 @@ export const finePointer = (): boolean =>
 export const touchLayout = (): boolean =>
   !finePointer() || (typeof document !== 'undefined' && document.documentElement.classList.contains(NARROW_CLASS));
 
-export const isMobile = (): boolean =>
-  typeof window !== 'undefined' && window.matchMedia('(max-width: 820px), (pointer: coarse)').matches;
+/** Does the page take a phone's or a tablet's budget (WORK's own loops, the canvases' resolution, STORY's phone city)?
+ *  A touch screen always; a page under 820 px only in a NARROW window. Browser zoom shrinks the page's own width but
+ *  not the window (Chrome and Edge: lib/window-fit.ts), so a fine pointer's window is judged by the poster lock's own
+ *  threshold, with the arguments the lock passes (the window against the screen, never the page's width or the pixel
+ *  ratio): a wide window at a high zoom keeps the desktop's budget, as it keeps the desktop's page (lib/poster-lock.ts:
+ *  browser zoom changes nothing in a wide window). Read afresh at every call, with no memory. */
+export const isMobile = (): boolean => {
+  if (typeof window === 'undefined' || !window.matchMedia('(max-width: 820px), (pointer: coarse)').matches) return false;
+  if (!finePointer()) return true; // a phone or a tablet: as always, whatever its window says
+  if (!(window.outerWidth > 0)) return true; // a window that reports no width cannot be judged: the page's answer stands
+  return narrowWindow(window.outerWidth, window.screen?.width || 0, POSTER_W, winPin(location.search));
+};
 
 // The two device caps read the site's quality tier (lib/quality.ts; owner 2026-09-28: "weaker PCs and laptops and
 // phones … develop a system where the website automatically adapts"). Before, they knew only "phone or not".
