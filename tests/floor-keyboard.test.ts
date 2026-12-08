@@ -47,7 +47,7 @@ function floor() {
     const t = Object.assign(new Container(), { restorePreview: vi.fn(), exitHover: vi.fn() });
     t.position.set(x, y);
     t.eventMode = 'static';
-    t.hitArea = new Rectangle(-100, -60, 200, 120);
+    t.hitArea = new Rectangle(x - 100, y - 60, 200, 120); // (nothing renders here, so Pixi's hit test sees no position)
     tilesLayer.addChild(t);
     return t;
   };
@@ -231,7 +231,10 @@ describe("a keyboard's focus on the floor's hidden list", () => {
         const { w, land, tiles, tilesLayer, press } = floor();
         w.focusProject('b');
         land();
+        const downs: string[] = [];
+        for (const [slug, t] of tiles) t.on('pointerdown', () => downs.push(slug));
         press(at[0], at[1], () => w.blurProject('b'), { button });
+        expect(downs, `button ${button} at ${at}`).toEqual(at[0] === 400 ? ['c'] : []); // (the press reached the pane it names)
         expect(w.hoveredSlug, `button ${button} at ${at}`).toBeNull();
         expect(tiles.get('b')!.parent, `button ${button} at ${at}`).toBe(tilesLayer);
       }

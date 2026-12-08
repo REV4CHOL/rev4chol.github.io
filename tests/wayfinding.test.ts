@@ -102,6 +102,9 @@ describe('the signposts are wired (pins)', () => {
     ['src/works/world.ts', "app.stage.on('globalpointermove', (e) => {"],
     ['src/works/world.ts', 'paneToWake(hit, onFloor, w.hoveredSlug, w.pan.dragging)'],
     ['src/works/world.ts', "app.canvas.addEventListener('pointerleave', () => { if (finePointer()) w.unhover(); });"],
+    // a mouse press on the pane the keyboard woke opens it, and a pointer moving onto that pane makes it the pointer's
+    ['src/works/world.ts', 'w.watchPress(tile, slug);'],
+    ['src/works/world.ts', 'w.followPointer(next);'],
     // an open gap (owner: "remove the pane where MISTCHILD once stood") keeps its place and draws nothing — but it is
     // measured, so the carpet keeps its footprint and the furniture ringing it stays put (the corner is an extreme)
     ['src/works/world.ts', 'if (it.gap) { w.gaps.push(pane); continue; }'],
