@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+import { parseFloor, parseJson } from './src/lib/content';
 import { UNTOUCHED_PAGES, withCsp } from './src/lib/csp';
 import { pickLoopFiles } from './src/lib/loop-files';
 import { narrowCss } from './src/lib/narrow-css';
@@ -138,13 +139,17 @@ function contentSecurityPolicy(): Plugin {
 }
 
 /** robots.txt and sitemap.xml (src/lib/sitemap.ts), written into the build from projects.json, so every film page
- *  is listed without a hand-kept copy. Build only. */
+ *  is listed without a hand-kept copy. Build only. It first reads the file with the pages' own reader: a file they
+ *  would refuse (CONTENT ERROR on WORK and every film page) fails the build, so it never goes live (the deploy runs
+ *  only `npm ci` and `npm run build`; `tests/build-content-check.test.ts`). */
 function siteMap(): Plugin {
   return {
     name: 'revachol-sitemap',
     apply: 'build',
     generateBundle() {
-      const parsed = JSON.parse(readFileSync(p('public/content/projects.json'), 'utf8')) as unknown;
+      const text = readFileSync(p('public/content/projects.json'), 'utf8');
+      parseFloor(parseJson(text, 'projects.json'));
+      const parsed = JSON.parse(text) as unknown;
       const slugs = (Array.isArray(parsed) ? parsed : []).map((e: { slug?: unknown }) => String(e?.slug ?? ''));
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemapXml(slugs) });
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robotsTxt() });
