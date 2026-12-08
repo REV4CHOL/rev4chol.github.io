@@ -48,7 +48,12 @@ export function mountShell(site: SiteContent, active: PageKey, opts: ShellOption
     a.href = item.href;
     a.textContent = item.label;
     a.dataset.internal = '';
-    if (item.href === HREF_FOR[active]) a.classList.add('is-active');
+    // the lit link says so to a screen reader too; a film page lights WORK, the part of the site it belongs to, which is
+    // current without being the page itself
+    if (item.href === HREF_FOR[active]) {
+      a.classList.add('is-active');
+      a.setAttribute('aria-current', active === 'project' ? 'true' : 'page');
+    }
     links.append(a);
   }
   header.append(brand, links);

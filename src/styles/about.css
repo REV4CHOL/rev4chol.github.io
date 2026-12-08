@@ -62,9 +62,11 @@
   color: var(--bone);
   text-shadow: -6px 0 rgba(255, 46, 99, 0.8), 6px 0 rgba(36, 24, 255, 0.85);
 }
+/* (the copies are drawn, never read: their alt text after the slash is empty, so the name is not read three times; a
+   browser that cannot read the second declaration keeps the first) */
 .a-name::before,
 .a-name::after {
-  content: attr(data-text); position: absolute; inset: 0;
+  content: attr(data-text); content: attr(data-text) / ''; position: absolute; inset: 0;
   text-shadow: none; pointer-events: none; color: transparent;
 }
 .a-name::before {

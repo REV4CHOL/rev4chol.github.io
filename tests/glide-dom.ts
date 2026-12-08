@@ -20,7 +20,21 @@ export const NAV: NavStop[] = [
 /** One write to an element's inline style, with the transition that stood when it was made. */
 export interface StyleWrite { key: string; value: string; transition: string }
 
+/** The element that has the keyboard's focus on the page last stubbed (null: none, the body has it). */
+let focused: GlideEl | null = null;
+
 export class GlideEl {
+  /** Its tag, as `document.createElement` was handed it. */
+  readonly tag: string;
+  /** Where Tab may land: a link is in the order (0), any other element is not (-1), until a script says otherwise. */
+  tabIndex: number;
+  /** How many times a script took the focus away from it. */
+  blurs = 0;
+  private attrs = new Map<string, string>();
+  constructor(tag = 'div') {
+    this.tag = tag;
+    this.tabIndex = tag === 'a' ? 0 : -1;
+  }
   /** Every write to the inline style, in order: a test can ask what stood when the transform was put back. */
   readonly writes: StyleWrite[] = [];
   readonly style: Record<string, string> = new Proxy({} as Record<string, string>, {
@@ -52,9 +66,20 @@ export class GlideEl {
   };
   get className(): string { return [...this.classes].join(' '); }
   set className(v: string) { this.classes = new Set(v.split(/\s+/).filter(Boolean)); }
-  setAttribute(): void { /* (nothing here reads an attribute back) */ }
+  setAttribute(key: string, value: string): void { this.attrs.set(key, String(value)); }
+  getAttribute(key: string): string | null { return this.attrs.get(key) ?? null; }
+  removeAttribute(key: string): void { this.attrs.delete(key); }
+  /** The keyboard's focus comes here (a Tab, or a press of the element). */
+  focus(): void { focused = this; }
+  blur(): void {
+    this.blurs++;
+    if (focused === this) focused = null;
+  }
   append(...els: GlideEl[]): void { this.children.push(...els); }
-  addEventListener(): void { /* (the cue's own press is not what these tests drive) */ }
+  private listeners: Record<string, Handler[]> = {};
+  addEventListener(type: string, f: Handler): void { (this.listeners[type] ??= []).push(f); }
+  /** Hands the element an event (a press of the cue). */
+  fire(type: string, e: object): void { for (const f of this.listeners[type] ?? []) f(e); }
 }
 
 export interface GlidePage {
@@ -64,6 +89,8 @@ export interface GlidePage {
   location: { href: string; pathname: string };
   /** The station card behind the page. */
   panel(): GlideEl;
+  /** The cue at the screen's foot (on a page with a next page). */
+  cue(): GlideEl;
   /** The glide's own debug handle (`window.rvlGlide`). */
   glide(): { committed(): boolean; engagedDir(): number };
   /** Hands the window an event (wheel, pageshow). */
@@ -76,10 +103,11 @@ export interface GlidePage {
 export function stubPage(path: string, scroll = { scrollTop: 0, scrollHeight: 900 }): GlidePage {
   const onWindow: Record<string, Handler[]> = {};
   const onDocument: Record<string, Handler[]> = {};
-  const html = new GlideEl();
-  const body = new GlideEl();
+  const html = new GlideEl('html');
+  const body = new GlideEl('body');
   const scroller = { ...scroll };
   const location = { href: path, pathname: path };
+  focused = null;
   const win: Record<string, unknown> = {
     innerHeight: 900,
     addEventListener: (type: string, f: Handler) => { (onWindow[type] ??= []).push(f); },
@@ -91,8 +119,10 @@ export function stubPage(path: string, scroll = { scrollTop: 0, scrollHeight: 90
     documentElement: html,
     body,
     scrollingElement: scroller,
-    createElement: () => new GlideEl(),
+    createElement: (tag: string) => new GlideEl(tag),
     addEventListener: (type: string, f: Handler) => { (onDocument[type] ??= []).push(f); },
+    // (as in a browser, the body answers when nothing else has the focus)
+    get activeElement() { return focused ?? body; },
   });
   vi.stubGlobal('location', location);
   vi.stubGlobal('fetch', () => Promise.resolve());
@@ -104,6 +134,11 @@ export function stubPage(path: string, scroll = { scrollTop: 0, scrollHeight: 90
       const p = html.children.find((c) => c.classList.contains('glide-panel'));
       if (!p) throw new Error('the glide put no station card on the page');
       return p;
+    },
+    cue: () => {
+      const c = body.children.find((e) => e.classList.contains('swipe-cue'));
+      if (!c) throw new Error('the glide put no cue on the page');
+      return c;
     },
     glide: () => win.rvlGlide as { committed(): boolean; engagedDir(): number },
     window: (type, e) => { for (const f of onWindow[type] ?? []) f(e); },

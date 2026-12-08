@@ -51,10 +51,10 @@ export function mountHud(): Hud {
   }, 42);
 
   const snd = tr.querySelector('#hud-snd') as HTMLButtonElement;
+  const showSound = (on: boolean) => { snd.textContent = switchLabel('SFX', on); snd.setAttribute('aria-pressed', String(on)); };
   snd.addEventListener('click', () => {
     const on = sound.toggle();
-    snd.textContent = switchLabel('SFX', on);
-    snd.setAttribute('aria-pressed', String(on));
+    showSound(on);
     if (on) {
       sound.click(); // audible confirmation — re-enabling must be heard
     }
@@ -66,9 +66,21 @@ export function mountHud(): Hud {
     showMusic(music.toggle());
     sound.click();
   });
-  // a page shown again from the back cache keeps the label it was put away with, though the choice may have changed on
-  // another page meanwhile: page.ts has the music read it afresh first (its listener stands from before the shell mounted)
-  window.addEventListener('pageshow', (e) => { if (e.persisted) showMusic(music.enabled); });
+  // A page shown again from the back cache keeps the switches it was put away with, though a choice may have changed on
+  // another page meanwhile, and no page head runs to read them again (the quality-of-life round's check: SFX and MOTION
+  // pressed on CONTACT, then Back, and ABOUT still said ON to both and still sounded). page.ts has the music read its
+  // choice afresh first (its listener stands from before the shell mounted). The effects read theirs here, from the
+  // key lib/sound.ts keeps. Motion is wired as each page mounts, so a motion choice changed elsewhere (the key
+  // lib/motion.ts and every page head read) reloads the page: the same honest re-wire as the switch's own press.
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    let calm = calmActive();
+    try { calm = localStorage.getItem('rvl-motion') === 'calm'; } catch { /* the choice as it was */ }
+    if (calm !== calmActive()) { location.reload(); return; }
+    try { sound.enabled = localStorage.getItem('rvl-sound-v2') !== 'off'; } catch { /* the choice as it was */ }
+    showSound(sound.enabled);
+    showMusic(music.enabled);
+  });
   const mtn = tr.querySelector('#hud-mtn') as HTMLButtonElement;
   mtn.addEventListener('click', () => {
     toggleCalm();

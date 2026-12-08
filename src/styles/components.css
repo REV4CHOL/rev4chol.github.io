@@ -276,8 +276,10 @@
   text-shadow: 4px 0 var(--alert), -4px 0 var(--field), 0 3px 26px rgba(6, 6, 6, 0.7);
   position: relative;
 }
+/* (the ghost is drawn, never read: its alt text after the slash is empty, so the heading is not read with each word
+   twice; a browser that cannot read the second declaration keeps the first) */
 .is-revealed .st-clash::after {
-  content: attr(data-text); position: absolute; left: 0; top: 0; width: 100%;
+  content: attr(data-text); content: attr(data-text) / ''; position: absolute; left: 0; top: 0; width: 100%;
   color: var(--accent); mix-blend-mode: screen; pointer-events: none;
   animation: ghost-clip 7.5s steps(2) infinite;
 }
@@ -833,6 +835,13 @@
    line, its own 10 px, in the credit colour (tokens.css); a film without a director on record has none (reel-view.ts) */
 .rl-dir { display: block; color: var(--credit); }
 .rl-link:active .rl-title { color: var(--acc); }
+/* a keyboard's focus on a pane: base.css draws the ring 3 px outside the element, where the frame clips it, and an
+   outline pulled inside the link is painted under its own pane. So the ring is the link's top layer, 2 px inside the
+   pane, over the sprockets. A finger's tap does not match :focus-visible, so a touch shows nothing new. */
+.rl-link:focus-visible::after {
+  content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
 .rl-allbtn {
   min-height: 44px; padding: 9px 18px 8px; border: 1px solid color-mix(in srgb, var(--bone) 70%, transparent);
   border-radius: 999px; background: transparent; color: var(--bone); font-size: 10px; letter-spacing: 0.2em; white-space: nowrap;

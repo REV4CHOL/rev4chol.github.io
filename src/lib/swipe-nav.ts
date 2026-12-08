@@ -193,13 +193,26 @@ export function armGlideNav(opts: GlideOptions): void {
   const may = (dir: 1 | -1) => !!stopFor(dir) && (!opts.enabled || opts.enabled()) && (opts.allow ? opts.allow(dir) : true);
 
   // the cue follows the page (cueState): re-read as it scrolls, as the window resizes, and as the page's own content
-  // arrives and changes its height
+  // arrives and changes its height. Only while it names the next page is it a Tab stop and read by a screen reader: as
+  // a plain scroll hint it has no name, so a screen reader met an unnamed link that scrolled instead of leaving, and on
+  // CONTACT, where the hint is not drawn, a keyboard's last Tab stop was invisible (the quality-of-life round's keyboard
+  // check). A focus it holds as it stands down is let go first, so the focus never rests on something hidden.
   if (cue) {
-    const syncCue = () => { cue.dataset.state = cueState(may(1), top()); };
+    const syncCue = () => {
+      cue.dataset.state = cueState(may(1), top());
+      const named = cue.dataset.state === 'next';
+      if (!named && document.activeElement === cue) cue.blur();
+      cue.tabIndex = named ? 0 : -1;
+      if (named) cue.removeAttribute('aria-hidden');
+      else cue.setAttribute('aria-hidden', 'true');
+    };
     syncCue();
     window.addEventListener('scroll', syncCue, { passive: true });
     window.addEventListener('resize', syncCue);
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(syncCue).observe(document.body);
+    // a press of the plain hint takes no focus to it (Chrome hands a link the focus on a press, before its click): the
+    // focus would rest on something a screen reader is told nothing of until the scroll stood the hint down
+    cue.addEventListener('mousedown', (e) => { if (cue.dataset.state !== 'next') e.preventDefault(); });
     cue.addEventListener('click', (e) => {
       // as a plain scroll hint it scrolls the page one screen on; only as the next page's name does it leave
       if (cue.dataset.state === 'scroll') {

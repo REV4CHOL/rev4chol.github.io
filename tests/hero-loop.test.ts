@@ -98,6 +98,10 @@ describe('the page wires it', () => {
   it('the hero still plays the film when pressed, and the frames still wait for the hero', () => {
     expect(page).toContain("hero.classList.add('p-hero--plays');");
     expect(page).toContain("if (!(e.target as Element).closest('a, button')) open();");
-    expect(html).toContain('<video id="p-hero-video" muted loop playsinline autoplay></video>');
+    // (the loop is a picture, as its image twin and the veil over it are: a screen reader met it as an unnamed video at
+    // the top of every film page, the quality-of-life round's keyboard check. The presses are the hero section's own.)
+    expect(html).toContain('<video id="p-hero-video" aria-hidden="true" muted loop playsinline autoplay></video>');
+    expect(page).toContain("im.setAttribute('aria-hidden', 'true');");
+    expect(html).toContain('<canvas id="p-hero-veil" aria-hidden="true"></canvas>');
   });
 });

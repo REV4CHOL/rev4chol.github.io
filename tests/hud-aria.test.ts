@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountHud } from '../src/shell/hud';
 import { initCursor, setCursorLabel } from '../src/shell/cursor';
 import { music } from '../src/lib/music';
+import { sound } from '../src/lib/sound';
 
 // The review's walkthroughs, 2026-12-08, read Chrome's accessibility tree: the site's cursor (its tag, ENTER ▸, and its
 // X Y readout) and the HUD's foot readouts (the pointer's X:Y and a timecode rewritten 24 times a second) stood in it as
@@ -114,6 +115,94 @@ describe('after Back or Forward the MUSIC switch says the choice as it is now', 
     expect(music.enabled).toBe(false);
     expect(mus.textContent).toBe('MUSIC OFF');
     expect(mus.getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
+// The quality-of-life round's check, read headless in Chrome's engine on a PC and on a touch phone: SFX and MOTION
+// pressed on CONTACT, then Back to ABOUT from the back cache. ABOUT still said SFX ON and MOTION ON, its effects still
+// sounded with 'off' stored, and its motion ran with 'calm' stored: no page head runs on such a show, the effects read
+// their choice only as the site loads, and each page wires its motion as it mounts.
+describe('after Back or Forward the SFX and MOTION switches follow a choice made on another page', () => {
+  let reload: ReturnType<typeof vi.fn>;
+  /** The stored choices as another page left them. */
+  const stored = (m: Record<string, string>) => vi.stubGlobal('localStorage', { getItem: (k: string) => m[k] ?? null, setItem: (k: string, v: string) => { m[k] = v; } });
+  /** The page's own listener comes first, as page.ts registers it before the shell mounts. */
+  const mountAsPageDoes = () => {
+    window.addEventListener('pageshow', (e) => { if ((e as PageTransitionEvent).persisted) music.restored(); });
+    return mountHud();
+  };
+  const switchOf = (id: string) => body.querySelector(`#${id}`)!;
+
+  beforeEach(() => {
+    reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    sound.enabled = true;
+    music.enabled = false;
+  });
+  afterEach(() => { sound.enabled = true; music.enabled = false; });
+
+  it('SFX switched off elsewhere: the restored page falls silent and says so; switched on again, it says that', () => {
+    mountAsPageDoes();
+    const snd = switchOf('hud-snd');
+    expect(snd.textContent).toBe('SFX ON');
+    stored({ 'rvl-sound-v2': 'off' });
+    fireWindow('pageshow', { persisted: true });
+    expect(sound.enabled).toBe(false);
+    expect(snd.textContent).toBe('SFX OFF');
+    expect(snd.getAttribute('aria-pressed')).toBe('false');
+    stored({ 'rvl-sound-v2': 'on' });
+    fireWindow('pageshow', { persisted: true });
+    expect(sound.enabled).toBe(true);
+    expect(snd.textContent).toBe('SFX ON');
+    expect(snd.getAttribute('aria-pressed')).toBe('true');
+    expect(reload).not.toHaveBeenCalled(); // (the effects need no reload)
+  });
+
+  it('MOTION switched to calm elsewhere: the restored page reloads once, the re-wire a press of the switch does', () => {
+    mountAsPageDoes();
+    expect(switchOf('hud-mtn').textContent).toBe('MOTION ON');
+    stored({ 'rvl-motion': 'calm' });
+    fireWindow('pageshow', { persisted: true });
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('MOTION switched back to full elsewhere: a page mounted calm reloads once too', () => {
+    (document.documentElement as unknown as El).classList.add('rvl-calm'); // (the head stamped it at this page's load)
+    mountAsPageDoes();
+    expect(switchOf('hud-mtn').textContent).toBe('MOTION OFF');
+    stored({ 'rvl-motion': 'full' });
+    fireWindow('pageshow', { persisted: true });
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('nothing changed elsewhere: no reload, and every switch says what it said', () => {
+    mountAsPageDoes();
+    stored({ 'rvl-motion': 'full', 'rvl-sound-v2': 'on' });
+    fireWindow('pageshow', { persisted: true });
+    stored({}); // (a visitor who never pressed a switch)
+    fireWindow('pageshow', { persisted: true });
+    expect(reload).not.toHaveBeenCalled();
+    expect(switchOf('hud-snd').textContent).toBe('SFX ON');
+    expect(switchOf('hud-mtn').textContent).toBe('MOTION ON');
+  });
+
+  it("a fresh show (not from the back cache) is left alone: the page's load has just read every choice", () => {
+    mountAsPageDoes();
+    stored({ 'rvl-motion': 'calm', 'rvl-sound-v2': 'off' });
+    fireWindow('pageshow', { persisted: false });
+    expect(reload).not.toHaveBeenCalled();
+    expect(sound.enabled).toBe(true);
+    expect(switchOf('hud-snd').textContent).toBe('SFX ON');
+  });
+
+  it('storage that cannot be read keeps the choices as they were: no reload, no change', () => {
+    mountAsPageDoes();
+    vi.stubGlobal('localStorage', { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } });
+    fireWindow('pageshow', { persisted: true });
+    expect(reload).not.toHaveBeenCalled();
+    expect(sound.enabled).toBe(true);
+    expect(switchOf('hud-snd').textContent).toBe('SFX ON');
+    expect(switchOf('hud-mtn').textContent).toBe('MOTION ON');
   });
 });
 
