@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const read = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+const SEVEN = ['index.html', 'works.html', 'project.html', 'about.html', 'story.html', 'contact.html', '404.html'];
 const FIVE = ['index.html', 'works.html', 'about.html', 'story.html', 'contact.html'];
 const tag = (html: string, re: RegExp) => (re.exec(html) ?? [])[1];
 
@@ -26,6 +27,16 @@ describe('the heads', () => {
   it('the film page and the 404 carry no fixed canonical (a film names its own by script; a lost page has none)', () => {
     expect(read('project.html')).not.toContain('rel="canonical"');
     expect(read('404.html')).not.toContain('rel="canonical"');
+  });
+
+  it("seven pages tell the browser the page's own black, after the title (the shared lines before it stay shared)", () => {
+    for (const f of SEVEN) {
+      const h = read(f);
+      expect(h, f).toContain('<meta name="theme-color" content="#060606" />');
+      expect(h.indexOf('theme-color'), f).toBeGreaterThan(h.indexOf('<title>'));
+      expect(h, f).toContain('html{background:#060606;');
+    }
+    expect(read('about-old.html')).not.toContain('theme-color');
   });
 
   it('a film page names its own address, and SIGNAL LOST asks not to be kept', () => {
