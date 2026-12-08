@@ -44,7 +44,7 @@
   text-transform: uppercase; color: color-mix(in srgb, var(--bone) 75%, transparent);
   text-shadow: 0 0 8px rgba(6, 6, 6, 0.95); cursor: pointer; padding: 3px 2px;
 }
-.a3-fly button:hover { color: var(--bone); }
+@media (hover: hover) { .a3-fly button:hover { color: var(--bone); } }
 .a3-fly button.on { color: var(--signal); }
 .a3-fly button.on::before { content: '▸ '; }
 
@@ -58,7 +58,7 @@
   text-transform: uppercase; color: color-mix(in srgb, var(--bone) 75%, transparent);
   text-shadow: 0 0 8px rgba(6, 6, 6, 0.95); cursor: pointer; padding: 3px 2px;
 }
-.a3-tod button:hover { color: var(--bone); }
+@media (hover: hover) { .a3-tod button:hover { color: var(--bone); } }
 .a3-tod button.on { color: var(--signal); }
 .a3-tod button.on::before { content: '◐ '; }
 

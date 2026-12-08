@@ -42,7 +42,8 @@
   font-family: var(--f-mono); font-size: var(--t-xs); letter-spacing: 0.14em;
   color: color-mix(in srgb, var(--bone) 75%, transparent); position: relative; padding: 4px 0;
 }
-.nav-links a:hover, .nav-links a.is-active { color: var(--accent); }
+.nav-links a.is-active { color: var(--accent); }
+@media (hover: hover) { .nav-links a:hover { color: var(--accent); } }
 .nav-links a.is-active::before { content: '▸'; margin-right: 6px; color: var(--accent); }
 /* over bright footage and bright stills the chrome fights for its life: full-strength ink and a hard void halo on
    the wordmark, the links and the switches, on every page (once the homepage's alone) */
@@ -58,7 +59,7 @@
   50% { text-shadow: -1.5px 0 var(--alert), 1.5px 0 var(--field); }
   75% { text-shadow: 1px 0 var(--flourish), -1px 0 var(--accent); }
 }
-.nav-links a:hover, .btn:hover, .brand:hover { animation: rgb-flick 0.32s steps(2) 1; }
+@media (hover: hover) { .nav-links a:hover, .btn:hover, .brand:hover { animation: rgb-flick 0.32s steps(2) 1; } }
 
 /* coarse-gated: the phone nav is for phones — a desktop viewport narrowed by
    browser zoom keeps the desktop chrome (the 100%-benchmark zoom law) */
@@ -79,7 +80,7 @@
   background: color-mix(in srgb, var(--accent) 6%, transparent);
   transition: background 0.2s, color 0.2s;
 }
-.btn:hover { background: var(--accent); color: var(--void); }
+@media (hover: hover) { .btn:hover { background: var(--accent); color: var(--void); } }
 
 /* ---- hud corners ---- */
 .hud { position: fixed; z-index: 940; pointer-events: none; }
@@ -319,7 +320,7 @@
   border-bottom: 1px solid var(--accent); padding-bottom: 3px;
   text-shadow: 0 2px 14px rgba(6, 6, 6, 0.8);
 }
-.home-cta:hover { color: var(--accent); animation: rgb-flick 0.32s steps(2) 1; }
+@media (hover: hover) { .home-cta:hover { color: var(--accent); animation: rgb-flick 0.32s steps(2) 1; } }
 /* THE DOOR (owner's testers, 2026-09-27: "not knowing what to do, where to go"): the poster's one button, under the
    roles bar and in its clothes — mono caps, accent ink, a 1px rule, the bar's void tint; hover inverts */
 .home-cta-row { margin-top: clamp(16px, calc(2.6vh / var(--plate, 1)), 26px); }
@@ -331,7 +332,7 @@
   padding: 13px 22px 14px; text-shadow: 0 0 6px rgba(6, 6, 6, 0.9);
   transition: background 0.2s, color 0.2s;
 }
-.home-door:hover { background: var(--accent); color: var(--void); text-shadow: none; animation: rgb-flick 0.32s steps(2) 1; }
+@media (hover: hover) { .home-door:hover { background: var(--accent); color: var(--void); text-shadow: none; animation: rgb-flick 0.32s steps(2) 1; } }
 /* the statement's boxes span the whole poster (block rows, the giant &); only its glitch-text leaves are "the words"
    that keep the burst — everywhere else a click falls through to the footage, which is a door (home/door.ts) */
 .home-statement { pointer-events: none; }
@@ -598,15 +599,17 @@
   color: color-mix(in srgb, var(--bone) 88%, transparent); text-transform: uppercase; white-space: nowrap;
 }
 .ch-switch button:not(.is-on) .ch-idx { color: color-mix(in srgb, var(--bone) 78%, transparent); }
-.ch-switch button:hover .ch-name { color: var(--bone); }
-.ch-switch button:hover { animation: rgb-flick 0.32s steps(2) 1; }
+@media (hover: hover) {
+  .ch-switch button:hover .ch-name { color: var(--bone); }
+  .ch-switch button:hover { animation: rgb-flick 0.32s steps(2) 1; }
+}
 .ch-switch button.is-on .ch-name, .ch-switch button.is-on .ch-idx { color: var(--signal); }
 /* the chapter not showing reads as a tab, not a caption (owner's testers, 2026-09-27): a hairline under its name */
 .ch-switch button:not(.is-on) .ch-name {
   text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.28em;
   text-decoration-color: color-mix(in srgb, var(--bone) 70%, transparent);
 }
-.ch-switch button:not(.is-on):hover .ch-name { text-decoration-color: var(--signal); }
+@media (hover: hover) { .ch-switch button:not(.is-on):hover .ch-name { text-decoration-color: var(--signal); } }
 
 /* THE FLOOR'S LEGEND (owner's testers, 2026-09-27: "not knowing what to do … what to click on"): the controls in one
    line — the STORY page's idiom — top centre under the nav; lit in the signal colour until the visitor has opened a

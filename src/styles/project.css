@@ -246,7 +246,7 @@
   font-family: var(--f-micro); font-size: var(--t-xs); letter-spacing: 0.18em; text-decoration: none;
   color: var(--alert);
 }
-.p-up:hover { color: var(--bone); animation: rgb-flick 0.32s steps(2) 1; }
+@media (hover: hover) { .p-up:hover { color: var(--bone); animation: rgb-flick 0.32s steps(2) 1; } }
 /* the picture itself plays the film (p-hero--plays, from JS, only where there is a film to watch). The hero has no
    button of its own (owner, of the hero, 2026-09-30: "remove the WATCH on this"): the player stands under the
    film's thread */
@@ -703,8 +703,9 @@
 /* hover: a gentle push-in — the machine leans closer. The footage itself
    stays clean: no scanlines, no grain anywhere on the wall (the global
    overlays also carve this section out — see armEffectHoles). */
-.p-still:hover img { transform: scale(1.02); }
-.rvl-calm .p-still img, .rvl-calm .p-still:hover img { transition: none; transform: none; }
+@media (hover: hover) { .p-still:hover img { transform: scale(1.02); } }
+.rvl-calm .p-still img { transition: none; transform: none; }
+@media (hover: hover) { .rvl-calm .p-still:hover img { transition: none; transform: none; } }
 
 .p-still-num {
   position: absolute; left: 14px; top: 8px; z-index: 2; pointer-events: none;
@@ -716,7 +717,7 @@
   color: rgba(237, 237, 230, 0.75); letter-spacing: 0.12em;
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
 }
-.p-still:hover figcaption { color: var(--signal); }
+@media (hover: hover) { .p-still:hover figcaption { color: var(--signal); } }
 
 /* A VERTICAL FILM'S WALL (owner 2026-09-28: "design vertical stills for all vertical projects"): portrait cells
    (--pratio 9/16) in one grid, 4 across (3 on a tablet, 2 on a phone), gapless and full-bleed like every wall.
@@ -808,13 +809,13 @@
   overflow-wrap: anywhere; min-width: 0; max-width: 100%;
 }
 .p-back { color: var(--alert); }
-.p-back:hover { background: var(--alert); color: var(--void); }
+@media (hover: hover) { .p-back:hover { background: var(--alert); color: var(--void); } }
 .p-nextlink { color: var(--signal); margin-left: auto; }
-.p-nextlink:hover { background: var(--signal); color: var(--void); }
+@media (hover: hover) { .p-nextlink:hover { background: var(--signal); color: var(--void); } }
 /* a two-language name (lib/title.ts) stands as its lockup after NEXT FILM ▸, line 1 on the link's own line; pressed,
    the accent gives way to the void, as the rest of the link does */
 .p-nextlink .tt-lock { display: inline-block; vertical-align: top; max-width: 100%; }
-.p-nextlink:hover .tt-alt { color: inherit; }
+@media (hover: hover) { .p-nextlink:hover .tt-alt { color: inherit; } }
 
 /* ---------------------------------------------------------------- eof -- */
 

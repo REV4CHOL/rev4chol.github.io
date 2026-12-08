@@ -254,8 +254,10 @@
   letter-spacing: 0.14em; color: var(--bone); text-transform: uppercase;
 }
 .a-chip em { font-style: normal; color: var(--signal); }
-.a-chip:hover { background: var(--signal); color: var(--void); }
-.a-chip:hover em { color: var(--void); }
+@media (hover: hover) {
+  .a-chip:hover { background: var(--signal); color: var(--void); }
+  .a-chip:hover em { color: var(--void); }
+}
 
 /* --------------------------------------------- CAP: the machine rack -- */
 
@@ -346,10 +348,10 @@
   line-height: 1; text-transform: uppercase; text-decoration: none;
   color: var(--signal);
 }
-.a-yes:hover { background: var(--signal); color: var(--void); }
+@media (hover: hover) { .a-yes:hover { background: var(--signal); color: var(--void); } }
 .a-mail { margin: 36px 0 0; color: rgba(237, 237, 230, 0.6); letter-spacing: 0.14em; }
 .a-mail a { color: var(--bone); text-decoration: none; }
-.a-mail a:hover { color: var(--signal); }
+@media (hover: hover) { .a-mail a:hover { color: var(--signal); } }
 /* A FINGER'S TARGET (the review's walkthroughs, 2026-11-25: the address was a 151 x 12 target on the iPad): on a touch
    screen its press area is 44 px tall, an invisible box with no layout of its own (the menu's and the switches' way,
    components.css), so nothing moves. It reaches 16 px over and under the words: the YES line ends 32 px above them and
@@ -365,7 +367,7 @@
   padding: 8px 20px; font-family: var(--f-micro); font-size: var(--t-2xs);
   letter-spacing: 0.14em; text-decoration: none;
 }
-.a-social:hover { background: var(--flourish); color: var(--void); }
+@media (hover: hover) { .a-social:hover { background: var(--flourish); color: var(--void); } }
 
 /* --------------------------------------------------------------- eof -- */
 

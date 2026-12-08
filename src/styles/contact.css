@@ -40,7 +40,7 @@
   color: var(--signal); text-decoration: none; text-transform: uppercase;
   word-break: keep-all; white-space: nowrap; width: fit-content; max-width: 100%;
 }
-.c-freq:hover { background: var(--signal); color: var(--void); }
+@media (hover: hover) { .c-freq:hover { background: var(--signal); color: var(--void); } }
 
 .c-actions { display: flex; align-items: baseline; gap: 30px; flex-wrap: wrap; margin-top: 30px; }
 .c-copy {
@@ -48,7 +48,7 @@
   color: var(--alert); cursor: pointer; padding: 11px 26px;
   font-family: var(--f-micro); font-size: var(--t-xs); letter-spacing: 0.16em;
 }
-.c-copy:hover { background: var(--alert); color: var(--void); }
+@media (hover: hover) { .c-copy:hover { background: var(--alert); color: var(--void); } }
 .c-copy.is-done { background: var(--signal); border-color: var(--signal); color: var(--void); }
 .c-vow { /* (a running line: the text voice, upright: owner, 2026-11-25; see tokens.css). Optical size 16, its own
      size, not the 20 of the larger lines: at 16 px the text cut stands a little wider and sturdier, judged side by side */
@@ -86,7 +86,7 @@
   padding: 8px 20px; font-family: var(--f-micro); font-size: var(--t-2xs);
   letter-spacing: 0.14em; text-decoration: none; margin-right: 12px;
 }
-.c-social:hover { background: var(--flourish); color: var(--void); }
+@media (hover: hover) { .c-social:hover { background: var(--flourish); color: var(--void); } }
 
 .c-eof {
   /* 96 px under the end mark: the scroll cue stands at the screen's foot, and the mark was printed under it */
