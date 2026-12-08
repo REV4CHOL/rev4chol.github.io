@@ -6,6 +6,7 @@ import {
   newGovernor, openAt, ownLoopCap, pinnedTier, resolutionFor, restoreState, saveState, signalOf, startTier, steer,
   videoCapFor, weakBy, type FloorFacts, type FloorMode, type Governor, type KeyStore, type Tier,
 } from '../src/lib/quality';
+import { computePlaySet } from '../src/works/priority';
 
 /** A window of frame intervals: `n` frames at `ms`, or a pattern repeated. */
 const frames = (n: number, ms: number | number[]) => Array.from({ length: n }, (_, i) => (Array.isArray(ms) ? ms[i % ms.length] : ms));
@@ -189,10 +190,40 @@ describe('the knobs by tier', () => {
     expect(TIERS.map((t) => videoCapFor(t, true))).toEqual([4, 3, 2]);
   });
 
+  // (the cap a desktop's floor of own loops takes follows its chapter: ownLoopCap with the chapter's size, which the
+  //  floor passes. So a 15th film, which the guide adds with "Nothing else to configure", needs no number raised by hand,
+  //  and this guard holds the floor's own cap, not the table's 14)
   it("a desktop's FULL and BALANCED cap holds the largest chapter whole: it grows when a chapter does", () => {
     const films = JSON.parse(readFileSync('public/content/projects.json', 'utf8')) as { category?: string }[];
     const largest = Math.max(...['human', 'machine'].map((c) => films.filter((f) => (f.category ?? 'human') === c).length));
-    for (const t of [2, 1] as const) expect(videoCapFor(t, false)).toBeGreaterThanOrEqual(largest);
+    for (const t of [2, 1] as const) expect(ownLoopCap('own', t, false, largest)).toBeGreaterThanOrEqual(largest);
+  });
+
+  it("a chapter larger than 14 on a desktop at FULL or BALANCED plays every pane's own loop; nothing else moves", () => {
+    expect(ownLoopCap('own', 2, false, 15)).toBe(15);
+    expect(ownLoopCap('own', 1, false, 15)).toBe(15);
+    expect(ownLoopCap('own', 2, false, 22)).toBe(22);
+    // a chapter of 14 or fewer keeps the table's 14 (CH·01 holds 14 today, CH·02 6): nothing changes now
+    expect(ownLoopCap('own', 2, false, 14)).toBe(14);
+    expect(ownLoopCap('own', 2, false, 6)).toBe(14);
+    expect(ownLoopCap('own', 1, false, 0)).toBe(14);
+    // LITE, a tablet or a narrow window, the wall's modes and a starved floor keep their caps whatever the chapter
+    expect(ownLoopCap('own', 0, false, 15)).toBe(3);
+    expect(ownLoopCap('own', 2, true, 15)).toBe(4);
+    expect(ownLoopCap('own', 1, true, 15)).toBe(3);
+    expect(ownLoopCap('wall', 2, false, 15)).toBe(3);
+    expect(ownLoopCap('wall-small', 1, false, 15)).toBe(3);
+    expect(ownLoopCap('posters', 2, false, 15)).toBe(3);
+    expect(ownLoopCap('starved', 2, false, 15)).toBe(1);
+  });
+
+  it('with that cap, every one of 15 panes in a fully zoomed-out view plays (works/priority.ts)', () => {
+    // a 5 × 3 band of panes, the whole of it in one view, as a PC opens the floor fully zoomed out
+    const rects = Array.from({ length: 15 }, (_, i) => ({
+      slug: `f${String(i).padStart(2, '0')}`, cx: (i % 5) * 520 - 1040, cy: Math.floor(i / 5) * 470 - 470, hw: 220, hh: 140,
+    }));
+    const view = { x: -1400, y: -750, w: 2800, h: 1500 };
+    for (const t of [2, 1] as const) expect(computePlaySet(rects, view, null, ownLoopCap('own', t, false, 15)).size).toBe(15);
   });
 
   it('the canvas resolution: FULL as today (DPR ≤ 2, a phone ≤ 1.5), BALANCED ≤ 1.5 (a phone 1), LITE 1', () => {

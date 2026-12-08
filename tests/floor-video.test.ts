@@ -38,7 +38,8 @@ describe("the floor's video follows the mode (pins)", () => {
   });
 
   it("the mode rations the panes' own loops: how many, which panes, and how long a sleeping pane keeps its video", () => {
-    expect(world).toContain('cap: () => ownLoopCap(w.mode, quality.tier(), isMobile()),');
+    // (the chapter's size, which the floor's panes are: a desktop's floor of own loops plays a chapter larger than 14 whole)
+    expect(world).toContain('cap: () => ownLoopCap(w.mode, quality.tier(), isMobile(), w.tiles.size),');
     expect(world).toContain('releaseAfter: () => releaseAfterMs(w.mode),');
     expect(world).toMatch(/mayPlay: \(slug\) => w\.mode === 'own' \|\| w\.mode === 'posters'/);
   });

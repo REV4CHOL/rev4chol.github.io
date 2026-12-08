@@ -6,8 +6,9 @@ import {
   capKeyframes, capOpacity, coast, COAST_TAU, lapProgress, loopsAllowed, MAX_THROW, offsetFromLap, paneKeyframes, offsetForRail, ONE_LINE_MIN, oneLineSize, paneInView, panePlay, paneTop, railProgress,
   REEL_QUERY, REEL_WORDS, reelMode, releaseSpeed, roleLine, ROLL_SECONDS, shownSize, stripOrder, TITLE_MAX, TITLE_MIN, TITLE_SCALE, wrapStart,
   lapSeconds, lapUnits, offsetForPane, offsetForPlace, PANE_UNITS, places, railTicks, rollPace, screenUnits, SIDE_QUERY, stripPlace,
-  arrivalOffset, lanesToRetime,
+  arrivalOffset, lanesToRetime, arrivalFilms, firstPosters, stripFilms,
 } from '../src/works/reel';
+import { channelProjects } from '../src/works/channels';
 
 // WORK ON A PHONE (owner, 2026-10-20: "on Phone, its completely overwhelming and disorienting … a complete redesign of
 // the interface of the Work section, still keeping the fundamental art direction, but changing the UI/UX specifically
@@ -512,5 +513,60 @@ describe('by hand, only the panes near the screen are re-timed', () => {
         });
       }
     }
+  });
+});
+
+// THE BOOT'S POSTER WARM-UP (pages/works.ts, CACHE FLOOR POSTERS) took the file's first four films: on the floor two of
+// them were the other chapter's, and on a phone none was on the strip's first screen, whose posters were asked for only
+// after the loading screen had closed. It now takes the films the visitor sees first.
+describe('the posters the boot warms are the ones seen first', () => {
+  const film = (slug: string, category: 'human' | 'machine', phoneOrder: number | null = null) => ({ slug, category, phoneOrder });
+  const slugs = (fs: readonly { slug: string }[]) => fs.map((f) => f.slug);
+
+  it("the strip's arrival: film 1 in the lower half, the next to come in, the strip's last pane above film 1, each once", () => {
+    const six = ['a', 'b', 'c', 'd', 'e', 'f'];
+    expect(arrivalFilms(six)).toEqual(['a', 'b', 'f']);
+    expect(arrivalFilms(['a', 'b'])).toEqual(['a', 'b']); // (laid twice: a b a b)
+    expect(arrivalFilms(['a'])).toEqual(['a']); // (laid three times)
+    expect(arrivalFilms([])).toEqual([]);
+  });
+
+  it("are the films whose posters the strip itself loads at once (works/reel-view.ts: its eager panes)", () => {
+    const view = readFileSync('src/works/reel-view.ts', 'utf8');
+    expect(view).toContain('const order = stripOrder(films.map(() => PANE_UNITS), screenUnits(false));');
+    expect(view).toContain('const li = frameOf(films[f], i < 2 || i === order.length - 1);');
+    for (let n = 0; n <= 16; n++) {
+      const films = Array.from({ length: n }, (_, i) => `f${i}`);
+      const order = stripOrder(films.map(() => PANE_UNITS), screenUnits(false));
+      const eager = new Set(order.filter((_, i) => i < 2 || i === order.length - 1).map((f) => films[f]));
+      expect(new Set(arrivalFilms(films)), `a chapter of ${n}`).toEqual(eager);
+    }
+  });
+
+  it('a phone warms its chapter\'s strip arrival, in the strip\'s own order (phoneOrder); the floor its chapter\'s first four', () => {
+    const fs = [
+      film('h1', 'human'), film('m1', 'machine'), film('h2', 'human'), film('h3', 'human', 2), film('m2', 'machine'),
+      film('h4', 'human'), film('h5', 'human', 1), film('h6', 'human'),
+    ];
+    expect(slugs(firstPosters(fs, 'human', true))).toEqual(['h5', 'h3', 'h6']);
+    expect(slugs(firstPosters(fs, 'machine', true))).toEqual(['m1', 'm2']);
+    expect(slugs(firstPosters(fs, 'human', false))).toEqual(['h1', 'h2', 'h3', 'h4']);
+    expect(slugs(firstPosters(fs, 'machine', false))).toEqual(['m1', 'm2']);
+  });
+
+  it("on the real films: never the other chapter's, and a phone's are its strip's first screen", () => {
+    for (const key of ['human', 'machine'] as const) {
+      const chapter = channelProjects(films, key);
+      for (const phone of [false, true]) {
+        const got = firstPosters(films, key, phone);
+        expect(got.length, `${key} ${phone ? 'phone' : 'floor'}`).toBeGreaterThan(0);
+        expect(got.length).toBeLessThanOrEqual(4);
+        for (const f of got) expect(f.category, `${key} ${phone ? 'phone' : 'floor'}: ${f.slug}`).toBe(key);
+      }
+      expect(firstPosters(films, key, false)).toEqual(chapter.slice(0, 4));
+      const strip = stripFilms(chapter);
+      expect(firstPosters(films, key, true)).toEqual([strip[0], strip[1], strip[strip.length - 1]]);
+    }
+    expect(slugs(firstPosters(films, 'human', true)).slice(0, 2)).toEqual(['xieu-long', 'philia']); // (the owner's 1 and 2)
   });
 });

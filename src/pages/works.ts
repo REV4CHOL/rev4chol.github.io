@@ -15,9 +15,25 @@ import { chapterTabLabel, listGroups, searchForView, toggleText, type WorkView }
 import { floorOpened, legendText } from '../works/legend';
 import { listPointer, listTight } from '../works/list-art';
 import { mountWorksOverlay } from '../works/overlay';
-import { REEL_QUERY } from '../works/reel';
+import { firstPosters, REEL_QUERY } from '../works/reel';
 import { mountReel, type Reel } from '../works/reel-view';
-import { WorksWorld } from '../works/world';
+import type { WorksWorld } from '../works/world';
+
+/** THE FLOOR'S MODULE (works/world.ts, and Pixi with it), loaded once and only where a floor is built: a phone has its
+ *  strip and never fetches or evaluates Pixi. A static import put Pixi's chunk in the page's own preload, so a phone
+ *  opening WORK cold downloaded it before its loading screen could show. The boot's poster task asks for it on a floor
+ *  (it loads under the loading screen), and the floor's mount waits for it. A load that failed is asked for again by
+ *  the next mount, never kept as failed. Vite announces the failure to the page's self-heal (shell/page.ts); while the
+ *  loading screen's picture is on its way, shell/boot.ts holds that announcement and Vite then hands the import nothing,
+ *  which is taken here as the failure it is, so the mount fails and the self-heal still hears of it. */
+let engine: Promise<typeof import('../works/world')> | null = null;
+const floorEngine = () => (engine ??= import('../works/world').then((m) => {
+  if (!m) throw new Error('[revachol] the floor did not load');
+  return m;
+}).catch((e: unknown) => {
+  engine = null;
+  throw e;
+}));
 
 startPage(
   'work',
@@ -214,6 +230,7 @@ startPage(
     const mount = async (key: ChannelKey) => {
       const list = channelProjects(projects, key);
       hud.setCount(list.length); // films only — a held place is not a project
+      const { WorksWorld } = await floorEngine(); // (in already, as a rule: the boot asked for it under the loading screen)
       world = await WorksWorld.create(host, channelProjects(floor, key), {
         onCoords: (x, y) => hud.setCoords(x, y),
       }, key);
@@ -332,10 +349,17 @@ startPage(
     { label: 'LOAD PROJECT INDEX', run: () => loadProjects() },
     {
       label: 'CACHE FLOOR POSTERS',
+      // the posters the visitor sees first (works/reel.ts firstPosters): the chapter the address names, on a phone the
+      // strip's arrival. Beside them, where a floor will be built, the floor's own module, so the loading screen closes
+      // on a floor ready to stand as before (a phone asks for none). The screen and the address are read here, when the
+      // boot runs, never as the module loads
       run: async () => {
+        const phone = window.matchMedia(REEL_QUERY).matches;
+        const floorIn = phone ? null : floorEngine().catch(() => undefined); // (a failure is the mount's to meet)
         const ps = await loadProjects();
-        await Promise.allSettled(
-          ps.slice(0, 4).map(
+        await Promise.allSettled([
+          ...(floorIn ? [floorIn] : []),
+          ...firstPosters(ps, channelFromSearch(location.search), phone).map(
             (p) =>
               new Promise((res) => {
                 const im = new Image();
@@ -343,7 +367,7 @@ startPage(
                 im.src = projectAssetUrl(p.slug, 'poster.jpg');
               }),
           ),
-        );
+        ]);
       },
     },
   ],

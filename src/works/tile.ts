@@ -71,6 +71,16 @@ export class ProjectTile extends Container {
     void this.video.play().catch(() => { /* poster remains visible underneath */ });
   }
 
+  /** The page owns play and pause: an awake pane whose loop stands paused was paused by the browser (Chrome pauses
+   *  every video as it puts the page in the back cache, and plays none of them again on Back), and plays again. Only
+   *  the element is asked: the sprite stays as the frame gate left it, so nothing shows before a frame has. A sleeping
+   *  pane is the play plan's (works/playback.ts) and is left alone. */
+  replay(): void {
+    const v = this.video;
+    if (this.mode === 'sleep' || !v || !v.paused || v.ended) return;
+    void v.play().catch(() => { /* the poster, or the last frame, stands; the next tab shown or Back asks again, or the pane's next wake */ });
+  }
+
   /** Transient failures must not latch for the life of the page: a floor
    *  session lives long, and one blip (server restart mid-dev, a flaky
    *  network on the road) used to blacken a tile forever. The playback

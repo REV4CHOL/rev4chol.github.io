@@ -309,12 +309,12 @@ export function openAt(st: State, max: Tier, pinned: Tier | null): { tier: Tier;
 
 /** Live loops on the floor: 14 · 14 · 3 on a desktop, 4 · 3 · 2 on a tablet or a narrow window under 820 px (a wide
  *  window zoomed in is still a desktop: lib/env.ts isMobile; a phone has its strip, works/reel.ts). A desktop's 14 is
- *  a whole chapter (12 while CH·01 held 12; 14 since THE LOVERS and XIÊU LÒNG joined it, 2026-11-24: it grows with
- *  the largest chapter), so at FULL and BALANCED every pane in the view plays and
- *  only the far ones, past the window's margin (works/priority.ts), keep their posters until the view comes near —
- *  owner 2026-11-08: "almost all panes to load at once", the old 10 · 6 left five posters on a BALANCED screen. The
- *  loops were never the floor's cost (the 09-27 lag: uploads, blurs, sleeping decodes; 09-28: the resting glows), and
- *  LITE keeps 3 for a machine that can't keep up. */
+ *  a whole chapter (12 while CH·01 held 12; 14 since THE LOVERS and XIÊU LÒNG joined it, 2026-11-24), and a chapter
+ *  larger than 14 raises the floor's cap to its own size (ownLoopCap's `chapter`), so at FULL and BALANCED every pane
+ *  in the view plays and only the far ones, past the window's margin (works/priority.ts), keep their posters until the
+ *  view comes near — owner 2026-11-08: "almost all panes to load at once", the old 10 · 6 left five posters on a
+ *  BALANCED screen. The loops were never the floor's cost (the 09-27 lag: uploads, blurs, sleeping decodes; 09-28: the
+ *  resting glows), and LITE keeps 3 for a machine that can't keep up. */
 export function videoCapFor(tier: Tier, phone: boolean): number {
   return [[3, 2], [14, 3], [14, 4]][tier][phone ? 1 : 0];
 }
@@ -396,11 +396,16 @@ export function modeAfterTierChange(current: FloorMode, before: Tier, after: Tie
   return after > before ? current : floorMode(f);
 }
 
-/** How many panes may decode their own loop: `own` takes videoCapFor as it is; beside a wall, and in `posters`, the
- *  smaller of it and 3; `starved` leaves the pointed pane alone. */
-export function ownLoopCap(mode: FloorMode, tier: Tier, narrow: boolean): number {
+/** How many panes may decode their own loop: `own` takes videoCapFor, or on a desktop at FULL or BALANCED the
+ *  chapter's size where that is larger; beside a wall, and in `posters`, the
+ *  smaller of it and 3; `starved` leaves the pointed pane alone. `chapter` is the number of films on the floor (the
+ *  floor passes its panes): a desktop at FULL or BALANCED plays a whole chapter, so a chapter larger than videoCapFor's
+ *  14 raises its own cap, and a film added by the guide's path needs no number raised by hand. A tablet, a narrow
+ *  window and LITE keep their caps. */
+export function ownLoopCap(mode: FloorMode, tier: Tier, narrow: boolean, chapter = 0): number {
   if (mode === 'starved') return 1;
-  const cap = videoCapFor(tier, narrow);
+  const base = videoCapFor(tier, narrow);
+  const cap = !narrow && tier > 0 ? Math.max(base, chapter) : base;
   return mode === 'own' ? cap : Math.min(cap, 3);
 }
 

@@ -206,9 +206,9 @@ export class WorksWorld {
       w.tilesLayer.addChild(pane);
     }
     // the floor's mode rations the panes' own loops: how many, which panes, never under THE LIST, and how long a
-    // sleeping pane keeps its video
+    // sleeping pane keeps its video (the floor's panes are its chapter's films: a desktop plays a chapter whole)
     w.playback = new PlaybackManager(w.tiles, {
-      cap: () => ownLoopCap(w.mode, quality.tier(), isMobile()),
+      cap: () => ownLoopCap(w.mode, quality.tier(), isMobile(), w.tiles.size),
       mayPlay: (slug) => w.mode === 'own' || w.mode === 'posters' || (w.mode !== 'starved' && !w.tiled.has(slug)),
       paused: () => w.paused,
       releaseAfter: () => releaseAfterMs(w.mode),
@@ -372,17 +372,23 @@ export class WorksWorld {
   /** THE PAGE SHOWS AGAIN (owner, on the iPad: "after a while on tablet, the work section got frozen (no panes playing
    *  stuff)"). A floor restored from the browser's back cache (Back from a film page) comes back with its wall video
    *  paused, and a browser may pause a hidden page's video: the wall plays again the moment the page shows
-   *  (works/wall.ts resume; its own watch catches any other pause within 2 s). Each event is kept for the readout. */
+   *  (works/wall.ts resume; its own watch catches any other pause within 2 s). So do the panes' own loops that the
+   *  floor has awake (replayLoops): Chrome paused them all on the way into the back cache, and nothing played them
+   *  again until each was panned out of the view and back. Each event is kept for the readout. */
   private watchPage(): void {
     const seen = (name: string) => { this.pageEvent = { name, at: performance.now() }; };
     const onVisibility = () => {
       seen(document.hidden ? 'hidden' : 'shown');
-      if (!document.hidden) this.wall?.resume();
+      if (!document.hidden) {
+        this.wall?.resume();
+        this.replayLoops();
+      }
     };
     const onShow = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
       seen('shown from the back cache');
       this.wall?.resume();
+      this.replayLoops();
     };
     const onHide = (e: PageTransitionEvent) => seen(e.persisted ? 'left into the back cache' : 'left');
     const onFreeze = () => seen('frozen');
@@ -399,6 +405,15 @@ export class WorksWorld {
       document.removeEventListener('freeze', onFreeze);
       document.removeEventListener('resume', onResume);
     };
+  }
+
+  /** Every awake pane's own loop that the browser paused plays again (tile.ts replay). Nothing plays under THE LIST
+   *  (the floor gave its videos back there), on a floor leaving at a chapter flip, or on a page still hidden. A burst
+   *  into a film may still stand at a persisted pageshow: its own restore (armRestore) runs after this listener and
+   *  puts the floor back, and the play plan's next pass sleeps or wakes the panes for the view it leaves. */
+  private replayLoops(): void {
+    if (this.paused || this.exiting || document.hidden) return;
+    for (const tile of this.tiles.values()) tile.replay();
   }
 
   private playClock = 0;

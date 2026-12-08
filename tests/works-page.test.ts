@@ -122,6 +122,10 @@ const h = vi.hoisted(() => {
     createHeld: null as Promise<void> | null,
     projects: [] as Project[],
     page: null as null | ((ctx: { hud: unknown }) => Promise<void>),
+    /** the page's own boot tasks, which the loading screen runs before the page */
+    tasks: [] as { label: string; run(): unknown }[],
+    /** how many times the floor's module (works/world.ts, and Pixi with it) was loaded since the page's own was */
+    worldLoads: 0,
     /** the phone strip's hooks into the page: its chapter tune and its ALL */
     strip: null as null | { onTune(key: string): void; onAll(): void },
   };
@@ -129,7 +133,10 @@ const h = vi.hoisted(() => {
 
 vi.mock('gsap', () => ({ default: {} }));
 vi.mock('../src/shell/page', () => ({
-  startPage: (_key: string, run: (ctx: { hud: unknown }) => Promise<void>) => { h.page = run; },
+  startPage: (_key: string, run: (ctx: { hud: unknown }) => Promise<void>, tasks: { label: string; run(): unknown }[] = []) => {
+    h.page = run;
+    h.tasks = tasks;
+  },
 }));
 vi.mock('../src/lib/content', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/lib/content')>()),
@@ -159,7 +166,10 @@ vi.mock('../src/works/reel-view', () => ({
   },
 }));
 vi.mock('../src/works/list-deco', () => ({ mountListDeco: () => ({ start: () => undefined, stop: () => undefined }) }));
-vi.mock('../src/works/world', () => ({ WorksWorld: h.World }));
+vi.mock('../src/works/world', () => {
+  h.worldLoads++;
+  return { WorksWorld: h.World };
+});
 
 type El = InstanceType<typeof h.El>;
 type World = InstanceType<typeof h.World>;
@@ -232,13 +242,33 @@ async function visit(search: string, phone = false) {
   };
 }
 
+/** The page's boot tasks, run as the loading screen runs them, on a PC (or a phone) at the address given, over these
+ *  films: the posters they ask for, by film, in the order asked. */
+async function boot(search: string, phone = false, films: Project[] = FILMS): Promise<string[]> {
+  h.projects = films;
+  const asked: string[] = [];
+  class Img {
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    set src(url: string) { asked.push(url); setTimeout(() => this.onload?.(), 0); }
+  }
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: phone }) });
+  vi.stubGlobal('location', { search });
+  vi.stubGlobal('Image', Img);
+  for (const t of h.tasks) await t.run();
+  return asked.map((url) => /^\/content\/([^/]+)\/poster\.jpg$/.exec(url)?.[1] ?? url);
+}
+
 /** Lets every pending step of the page run: its promises, and its short waits (MOTION OFF here: 60 and 80 ms). */
 const settle = (ms = 0) => new Promise<void>((r) => setTimeout(r, ms));
 const held = () => { let open!: () => void; const p = new Promise<void>((r) => { open = r; }); return { p, open }; };
 const running = (w: World) => !w.paused && w.ticking && w.videos;
 
+/** the floor's module loads counted as the page's own module had loaded, before any visit */
+let worldAtImport = -1;
 beforeAll(async () => {
   await import('../src/pages/works');
+  worldAtImport = h.worldLoads;
   expect(h.page).not.toBeNull();
 });
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -360,5 +390,54 @@ describe('the hidden list of films (#sr-projects) and the pane its focus wakes',
     two.dispatch('focus');
     two.dispatch('blur', { relatedTarget: null }); // (out of the window)
     expect(v.world().calls.slice(3)).toEqual([['focusProject', 'c-three'], ['blurProject', 'c-three']]);
+  });
+});
+
+// THE BOOT'S POSTER WARM-UP took the file's first four films, whichever chapter showed and whatever the screen: the
+// loading screen waited for posters off the screen, and a phone's strip asked for its first posters only after it closed.
+describe('the boot warms the posters the visitor sees first (CACHE FLOOR POSTERS)', () => {
+  it("a PC: its chapter's first four, never the other chapter's", async () => {
+    expect(await boot('')).toEqual(['a-one', 'c-three', 'e-five']);
+    expect(await boot('?ch=machine')).toEqual(['b-two', 'd-four']);
+  });
+
+  it("a phone: the strip's arrival, in the strip's own order (film 1, the next to come in, the last above film 1)", async () => {
+    const order = (p: Project, n: number): Project => ({ ...p, phoneOrder: n });
+    const STRIP = [
+      proj('h1', 'human'), proj('m1', 'machine'), proj('h2', 'human'), order(proj('h3', 'human'), 2), proj('h4', 'human'),
+      order(proj('h5', 'human'), 1), proj('h6', 'human'),
+    ];
+    expect(await boot('', true, STRIP)).toEqual(['h5', 'h3', 'h6']);
+    expect(await boot('?ch=machine', true, STRIP)).toEqual(['m1']);
+  });
+});
+
+// A PHONE NEVER BUILDS THE FLOOR, yet the page imported it statically: a phone opening WORK cold downloaded and evaluated
+// Pixi (about 106 KB gzipped) before its loading screen could even show. The floor's module now loads only where a floor
+// is built: under the loading screen (the boot's poster task starts it), and at the latest when the floor is built.
+describe("the floor's module (and Pixi with it) loads only where a floor is built", () => {
+  it("the page's own module loads none", () => {
+    expect(worldAtImport).toBe(0);
+  });
+
+  it("a phone's boot and visit load none; a PC's boot loads it under the loading screen, and the floor is built from it", async () => {
+    // (a fresh page, and the floor's module mocked afresh: a mock keeps the module it made across a reset of the rest)
+    vi.resetModules();
+    vi.doMock('../src/works/world', () => {
+      h.worldLoads++;
+      return { WorksWorld: h.World };
+    });
+    h.worldLoads = 0;
+    await import('../src/pages/works');
+    expect(h.worldLoads).toBe(0);
+    await boot('', true);
+    await visit('', true);
+    expect(h.worlds.length).toBe(0);
+    expect(h.worldLoads, 'a phone').toBe(0);
+    await boot('');
+    expect(h.worldLoads, "a PC's boot").toBe(1);
+    await visit('');
+    expect(h.worldLoads, 'loaded once').toBe(1);
+    expect(h.worlds.map((w) => w.chapter)).toEqual(['human']);
   });
 });

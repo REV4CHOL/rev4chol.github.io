@@ -14,6 +14,7 @@
  *  strip's arithmetic, its words, the loops' rule; works/reel-view.ts builds it. */
 
 import { directorOf, rolesShown } from '../lib/roles';
+import { channelProjects, type ChannelKey } from './channels';
 
 /** A phone: touch, and narrow (portrait) or short (landscape). A tablet and a desktop keep the floor. */
 export function reelMode(m: { coarse: boolean; width: number; height: number }): boolean {
@@ -180,7 +181,8 @@ export function arrivalOffset(units: readonly number[], unit: number, view: numb
 /** A chapter's films in the strip's own order (owner, 2026-11-25, on their phone: "When first open work section and
  *  scroll down, I want the first films for the viewers that they will see are: 1. Temptation 2. Philia ... then the
  *  rest"): the films with a `phoneOrder` first, lowest first, then the others as they stand in the list given
- *  (projects.json's order). Only the strip reads it: the floor, THE LIST and the counts keep the file's order. */
+ *  (projects.json's order). Only the strip reads it (and the boot's poster warm-up, which follows the strip on a phone:
+ *  firstPosters): the floor, THE LIST and the counts keep the file's order. */
 export function stripFilms<T extends { phoneOrder: number | null }>(films: readonly T[]): T[] {
   const placed = films.filter((p) => p.phoneOrder !== null).sort((a, b) => a.phoneOrder! - b.phoneOrder!);
   return [...placed, ...films.filter((p) => p.phoneOrder === null)];
@@ -195,6 +197,25 @@ export function stripOrder(units: readonly number[], screen: number): number[] {
   if (films <= 0) return [];
   const laps = Math.max(Math.ceil((screen + Math.max(...units)) / lapUnits(units)), Math.ceil(3 / films));
   return Array.from({ length: films * laps }, (_, i) => i % films);
+}
+
+/** The films on an upright screen when the strip arrives, and the next to come in: the strip's first pane (film 1, in
+ *  the lower half), its second, and its last (above film 1). Each once, in that order. These are the panes whose
+ *  posters the view loads at once (works/reel-view.ts; tests/reel.test.ts holds the two to the same panes). `films`
+ *  are a chapter's, in the strip's order (stripFilms). */
+export function arrivalFilms<T>(films: readonly T[]): T[] {
+  const order = stripOrder(films.map(() => PANE_UNITS), screenUnits(false));
+  if (!order.length) return [];
+  return [...new Set([0, 1, order.length - 1].map((i) => films[order[i]]))];
+}
+
+/** The films whose posters the page's boot warms while the loading screen stands (pages/works.ts): the ones the
+ *  visitor sees first, never the other chapter's. A phone: its strip's arrival, in the strip's own order (phoneOrder).
+ *  The floor: its chapter's first four in the file's order (a PC opens as far out as the wheel goes, a tablet at
+ *  w / 1920; the floor waits for every poster of its chapter as it is built, and these four are in before it starts). */
+export function firstPosters<T extends { category: ChannelKey; phoneOrder: number | null }>(films: T[], key: ChannelKey, phone: boolean): T[] {
+  const chapter = channelProjects(films, key);
+  return phone ? arrivalFilms(stripFilms(chapter)) : chapter.slice(0, 4);
 }
 
 /** A pane's top on the screen, px: the pane at `place` (the units before it), `u` units tall, in a strip of `total`
