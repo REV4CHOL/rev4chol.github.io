@@ -8,6 +8,7 @@ import { escapeHtml, softBreaks } from '../lib/escape';
 import { reducedMotion } from '../lib/env';
 import { armPosterLock, posterZoom } from '../lib/poster-lock';
 import { scrambleEl } from '../lib/scramble';
+import { filmAddress } from '../lib/sitemap';
 import { baselineOf, fillTitle, heroLockupSize, lockupHtml, runningTitle, settleLockup, splitTitle, zoomOf } from '../lib/title';
 import { music } from '../lib/music';
 import { sound } from '../lib/sound';
@@ -57,8 +58,18 @@ startPage(
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
+/** A search engine's two notes on a film page: the film's own address (one file serves every film, so without it
+ *  `?p=x&stats=1` and `?p=x` read as two pages; lib/sitemap.ts lists the same address), and on SIGNAL LOST that the
+ *  page is not one to keep (the server answers 200 for any `?p=`). */
+function headNote(tag: 'link' | 'meta', attrs: Record<string, string>): void {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  document.head.append(el);
+}
+
 function renderNotFound(): void {
   document.title = 'SIGNAL LOST — REVACHOL';
+  headNote('meta', { name: 'robots', content: 'noindex' });
   document.getElementById('app')!.innerHTML = `
     <div class="p-notfound">
       <h1 class="statement">SIGNAL LOST</h1>
@@ -69,6 +80,7 @@ function renderNotFound(): void {
 
 function render(p: Project, all: Project[], idx: number): void {
   document.title = `${runningTitle(p.title).toUpperCase()} — REVACHOL`; // (a two-language name with its dot: lib/title.ts)
+  headNote('link', { rel: 'canonical', href: filmAddress(p.slug) });
   if (p.aspect !== '16:9') {
     // the whole dossier presents in the film's own ratio: the hero fits the
     // picture as a centered band/column, the stills wall matches. --pratio

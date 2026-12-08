@@ -34,16 +34,35 @@ startPage('contact', ({ site }) => {
   void scrambleEl(freq, email.toUpperCase(), 800);
 
   const copy = document.getElementById('c-copy') as HTMLButtonElement;
+  // (what the button says is said aloud too: a screen reader hears nothing of a button's own words changing)
+  const said = document.getElementById('c-copy-said');
   let copyTimer = 0;
-  const confirmCopied = () => {
-    sound.click();
-    copy.textContent = 'COPIED ▸';
+  const answer = (words: string, aloud: string) => {
+    copy.textContent = words;
     copy.classList.add('is-done');
+    if (said) said.textContent = aloud;
     clearTimeout(copyTimer);
     copyTimer = window.setTimeout(() => {
       copy.textContent = 'COPY EMAIL';
       copy.classList.remove('is-done');
+      if (said) said.textContent = '';
     }, 1600);
+  };
+  const confirmCopied = () => {
+    sound.click();
+    answer('COPIED ▸', 'Email address copied');
+  };
+  // Neither way could write to the clipboard: the address on the page is selected for the visitor to copy by hand,
+  // and the button says so (it said nothing before: a press seemed to do nothing).
+  const copyByHand = () => {
+    const sel = window.getSelection();
+    if (sel) {
+      const range = document.createRange();
+      range.selectNodeContents(freq);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    answer('ADDRESS SELECTED ▸', 'Copying is blocked here: the email address is selected, copy it by hand');
   };
   const legacyCopy = () => {
     const ta = document.createElement('textarea');
@@ -56,7 +75,7 @@ startPage('contact', ({ site }) => {
     try { ok = document.execCommand('copy'); } catch { /* denied */ }
     ta.remove();
     if (ok) confirmCopied();
-    else console.warn('[revachol] clipboard unavailable — select the address by hand');
+    else copyByHand();
   };
   copy.addEventListener('click', () => {
     // the async clipboard can hang pending permission — race it against the

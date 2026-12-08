@@ -13,6 +13,9 @@ export const MAPPED_PAGES = ['/', '/works.html', '/about.html', '/story.html', '
 
 const SLUG = /^[a-z0-9-]+$/;
 
+/** A film page's full address: the sitemap's line and the page's canonical link (pages/project.ts). */
+export const filmAddress = (slug: string, origin: string = SITE_ORIGIN): string => `${origin}/project.html?p=${slug}`;
+
 const esc = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
@@ -21,7 +24,7 @@ const esc = (s: string): string =>
 export function sitemapXml(slugs: readonly string[], origin: string = SITE_ORIGIN): string {
   const urls = [
     ...MAPPED_PAGES.map((p) => `${origin}${p}`),
-    ...slugs.filter((s) => SLUG.test(s)).map((s) => `${origin}/project.html?p=${s}`),
+    ...slugs.filter((s) => SLUG.test(s)).map((s) => filmAddress(s, origin)),
   ];
   const body = urls.map((u) => `  <url><loc>${esc(u)}</loc></url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
