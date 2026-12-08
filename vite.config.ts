@@ -5,6 +5,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { UNTOUCHED_PAGES, withCsp } from './src/lib/csp';
 import { pickLoopFiles } from './src/lib/loop-files';
 import { narrowCss } from './src/lib/narrow-css';
+import { robotsTxt, sitemapXml } from './src/lib/sitemap';
 import { THREAD_DIR, type ThreadEntry } from './src/lib/thread-files';
 import { scanHover, scanWalls } from './src/lib/wall-scan';
 
@@ -136,6 +137,21 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
+/** robots.txt and sitemap.xml (src/lib/sitemap.ts), written into the build from projects.json, so every film page
+ *  is listed without a hand-kept copy. Build only. */
+function siteMap(): Plugin {
+  return {
+    name: 'revachol-sitemap',
+    apply: 'build',
+    generateBundle() {
+      const parsed = JSON.parse(readFileSync(p('public/content/projects.json'), 'utf8')) as unknown;
+      const slugs = (Array.isArray(parsed) ? parsed : []).map((e: { slug?: unknown }) => String(e?.slug ?? ''));
+      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemapXml(slugs) });
+      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robotsTxt() });
+    },
+  };
+}
+
 /** A narrow PC window reads the tablet's layout blocks (src/lib/narrow-css.ts): each sheet of src/styles/ but the
  *  archived ABOUT's gets its marked blocks mirrored, before Vite's own CSS handling, in dev and in the build. */
 function narrowWindowCss(): Plugin {
@@ -152,7 +168,7 @@ function narrowWindowCss(): Plugin {
 
 export default defineConfig({
   appType: 'mpa',
-  plugins: [narrowWindowCss(), mediaManifest(), contentSecurityPolicy()],
+  plugins: [narrowWindowCss(), mediaManifest(), contentSecurityPolicy(), siteMap()],
   build: {
     target: 'es2022',
     rollupOptions: {
