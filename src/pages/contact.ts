@@ -105,8 +105,12 @@ startPage('contact', ({ site }) => {
     .join('');
 
   // -- aux channels ------------------------------------------------------
+  // Each pill stands in a cell of its own, so that on a phone the row can wrap between pills (contact.css: a wrapping
+  // row of the cells), never inside one, while the pill itself stays inline, as tall as it was. Nothing stands
+  // between the cells: a space would widen the row on every screen. (They were one unbreakable run of three until
+  // 2026-12-08, and a 360 px phone cut YOUTUBE's end.)
   document.getElementById('c-socials')!.innerHTML = site.socials
-    .map((s) => `<a class="c-social" href="${escapeHtml(s.href)}" target="_blank" rel="noopener">${escapeHtml(s.label.toUpperCase())}</a>`)
+    .map((s) => `<span class="c-social-cell"><a class="c-social" href="${escapeHtml(s.href)}" target="_blank" rel="noopener">${escapeHtml(s.label.toUpperCase())}</a></span>`)
     .join('');
 
   // -- seeded plus-glyphs ------------------------------------------------

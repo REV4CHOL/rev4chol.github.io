@@ -114,6 +114,14 @@
   .c-callouts { margin-top: 36px; }
   .c-callout { flex-direction: row; }
   .cc-line::before { right: auto; left: -2px; }
+  /* AUX CHANNELS (the overnight sweep, 2026-12-08: the three pills were one unbreakable run, 364 px wide on every
+     screen, and a 360 px phone cut YOUTUBE's end, a 320 px one showed YOUT): a wrapping row of the pills' cells, so a
+     pill that would cross the screen's edge goes down a line, whole. The row may still run into the console's right
+     padding, as it always has at 375 px (YOUTUBE 5 px from the edge): up to the screen's edge, the 18 px padding,
+     plus the last pill's own 12 px margin, which shows nothing. It never shrinks to its column: shrunk, it would
+     break at 375 and 390 px, where it stands whole. Where it is not cut it is as wide as before, so where it stood
+     beside its label it still does. 20 px between its lines keeps the two lines' 44 px press areas apart. */
+  #c-socials { display: flex; flex-wrap: wrap; row-gap: 20px; flex-shrink: 0; max-width: calc(100% + 18px + 12px); }
 }
 
 /* A FINGER'S TARGETS (the review's walkthroughs, 2026-11-25: on touch screens the address was 23 to 27 px tall and the
