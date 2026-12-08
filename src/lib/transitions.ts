@@ -60,6 +60,10 @@ export function initTransitions(): void {
   document.addEventListener('click', (e) => {
     const a = (e.target as Element).closest?.('a[data-internal]');
     if (!a) return;
+    // The wipe takes only a plain press of the main button (a tap is one). Ctrl or Cmd (a new tab), Shift (a new
+    // window), Alt, any other button, and a click an earlier listener has already cancelled are left to the browser,
+    // or to that listener: cancelling them here sent this tab on instead.
+    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     const href = a.getAttribute('href');
     if (!href) return;
     e.preventDefault();
