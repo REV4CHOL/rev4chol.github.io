@@ -4,14 +4,27 @@ let ctxRef: AudioContext | null = null;
  *  "SFX a bit too loud" (2026-11-24); it stood at 1. */
 export const SFX_LEVEL = 0.7;
 
+/** Whether a navigation (the Navigation API's navigate event) takes this page away: to another document over http(s),
+ *  and not as a download. A history entry of the page's own (THE LIST's), a mail link and a download leave it standing. */
+function leavesPage(e: Event): boolean {
+  const { destination, downloadRequest } = e as Event & {
+    destination?: { url?: string; sameDocument?: boolean };
+    downloadRequest?: string | null;
+  };
+  if (!destination || destination.sameDocument || typeof downloadRequest === 'string') return false;
+  try { return /^https?:$/.test(new URL(destination.url ?? '').protocol); } catch { return false; }
+}
+
 class SoundEngine {
   enabled = true;
   private master: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
   private unlockCbs: (() => void)[] = [];
   private armed = false;
-  /** On touch devices the bus exits through this element (see ensureCtx). */
+  /** On touch devices the bus exits through this element (see ensureCtx), fed by this destination's stream. Both are
+   *  null while the route is let go (releaseMedia) and until the next gesture builds it again (unlock). */
   private mediaEl: HTMLAudioElement | null = null;
+  private mediaOut: MediaStreamAudioDestinationNode | null = null;
   private routeKind: 'direct' | 'media' = 'direct';
 
   constructor() {
@@ -55,6 +68,9 @@ class SoundEngine {
   unlock(): void {
     const ctx = this.ensureCtx();
     if (ctx && ctx.state === 'suspended') void ctx.resume().catch(() => { /* not a gesture */ });
+    // a media route let go as the page left (armRelease) is built again here, inside the gesture, so that its new
+    // element is played inside one too (wakeMedia, next): nothing builds it anywhere else
+    if (ctx && this.routeKind === 'media' && !this.mediaEl) this.buildMedia(ctx);
     this.wakeMedia();
   }
 
@@ -107,14 +123,9 @@ class SoundEngine {
       // element is MEDIA: it rides the volume buttons like a video would. So
       // touch devices exit through the element; everything else stays direct.
       if (navigator.maxTouchPoints > 0 && 'createMediaStreamDestination' in ctxRef) {
-        const mediaOut = ctxRef.createMediaStreamDestination();
-        this.analyser.connect(mediaOut);
-        const el = document.createElement('audio');
-        el.srcObject = mediaOut.stream;
-        el.setAttribute('playsinline', '');
-        (el as HTMLAudioElement & { playsInline: boolean }).playsInline = true;
-        this.mediaEl = el;
         this.routeKind = 'media';
+        this.buildMedia(ctxRef);
+        this.armRelease();
       } else {
         this.analyser.connect(ctxRef.destination);
       }
@@ -137,6 +148,48 @@ class SoundEngine {
       });
     }
     return ctxRef;
+  }
+
+  /** The media route: a MediaStream destination fed by the master's tap, and the element that plays its stream. Only
+   *  made here: wakeMedia plays the element, inside a gesture. */
+  private buildMedia(ctx: AudioContext): void {
+    if (!this.analyser) return;
+    const mediaOut = ctx.createMediaStreamDestination();
+    const el = document.createElement('audio');
+    el.srcObject = mediaOut.stream;
+    el.setAttribute('playsinline', '');
+    (el as HTMLAudioElement & { playsInline: boolean }).playsInline = true;
+    this.analyser.connect(mediaOut);
+    this.mediaOut = mediaOut;
+    this.mediaEl = el;
+  }
+
+  /** The media route's stream holds a live track, and a page with a live track is never kept in the browser's
+   *  back/forward cache (Chrome: "LiveMediaStreamTrack"), so on a touch screen every Back loaded the page afresh. So
+   *  the page lets the route go as it leaves, and the next gesture builds it again (unlock). Two moments, because a
+   *  browser may weigh the page before its pagehide runs (Chrome decides as the next page commits): a navigation the
+   *  page starts to another document (the Navigation API's navigate, where there is one), and every pagehide. A page
+   *  that stays after all (a navigation that never lands) has its route back at the next touch. */
+  private armRelease(): void {
+    window.addEventListener('pagehide', () => this.releaseMedia());
+    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    navigation?.addEventListener('navigate', (e) => { if (leavesPage(e)) this.releaseMedia(); });
+  }
+
+  /** Stops the route's track and lets its element go; the master and its tap stay as they are (rvlSound.level()). */
+  private releaseMedia(): void {
+    const out = this.mediaOut;
+    const el = this.mediaEl;
+    this.mediaOut = null;
+    this.mediaEl = null;
+    if (el) {
+      el.pause();
+      el.srcObject = null;
+    }
+    if (out) {
+      for (const track of out.stream.getTracks()) track.stop();
+      try { this.analyser?.disconnect(out); } catch { /* already apart */ }
+    }
   }
 
   private ctx(): AudioContext | null {
@@ -322,10 +375,12 @@ class SoundEngine {
   }
 
   /** Which door the bus leaves through — 'media' on touch devices, plus
-   *  whether that element is actually rolling. */
+   *  whether that element is actually rolling ('released': let go as the page
+   *  left, built again by the next gesture). */
   route(): string {
     if (this.routeKind === 'direct') return 'direct';
-    return `media:${this.mediaEl && !this.mediaEl.paused ? 'playing' : 'paused'}`;
+    if (!this.mediaEl) return 'media:released';
+    return `media:${this.mediaEl.paused ? 'paused' : 'playing'}`;
   }
 
   private noiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
