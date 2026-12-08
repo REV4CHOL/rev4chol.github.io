@@ -135,6 +135,11 @@ export class PanController {
   }
 
   private onDown = (e: PointerEvent) => {
+    // Only the main button drags the wall (a finger, a pen's tip, a mouse's left): a right press is the browser's menu
+    // and a middle one is the browser's, or opens a pane's film in a new tab with a mouse (works/world.ts), so neither
+    // moves the wall nor takes the pointer.
+    // (A press that names no button counts as the main one.)
+    if (e.button > 0) return;
     const id = e.pointerId ?? 0;
     this.touches.set(id, { x: e.clientX, y: e.clientY });
     // capture on the actual down-target (the Pixi canvas), not this.el: capturing on the

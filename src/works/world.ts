@@ -67,10 +67,19 @@ export class WorksWorld {
   private desat = new ColorMatrixFilter();
   private labelEl = document.getElementById('tile-label');
   private entering = false;
+  /** the film whose hidden link (#sr-projects, pages/works.ts) holds the keyboard's focus; null once the focus has left
+   *  the list (blurProject), so a glide still on its way wakes nothing */
+  private focusSlug: string | null = null;
+  /** the pane the keyboard's glide woke, while it is still the one awake: the focus leaving puts it back to sleep. Any
+   *  sleep ends it (unhover), so a pane the pointer has woken since is never taken for the keyboard's */
+  private keySlug: string | null = null;
   /** the quality subscription (lib/quality.ts) — dropped in destroy(), or a dead world would keep re-tuning */
   private offQuality: (() => void) | null = null;
   /** the page's lifecycle listeners (watchPage) — dropped in destroy() */
   private offPage: (() => void) | null = null;
+  /** enter()'s Back-restore listener and its 4 s failsafe — disarmed in destroy(): a chapter flip can tear the floor
+   *  down while its film is opening, and a dead floor's restore threw on the Back (Pixi has let go of its ticker) */
+  private offEnter: Array<() => void> = [];
   /** the page's last lifecycle event, for the readout (`?stats=1`) */
   private pageEvent: { name: string; at: number } | null = null;
 
@@ -221,7 +230,16 @@ export class WorksWorld {
     w.desat.saturate(-0.35, false);
     for (const tile of w.tiles.values()) {
       const slug = tile.project.slug;
-      tile.on('pointertap', () => {
+      tile.on('pointertap', (e) => {
+        // Pixi sends this tap for every mouse button, after its rightclick or click. A middle click opens the film in a
+        // new tab (a canvas has no link of its own) and does nothing else: no burst, and this page stays as it stands (a
+        // call made on the owner's behalf; a mouse's only)
+        if (e.button === 1 && finePointer()) {
+          window.open(`/project.html?p=${encodeURIComponent(slug)}`, '_blank', 'noopener');
+          return;
+        }
+        // any other button but the main one is the browser's (a right click its menu), as on the homepage (pages/index.ts)
+        if (e.button !== 0) return;
         if (w.pan.lastGestureDist > 8) return; // that was a drag, not a tap
         if (finePointer()) { w.enter(slug); return; }
         if (w.hoveredSlug === slug) w.enter(slug);
@@ -232,7 +250,8 @@ export class WorksWorld {
     app.stage.hitArea = app.screen;
     app.renderer.on('resize', () => { app.stage.hitArea = app.screen; });
     app.stage.on('pointertap', (e) => {
-      if (e.target !== app.stage || w.pan.lastGestureDist > 8) return;
+      // (the main button only: a right or a middle click on the dark floor is the browser's, as on a pane)
+      if (e.target !== app.stage || e.button !== 0 || w.pan.lastGestureDist > 8) return;
       // a press on the floor's dark: the figure standing there does its trick
       const zs = w.worldC.scale.x || 1;
       w.life?.poke((e.global.x - w.worldC.x) / zs, (e.global.y - w.worldC.y) / zs);
@@ -644,6 +663,7 @@ export class WorksWorld {
     const slug = this.hoveredSlug;
     if (!slug) return;
     this.hoveredSlug = null;
+    this.keySlug = null; // (the keyboard's wake, if this was it, is over)
     const tile = this.tiles.get(slug);
     document.getElementById('app')?.classList.remove('is-awake');
     setCursorLabel(null);
@@ -669,6 +689,7 @@ export class WorksWorld {
       if (e.persisted) restore();
     };
     window.addEventListener('pageshow', onShow);
+    this.offEnter.push(() => window.removeEventListener('pageshow', onShow));
   }
 
   enter(slug: string): void {
@@ -686,6 +707,7 @@ export class WorksWorld {
     const armFailsafe = (reset: () => void) => {
       const t = window.setTimeout(() => { if (!document.hidden) reset(); }, 4000);
       window.addEventListener('pagehide', () => clearTimeout(t), { once: true });
+      this.offEnter.push(() => clearTimeout(t));
     };
     if (reducedMotion()) {
       // no burst runs on this path, but `entering` still must not survive a bfcache
@@ -753,6 +775,7 @@ export class WorksWorld {
   }
 
   focusProject(slug: string): void {
+    this.focusSlug = slug;
     if (this.entering || this.paused) return;
     const tile = this.tiles.get(slug);
     if (!tile) return;
@@ -762,8 +785,27 @@ export class WorksWorld {
     gsap.to(this.pan.pos, {
       x: -tile.x * zs, y: -tile.y * zs,
       duration: reducedMotion() ? 0 : 0.5, ease: 'power2.out',
-      onComplete: () => { if (!this.entering) this.hover(mySlug); },
+      // (a glide whose focus has gone wakes nothing; a pane awake already, the pointer's, stays the pointer's)
+      onComplete: () => {
+        if (this.entering || this.focusSlug !== mySlug || this.hoveredSlug === mySlug) return;
+        this.hover(mySlug);
+        if (this.hoveredSlug === mySlug) this.keySlug = mySlug;
+      },
     });
+  }
+
+  /** The keyboard's focus left the floor's hidden list of films from this film's link (pages/works.ts): a Tab past the
+   *  last film, a Shift+Tab above the first, a press elsewhere, another window. Its glide, if still on its way, wakes
+   *  nothing, and the pane the keyboard woke sleeps again, as when the pointer leaves the floor. A pane the pointer has
+   *  woken is the pointer's and stays awake. */
+  blurProject(slug: string): void {
+    if (this.focusSlug === slug) this.focusSlug = null;
+    // A press on the floor is under way: its own mousedown took the focus (the canvas takes none). The press decides,
+    // as the pointer's always has: a tap on the pane opens it, a drag lets it go, a tap on the dark puts it down.
+    // Putting the pane down here would move it out of the layer Pixi saw it pressed in, and the tap would never reach it.
+    if (this.pan.dragging) { this.keySlug = null; return; }
+    if (this.keySlug !== null && this.hoveredSlug === this.keySlug) this.unhover();
+    this.keySlug = null;
   }
 
   enterHovered(): void {
@@ -850,6 +892,8 @@ export class WorksWorld {
     this.offQuality = null;
     this.offPage?.();
     this.offPage = null;
+    for (const off of this.offEnter) off(); // (a film opening as the floor goes: no Back restores it, no failsafe resets it)
+    this.offEnter = [];
     this.misreg?.dispose();
     for (const b of this.bursts) b.kill();
     this.bursts = [];

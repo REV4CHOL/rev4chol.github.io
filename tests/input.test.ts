@@ -12,6 +12,7 @@ type FakeEvent = {
   pointerId?: number;
   target?: unknown;
   timeStamp?: number;
+  button?: number;
 };
 type Listener = (e: FakeEvent) => void;
 
@@ -457,6 +458,35 @@ describe('PanController pinch zoom', () => {
     fireMove(listeners, 150, 100, 2, 46); // 10px drag, no teleport, no further zoom
     expect(pan.pos.x - before).toBeCloseTo(10, 3);
     expect(state.s).toBeCloseTo(2, 5);
+  });
+});
+
+// A right press is the browser's menu, and a middle one is the browser's or, on a pane with a mouse, opens its film in a
+// new tab (tests/floor-buttons.test.ts): only the main button drags the wall. The fakes elsewhere in this file name no
+// button, as a press of the main one.
+describe('PanController drags with the main button only', () => {
+  it('a right or a middle press neither drags, nor moves the wall, nor takes the pointer', () => {
+    for (const button of [1, 2]) {
+      const capture = vi.fn();
+      const { pan, listeners } = makeController(WIDE, true, capture);
+      listeners.pointerdown({ clientX: 0, clientY: 0, pointerId: 1, button });
+      expect(pan.dragging, `button ${button}`).toBe(false);
+      fireMove(listeners, 240, 96, 1);
+      fireUp(listeners, 1);
+      expect(pan.pos, `button ${button}`).toEqual({ x: 0, y: 0 });
+      expect(capture, `button ${button}`).not.toHaveBeenCalled();
+    }
+  });
+
+  it('the main button drags as before, and so does a press that names no button', () => {
+    for (const button of [0, undefined]) {
+      const { pan, listeners } = makeController(WIDE, true);
+      listeners.pointerdown({ clientX: 0, clientY: 0, pointerId: 1, button });
+      expect(pan.dragging, `button ${button}`).toBe(true);
+      fireMove(listeners, 240, 96, 1);
+      expect(pan.pos.x, `button ${button}`).toBeCloseTo(240, 5);
+      expect(pan.pos.y, `button ${button}`).toBeCloseTo(96, 5);
+    }
   });
 });
 
