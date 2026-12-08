@@ -79,12 +79,16 @@ export function holdSee(h: Hold, info: PartInfo, now: number): Hold {
 }
 
 /** wait on; load the film again (its level rose); start it over from what is loaded (it never rose, it started sharp,
- *  or it ended under the cover); uncover it */
-export type HoldAsk = 'wait' | 'reload' | 'restart' | 'release';
+ *  or it ended under the cover); uncover it; let it go as it stands (it was paused under the cover) */
+export type HoldAsk = 'wait' | 'reload' | 'restart' | 'release' | 'drop';
 
 export function holdNext(h: Hold, info: PartInfo, now: number): HoldAsk {
   if (h.step === 'waiting') {
     if (info.state === 0) return 'restart';
+    // A film paused under the cover (the programme pauses a part when another starts, parts.ts; YouTube's own key
+    // inside the frame) is never started again by the page: the hold lets it go, uncovered, its sound given back.
+    // Before the level tests, so a level said in the same moment never loads a paused film again.
+    if (info.state === 2) return 'drop';
     const r = levelRank(h.level), r0 = levelRank(h.first);
     if (r >= SHARP) return r0 >= SHARP ? 'restart' : 'reload';
     const rose = r0 >= 0 && r > r0;
@@ -111,11 +115,12 @@ export function holdCommands(ask: 'reload' | 'restart', id: string, silenced: bo
 }
 
 /** The hold in the player's record (lib/player-record.ts): how long, and how it ended (`skip`: the visitor pressed
- *  the cover or the bar and did not wait). */
-export function holdSaid(how: 'reload' | 'restart' | 'skip', ms: number, level: string | null): string {
+ *  the cover or the bar and did not wait; `paused`: the film was paused under the cover and let go). */
+export function holdSaid(how: 'reload' | 'restart' | 'skip' | 'paused', ms: number, level: string | null): string {
   const held = `HELD ${(ms / 1000).toFixed(1)} S`;
   const word = (level && WORDS[level]) || null;
   if (how === 'skip') return `${held} · THE VISITOR PRESSED ON`;
+  if (how === 'paused') return `${held} · PAUSED UNDER THE COVER`;
   if (how === 'reload') return `${held} · LOADED AGAIN${word ? ` AT ${word}` : ''}`;
   return `${held} · ITS LEVEL DID NOT RISE${word ? ` (${word})` : ''}`;
 }

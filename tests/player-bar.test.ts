@@ -165,8 +165,28 @@ describe("the bar's states", () => {
   });
 
   it('the sound button says the sound as it stands', () => {
-    expect(barView(true, at({ state: 1, muted: false })).sound).toEqual({ label: 'SOUND ON', aria: 'Mute', pressed: true });
-    expect(barView(true, at({ state: 1, muted: true })).sound).toEqual({ label: 'SOUND OFF', aria: 'Unmute', pressed: false });
+    expect(barView(true, at({ state: 1, muted: false })).sound).toEqual({ label: 'SOUND ON', aria: 'Sound', pressed: true });
+    expect(barView(true, at({ state: 1, muted: true })).sound).toEqual({ label: 'SOUND OFF', aria: 'Sound', pressed: false });
+  });
+
+  // A toggle keeps one name and says its state through aria-pressed (WAI-ARIA's button pattern): "Mute, pressed" read
+  // to a screen reader while the sound was ON, and "Turn captions off, pressed" the same way. The pressed state also
+  // dims the OFF words (project.css), so it stays. SOUND's name is its visible word, which speech input can say; CC's
+  // name, Captions, does not hold the word CC (as the old names did not either).
+  it('a toggle keeps one name in both states: its state is said by aria-pressed alone', () => {
+    for (const s of [1, 2, 0]) {
+      const on = barView(true, at({ state: s, muted: false })).sound, off = barView(true, at({ state: s, muted: true })).sound;
+      expect(on.aria).toBe(off.aria);
+      expect([on.pressed, off.pressed]).toEqual([true, false]);
+    }
+    const ccOn = barView(true, at({ state: 1 }), undefined, { track: 'en', cc: true }).cc!;
+    const ccOff = barView(true, at({ state: 1 }), undefined, { track: 'en', cc: false }).cc!;
+    expect(ccOn.aria).toBe(ccOff.aria);
+    expect([ccOn.pressed, ccOff.pressed]).toEqual([true, false]);
+    // the first paint says the same as the bar's repaint
+    const bar = readFileSync('src/project/player-bar.ts', 'utf8');
+    expect(bar).toContain('aria-label="Sound" aria-pressed="true"');
+    expect(bar).toContain('aria-label="Captions" aria-pressed="false"');
   });
 
   it('the level readout is hidden until known', () => {
@@ -176,8 +196,8 @@ describe("the bar's states", () => {
   it('the CC switch stands only on a started film whose player offered a track, off unless the visitor turned it on', () => {
     expect(barView(true, at({ state: 1 })).cc).toBeNull();
     expect(barView(true, at({ state: 5, captions: 'en' }), undefined, { track: 'en' }).cc).toBeNull();
-    expect(barView(true, at({ state: 1 }), undefined, { track: 'en' }).cc).toEqual({ label: 'CC OFF', aria: 'Turn captions on', pressed: false });
-    expect(barView(true, mergeInfo(at({ state: 1 }), { state: 2 }), undefined, { track: 'en', cc: true }).cc).toEqual({ label: 'CC ON', aria: 'Turn captions off', pressed: true });
+    expect(barView(true, at({ state: 1 }), undefined, { track: 'en' }).cc).toEqual({ label: 'CC OFF', aria: 'Captions', pressed: false });
+    expect(barView(true, mergeInfo(at({ state: 1 }), { state: 2 }), undefined, { track: 'en', cc: true }).cc).toEqual({ label: 'CC ON', aria: 'Captions', pressed: true });
   });
 
   it('the volume slider draws the player\'s own volume, and nothing while muted', () => {

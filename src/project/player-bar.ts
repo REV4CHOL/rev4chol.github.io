@@ -116,10 +116,12 @@ export function barView(talks: boolean, info: PartInfo, now?: number, captions: 
     progress: dur && phase !== 'holding' ? Math.min(1, Math.max(0, t / dur)) : 0,
     loaded: live && dur && info.loaded !== null ? Math.min(1, Math.max(0, info.loaded)) : null,
     seekable: live && dur > 0,
-    sound: info.muted ? { label: 'SOUND OFF', aria: 'Unmute', pressed: false } : { label: 'SOUND ON', aria: 'Mute', pressed: true },
+    // a toggle keeps one name and says its state through aria-pressed (a name that changed as well read "Mute, pressed"
+    // to a screen reader while the sound was on); the pressed state also dims the OFF words (project.css)
+    sound: info.muted ? { label: 'SOUND OFF', aria: 'Sound', pressed: false } : { label: 'SOUND ON', aria: 'Sound', pressed: true },
     volume: { value: vol, text: info.muted ? 'muted' : `${vol}%` },
     cc: live && captions.track
-      ? (ccOn ? { label: 'CC ON', aria: 'Turn captions off', pressed: true } : { label: 'CC OFF', aria: 'Turn captions on', pressed: false })
+      ? (ccOn ? { label: 'CC ON', aria: 'Captions', pressed: true } : { label: 'CC OFF', aria: 'Captions', pressed: false })
       : null,
     level: live ? levelLabel(info.level) : null,
     mark: phase === 'resting',
@@ -232,6 +234,53 @@ export function seekTo(key: string, time: number, duration: number): number | nu
   if (key === 'Home') return 0;
   if (key === 'End') return duration;
   return null;
+}
+
+/** A seek just asked for stands on the bar until the player says a time near it, SHOWN_MS at most. */
+export const SHOWN_MS = 1500;
+export const SHOWN_NEAR_S = 1.5;
+/** Where the film stands as the bar shows it: the place just asked for (`shown`) while it stands, else the place the
+ *  player said (`said`). The seek keys step from here too: measured, a seek while the player is already buffering, or
+ *  paused, is heard only at its next report (about 265 ms playing, a second or more paused), so keys that stepped from
+ *  the player's last word lost quick presses (two presses moved 5 s, a held arrow scrubbed at the reports' pace). */
+export function standsAt(said: number, shown: { t: number; until: number } | null, now: number): number {
+  return shown && now < shown.until && Math.abs(said - shown.t) > SHOWN_NEAR_S ? shown.t : said;
+}
+
+/** THE PLAYER'S KEYS, the familiar video player's: Space and K play or pause, F fullscreen, M sound, C captions (where the
+ *  switch shows), the arrows seek. `on`: where the focus stands in the player. Never a button's own press (Space,
+ *  Enter), a slider's own keys (its arrows), anything in a text field, or a chord with Ctrl, Alt or Meta (the browser's:
+ *  Ctrl+F is its find). Enter plays or pauses on the catcher alone, as before. */
+export type KeyOn = 'catcher' | 'button' | 'slider' | 'field' | 'other';
+export type KeyAct = 'toggle' | 'full' | 'sound' | 'cc' | 'back' | 'forward';
+export function playerKey(key: string, on: KeyOn, mods: { ctrl?: boolean; alt?: boolean; meta?: boolean } = {}): KeyAct | null {
+  if (mods.ctrl || mods.alt || mods.meta || on === 'field') return null;
+  if (key === ' ') return on === 'button' ? null : 'toggle';
+  if (key === 'Enter') return on === 'catcher' ? 'toggle' : null;
+  if (key === 'k' || key === 'K') return 'toggle';
+  if (key === 'f' || key === 'F') return 'full';
+  if (key === 'm' || key === 'M') return 'sound';
+  if (key === 'c' || key === 'C') return 'cc';
+  if (on === 'slider') return null;
+  if (key === 'ArrowLeft') return 'back';
+  if (key === 'ArrowRight') return 'forward';
+  return null;
+}
+
+/** THE KEYS GO TO THE CATCHER (at a film's first start, when the hold's cover lifts) only from where the visitor chose
+ *  nothing by the keyboard: no focus or the page (a start the hero asked for), this film's frame (a press inside it),
+ *  a film's catcher (a part that just ended: the next part takes the keys), or a button of this film's bar that a mouse
+ *  pressed. Never from a link, a slider, a button the keyboard reached (its ring and its own keys stay) or another
+ *  part's frame the visitor pressed. */
+export function keysFree(active: Element | null, frame: Element, bar: Element): boolean {
+  if (!active || active === frame || active.tagName === 'BODY' || active.tagName === 'HTML') return true;
+  if (active.classList.contains('p-film-catch')) return true;
+  if (active.tagName !== 'BUTTON' || !bar.contains(active)) return false;
+  try {
+    return !active.matches(':focus-visible');
+  } catch {
+    return false; // (a browser that cannot tell: the focus stays where it is)
+  }
 }
 
 /** THE HANDSHAKE: `loaded()` at each load of the frame's real address starts a count of `wait` ms, which runs only
@@ -383,8 +432,8 @@ export function mountBig(host: HTMLElement, frame: HTMLIFrameElement, opts: { pl
     `<span class="p-bar-time" hidden><span class="p-bar-el">0:00</span><span class="p-bar-sep"> / </span><span class="p-bar-tot">0:00</span></span>` +
     `<div class="p-bar-seek" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0:00" aria-disabled="true"><span class="p-bar-rail"><span class="p-bar-load" hidden></span><span class="p-bar-fill"></span><span class="p-bar-knob"></span></span></div>` +
     `<span class="p-bar-level" hidden></span>` +
-    `<button type="button" class="p-bar-btn p-bar-cc" aria-label="Turn captions on" aria-pressed="false" hidden>${svg('ccoff')}<span class="p-bar-word">CC OFF</span></button>` +
-    `<button type="button" class="p-bar-btn p-bar-sound" aria-label="Mute" aria-pressed="true">${svg('on')}<span class="p-bar-word">SOUND ON</span></button>` +
+    `<button type="button" class="p-bar-btn p-bar-cc" aria-label="Captions" aria-pressed="false" hidden>${svg('ccoff')}<span class="p-bar-word">CC OFF</span></button>` +
+    `<button type="button" class="p-bar-btn p-bar-sound" aria-label="Sound" aria-pressed="true">${svg('on')}<span class="p-bar-word">SOUND ON</span></button>` +
     `<div class="p-bar-vol" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" aria-valuetext="100%"><span class="p-bar-vrail"><span class="p-bar-vfill"></span><span class="p-bar-vknob"></span></span></div>` +
     `<button type="button" class="p-bar-btn p-bar-full" aria-label="${fullOff.aria}">${svg(fullOff.icon)}<span class="p-bar-word">${fullOff.word}</span></button>`;
   root.append(pic, bar);
@@ -471,9 +520,9 @@ export function armBar(film: BigFilm, programme: Programme): void {
     frame.toggleAttribute('data-covered', view.catcher || view.hold);
     put(playBtn, view.play.aria, view.phase === 'playing' ? 'pause' : view.phase === 'ended' ? 'again' : 'play', view.play.label);
     const dur = i.duration > 0 ? i.duration : 0;
-    let t = elapsed(i, now());
-    if (shown && now() < shown.until && Math.abs(t - shown.t) > 1.5) t = shown.t;
-    else shown = null;
+    const said = elapsed(i, now());
+    const t = standsAt(said, shown, now());
+    if (t === said) shown = null;
     const p = view.hold ? 0 : drag ?? (dur ? Math.min(1, t / dur) : 0); // (held: the rail stands at the start)
     timeEl.hidden = !view.time;
     if (view.time) {
@@ -515,7 +564,9 @@ export function armBar(film: BigFilm, programme: Programme): void {
     if (view.phase !== 'playing' && ticker) { clearInterval(ticker); ticker = 0; }
   };
 
-  // THE FIRST START: the press was inside the frame, where the page hears no keys; the keys come to the catcher
+  // THE FIRST START: the press was inside the frame, or on the hero, where no key of the player's is heard; the keys
+  // come to the catcher once it stands (keysFree: never taken from where the visitor's keyboard went)
+  const freeKeys = () => keysFree(document.activeElement, frame, bar);
   let wasStarted = false;
   let loadedAt = 0;
   let answered = false;
@@ -529,8 +580,8 @@ export function armBar(film: BigFilm, programme: Programme): void {
       send('unMute');
       silenceNote(notes, false);
     }
-    if (i.started && !wasStarted) beginHold(i);
-    if (i.started && !wasStarted && !held && document.activeElement === frame) catcher.focus({ preventScroll: true });
+    const first = i.started && !wasStarted;
+    if (first) beginHold(i);
     wasStarted = i.started;
     if (held) stepHold();
     // each load of the player's captions module (the start, a replay, a new document) is answered with the visitor's
@@ -546,6 +597,8 @@ export function armBar(film: BigFilm, programme: Programme): void {
     } else if (i.captionLoads === 0) ccLoads = 0;
     const before = view.phase;
     paint();
+    // (after the paint: a hidden catcher takes no focus; a held film hands them over when its cover lifts, endHold)
+    if (first && !held && freeKeys()) catcher.focus({ preventScroll: true });
     if (view.phase !== before) wake();
   });
 
@@ -559,8 +612,11 @@ export function armBar(film: BigFilm, programme: Programme): void {
     holdTimer = 0;
     silenceNote(notes, false);
     paint(); // (the catcher stands again)
-    // the keys come to the catcher from here on (the press that started the film was inside the frame)
-    if (pressedOn || document.activeElement === frame) catcher.focus({ preventScroll: true });
+    // the keys come to the catcher from here on (the press that started the film was inside the frame, or the hero's);
+    // a film the hold lets go while it stands paused (dropped, or released by the clock) takes them only from its own
+    // frame: in a film in parts the visitor has just resumed the other part, and its catcher keeps the keys
+    const st = info().state;
+    if (pressedOn || (st === 1 || st === 3 ? freeKeys() : document.activeElement === frame)) catcher.focus({ preventScroll: true });
     pressedOn = false;
   };
   const askAgain = (ask: 'reload' | 'restart', how: 'reload' | 'restart' | 'skip') => {
@@ -571,12 +627,24 @@ export function armBar(film: BigFilm, programme: Programme): void {
     if (held.silenced) soundDue = now() + 1500;
     held = holdAsked(held, now());
   };
+  // a film paused under the cover is let go as it stands: uncovered, its sound given back, and nothing asked to play
+  // (hold.ts: the programme pausing a part when another starts must not be undone when this wait ends)
+  const dropHold = () => {
+    if (!held) return;
+    if (record && record.kind === 'site') record.hold = holdSaid('paused', now() - heldAt, held.level);
+    if (held.silenced) {
+      send('unMute');
+      soundDue = now() + 1500;
+    }
+    endHold();
+  };
   function stepHold(): void {
     if (!held) return;
     held = holdSee(held, info(), now());
     const ask = holdNext(held, info(), now());
     if (ask === 'reload' || ask === 'restart') askAgain(ask, ask);
     else if (ask === 'release') endHold();
+    else if (ask === 'drop') dropHold();
     paint();
   }
   function beginHold(i: PartInfo): void {
@@ -636,7 +704,7 @@ export function armBar(film: BigFilm, programme: Programme): void {
   const seekAt = (t: number) => {
     markSeek(t);
     send('seekTo', [t, true]);
-    shown = { t, until: now() + 1500 };
+    shown = { t, until: now() + SHOWN_MS };
     paint();
   };
   const toggleFull = () => {
@@ -713,15 +781,32 @@ export function armBar(film: BigFilm, programme: Programme): void {
     clearTimeout(pressTimer);
     toggleFull();
   });
-  catcher.addEventListener('keydown', (e) => {
-    const k = e.key;
-    if (k === ' ' || k === 'k' || k === 'K' || k === 'Enter') toggle();
-    else if (k === 'f' || k === 'F') toggleFull();
-    else if (k === 'm' || k === 'M') toggleSound();
-    else if ((k === 'c' || k === 'C') && view.cc) toggleCc();
-    else if (k === 'ArrowLeft' || k === 'ArrowRight') {
+
+  // THE KEYS (playerKey) are heard on the whole player, wherever its focus stands: the catcher, a button of the bar, a
+  // slider. They were heard on the catcher alone, which rarely had the focus (measured: after a mouse press on
+  // FULLSCREEN, Space pressed that button again and left fullscreen, and F, M and the arrows did nothing). A slider
+  // hears its own keys first and takes them (`defaultPrevented`); the seek keys step from where the bar shows the film
+  // (standsAt), so quick presses add up.
+  const standing = (i: PartInfo) => standsAt(elapsed(i, now()), shown, now());
+  const keyOn = (t: EventTarget | null): KeyOn => {
+    const el = t as Element | null;
+    if (el === catcher) return 'catcher';
+    if (!el || typeof el.closest !== 'function') return 'other';
+    if (el.closest('input, textarea, select, [contenteditable]')) return 'field';
+    if (el.closest('[role="slider"]')) return 'slider';
+    if (el.closest('button')) return 'button';
+    return 'other';
+  };
+  root.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented) return;
+    const act = playerKey(e.key, keyOn(e.target), { ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey });
+    if (act === 'toggle') toggle();
+    else if (act === 'full') toggleFull();
+    else if (act === 'sound') toggleSound();
+    else if (act === 'cc' && view.cc) toggleCc();
+    else if ((act === 'back' || act === 'forward') && view.seekable) {
       const i = info();
-      const to = view.seekable ? seekTo(k, elapsed(i, now()), i.duration) : null;
+      const to = seekTo(act === 'back' ? 'ArrowLeft' : 'ArrowRight', standing(i), i.duration);
       if (to === null) return;
       seekAt(to);
     } else return;
@@ -733,14 +818,25 @@ export function armBar(film: BigFilm, programme: Programme): void {
   soundBtn.addEventListener('click', toggleSound);
   ccBtn.addEventListener('click', toggleCc);
   fullBtn.addEventListener('click', toggleFull);
+  // a button pressed with the mouse or a finger hands the keys to the catcher where it stands (Space would press that
+  // button again); one pressed by a key (`detail` 0) keeps the focus and its ring
+  for (const btn of [playBtn, soundBtn, ccBtn, fullBtn]) {
+    btn.addEventListener('click', (e) => {
+      if (e.detail > 0 && !catcher.hidden) catcher.focus({ preventScroll: true });
+    });
+  }
 
   // THE VOLUME SLIDER (a fine pointer only: a touch screen keeps its own volume keys; the CSS hides it there): press or
-  // drag along it, or its keys. Each move is sent, so the visitor hears the level as they go
+  // drag along it with the main button, or its keys. Each move is sent, so the visitor hears the level as they go
   const volAt = (x: number) => {
     const r = vol.querySelector('.p-bar-vrail')!.getBoundingClientRect();
     return r.width ? Math.round(Math.min(1, Math.max(0, (x - r.left) / r.width)) * 100) : 0;
   };
   vol.addEventListener('pointerdown', (e) => {
+    // a right press is the browser's menu and a middle one its autoscroll: neither moves the level (measured on Windows:
+    // the release of a right-click arrives before the menu); a finger and a pen's tip are the main button. A Mac's
+    // Control+click is its menu press too (a one-button mouse, a trackpad), and Ctrl means nothing on a slider elsewhere
+    if (e.button !== 0 || e.ctrlKey) return;
     vol.setPointerCapture(e.pointerId);
     volDrag = volAt(e.clientX);
     setVolume(volDrag);
@@ -766,13 +862,14 @@ export function armBar(film: BigFilm, programme: Programme): void {
     setVolume(to);
   });
 
-  // THE SEEK TRACK: press or drag along it, or its keys
+  // THE SEEK TRACK: press or drag along it with the main button, or its keys
   const fracAt = (x: number) => {
     const r = seek.querySelector('.p-bar-rail')!.getBoundingClientRect();
     return r.width ? Math.min(1, Math.max(0, (x - r.left) / r.width)) : 0;
   };
   seek.addEventListener('pointerdown', (e) => {
-    if (!view.seekable) return;
+    // (the main button only, as on the volume slider: a right-click's release would seek; a Mac's Control+click too)
+    if (!view.seekable || e.button !== 0 || e.ctrlKey) return;
     seek.setPointerCapture(e.pointerId);
     drag = fracAt(e.clientX);
     paint();
@@ -794,7 +891,7 @@ export function armBar(film: BigFilm, programme: Programme): void {
   seek.addEventListener('keydown', (e) => {
     if (!view.seekable) return;
     const i = info();
-    const to = seekTo(e.key, elapsed(i, now()), i.duration);
+    const to = seekTo(e.key, standing(i), i.duration);
     if (to === null) return;
     e.preventDefault();
     seekAt(to);

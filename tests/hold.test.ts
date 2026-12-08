@@ -131,6 +131,21 @@ describe('the wait', () => {
     h = holdSee(h, info({ level: 'medium' }), 2000);
     expect(holdNext(h, info({ level: 'medium' }), 2000 + HOLD_SETTLE_MS)).toBe('wait');
   });
+
+  // A film paused under the cover (the programme pauses a part when another starts, parts.ts; YouTube's own key inside
+  // the frame) is never started again by the page: the hold lets it go at once, uncovered, its sound given back.
+  // Before, the wait ran on and ended in a start with sound the visitor had not asked for.
+  it('a film paused while it waits is let go, never loaded again nor started over', () => {
+    const h = holdStart(info({ level: 'medium' }), 0);
+    expect(holdNext(h, info({ level: 'medium', state: 2 }), 2000)).toBe('drop');
+    expect(holdNext(h, info({ level: 'medium', state: 2 }), HOLD_MS)).toBe('drop');
+    const rose = holdSee(h, info({ level: 'hd720' }), 1000);
+    expect(holdNext(rose, info({ level: 'hd720', state: 2 }), 1000 + HOLD_SETTLE_MS)).toBe('drop');
+    const sharp = holdSee(h, info({ level: 'hd2160' }), 3000);
+    expect(holdNext(sharp, info({ level: 'hd2160', state: 2 }), 3000)).toBe('drop');
+    // (ended under the cover is not paused: back to its first frame, as before)
+    expect(holdNext(h, info({ level: 'medium', state: 0 }), 4000)).toBe('restart');
+  });
 });
 
 describe('the film asked for again', () => {
@@ -236,6 +251,7 @@ describe("the hold in the player's record", () => {
     expect(holdSaid('restart', 10000, 'medium')).toBe('HELD 10.0 S · ITS LEVEL DID NOT RISE (360P)');
     expect(holdSaid('restart', 10000, null)).toBe('HELD 10.0 S · ITS LEVEL DID NOT RISE');
     expect(holdSaid('skip', 2100, 'medium')).toBe('HELD 2.1 S · THE VISITOR PRESSED ON');
+    expect(holdSaid('paused', 2100, 'medium')).toBe('HELD 2.1 S · PAUSED UNDER THE COVER');
   });
 
   it('is the last part of the PLAYER line', () => {
