@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { altPullEm, heroLockupSize, inkShiftEm, LOCKUP, lockupInkEm, runningTitle, splitTitle } from '../src/lib/title';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { altPullEm, fillTitle, heroLockupSize, inkShiftEm, LOCKUP, lockupHtml, lockupInkEm, runningTitle, splitTitle, titleSpan } from '../src/lib/title';
 
 // The owner, 2026-11-24, of "Temptation / Xiêu Lòng" and "Ever Faraway / Miên Viễn": 'can we design something special
 // to replace the "/" to make it more appealing? Right now it looks rough'; shown four mock-ups: "go for A. But I want
@@ -175,6 +175,68 @@ describe('the unseen keep the plain string with its slash', () => {
     expect(src('src/works/reel-view.ts')).toContain("a.setAttribute('aria-label', paneLabel(p));");
     expect(src('src/works/reel.ts')).toContain("return [p.title, who ? `Directed by ${who}` : '', rolesShown(p), 'Open this film']");
     expect(src('src/pages/works.ts')).toContain("a.textContent = `${p.title} (${p.year})${isPlaceholder(p) ? ' — placeholder' : ''}`;");
+  });
+});
+
+// The review's keyboard lens, 2026-12-09, by a trace of the code: every page is `<html lang="en">`, so a screen reader
+// read the Vietnamese line of a two-language title (XIÊU LÒNG, MIÊN VIỄN, TÀN TÍCH CỦA MỘT GIẤC MƠ) with English rules on
+// the film page's title, THE LIST's rows, the NEXT FILM link and the floor's caption. The line itself now says it is Vietnamese; the host and the
+// English line keep the page's language, and the plain strings the unseen keep (above) are not touched.
+describe('the Vietnamese line of a two-language title says its language', () => {
+  /** A stand-in element: enough of the DOM for fillTitle in node. A lockup off the page has nothing to settle
+   *  (querySelector finds no line, so settleLockup returns at once). */
+  class El {
+    attrs = new Map<string, string>();
+    kids: El[] = [];
+    text = '';
+    classes = new Set<string>();
+    constructor(public tag: string) {}
+    get lang(): string { return this.attrs.get('lang') ?? ''; }
+    set lang(v: string) { this.attrs.set('lang', v); }
+    setAttribute(k: string, v: string): void { this.attrs.set(k, String(v)); }
+    getAttribute(k: string): string | null { return this.attrs.get(k) ?? null; }
+    get className(): string { return [...this.classes].join(' '); }
+    set className(v: string) { this.classes = new Set(v.split(/\s+/).filter(Boolean)); }
+    get classList() { return { add: (c: string) => void this.classes.add(c), remove: (c: string) => void this.classes.delete(c), contains: (c: string) => this.classes.has(c) }; }
+    get textContent(): string { return this.kids.length ? this.kids.map((k) => k.textContent).join('') : this.text; }
+    set textContent(v: string) { this.kids = []; this.text = v; }
+    replaceChildren(...els: El[]): void { this.kids = els; this.text = ''; }
+    querySelector(): null { return null; }
+    get isConnected(): boolean { return false; }
+  }
+  const tagged = (e: El): string[] => [e, ...e.kids.flatMap((k) => [k, ...k.kids])].filter((x) => x.getAttribute('lang') !== null).map((x) => x.className);
+  const make = () => vi.stubGlobal('document', { createElement: (t: string) => new El(t) });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('the next film\'s link: line 2 carries lang="vi", line 1 and the lockup none', () => {
+    expect(lockupHtml('TEMPTATION / XIÊU LÒNG')).toBe('<span class="tt-lock tt-two"><span class="tt-main">TEMPTATION</span><span class="tt-alt" lang="vi">XIÊU LÒNG</span></span>');
+    expect(lockupHtml('Ever Faraway / Miên Viễn', (s) => s.toUpperCase())).toContain('<span class="tt-alt" lang="vi">MIÊN VIỄN</span>');
+    expect(lockupHtml('SODA COAST')).toBe('SODA COAST'); // (a one-part name stays plain text, no span)
+  });
+
+  it('the film page, the floor\'s caption and THE LIST: line 2 is Vietnamese, line 1 and the host keep the page\'s', () => {
+    make();
+    const host = new El('h1');
+    fillTitle(host as unknown as HTMLElement, 'Remnants of a Dream / Tàn Tích Của Một Giấc Mơ', (s) => s.toUpperCase());
+    const [main, alt] = host.kids;
+    expect([main.className, alt.className]).toEqual(['tt-main', 'tt-alt']);
+    expect(alt.getAttribute('lang')).toBe('vi');
+    expect(alt.textContent).toBe('TÀN TÍCH CỦA MỘT GIẤC MƠ');
+    expect(main.getAttribute('lang')).toBeNull();
+    expect(host.getAttribute('lang')).toBeNull();
+    const row = titleSpan('fl-title', 'Temptation / Xiêu Lòng') as unknown as El; // (THE LIST's row)
+    expect(tagged(row)).toEqual(['tt-alt']);
+  });
+
+  it('a one-part name is plain text with no tag; a caption reused for one keeps no tag of the name before', () => {
+    make();
+    const caption = new El('span');
+    fillTitle(caption as unknown as HTMLElement, 'Temptation / Xiêu Lòng');
+    expect(tagged(caption)).toEqual(['tt-alt']);
+    fillTitle(caption as unknown as HTMLElement, 'Soda Coast');
+    expect(caption.kids).toEqual([]);
+    expect(caption.textContent).toBe('Soda Coast');
+    expect(tagged(caption)).toEqual([]);
   });
 });
 

@@ -413,6 +413,10 @@ export function mountBig(host: HTMLElement, frame: HTMLIFrameElement, opts: { pl
   const catcher = document.createElement('div');
   catcher.className = 'p-film-catch';
   catcher.tabIndex = -1;
+  // (the page hands it the focus once the film has started, and a finger exploring the picture lands on it: a screen
+  // reader says it as a button, by a fixed name in plain words, as SOUND and CC are named; Space and Enter press it)
+  catcher.setAttribute('role', 'button');
+  catcher.setAttribute('aria-label', 'Play or pause');
   catcher.hidden = true;
   // THE HOLD'S COVER: the film's own poster, dimmed, and a mark that says the film is loading (hidden until a hold)
   const hold = document.createElement('div');

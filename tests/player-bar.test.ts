@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { barView, captionCommand, fitSaid, fullWords, handshake, HANDSHAKE_MS, knownTrack, levelLabel, loadedBand, lockFor, phaseOf, seekTo, STALE_MS, staleAfterSeek, stillStale, timeText, volumeCommands, volumeKey } from '../src/project/player-bar';
+import { barView, captionCommand, fitSaid, fullWords, handshake, HANDSHAKE_MS, knownTrack, levelLabel, loadedBand, lockFor, mountBig, phaseOf, seekTo, STALE_MS, staleAfterSeek, stillStale, timeText, volumeCommands, volumeKey } from '../src/project/player-bar';
 import { GREETING_MS, GREETINGS, mergeInfo, NO_INFO, ytInfo } from '../src/project/parts';
 import { embedSrc } from '../src/lib/embeds';
 
@@ -496,6 +496,61 @@ describe("the keyboard's way to PLAY", () => {
   it('a plain frame (a phone, a film that is not YouTube, a fallback) is never taken out of the Tab order', () => {
     const page = readFileSync('src/pages/project.ts', 'utf8');
     expect(page).not.toMatch(/tabIndex\s*=\s*-1|tabindex/);
+  });
+});
+
+// The review's keyboard lens, 2026-12-09, calling the real mountBig: the clear catcher that takes the presses once a film
+// has started (play or pause, a double press fullscreen; Space and Enter on it) is handed the focus at the start, when the
+// hold's cover lifts and after a bar button pressed by pointer, yet it was a plain div with no role and no name, so a
+// screen reader said nothing there, nor under a finger exploring the picture. It is named as SOUND and CC were, in plain
+// words; it stays out of the Tab order and hidden at rest, and nothing of it is drawn.
+describe("the film's catcher says what it is", () => {
+  /** A stand-in element: enough of the DOM for mountBig in node. A box with no size yet (clientWidth 0) is left alone
+   *  by the fit, so no window is needed. */
+  class El {
+    attrs = new Map<string, string>();
+    kids: El[] = [];
+    classes = new Set<string>();
+    dataset: Record<string, string> = {};
+    style = { setProperty: () => undefined } as unknown as CSSStyleDeclaration;
+    tabIndex = 0;
+    hidden = false;
+    title = '';
+    html = '';
+    clientWidth = 0;
+    clientHeight = 0;
+    constructor(public tag: string) {}
+    get className(): string { return [...this.classes].join(' '); }
+    set className(v: string) { this.classes = new Set(v.split(/\s+/).filter(Boolean)); }
+    get classList() { return { add: (c: string) => void this.classes.add(c) }; }
+    setAttribute(k: string, v: string): void { this.attrs.set(k, String(v)); }
+    getAttribute(k: string): string | null { return this.attrs.get(k) ?? null; }
+    set innerHTML(v: string) { this.html = v; }
+    append(...els: El[]): void { this.kids.push(...els); }
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  const mount = () => {
+    vi.stubGlobal('document', { createElement: (t: string) => new El(t) });
+    const frame = new El('iframe');
+    frame.title = 'TEMPTATION';
+    return mountBig(new El('section') as unknown as HTMLElement, frame as unknown as HTMLIFrameElement, { plainSrc: 'https://www.youtube-nocookie.com/embed/x', accent: '#c8ff00', ratio: 16 / 9 });
+  };
+
+  it('a button named "Play or pause"', () => {
+    const film = mount();
+    expect(film.catcher.getAttribute('role')).toBe('button');
+    expect(film.catcher.getAttribute('aria-label')).toBe('Play or pause');
+  });
+
+  it('still the clear catcher it was: out of the Tab order, hidden until the film has started, no words drawn', () => {
+    const film = mount();
+    const c = film.catcher as unknown as El;
+    expect(c.className).toBe('p-film-catch');
+    expect(c.tabIndex).toBe(-1);
+    expect(c.hidden).toBe(true);
+    expect(c.html).toBe('');
+    expect(c.kids).toEqual([]);
   });
 });
 

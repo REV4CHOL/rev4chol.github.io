@@ -13,6 +13,13 @@ import { stopScramble } from './scramble';
 
 export const TITLE_SEP = ' / ';
 
+/** The language of a two-language title's second name (the owner's form is `English / Vietnamese`). The pages are
+ *  `lang="en"`, so without it a screen reader reads XIÊU LÒNG with English rules. It is set on line 2's own span only,
+ *  never on the host: a caption reused for a one-part name drops it with the spans. No style reads it, and the review
+ *  that asked for it read the lockup's faces' tables and found no Vietnamese forms of their own, so nothing on screen
+ *  moves. */
+export const TITLE_ALT_LANG = 'vi';
+
 export interface TitleParts {
   main: string;
   /** the second language; null for a one-part title */
@@ -80,10 +87,11 @@ export function heroLockupSize(base: number, room: number, mainW: number, altW: 
 
 /* ------------------------------------------------------------------ the DOM -- */
 
-const span = (cls: string, text: string): HTMLSpanElement => {
+const span = (cls: string, text: string, lang?: string): HTMLSpanElement => {
   const s = document.createElement('span');
   s.className = cls;
   s.textContent = text;
+  if (lang) s.lang = lang;
   return s;
 };
 
@@ -98,7 +106,7 @@ export function fillTitle<T extends HTMLElement>(el: T, title: string, shape: (s
     return el;
   }
   el.classList.add('tt-two');
-  el.replaceChildren(span('tt-main', shape(main)), span('tt-alt', shape(alt)));
+  el.replaceChildren(span('tt-main', shape(main)), span('tt-alt', shape(alt), TITLE_ALT_LANG));
   settleLockup(el);
   return el;
 }
@@ -112,7 +120,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 export function lockupHtml(title: string, shape: (s: string) => string = (s) => s): string {
   const { main, alt } = splitTitle(title);
   if (alt === null) return esc(shape(title));
-  return `<span class="tt-lock tt-two"><span class="tt-main">${esc(shape(main))}</span><span class="tt-alt">${esc(shape(alt))}</span></span>`;
+  return `<span class="tt-lock tt-two"><span class="tt-main">${esc(shape(main))}</span><span class="tt-alt" lang="${TITLE_ALT_LANG}">${esc(shape(alt))}</span></span>`;
 }
 
 let ctx: CanvasRenderingContext2D | null = null;
