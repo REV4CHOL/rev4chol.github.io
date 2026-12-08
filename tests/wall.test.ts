@@ -313,6 +313,73 @@ describe('the wall unit keeps its video playing while it stands', () => {
   });
 });
 
+// A WALL BUILT IN A HIDDEN TAB (the review of 2026-12-08, reproduced headless): its 8 s wait for a first frame ran
+// while the page was hidden, where no frame can come (a hidden page runs no requestVideoFrameCallback, and Chrome
+// loads no video in a tab until it has been shown). The file was taken for a failure, the session remembered it
+// (`rvl-wall-2`), and the floor stood in posters for the rest of the tab's life. The wait now counts only while the
+// page shows, as the film player's handshake does (project/player-bar.ts).
+describe('the wait for the first frame counts only while the page shows', () => {
+  const doc = () => document as unknown as { hidden: boolean };
+  afterEach(() => { doc().hidden = false; });
+
+  it('a wall built on a hidden page is not failed while hidden; shown, it has its full 8 s, and fails once', () => {
+    doc().hidden = true;
+    const { unit, calls } = wall();
+    vi.advanceTimersByTime(30000);
+    expect(calls.fail, 'a hidden page presents no frame: none is due yet').toBe(0);
+    doc().hidden = false;
+    unit.resume();
+    vi.advanceTimersByTime(7900);
+    expect(calls.fail).toBe(0);
+    vi.advanceTimersByTime(200);
+    expect(calls.fail).toBe(1);
+    vi.advanceTimersByTime(20000);
+    expect(calls.fail, 'and once only').toBe(1);
+    unit.destroy();
+  });
+
+  it('built on a hidden page and then shown, its first frame opens the gate and nothing fails after', async () => {
+    doc().hidden = true;
+    const { unit, v, calls } = wall();
+    vi.advanceTimersByTime(20000);
+    doc().hidden = false;
+    unit.resume();
+    vi.advanceTimersByTime(1000);
+    v.present();
+    await settle();
+    vi.advanceTimersByTime(20000);
+    expect(calls).toMatchObject({ ready: 1, fail: 0 });
+    unit.destroy();
+  });
+
+  it('a hidden spell in the middle of the wait is not counted', () => {
+    const { unit, calls } = wall();
+    vi.advanceTimersByTime(4000);
+    doc().hidden = true;
+    vi.advanceTimersByTime(20000);
+    doc().hidden = false; // (no word to the unit: the count carries on from where it stood)
+    vi.advanceTimersByTime(3900);
+    expect(calls.fail).toBe(0);
+    vi.advanceTimersByTime(200);
+    expect(calls.fail).toBe(1);
+    unit.destroy();
+  });
+
+  it('the page showing again gives a wall still waiting for its first frame a fresh 8 s', () => {
+    const { unit, calls } = wall();
+    vi.advanceTimersByTime(6000);
+    doc().hidden = true;
+    vi.advanceTimersByTime(10000);
+    doc().hidden = false;
+    unit.resume(); // (works/world.ts: on visibilitychange, and on a pageshow from the back cache)
+    vi.advanceTimersByTime(7900);
+    expect(calls.fail).toBe(0);
+    vi.advanceTimersByTime(200);
+    expect(calls.fail).toBe(1);
+    unit.destroy();
+  });
+});
+
 // "Just watching the wall", the panes stopped (the owner's answer, by questionnaire): a wall that plays on while the
 // browser reports no frame counts (a video drawn into WebGL and never put on the page may have no counts to give) read
 // as a wall presenting nothing: full size, then half size, then `starved`, where no pane plays, in about 25 s.

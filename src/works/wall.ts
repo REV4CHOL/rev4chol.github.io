@@ -5,14 +5,15 @@ import { statsWanted } from '../lib/readout';
 import { videoTexture } from '../lib/video-texture';
 import type { WallEntry } from '../lib/wall-files';
 import {
-  NO_FRAME_MS, SMALL_MIN_FPS, WALL_MIN_FPS, WATCH_EVERY_MS, WallWatch, countsMissing, replayWanted, unjudged,
+  NO_FRAME_MS, NO_FRAME_TICK, SMALL_MIN_FPS, WALL_MIN_FPS, WATCH_EVERY_MS, WallWatch, countsMissing, replayWanted,
+  unjudged,
 } from './wall-watch';
 
 /** What the world hears from its wall. */
 export interface WallHooks {
   /** the video has presented a frame: the tiles' textures exist from now on */
   onReady(): void;
-  /** the file did not load, will not decode, or presented no frame in NO_FRAME_MS */
+  /** the file did not load, will not decode, or presented no frame in NO_FRAME_MS of the page showing */
   onFail(): void;
   /** the wall's own watch (works/wall-watch.ts): this file cannot hold its frame rate */
   onVerdict(): void;
@@ -59,6 +60,8 @@ export class WallVideo {
   private watch: WallWatch;
   private watchTimer = 0;
   private failTimer = 0;
+  /** the time the wait for the first frame has counted so far: only time the page showed (countNoFrame) */
+  private noFrameSeen = 0;
   private decoded = 0;
   private dropped = 0;
   private done = false;
@@ -83,7 +86,7 @@ export class WallVideo {
     if (this.noting) {
       for (const name of NOTED) v.addEventListener(name, () => this.note(name));
     }
-    this.failTimer = window.setTimeout(() => { if (!this.ready) this.fail(); }, NO_FRAME_MS);
+    this.failTimer = window.setTimeout(() => this.countNoFrame(), NO_FRAME_TICK);
     // THE FRAME GATE: the first presented frame. (A browser without requestVideoFrameCallback opens it when the first
     // frame's data is in, as a pane does for its own loop.)
     if (typeof v.requestVideoFrameCallback === 'function') v.requestVideoFrameCallback(() => this.open(v));
@@ -94,6 +97,19 @@ export class WallVideo {
 
   private newWatch(): WallWatch {
     return new WallWatch(this.which === 'small' ? SMALL_MIN_FPS : WALL_MIN_FPS, performance.now());
+  }
+
+  /** THE WAIT FOR THE FIRST FRAME, one step at a time: a step counts only while the page shows (a hidden page presents
+   *  no frame, and Chrome loads no video in a tab until it has been shown; works/wall-watch.ts, NO_FRAME_MS). A wall
+   *  still without a frame after NO_FRAME_MS of showing has failed. The frame gate (open) and destroy end the wait. */
+  private countNoFrame(): void {
+    if (this.done || this.ready) return;
+    if (!document.hidden) this.noFrameSeen += NO_FRAME_TICK;
+    if (this.noFrameSeen >= NO_FRAME_MS) {
+      this.fail();
+      return;
+    }
+    this.failTimer = window.setTimeout(() => this.countNoFrame(), NO_FRAME_TICK);
   }
 
   private open(v: HTMLVideoElement): void {
@@ -154,10 +170,17 @@ export class WallVideo {
   }
 
   /** The page shows again (works/world.ts: `visibilitychange`, and a `pageshow` from the back cache): a wall the
-   *  browser paused meanwhile plays again at once, not at the watch's next reading. */
+   *  browser paused meanwhile plays again at once, not at the watch's next reading. A wall still waiting for its
+   *  first frame has its full NO_FRAME_MS of showing again: its video may have loaded nothing while the page was
+   *  hidden (Chrome loads none in a tab until it has been shown). */
   resume(): void {
     const v = this.video;
-    if (!this.done && v && this.ready && replayWanted(document.hidden, v)) this.replay(v);
+    if (this.done || !v) return;
+    if (!this.ready) {
+      this.noFrameSeen = 0;
+      return;
+    }
+    if (replayWanted(document.hidden, v)) this.replay(v);
   }
 
   /** The page owns the wall's play: a standing wall that is paused was paused by the browser, and plays again. Its

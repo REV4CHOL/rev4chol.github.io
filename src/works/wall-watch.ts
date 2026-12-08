@@ -22,8 +22,14 @@ export const WATCH_FOR_MS = 6000;
 export const WATCH_GAP_MS = 5000;
 export const WALL_MIN_FPS = 18;
 export const SMALL_MIN_FPS = 12;
-/** a wall video that has presented no frame after this long has failed */
+/** a wall video that has presented no frame after this long OF THE PAGE SHOWING has failed. The wait is counted in
+ *  steps of NO_FRAME_TICK, and only while the page shows (works/wall.ts), as the film player's handshake is: a hidden
+ *  page presents no frame, and Chrome loads no video in a tab until it has been shown. A plain 8 s timer took every
+ *  wall built in a hidden tab for a failure, and the session remembered it (WALL_KEY). */
 export const NO_FRAME_MS = 8000;
+/** one step of the no-frame wait: a timer that stood still (a frozen tab) adds one step when it wakes, never the time
+ *  it stood */
+export const NO_FRAME_TICK = 250;
 
 export class WallWatch {
   /** frames presented a second over the last reading; null until two readings stand */
