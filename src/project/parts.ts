@@ -4,7 +4,9 @@
  *  says when it plays over its postMessage interface; a frame that never talks is known to have been pressed when the
  *  window hands it the focus. A film in parts (owner 2026-09-28, GALAXY Z FOLD 8 ULTRA: "one watch will spawn two embed
  *  YouTube videos at once, on the same row together") is one programme: a part that starts pauses the others, and a
- *  part that ends starts the next. A player that never answers still plays by hand. */
+ *  part that ends starts the next. A part that ends while the screen is given to it leaves fullscreen first: the next
+ *  part stands outside it, and going fullscreen on the next part needs the visitor's own press. A player that never
+ *  answers still plays by hand. */
 
 const YT_ORIGIN = 'https://www.youtube-nocookie.com';
 const YT_FROM = /^https:\/\/www\.youtube(-nocookie)?\.com$/;
@@ -43,6 +45,27 @@ export function ytCommand(func: string, id: number, args: unknown[] = []): strin
  *  (A frame that talks is left to its own state: a press on it may only pause it.) */
 export function startedByFocus<T>(active: T | null, frames: readonly T[], talks: (frame: T) => boolean): boolean {
   return active !== null && frames.includes(active) && !talks(active);
+}
+
+/** A part has ended: must the page take the screen back from fullscreen before the next part plays? Yes when the
+ *  screen is given to an element that holds the part that ended (its site player's root, or its frame itself, put
+ *  there by YouTube's own button) and not the next part, which would otherwise start unseen behind it. */
+export function leaveForNext<T>(full: { contains(n: T): boolean } | null, ended: T, next: T): boolean {
+  return full !== null && full.contains(ended) && !full.contains(next);
+}
+
+// (an iPad's Safari may know only the webkit names)
+type FsDoc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+const fullElement = (): Element | null => document.fullscreenElement ?? (document as FsDoc).webkitFullscreenElement ?? null;
+
+/** Leave fullscreen the way the bar's own button does (project/player-bar.ts, toggleFull). Leaving needs no press. A
+ *  refusal, thrown or rejected, is swallowed: the next part is asked to play whatever the browser says. */
+function leaveFull(): void {
+  const d = document as FsDoc;
+  try {
+    if (d.exitFullscreen) void d.exitFullscreen().catch(() => {});
+    else d.webkitExitFullscreen?.();
+  } catch { /* refused: the hand-over goes on */ }
 }
 
 /** What a part's player has said of itself so far (the site's own bar reads it: project/player-bar.ts). */
@@ -179,6 +202,8 @@ export function linkParts(frames: HTMLIFrameElement[], opts: { onPlay?: () => vo
         post(0, ytCommand('playVideo', 1));
       }
     }
+    // (the state before this message: the end arrives twice, in an info delivery and as a state change)
+    const was = infos[i].state;
     const news = ytInfo(e.data);
     if (news) infos[i] = mergeInfo(infos[i], news, performance.now());
     tell(i);
@@ -188,7 +213,13 @@ export function linkParts(frames: HTMLIFrameElement[], opts: { onPlay?: () => vo
       frames.forEach((_, k) => {
         if (k !== i) post(k, ytCommand('pauseVideo', k + 1));
       });
-    } else if (state === 0 && i + 1 < frames.length) post(i + 1, ytCommand('playVideo', i + 2));
+    } else if (state === 0 && i + 1 < frames.length) {
+      // THE HAND-OVER: each part's bar puts its own root in fullscreen, so the next part stands outside a fullscreen
+      // given to the part that ended. The page leaves it first, once, at the change into ended (the second word of the
+      // end finds the exit already asked for), then asks the next part to play, which it does in the page.
+      if (was !== 0 && leaveForNext(fullElement(), frames[i], frames[i + 1])) leaveFull();
+      post(i + 1, ytCommand('playVideo', i + 2));
+    }
   };
   window.addEventListener('message', onMessage);
   const timers: number[] = [];
