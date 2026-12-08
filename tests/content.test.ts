@@ -11,6 +11,7 @@ import {
   parseSite,
   projectAssetUrl,
 } from '../src/lib/content';
+import { embedSrc } from '../src/lib/embeds';
 
 const validProject = () => ({
   slug: 'neon-dream',
@@ -213,7 +214,7 @@ describe('helpers', () => {
     expect(() => parseProjects([{ ...validProject(), director: { name: 'Khadarec' } }])).toThrow(ContentError);
   });
 
-  it('film.type embed: accepted, carrying any platform iframe verbatim', () => {
+  it("film.type embed: accepted, carrying a listed platform's iframe verbatim", () => {
     const [p] = parseProjects([
       { ...validProject(), film: { type: 'embed', src: '<iframe src="https://www.facebook.com/plugins/video.php?x=1"></iframe>' } },
     ]);
@@ -262,8 +263,9 @@ describe('helpers', () => {
     expect(parseProjects([validProject()])[0].films).toEqual([{ type: 'vimeo', src: 'https://vimeo.com/76979871' }]);
     expect(parseProjects([{ ...validProject(), film: null }])[0].films).toEqual([]);
     expect(() => parseProjects([{ ...validProject(), film: [] }])).toThrow(/film list is empty/);
-    expect(() => parseProjects([{ ...validProject(), film: [{ type: 'youtube', src: 'x' }, { type: 'tv', src: 'y' }] }])).toThrow(/film\[1\]\.type/);
-    expect(() => parseProjects([{ ...validProject(), film: [{ type: 'youtube', src: 'x', label: 7 }] }])).toThrow(ContentError);
+    // (the first part's link is one the page can read, so each refusal is for the field it names)
+    expect(() => parseProjects([{ ...validProject(), film: [{ type: 'youtube', src: 'https://youtu.be/aqz-KE-bpKQ' }, { type: 'tv', src: 'y' }] }])).toThrow(/film\[1\]\.type/);
+    expect(() => parseProjects([{ ...validProject(), film: [{ type: 'youtube', src: 'https://youtu.be/aqz-KE-bpKQ', label: 7 }] }])).toThrow(/film\[0\]\.label/);
   });
 
   it('filmPrivate: defaults false, accepts true, rejects junk — and never beside filmPending (owner 2026-09-28)', () => {
@@ -288,5 +290,80 @@ describe('helpers', () => {
     expect(getSlugFromSearch('?p=neon-dream')).toBe('neon-dream');
     expect(getSlugFromSearch('?x=1')).toBeNull();
     expect(getSlugFromSearch('')).toBeNull();
+  });
+});
+
+// A link the film page cannot make a player of left an empty box under the film's thread while the hero still said
+// PLAY, and a film with a link and filmPrivate played while THE LIST called it a private film (review, 2026-12-08).
+// The parser reads each link the way the page does (lib/embeds.ts) and refuses, by its field, what the page cannot play.
+describe('a film link the page cannot play is refused, naming the film and the field', () => {
+  const withFilm = (film: unknown, extra: Record<string, unknown> = {}) => [{ ...validProject(), film, ...extra }];
+  const SRC_REFUSED = /^\[projects\.json\] project "neon-dream" film\.src: /;
+  /** links the page reads a player from */
+  const READABLE: [string, string][] = [
+    ['youtube', 'https://youtu.be/aqz-KE-bpKQ?si=x1Y_z'], // (YouTube's Share link)
+    ['youtube', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ&t=10s'],
+    ['youtube', 'https://m.youtube.com/watch?v=aqz-KE-bpKQ'],
+    ['youtube', 'https://www.youtube.com/embed/aqz-KE-bpKQ'],
+    ['youtube', 'https://www.youtube.com/shorts/aqz-KE-bpKQ'],
+    ['youtube', '<iframe width="560" height="315" src="https://www.youtube.com/embed/aqz-KE-bpKQ?si=x1Y_z" title="YouTube video player" frameborder="0" allowfullscreen></iframe>'],
+    ['vimeo', 'https://vimeo.com/76979871'],
+    ['vimeo', '<iframe src="https://player.vimeo.com/video/76979871?h=8272103f6e&badge=0" width="640" height="360" frameborder="0" allowfullscreen></iframe>'],
+    ['embed', '<iframe src="https://www.facebook.com/plugins/video.php?height=314&href=x&show_text=false" width="560" height="314"></iframe>'],
+    ['embed', 'https://www.facebook.com/plugins/video.php?href=x'],
+  ];
+  /** links the page reads nothing from: the player's box stood empty */
+  const UNREADABLE: [string, string][] = [
+    ['youtube', 'https://www.youtube.com/watch?si=x&v=aqz-KE-bpKQ'], // (the video's number after another parameter)
+    ['youtube', 'https://www.youtube.com/watch?app=desktop&v=aqz-KE-bpKQ'],
+    ['youtube', 'https://www.youtube.com/live/aqz-KE-bpKQ?si=x'], // (YouTube's Share link for a live film)
+    ['youtube', '<iframe src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?si=x"></iframe>'], // (privacy-enhanced embed code)
+    ['youtube', 'x'],
+    ['vimeo', 'https://vimeo.com/channels/staffpicks/76979871'],
+    ['vimeo', 'https://vimeo.com/about'],
+    ['embed', '<iframe src="https://www.dailymotion.com/embed/video/x8abcde"></iframe>'], // (a platform not in EMBED_HOSTS)
+    ['embed', '<iframe src="http://www.facebook.com/plugins/video.php?x=1"></iframe>'],
+    ['embed', 'just words'],
+  ];
+
+  it('a YouTube, Vimeo or pasted player link the page cannot read is refused as film.src', () => {
+    for (const [type, src] of UNREADABLE) {
+      expect(() => parseProjects(withFilm({ type, src })), `${type} ${src}`).toThrow(SRC_REFUSED);
+    }
+  });
+
+  it('a film in parts names the part whose link cannot be read', () => {
+    const parts = [
+      { type: 'youtube', src: 'https://www.youtube.com/embed/hfq64ykkQs4', label: 'Digital Ad #1' },
+      { type: 'youtube', src: 'https://www.youtube.com/live/60ga3V46lk4', label: 'Digital Ad #2' },
+    ];
+    expect(() => parseProjects(withFilm(parts))).toThrow(/^\[projects\.json\] project "neon-dream" film\[1\]\.src: /);
+  });
+
+  it('the parser takes a link exactly when the page can make a player of it', () => {
+    for (const [type, src] of [...READABLE, ...UNREADABLE]) {
+      const playable = embedSrc({ type: type as 'youtube' | 'vimeo' | 'embed', src }) !== null;
+      let taken = true;
+      try {
+        parseProjects(withFilm({ type, src }));
+      } catch (e) {
+        if (!(e instanceof ContentError)) throw e;
+        taken = false;
+      }
+      expect(taken, `${type} ${src}`).toBe(playable);
+    }
+    for (const [type, src] of READABLE) expect(parseProjects(withFilm({ type, src }))[0].film, src).toEqual({ type, src });
+  });
+
+  it("the owner's own file is a name in the film's folder, not an address: it is taken as it is", () => {
+    expect(parseProjects(withFilm({ type: 'local', src: 'film.mp4' }))[0].film).toEqual({ type: 'local', src: 'film.mp4' });
+  });
+
+  it('a film with a link is never private: a private film has "film": null', () => {
+    expect(() => parseProjects(withFilm({ type: 'vimeo', src: 'https://vimeo.com/76979871' }, { filmPrivate: true }))).toThrow(
+      /^\[projects\.json\] project "neon-dream" .*filmPrivate/,
+    );
+    expect(() => parseProjects(withFilm({ type: 'local', src: 'film.mp4' }, { filmPrivate: true }))).toThrow(/filmPrivate/);
+    expect(parseProjects(withFilm(null, { filmPrivate: true }))[0].filmPrivate).toBe(true);
   });
 });

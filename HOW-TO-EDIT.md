@@ -71,7 +71,7 @@ picture at the top of the page, plays it). It is one of:
 - `{ "type": "embed", "src": "<iframe …></iframe>" }` — Facebook, TikTok or
   Instagram: paste the platform's full Share ▸ Embed iframe code straight in,
   the player address is pulled out of it. A player from any other site is
-  refused and does not play; a new platform is one more name in
+  refused (see below); a new platform is one more name in
   `src/lib/embeds.ts` (`EMBED_HOSTS`)
 - `{ "type": "local", "src": "film.mp4" }` — put `film.mp4` in the folder
 - `null` — no film at all: the pane is a **placeholder** (its floor strip
@@ -84,9 +84,14 @@ picture at the top of the page, plays it). It is one of:
   labeled; one plays at a time, and when it ends the next one starts. Each part
   is written like a single film; `label` is optional.
 
-For vimeo/youtube, `src` accepts any link form — a watch URL, a share
-link, or the **full embed code** pasted straight from the platform's
-Share ▸ Embed box (the video id is extracted from it either way).
+For vimeo/youtube, `src` accepts a watch URL (`youtube.com/watch?v=…`,
+`vimeo.com/123456789`), a share link (`youtu.be/…`), a Shorts address,
+or the **full embed code** pasted straight from the platform's
+Share ▸ Embed box (the video id is extracted from it either way; for
+YouTube, leave privacy-enhanced mode off). A link the site cannot read
+a player from (a live link, say) is refused: WORK and every film page
+boot into **CONTENT ERROR**, naming the film and its `src`, until it is
+fixed.
 
 No link yet but the film is coming? Set `"film": null` plus
 `"filmPending": true` — where the player would stand, the dossier says
@@ -95,7 +100,8 @@ FILM LINK COMING SOON until you swap in the real link.
 A film that will never be online (kept private)? Set `"film": null` plus
 `"filmPrivate": true` — the dossier shows no player, and where it would
 stand it says PRIVATE FILM ▪ NOT AVAILABLE TO WATCH ONLINE. The pane
-stays a film on the floor. Never set both flags on one film.
+stays a film on the floor. Never set both flags on one film, and never
+`filmPrivate` beside a link: the site refuses both.
 
 ## The project page (the dossier)
 

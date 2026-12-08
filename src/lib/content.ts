@@ -1,3 +1,4 @@
+import { embedSrc } from './embeds';
 import { THREAD_DIR, type ThreadEntry } from './thread-files';
 import { readWalls, type WallEntry } from './wall-files';
 
@@ -245,6 +246,10 @@ export function parseProject(raw: unknown, i: number): Project {
     } else films.push(filmRefOf(r.film, file, `${where} film`));
   }
   const film = films[0] ?? null;
+  // A private film has no link: with one, its page played it while THE LIST called it a private film (review,
+  // 2026-12-08).
+  if (film && filmPrivate)
+    fail(file, `${where} has a film link and filmPrivate: true (a private film has "film": null; to show its player, remove filmPrivate)`);
 
   const position = gridPosOf(r.position, file, where);
 
@@ -288,8 +293,23 @@ function filmRefOf(v: unknown, file: string, name: string): FilmRef {
     fail(file, `${name}.type must be "vimeo", "youtube", "local" or "embed"`);
   const ref: FilmRef = { type: f.type, src: str(f.src, file, `${name}.src`) };
   if (f.label !== undefined && f.label !== null) ref.label = str(f.label, file, `${name}.label`);
+  // The film page makes its player from the link with embedSrc, and a link it cannot read left the player's box empty
+  // and silent while the hero still said PLAY (review, 2026-12-08). The same reading refuses it here, so the file is
+  // fixed before a visitor meets the empty box. The owner's own file is a name in the film's folder, not an address.
+  if (ref.type !== 'local' && embedSrc(ref) === null) fail(file, `${name}.src: ${UNREADABLE[ref.type]}`);
   return ref;
 }
+
+/** What to write instead, per platform, when the page cannot read a film's link: the forms lib/embeds.ts reads. */
+const UNREADABLE: Record<Exclude<FilmRef['type'], 'local'>, string> = {
+  youtube:
+    'no YouTube video can be read from this link. Use the youtu.be link from Share, a youtube.com/watch?v= link, ' +
+    'an /embed/ or /shorts/ address, or the Share ▸ Embed code with privacy-enhanced mode off',
+  vimeo: 'no Vimeo video can be read from this link. Use vimeo.com/ and the video\'s number, or the Share ▸ Embed code',
+  embed:
+    'no player can be taken from this. Paste the Share ▸ Embed code, or its https player address, from a platform ' +
+    'listed in src/lib/embeds.ts (EMBED_HOSTS)',
+};
 
 function tileSizeOf(v: unknown, file: string, where: string): Project['tileSize'] {
   const t = v === undefined ? 'normal' : v;
