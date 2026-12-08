@@ -12,12 +12,17 @@ export interface Hud {
 const pad = (n: number, w: number) => String(Math.max(0, Math.floor(n))).padStart(w, '0');
 
 export function mountHud(): Hud {
+  // The foot readouts (the pointer's X:Y; a timecode rewritten 24 times a second and the session tag) are decoration,
+  // hidden from a screen reader (the review's walkthroughs, 2026-12-08). Never on `tr` or on the `.hud` class: the
+  // switch row must stay reachable and say its state.
   const bl = document.createElement('div');
   bl.className = 'hud hud-bl micro';
+  bl.setAttribute('aria-hidden', 'true');
   bl.innerHTML = `<span id="hud-coords">X:0000 Y:0000</span>`;
 
   const br = document.createElement('div');
   br.className = 'hud hud-br micro';
+  br.setAttribute('aria-hidden', 'true');
   let sid = 'RVL-0000';
   try {
     sid = sessionTag(sessionStorage.getItem('rvl-sid'));
@@ -56,12 +61,14 @@ export function mountHud(): Hud {
   });
 
   const mus = tr.querySelector('#hud-mus') as HTMLButtonElement; // MUSIC (owner): the one track, site-wide, its own switch
+  const showMusic = (on: boolean) => { mus.textContent = switchLabel('MUSIC', on); mus.setAttribute('aria-pressed', String(on)); };
   mus.addEventListener('click', () => {
-    const on = music.toggle();
-    mus.textContent = switchLabel('MUSIC', on);
-    mus.setAttribute('aria-pressed', String(on));
+    showMusic(music.toggle());
     sound.click();
   });
+  // a page shown again from the back cache keeps the label it was put away with, though the choice may have changed on
+  // another page meanwhile: page.ts has the music read it afresh first (its listener stands from before the shell mounted)
+  window.addEventListener('pageshow', (e) => { if (e.persisted) showMusic(music.enabled); });
   const mtn = tr.querySelector('#hud-mtn') as HTMLButtonElement;
   mtn.addEventListener('click', () => {
     toggleCalm();

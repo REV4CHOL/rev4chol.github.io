@@ -67,6 +67,10 @@ export function initCursor(): void {
   if (!finePointer() || reducedMotion()) return;
   const c = document.createElement('div');
   c.id = 'cursor';
+  // a picture of the pointer, hidden from a screen reader: its tag and its X Y readout are for the eye, and every link
+  // and button already says its own name (the review's walkthroughs, 2026-12-08, found ENTER ▸ and the readout as text
+  // in Chrome's accessibility tree)
+  c.setAttribute('aria-hidden', 'true');
   c.innerHTML = `<div class="x"></div><span class="cursor-label"></span><span class="cursor-coords"></span>`;
   document.body.append(c);
   document.body.classList.add('cursor-live');

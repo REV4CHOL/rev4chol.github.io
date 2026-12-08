@@ -63,6 +63,9 @@ export function startPage(
   // here, before the boot screen, where the last page left it; its place is saved as the page goes
   music.init();
   window.addEventListener('pagehide', () => music.save());
+  // Back or Forward may show this page again from the browser's back cache, where no head runs and the track stands
+  // where it was paused: the music is told first (the HUD's own listener, added as the shell mounts, reads it after)
+  window.addEventListener('pageshow', (e) => { if (e.persisted) music.restored(); });
   runBoot(tasks)
     .then(async () => {
       const site = await loadSite();

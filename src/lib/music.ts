@@ -81,6 +81,7 @@ export class Music {
   /** The track's place, for the next page: its time and the clock now (held: exactly there, no clock). */
   save(): void {
     if (!this.enabled) return; // (off: no clock to carry; switched on later it starts at the top, or runs on from its last place)
+    if (!(this.deck.duration > 0)) return; // (not loaded yet: its 0 is no place, and saved it would send the next page's track to the top)
     try { this.session.setItem(POS, JSON.stringify({ t: this.deck.currentTime, at: this.now(), held: this.held })); } catch { /* ok */ }
   }
 
@@ -134,6 +135,25 @@ export class Music {
   /** Leaving the page (the wipe): its place saved; no fade — the track runs to the page's last moment and the next
    *  page's head boot picks it up where it is. */
   leave(): void { this.save(); }
+
+  /** The page shown again from the browser's back cache (Back or Forward: a persisted pageshow). No page head runs
+   *  then, and the browser paused the track as it put the page away, at a place that is now behind (the review's
+   *  walkthroughs, 2026-12-08: silent under MUSIC ON, and a press played from 8 s back). So the choice is read afresh
+   *  (it may have been switched on another page meanwhile); the track is put where it would be now, at once, so the
+   *  pause the browser queued, which arrives after the show, saves the new place; and it plays again, unless a film
+   *  here holds it: a film page tells the music once that its film started, so a hold lifted here would let the film
+   *  play under the music. */
+  restored(): void {
+    try { this.enabled = this.local.getItem(CHOICE) === 'on'; } catch { /* the choice as it was */ }
+    const d = this.deck;
+    if (!this.enabled) { if (!d.paused) d.pause(); return; }
+    const seek = () => { d.currentTime = resumeAt(readSaved(this.session), this.now(), d.duration); };
+    if (d.duration > 0) seek();
+    else { let done = false; d.addEventListener('loadedmetadata', () => { if (!done) { done = true; seek(); } }); } // (loaded off: no length until it is fetched)
+    if (this.held || !d.paused) return;
+    d.preload = 'auto'; d.volume = 0; this.blocked = false; this.waiting = [];
+    this.start(); // (refused, it waits for the page's next gesture, as at a cold load)
+  }
 
   playing(): boolean { return !this.deck.paused; }
 }
