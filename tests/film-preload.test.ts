@@ -11,15 +11,15 @@ const m = {
 };
 
 describe("a film page's preload (owner, 2026-12-09)", () => {
-  it('the poster decoded, the top loop in the page\'s own element, the hosts, the thread, then every still in wall order', () => {
+  it('the poster decoded, the top loop in the page\'s own element, the hosts; then, once those have answered, the thread and every still in wall order', () => {
     const hero = {} as HTMLVideoElement;
     expect(filmPreload(m, false, hero)).toEqual([
       { kind: 'image', url: m.poster, decode: true },
       { kind: 'video', url: m.loop, el: hero },
       { kind: 'connect', origin: 'https://www.youtube-nocookie.com' },
-      { kind: 'image', url: m.thread[0] },
-      { kind: 'image', url: m.stills[0] },
-      { kind: 'image', url: m.stills[1] },
+      { kind: 'image', url: m.thread[0], later: true },
+      { kind: 'image', url: m.stills[0], later: true },
+      { kind: 'image', url: m.stills[1], later: true },
     ]);
   });
   it('a data saver or a 2g line: the first screen only (no thread, no stills)', () => {

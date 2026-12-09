@@ -5,6 +5,13 @@
  *  rejects (a file that does not come is counted and skipped), the screen releases it at the cap (shell/boot.ts,
  *  boot-plan.ts), and it is not run at all on Back, Forward or `?boot=quick`.
  *  - A page puts its preload task LAST in its tasks: the screen's cap counts from the screen's own start, and a task after it would wait for it.
+ *  - TWO PHASES, THE FIRST SCREEN FIRST. A picture marked `later` (a film's thread and stills: project/preload-list.ts)
+ *    starts only once every counted item NOT marked later has answered; connections hold nothing back, and a list with
+ *    nothing but later items starts them at once. The order of a list only sets the order its requests are made, not
+ *    the order their bytes arrive: sixty stills started beside the top loop share the line with it, and on a slow line
+ *    the one moving thing on the first screen may come last. The count names every counted item, the later ones too,
+ *    from the moment the list comes (PRELOADING 1 / 8, climbing; never a total that jumps). Released or ended before the
+ *    first phase has answered, no later item ever starts: the page's own lazy pictures take over.
  *  - A picture is an Image held here for the page's life, so the page's own <img> of the same address is served from the
  *    browser's memory cache. Only `decode: true` ones (the first screen's) are decoded up front: fifty stills decoded at
  *    once would sit in a phone's memory.
@@ -14,7 +21,8 @@
  *    VIDEO COMES OFF AGAIN however it settles (it played, it failed, it was refused, or the screen let the page open
  *    first), so nothing of the preload ever pauses the page's own play later. A play() refused (iOS Low Power Mode) is
  *    noted as the page notes it (lib/autoplay.ts), and the file is fetched as an image instead: what the page's
- *    loops-as-images mode then asks for. A visit already refused goes straight to the image.
+ *    loops-as-images mode then asks for. A visit already refused goes straight to the image. A video the preload made
+ *    that failed or was refused is never handed out (a refused one's download is stopped too).
  *  - A module is imported (a chunk the page awaits anyway). A connection is opened (`<link rel="preconnect">`) and not
  *    counted.
  *  - Once the task has ended (all answered, or released), nothing more is started and the count stands as it was. */
@@ -23,7 +31,7 @@ import { autoplayRefused, isRefusal, noteRefusal } from '../lib/autoplay';
 import type { PreloadReading } from '../lib/readout';
 
 export type PreloadItem =
-  | { kind: 'image'; url: string; decode?: boolean }
+  | { kind: 'image'; url: string; decode?: boolean; later?: boolean }
   | { kind: 'video'; url: string; el?: HTMLVideoElement | null }
   | { kind: 'module'; load: () => Promise<unknown> }
   | { kind: 'connect'; origin: string };
@@ -94,6 +102,14 @@ function warmVideo(url: string, el: HTMLVideoElement | null | undefined, stops: 
       const waiting = stops.has(stop); // (false: the screen released the task first, so no fetch is started now)
       off();
       noteRefusal();
+      // a refused video the preload made is let go as a failed one is, and its download stopped: the page then makes
+      // its own and asks the battery saver itself (the homepage's reel turns to pictures; handed this element at
+      // readyState 0 it would skip its own probe and might fetch the clip twice). The page's own `el` is never touched
+      if (!el && videos.get(url) === v) {
+        videos.delete(url);
+        v.removeAttribute('src');
+        v.load();
+      }
       if (waiting) void asPicture().then(res);
     });
   });
@@ -142,14 +158,26 @@ export function preloadTask(label: string, list: () => PreloadItem[] | Promise<P
         if (reading) reading.total = total;
         for (const i of items) if (i.kind === 'connect') connect(i.origin);
         if (!total) { end(); return; }
-        for (const i of counted) {
-          void warm(i, stops).then(() => {
-            if (!finish) return; // (the count stands as it was when the page opened)
-            done += 1;
-            if (reading) reading.done = done;
-            if (done === total) end();
-          });
-        }
+        const isLater = (i: PreloadItem) => i.kind === 'image' && !!i.later;
+        const first = counted.filter((i) => !isLater(i));
+        const later = counted.filter(isLater);
+        let firstLeft = first.length;
+        const start = (list: PreloadItem[], then?: () => void) => {
+          for (const i of list) {
+            void warm(i, stops).then(() => {
+              if (!finish) return; // (the count stands as it was when the page opened; nothing later is started)
+              done += 1;
+              if (reading) reading.done = done;
+              if (done === total) { end(); return; }
+              then?.();
+            });
+          }
+        };
+        // the later items start once every first-screen item has answered (a throw starting them ends the task: it
+        // runs outside the list's own catch below)
+        const startLater = () => { try { start(later); } catch { end(); } };
+        start(first, () => { firstLeft -= 1; if (firstLeft === 0) startLater(); });
+        if (!first.length) startLater(); // (nothing on the first screen to wait for)
       }).catch(() => end()); // (a throw while starting an item ends the task too: it never rejects)
     }),
     release: () => {

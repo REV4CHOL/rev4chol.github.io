@@ -87,6 +87,11 @@ describe('the count under the log (it stands where the skip words stood)', () =>
     expect(countWords(null, false)).toBe('');
     expect(countWords(null, true)).toBe('READY');
   });
+  it('released before its list came (nothing listed yet): OPENING, never READY', () => {
+    expect(countWords({ done: 0, total: 0, released: true }, true)).toBe('OPENING');
+    expect(countWords({ done: 0, total: 0, released: true }, false)).toBe('OPENING');
+    expect(countWords({ done: 3, total: 8, released: true }, false)).toBe('OPENING');
+  });
 });
 
 describe('the beats follow the real tasks', () => {
@@ -113,7 +118,7 @@ describe('the beats follow the real tasks', () => {
     const s = shownAt(fast, 0.9, false);
     expect(s.beats.map((b) => b.ok)).toEqual([0.08, 0.4, 0.55, 0.85]);
   });
-  it('a press (or the close) lets every beat come as soon as its task is done', () => {
+  it('the close (or a failure) lets every beat come as soon as its task is done', () => {
     const s = shownAt(fast, 1.0, true, 0.9);
     expect(s.beats.map((b) => b.ok)).toEqual([0.45, 0.9, 0.9, 0.9]);
     expect(s.lines).toEqual(['ok', 'ok', 'ok', 'ok']);
@@ -236,6 +241,16 @@ describe('runBoot: the contract kept', () => {
     expect(r.at).toBeGreaterThanOrEqual(250);
     expect(r.at).toBeLessThan(300);
     expect(pre.run).not.toHaveBeenCalled();
+  });
+  it('Back or Forward shows no count: with the log hidden, the line under it stays empty', async () => {
+    nav = 'back_forward';
+    const run = await boot();
+    const p = run([quick('A'), quick('B'), preload(3000)], neverStage);
+    const count = html.children[html.children.length - 1].querySelector('.boot-count');
+    await vi.advanceTimersByTimeAsync(150); // (the page is ready at 40 ms; the screen stands until 250)
+    expect(count.html).toBe('');
+    await settleTime(p);
+    expect(count.html).toBe('');
   });
   it("the checks' pin ?boot=quick: 250 ms, no preload", async () => {
     vi.stubGlobal('location', { search: '?p=katara&boot=quick' });

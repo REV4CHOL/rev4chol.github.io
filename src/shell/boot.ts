@@ -64,7 +64,8 @@ function settleHeld(came: boolean): void {
  * only follows them. This shell is what every page downloads first: the inlined lime name (frame 0 already shows
  * it), the log, the preload's count, the clock and the beats (boot-plan.ts). The picture (A or C, its figures and the
  * card's pictures) is fetched after, joins when it arrives, and is never waited for: if it never comes, the name and
- * the log stand alone and the page boots on time. MOTION OFF shows the name alone, still, for 250 ms.
+ * the log stand alone and the page boots on time. MOTION OFF fetches no picture: the name stands still over the log and
+ * the count, and the screen waits for the preload as a new page does (released at 10 s), at least 250 ms.
  * The screen hangs on <html>, outside the body's zoom (the poster lock), so it never jumps in size when that lands.
  */
 export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Promise<void> {
@@ -132,8 +133,11 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
       if (s === 'ok') l.innerHTML = `&gt; ${escapeHtml(label)} <span class="ok">OK</span>`;
       if (s === 'fail') l.innerHTML = `&gt; ${escapeHtml(label)} <span class="err">FAIL</span>`;
     });
-    const words = countWords(pre?.count?.() ?? null, ready);
-    if (countEl.textContent !== words) countEl.textContent = words;
+    // (the count stands under the log, so it shows only where the log does: Back, Forward and ?boot=quick show neither)
+    if (mode.log) {
+      const words = countWords(pre?.count?.() ?? null, ready);
+      if (countEl.textContent !== words) countEl.textContent = words;
+    }
     if (picture) { try { picture.draw({ t, S: { first, tasks: shown.beats, failAt: shown.failAt }, arrive }); } catch { picture = null; } }
   };
   const loop = () => { tick(); if (!ended) raf = requestAnimationFrame(loop); };

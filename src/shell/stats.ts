@@ -6,11 +6,13 @@ import { playerLine, playerRecords } from '../lib/player-record';
 import { floorReadings, fxOff, hitchLine, preloadLine, readoutLines, reelLine, type ReelReading, touchLine, type TouchReading } from '../lib/readout';
 import { preloadReading } from './preload';
 
-/** THE READOUT'S PANEL (`?stats=1` on any page; the shell loads this file only then). Nine lines in the house's mono
- *  type at the left edge, refreshed once a second, and a COPY button that puts them on the clipboard as text. It
- *  reads what the page already knows and sends nothing anywhere. The first eight lines are lib/readout.ts; the
+/** THE READOUT'S PANEL (`?stats=1` on any page; the shell loads this file only then). Ten to twelve lines in the
+ *  house's mono type at the left edge, refreshed once a second, and a COPY button that puts them on the clipboard as
+ *  text. It reads what the page already knows and sends nothing anywhere. The first eight lines are lib/readout.ts; the
  *  ninth, PLAYER, says which player a film page gave its film and why (lib/player-record.ts). After them, HITCHES:
- *  the page's own late frames since the panel opened; and on WORK's phone strip, REEL: what the strip's loops are doing.
+ *  the page's own late frames since the panel opened; on WORK's phone strip, REEL: what the strip's loops are doing,
+ *  and TOUCH (only in a visit where a play() was refused): what the strip's touches started; and on a page with a
+ *  preload task, PRELOAD: what the preload did under the loading screen (shell/preload.ts).
  *  `?fx=off` beside it takes the grain and the scan lines away (a reading of what they cost on a real device). */
 export function mountStats(): void {
   if (document.getElementById('rvl-stats')) return;

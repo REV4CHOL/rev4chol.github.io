@@ -20,6 +20,9 @@ class FakeVid {
   constructor() { vids.push(this); }
   setAttribute(k: string, v: string) { this.attrs[k] = v; }
   getAttribute(k: string) { return this.attrs[k] ?? null; }
+  removeAttribute(k: string) { delete this.attrs[k]; }
+  loads = 0;
+  load() { this.loads += 1; }
   set src(v: string) { this.attrs.src = v; }
   get src() { return this.attrs.src ?? ''; }
   addEventListener(t: string, f: () => void) { (this.ls[t] ??= []).push(f); }
@@ -195,6 +198,65 @@ describe('the preload task', () => {
     vids[0].fire('error');
     await flush();
     expect(takeVideo('/loop.mp4')).toBeNull();
+  });
+  it('a video the preload made whose play was refused is never handed to the page, and its download is stopped', async () => {
+    refuseNext = true;
+    const { preloadTask, takeVideo } = await load();
+    const t = preloadTask('PRELOAD PAGE MEDIA', () => [{ kind: 'video', url: '/loop.mp4' }]);
+    void t.run();
+    await flush();
+    expect(takeVideo('/loop.mp4')).toBeNull(); // (the homepage's reel makes its own and asks the battery saver itself)
+    expect(vids[0].getAttribute('src')).toBeNull();
+    expect(vids[0].loads).toBe(1);
+  });
+  it("a refused play on the page's own element leaves the element as it stands", async () => {
+    refuseNext = true;
+    const { preloadTask } = await load();
+    const el = new FakeVid();
+    void preloadTask('PRELOAD PAGE MEDIA', () => [{ kind: 'video', url: '/loop.mp4', el: el as unknown as HTMLVideoElement }]).run();
+    await flush();
+    expect(el.getAttribute('src')).toBe('/loop.mp4');
+    expect(el.loads).toBe(0);
+  });
+  it('the first screen first: a later image starts only once every earlier item has answered', async () => {
+    const { preloadTask } = await load();
+    const t = preloadTask('PRELOAD PAGE MEDIA', () => [{ kind: 'video', url: '/loop.mp4' }, { kind: 'image', url: '/still.jpg', later: true }]);
+    void t.run();
+    await flush();
+    expect(imgs.length).toBe(0); // (the still waits: the top loop has the line to itself)
+    expect(t.count!()).toEqual({ done: 0, total: 2, released: false }); // (the count names the later one from the start)
+    vids[0].fire('playing');
+    await flush();
+    expect(imgs.map((i) => i.src)).toEqual(['/still.jpg']);
+    expect(t.count!()).toEqual({ done: 1, total: 2, released: false });
+  });
+  it('released before the first screen answered: no later item ever starts', async () => {
+    const { preloadTask } = await load();
+    const t = preloadTask('PRELOAD PAGE MEDIA', () => [{ kind: 'video', url: '/loop.mp4' }, { kind: 'image', url: '/still.jpg', later: true }]);
+    let ended = false;
+    void t.run().then(() => { ended = true; });
+    await flush();
+    t.release!();
+    vids[0].fire('playing');
+    await flush();
+    expect(ended).toBe(true);
+    expect(imgs.length).toBe(0); // (the page's own lazy stills take over)
+  });
+  it('only later items (and connections, which hold nothing back): they start at once', async () => {
+    const { preloadTask } = await load();
+    const t = preloadTask('PRELOAD PAGE MEDIA', () => [
+      { kind: 'connect', origin: 'https://www.youtube-nocookie.com' },
+      { kind: 'image', url: '/a.jpg', later: true },
+      { kind: 'image', url: '/b.jpg', later: true },
+    ]);
+    let ended = false;
+    void t.run().then(() => { ended = true; });
+    await flush();
+    expect(imgs.map((i) => i.src)).toEqual(['/a.jpg', '/b.jpg']);
+    for (const i of imgs) i.fire('load');
+    await flush();
+    expect(ended).toBe(true);
+    expect(t.count!()).toEqual({ done: 2, total: 2, released: false });
   });
   it('a visit already refused goes straight to the picture: no video is made', async () => {
     const { preloadTask, auto } = await load();

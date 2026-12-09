@@ -9,11 +9,12 @@
  *  - The beats: the picture has four beats (the four orbits of A, the four pairs of letters of C), spaced through the
  *    4 s. A page has two to four real tasks; beat j comes when its time has come AND enough tasks are truly done, and
  *    a log line's OK shows with the first beat that needs its task. Slower tasks hold the beats back (the picture
- *    stays alive meanwhile); a skip, or the end, lets every beat come as soon as its tasks are done. */
+ *    stays alive meanwhile); a failed task, or the screen closing, lets every beat come as soon as its tasks are done. */
 
 export type SceneKey = 'A' | 'C';
 export const SCENE_KEY = 'rvl-loader-v1';
-/** where the four beats fall on a first visit, seconds from the loader's start */
+/** where the four beats fall on every new page with motion on (the whole picture: `BootMode.full`), seconds from the
+ *  loader's start */
 export const BEATS_FIRST = [0.45, 1.25, 2.05, 2.85] as const;
 
 /* ---------- FROM 2026-12-09 (owner: "is it possible to make the loading screen longer (minimum 4 seconds)", "while the
@@ -64,9 +65,10 @@ export function quickPin(search: string): boolean {
 /** The preload's count, for the line under the log. */
 export interface PreloadCount { done: number; total: number; released: boolean }
 /** The line under the log, where the skip words stood: the count while files come, READY when the page is ready,
- *  OPENING when the cap let it open with files still out. */
+ *  OPENING when the cap let it open with files still out, or before its list had even come (nothing listed yet). */
 export function countWords(c: PreloadCount | null, ready: boolean): string {
-  if (c && c.total > 0 && c.done < c.total) return c.released ? 'OPENING' : `PRELOADING ${c.done} / ${c.total}`;
+  if (c?.released && (c.total === 0 || c.done < c.total)) return 'OPENING';
+  if (c && c.total > 0 && c.done < c.total) return `PRELOADING ${c.done} / ${c.total}`;
   return ready ? 'READY' : '';
 }
 
@@ -101,8 +103,10 @@ export interface Shown { beats: Beat[]; lines: LineState[]; failAt: number | nul
 
 /**
  * Where the picture and the log stand at t (seconds), from the tasks as they ran.
- * `first`: the first page of a visit (beats on their times); otherwise every beat comes with its tasks.
- * `rushAt`: a press, or the loader closing: from then on no beat waits for its time.
+ * `first`: the whole picture plays (every new page with motion on, `BootMode.full`): the beats on their times;
+ * otherwise every beat comes with its tasks.
+ * `rushAt`: set by runBoot (shell/boot.ts) when a task fails, or when the screen closes: from then on no beat waits for
+ * its time. Nothing else sets it (there is no skip).
  */
 export function shownAt(runs: TaskRun[], t: number, first: boolean, rushAt: number | null = null): Shown {
   const n = runs.length;

@@ -902,12 +902,6 @@ async function probeFirst(urls: string[]): Promise<string | null> {
 
 const STILL_CAP = 60;
 
-/** The wall's frames: an explicit `stills` list in projects.json wins, then
- *  the build manifest's listing (zero network probes — a flaky phone
- *  connection used to drop one HEAD, read as "numbering gap", and strand
- *  the wall at a single still until a refresh); the probe walk over
- *  numbered files (01.jpg, 02.gif, … contiguous from 01, capped at 60) is
- *  only the no-manifest fallback. The layout adapts to whatever is found. */
 /** The wall's stills as the content or the manifest lists them (wall order), or null where only probing can find them
  *  (the preload asks this too: it never probes). */
 function listedStills(p: Project): string[] | null {
@@ -915,6 +909,12 @@ function listedStills(p: Project): string[] | null {
   return manifestStills(p.slug)?.slice(0, STILL_CAP) ?? null;
 }
 
+/** The wall's frames: an explicit `stills` list in projects.json wins, then
+ *  the build manifest's listing (zero network probes — a flaky phone
+ *  connection used to drop one HEAD, read as "numbering gap", and strand
+ *  the wall at a single still until a refresh); the probe walk over
+ *  numbered files (01.jpg, 02.gif, … contiguous from 01, capped at 60) is
+ *  only the no-manifest fallback. The layout adapts to whatever is found. */
 async function resolveStills(p: Project): Promise<string[]> {
   const listed = listedStills(p);
   if (listed) return listed;
