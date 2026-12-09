@@ -80,7 +80,10 @@ function warmVideo(url: string, el: HTMLVideoElement | null | undefined, stops: 
     };
     const settle = (s: LoopState) => { off(); res(s); };
     const onPlaying = () => { v.pause(); settle('ready'); };
-    const onError = () => settle('not-ready');
+    const onError = () => {
+      if (!el && videos.get(url) === v) videos.delete(url); // (a failed video is not the page's warmed one)
+      settle('not-ready');
+    };
     const stop = () => settle('not-ready');
     stops.add(stop);
     v.addEventListener('playing', onPlaying);
@@ -88,9 +91,10 @@ function warmVideo(url: string, el: HTMLVideoElement | null | undefined, stops: 
     if (v.getAttribute('src') !== url) v.src = url;
     void v.play().catch((e: unknown) => {
       if (!isRefusal(e)) return; // (a load cut short: `playing` or `error` answers)
+      const waiting = stops.has(stop); // (false: the screen released the task first, so no fetch is started now)
       off();
       noteRefusal();
-      void asPicture().then(res);
+      if (waiting) void asPicture().then(res);
     });
   });
 }
@@ -146,7 +150,7 @@ export function preloadTask(label: string, list: () => PreloadItem[] | Promise<P
             if (done === total) end();
           });
         }
-      }, () => end());
+      }).catch(() => end()); // (a throw while starting an item ends the task too: it never rejects)
     }),
     release: () => {
       if (!finish) return;

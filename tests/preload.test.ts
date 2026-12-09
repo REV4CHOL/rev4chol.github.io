@@ -160,11 +160,41 @@ describe('the preload task', () => {
     let give: (l: PreloadItem[]) => void = () => {};
     const late = preloadTask('PRELOAD PAGE MEDIA', () => new Promise<PreloadItem[]>((r) => { give = r; }));
     void late.run();
+    await flush();
     late.release!();
     give([{ kind: 'video', url: '/late.mp4' }, { kind: 'image', url: '/late.jpg' }]);
     await flush();
     expect(vids.length).toBe(1);
     expect(imgs.length).toBe(0);
+  });
+  it('a list item that throws as it is started ends the task, never a failure', async () => {
+    const { preloadTask } = await load();
+    const t = preloadTask('PRELOAD PAGE MEDIA', () => [{ kind: 'module', load: () => { throw new Error('sync'); } }]);
+    await expect(t.run()).resolves.toBeUndefined();
+  });
+  it('a refusal that comes after the release is noted, and fetches nothing', async () => {
+    const { preloadTask, auto } = await load();
+    const v = new FakeVid();
+    let refuse = () => {};
+    v.play = () => new Promise<void>((_, rej) => { refuse = () => rej(Object.assign(new Error('no gesture'), { name: 'NotAllowedError' })); });
+    const el = v as unknown as HTMLVideoElement;
+    const t = preloadTask('PRELOAD PAGE MEDIA', () => [{ kind: 'video', url: '/loop.mp4', el }]);
+    void t.run();
+    await flush();
+    t.release!();
+    refuse();
+    await flush();
+    expect(auto.autoplayRefused()).toBe(true);
+    expect(imgs.length).toBe(0);
+  });
+  it('a video the preload made that failed is never handed to the page', async () => {
+    const { preloadTask, takeVideo } = await load();
+    const t = preloadTask('PRELOAD PAGE MEDIA', () => [{ kind: 'video', url: '/loop.mp4' }]);
+    void t.run();
+    await flush();
+    vids[0].fire('error');
+    await flush();
+    expect(takeVideo('/loop.mp4')).toBeNull();
   });
   it('a visit already refused goes straight to the picture: no video is made', async () => {
     const { preloadTask, auto } = await load();
