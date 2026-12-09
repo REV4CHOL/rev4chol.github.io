@@ -7,6 +7,9 @@ import { leaveTo } from '../lib/transitions';
 import { doorFromVoidClick } from '../home/door';
 import { colorWord, parseHsl } from '../home/loops';
 import { startPage } from '../shell/page';
+import { preloadTask, type PreloadItem } from '../shell/preload';
+import { homeLoopFiles, homeLoopUrl, loadLoopManifest } from '../lib/content';
+import { dataSaverNow } from '../lib/quality';
 import { rolesLine } from '../home/roles';
 
 let heroBurst: () => void = () => {};
@@ -122,7 +125,16 @@ startPage('home', async ({ site }) => {
   document.querySelector('.home-main')?.classList.add('is-revealed');
   initHomeEffects(site.nav.find((n) => n.label === 'WORK')?.href ?? '/works.html');
 
-});
+}, [
+  // THE PRELOAD (owner, 2026-12-09): the reel's module and its first clip under the screen; the reel adopts the clip
+  preloadTask('PRELOAD PAGE MEDIA', async () => {
+    await loadLoopManifest();
+    const first = (homeLoopFiles() ?? [])[0];
+    const items: PreloadItem[] = [{ kind: 'module', load: () => import('../home/hero') }];
+    if (first) items.push(/\.gif$/i.test(first) ? { kind: 'image', url: homeLoopUrl(first) } : { kind: 'video', url: homeLoopUrl(first) });
+    return items;
+  }, { firstScreenOnly: dataSaverNow() }),
+]);
 
 /** Every text reacts, the room reacts: hover scrambles any [data-glitch],
  *  ambient jolts keep the chrome alive, clicking the void fires a datamosh

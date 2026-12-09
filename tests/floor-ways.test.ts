@@ -473,7 +473,7 @@ describe('a phone gets the reel, never the floor (pins)', () => {
   // and work section to play all video right away")
   it('the homepage turns to images on a refusal, at once when the visit was refused before', () => {
     const hero = readFileSync('src/home/hero.ts', 'utf8');
-    expect(hero).toContain('if (probe) playOrNote(v);');
+    expect(hero).toContain('if (probe && !adopted) playOrNote(v);');
     expect(hero).toContain('if (loopsAsImages()) mountImageReel();');
     expect(hero).toContain('onRefusal(() => { if (imageLoopsWork() !== false) mountImageReel(); });');
     expect(css).toContain('.hero-img.is-on { opacity: 1; }');

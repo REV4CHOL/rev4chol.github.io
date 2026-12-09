@@ -4,6 +4,7 @@ import { cityGate, Gate, LIVE_ANYWAY, LOADING_LINE, NO_3D_LINE, probeGpu, STILL_
 import { LOOKS, nextTime, parseTime, TimeOfDay, TIMES } from '../about/city-sky';
 import { keyFocusWatch, spacePresses } from '../about/flight-keys';
 import { sound } from '../lib/sound';
+import { preloadTask } from '../shell/preload';
 import { armGlideNav, navNeighbors } from '../lib/swipe-nav';
 import { hashSlug } from '../project/dossier';
 import { startPage } from '../shell/page';
@@ -36,7 +37,13 @@ startPage('story', async ({ site }) => {
   // line's second try), and never takes this boot for a good one that may clear its flag
   if (gate === 'live') await armFlight().catch((e: unknown) => { backToStill(); throw e; });
   else offerLive(gate);
-}, [], { govern: false }); // the city governs its own quality (about/city-governor.ts); the site's sampler stays off here
+}, [
+  // THE PRELOAD (owner, 2026-12-09): the city's module where the city will be live, its still where it will not. The
+  // city's build (three.js linking its programs, about 3 s here) still comes after the close: not preloadable
+  preloadTask('PRELOAD PAGE MEDIA', () => (cityGate(probeGpu()) === 'live'
+    ? [{ kind: 'module', load: () => import('../about/city3d') }]
+    : [{ kind: 'image', url: STILL_SRC, decode: true }])),
+], { govern: false }); // the city governs its own quality (about/city-governor.ts); the site's sampler stays off here
 
 /** The still in the canvas's seat; the canvas stands down until the live city is asked for. */
 function mountStill(): void {

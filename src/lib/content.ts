@@ -464,6 +464,10 @@ export function homeLoopFiles(): string[] | null {
   return homeManifest ?? null;
 }
 
+/** A homepage reel file's address, as the reel and its preload both ask for it (one string, so the preload's element is
+ *  the reel's: shell/preload.ts takeVideo). */
+export const homeLoopUrl = (file: string): string => `/content/home/${encodeURIComponent(file)}`;
+
 /** A project's stills wall as the manifest lists it (full urls, wall order),
  *  or null when no manifest is available — callers fall back to probing.
  *  Listing beats probing hard on phones: the probe path reads one dropped

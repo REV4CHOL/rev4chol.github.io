@@ -3,11 +3,12 @@ import 'pixi.js/unsafe-eval';
 import { Application, Assets, Container, DisplacementFilter, Sprite, Texture } from 'pixi.js';
 import { GlitchFilter, RGBSplitFilter } from 'pixi-filters';
 import { imageLoopsWork, isRefusal, loopsAsImages, noteImageLoops, noteRefusal, onRefusal } from '../lib/autoplay';
-import { homeLoopFiles, loadLoopManifest } from '../lib/content';
+import { homeLoopFiles, homeLoopUrl, loadLoopManifest } from '../lib/content';
 import { ditherImageToCanvas } from '../lib/dither';
 import { dprCap, reducedMotion } from '../lib/env';
 import { maxFpsFor, quality, type Tier } from '../lib/quality';
 import { videoTexture } from '../lib/video-texture';
+import { takeVideo } from '../shell/preload';
 import { CLIP_MS, coverScale, loopCandidates, nextClip } from './loops';
 
 /** The homepage hero. Two materials, one contract:
@@ -109,7 +110,10 @@ const playOrNote = (v: HTMLVideoElement): void => {
 
 function loadVideoClip(url: string, autostart: boolean, eager = true, probe = false): Promise<Clip | null> {
   return new Promise((resolve) => {
-    const v = document.createElement('video');
+    // (the boot's preload may have started this clip already: shell/preload.ts. It is adopted as it stands; the
+    // preload's play() already asked the battery saver, so an adopted clip is not probed again)
+    const adopted = takeVideo(url);
+    const v = adopted ?? document.createElement('video');
     v.muted = true;
     v.loop = true;
     v.playsInline = true;
@@ -123,13 +127,14 @@ function loadVideoClip(url: string, autostart: boolean, eager = true, probe = fa
     v.setAttribute('playsinline', '');
     const bail = setTimeout(() => { v.src = ''; v.load(); resolve(null); }, 10000);
     v.addEventListener('error', () => { clearTimeout(bail); resolve(null); }, { once: true });
+    if (v.error) { clearTimeout(bail); resolve(null); return; } // (the preload met it before this listener was here)
     // Resolve at loadedmetadata, not canplay: mobile engines (iOS above all) never
     // buffer a paused video to canplay-readiness no matter what preload says — the
     // old canplay wait meant every clip hit the bail on phones and the reel never
     // mounted. Metadata is the one milestone every engine reaches, sizes included;
     // the play() kick right here is what actually starts the bytes flowing (same
     // reason the works tiles always played: they play() immediately).
-    v.addEventListener('loadedmetadata', () => {
+    const onMeta = () => {
       clearTimeout(bail);
       const sprite = new Sprite(videoTexture(v));
       sprite.anchor.set(0.5);
@@ -145,11 +150,13 @@ function loadVideoClip(url: string, autostart: boolean, eager = true, probe = fa
         rewind: () => { try { v.currentTime = 0; } catch { /* not seekable yet */ } },
         sample: () => v,
       });
-    }, { once: true });
-    v.src = url;
+    };
+    if (v.readyState >= 1) onMeta();
+    else v.addEventListener('loadedmetadata', onMeta, { once: true });
+    if (v.getAttribute('src') !== url) v.src = url;
     // the first clip asks to play at once: a battery saver's refusal is then known before any metadata arrives (its
     // metadata may never come without a play); played early, it is paused at metadata and taken up by the reel
-    if (probe) playOrNote(v);
+    if (probe && !adopted) playOrNote(v);
   });
 }
 
@@ -246,7 +253,7 @@ async function discoverLoops(): Promise<FoundLoop[]> {
   const listed = homeLoopFiles();
   if (listed) {
     return listed.map((f) => ({
-      url: `/content/home/${encodeURIComponent(f)}`,
+      url: homeLoopUrl(f),
       ext: (f.split('.').pop() ?? 'mp4').toLowerCase(),
     }));
   }

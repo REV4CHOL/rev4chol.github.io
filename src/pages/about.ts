@@ -9,6 +9,7 @@ import { armPosterLock, posterZoom } from '../lib/poster-lock';
 import { armGlideNav, navNeighbors } from '../lib/swipe-nav';
 import { holePad, holeProps, holeRect } from '../project/holes';
 import { keepPlace } from '../lib/keep-place';
+import { preloadTask } from '../shell/preload';
 import { hudYields } from '../shell/hud-yield';
 import { startPage } from '../shell/page';
 import '../styles/about.css';
@@ -36,7 +37,15 @@ startPage(
     render(site, about);
   },
   // (the media manifest names the portrait: read under the loader, the picture's request starts as the page is drawn)
-  [{ label: 'LOAD OPERATOR FILE', run: () => Promise.all([loadAbout(), loadLoopManifest()]) }],
+  [
+    { label: 'LOAD OPERATOR FILE', run: () => Promise.all([loadAbout(), loadLoopManifest()]) },
+    // THE PRELOAD (owner, 2026-12-09): the portrait, decoded (it is on the first screen)
+    preloadTask('PRELOAD PAGE MEDIA', async () => {
+      await loadLoopManifest();
+      const url = aboutPortrait();
+      return url ? [{ kind: 'image', url, decode: true }] : [];
+    }),
+  ],
 );
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
