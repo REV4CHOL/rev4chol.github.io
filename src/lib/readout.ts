@@ -203,3 +203,13 @@ export interface PreloadReading {
   /** Save-Data or a 2g line: only the first screen */
   firstScreenOnly: boolean;
 }
+export function preloadLine(r: PreloadReading | null): string | null {
+  if (!r) return null;
+  if (!r.ran) return 'PRELOAD    NOT RUN (BACK, FORWARD OR ?boot=quick)';
+  const s = (ms: number) => (ms / 1000).toFixed(1);
+  const head = r.endedAt === null ? `PRELOAD    ${r.done} OF ${r.total} · LOADING` : `PRELOAD    ${r.done} OF ${r.total} IN ${s(r.endedAt)} S`;
+  const loop = r.loop === 'ready' ? ' · TOP LOOP READY' : r.loop === 'picture' ? ' · TOP LOOP AS A PICTURE' : r.loop === 'not-ready' ? ' · TOP LOOP NOT READY' : '';
+  const released = r.releasedAt !== null ? ` · RELEASED AT ${s(r.releasedAt)} S` : '';
+  const saver = r.firstScreenOnly ? ' · FIRST SCREEN ONLY (DATA SAVER)' : '';
+  return `${head}${loop}${released}${saver}`;
+}

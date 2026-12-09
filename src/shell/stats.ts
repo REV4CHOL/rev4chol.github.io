@@ -3,7 +3,8 @@ import { heapBytes } from '../lib/meter';
 import { watchPressure } from '../lib/pressure';
 import { quality } from '../lib/quality';
 import { playerLine, playerRecords } from '../lib/player-record';
-import { floorReadings, fxOff, hitchLine, readoutLines, reelLine, type ReelReading, touchLine, type TouchReading } from '../lib/readout';
+import { floorReadings, fxOff, hitchLine, preloadLine, readoutLines, reelLine, type ReelReading, touchLine, type TouchReading } from '../lib/readout';
+import { preloadReading } from './preload';
 
 /** THE READOUT'S PANEL (`?stats=1` on any page; the shell loads this file only then). Nine lines in the house's mono
  *  type at the left edge, refreshed once a second, and a COPY button that puts them on the clipboard as text. It
@@ -65,7 +66,7 @@ export function mountStats(): void {
     const seconds = Math.max(0, Math.round((now - opened - 3000) / 1000));
     text = [
       ...readoutLines(quality.report(), fps, floorReadings(), heapBytes(), pressure(), now), playerLine(playerRecords()),
-      hitchLine({ hitches, longest, lowest, seconds }), reelLine(reel()), touchLine(touch()),
+      hitchLine({ hitches, longest, lowest, seconds }), reelLine(reel()), touchLine(touch()), preloadLine(preloadReading()),
     ].filter((l): l is string => l !== null).join('\n');
     lines.textContent = text;
   };
