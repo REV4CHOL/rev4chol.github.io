@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // WITH SITE DATA BLOCKED (a browser's "block all cookies", some in-app browsers) the browser throws on sessionStorage
-// itself, so the tab's note `rvl-booted` could never be read and EVERY page of the visit stood the first page's 4 s
-// (the review's headless sweep, 2026-12-08: from the second page on `rvlBoot.min` read 4000 where a normal tab reads
-// 250). The loader's rule is 4 s on the first page of a visit, 250 ms on a later page, and a reload in the same tab is
-// a later page. Where the note cannot be read, the way the page was reached decides now; where it can, nothing changed.
+// itself. Until 2026-12-09 the tab's note `rvl-booted` set a later page's 250 ms, and a blocked store had to be read by
+// the way in. Since the owner's "minimum 4 seconds" on "Every new page; Back stays quick", only the navigation type
+// decides (boot-plan.ts bootMode): blocked storage changes nothing, and nothing is written.
 
 const SITE = 'https://site.example';
 
@@ -81,65 +80,36 @@ const first = (r: { at: number; min: number | undefined; error: unknown }, why: 
   expect(r.at, why).toBeLessThan(4100);
 };
 
-describe('site data blocked: the way the page was reached decides', () => {
-  it('a page reached from another page of the site is a later page: 250 ms', async () => {
+describe('site data blocked: nothing reads the tab\'s note any more; the navigation type decides (owner, 2026-12-09)', () => {
+  it('a page reached from another page of the site is a new page: 4 s', async () => {
     blockSiteData();
     reached = { referrer: `${SITE}/works.html?ch=machine`, nav: 'navigate' };
-    later(await page(), 'from WORK');
+    first(await page(), 'from WORK');
   });
-  it('a reload in the same tab is a later page, and so is a Back or a Forward', async () => {
+  it('a reload is a new page: 4 s; a Back or a Forward: 250 ms', async () => {
     blockSiteData();
     reached = { referrer: '', nav: 'reload' };
-    later(await page(), 'reload');
+    first(await page(), 'reload');
     reached = { referrer: 'https://elsewhere.example/', nav: 'back_forward' };
     later(await page(), 'back / forward');
   });
-  it('a page opened from another site, or typed in, is the first page of a visit: 4 s', async () => {
-    blockSiteData();
-    reached = { referrer: 'https://elsewhere.example/a-post', nav: 'navigate' };
-    first(await page(), 'from elsewhere');
-    reached = { referrer: '', nav: 'navigate' };
-    first(await page(), 'typed in');
-    reached = { referrer: 'https://site.example.elsewhere.example/', nav: 'navigate' };
-    first(await page(), 'a look-alike host');
-  });
-  it('a browser that does not say how the page was reached: the page it came from decides alone', async () => {
+  it('a browser that does not say how the page was reached: a new page', async () => {
     blockSiteData();
     reached = { referrer: `${SITE}/`, nav: null };
-    later(await page(), 'from the homepage');
-    reached = { referrer: '', nav: null };
-    first(await page(), 'no referrer');
-  });
-  it('a visit through the site, page after page (the sweep\'s walk): 4 s once, then 250 ms on every page', async () => {
-    blockSiteData();
-    reached = { referrer: 'https://elsewhere.example/', nav: 'navigate' };
-    first(await page(), 'the way in');
-    for (const from of ['/', '/works.html', '/project.html?p=katara', '/about.html', '/story.html']) {
-      reached = { referrer: `${SITE}${from}`, nav: 'navigate' };
-      later(await page(), `from ${from}`);
-    }
+    first(await page(), 'no navigation type');
   });
 });
 
-describe('site data readable: the tab\'s note decides, as before', () => {
+describe('site data readable: the same rules, and the old note decides nothing', () => {
   beforeEach(() => { vi.stubGlobal('sessionStorage', memory()); vi.stubGlobal('localStorage', memory()); });
-  it('no note: the first page, even when reached from a page of the site (a new tab opened from a link)', async () => {
-    reached = { referrer: `${SITE}/works.html`, nav: 'navigate' };
-    first(await page(), 'from WORK, no note');
-  });
-  it('a store with no note on a reload (the first page\'s loader never closed) stays the first page', async () => {
-    reached = { referrer: '', nav: 'reload' };
-    first(await page(), 'reload, no note');
-  });
-  it('the note: a later page, even when opened from another site', async () => {
+  it('the old note in the tab: still a new page, 4 s', async () => {
     sessionStorage.setItem('rvl-booted', '1');
-    reached = { referrer: 'https://elsewhere.example/', nav: 'navigate' };
-    later(await page(), 'noted');
+    reached = { referrer: `${SITE}/works.html`, nav: 'navigate' };
+    first(await page(), 'noted');
   });
-  it('the first page writes the note; the next page reads it', async () => {
+  it('the loader writes no note', async () => {
     reached = { referrer: '', nav: 'navigate' };
     first(await page(), 'first');
-    expect(sessionStorage.getItem('rvl-booted')).toBe('1');
-    later(await page(), 'next');
+    expect(sessionStorage.getItem('rvl-booted')).toBeNull();
   });
 });

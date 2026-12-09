@@ -165,7 +165,7 @@ dd .rvl-x { filter: drop-shadow(0 0 0.4em rgba(255, 46, 99, 0.5)); }
 .boot-line[hidden] { display: none; }
 .boot-line .ok { color: var(--signal); }
 .boot-line .err { color: var(--alert); }
-.boot-skip { margin: 0; opacity: 0.5; }
+.boot-count { margin: 0; opacity: 0.5; }
 #boot.error .boot-name { opacity: 0.38; }
 .boot-error {
   color: var(--alert); border: 1px solid var(--alert); padding: 12px 16px; background: var(--void);

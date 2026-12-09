@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BEATS_FIRST, CAP_MS, FINALE_MS, MIN_FIRST_MS, MIN_LATER_MS, SCENE_KEY, bootMode, closeWait, countWords, minFor, needFor, nextScene, pickScene, quickPin, shownAt, type TaskRun } from '../src/shell/boot-plan';
+import { BEATS_FIRST, CAP_MS, FINALE_MS, SCENE_KEY, bootMode, closeWait, countWords, needFor, nextScene, pickScene, quickPin, shownAt, type TaskRun } from '../src/shell/boot-plan';
 import { logBox, nameBox, stageFor } from '../src/shell/loader/layout';
 
 // THE LOADING SCREEN (owner, 2026-11-30: "loading screen need to have fun animation. More of the style and art direction
@@ -17,7 +17,7 @@ describe('which picture plays: A and C take turns', () => {
     expect(nextScene(null)).toBe('A');
     expect(nextScene('junk')).toBe('A');
   });
-  it('only a load that plays the whole picture takes a turn: a later page and MOTION OFF show the last and write nothing', () => {
+  it('only a load that plays the whole picture takes a turn: Back, Forward and MOTION OFF show the last and write nothing', () => {
     const s = memory();
     expect(pickScene(() => s, true)).toBe('A'); // visit 1, first page
     expect(pickScene(() => s, false)).toBe('A'); // visit 1, WORK (250 ms)
@@ -37,14 +37,6 @@ describe('which picture plays: A and C take turns', () => {
 });
 
 describe('how long it stands', () => {
-  it('4 s on the first page of a visit; 250 ms on a later page and with MOTION OFF', () => {
-    expect(MIN_FIRST_MS).toBe(4000);
-    expect(MIN_LATER_MS).toBe(250);
-    expect(minFor(false, false)).toBe(4000);
-    expect(minFor(true, false)).toBe(250);
-    expect(minFor(false, true)).toBe(250);
-    expect(minFor(true, true)).toBe(250);
-  });
   it('the four beats fall inside the 4 s, apart enough to breathe', () => {
     expect(BEATS_FIRST.length).toBe(4);
     for (let i = 1; i < 4; i++) expect(BEATS_FIRST[i] - BEATS_FIRST[i - 1]).toBeGreaterThanOrEqual(0.6);
@@ -167,6 +159,7 @@ class FakeEl {
   classList = { set: new Set<string>(), add: (c: string) => this.classList.set.add(c), remove: (c: string) => this.classList.set.delete(c), contains: (c: string) => this.classList.set.has(c), toggle: () => false };
   set innerHTML(v: string) { this.html = v; } get innerHTML() { return this.html; }
   get textContent() { return this.html.replace(/<[^>]+>/g, ''); }
+  set textContent(v: string) { this.html = v; }
   querySelector(sel: string): FakeEl { let e = this.q.get(sel); if (!e) { e = new FakeEl(); this.q.set(sel, e); } return e; }
   append(...c: FakeEl[]) { for (const x of c) { x.parent = this; this.children.push(x); } }
   prepend(c: FakeEl) { this.children.unshift(c); }
@@ -175,11 +168,14 @@ class FakeEl {
   addEventListener(type: string, f: () => void) { (this.listeners[type] ??= []).push(f); }
   fire(type: string) { for (const f of this.listeners[type] ?? []) f(); }
 }
+let nav = 'navigate';
 let html: FakeEl, local: ReturnType<typeof memory>, session: ReturnType<typeof memory>, winListeners: Record<string, ((e?: unknown) => void)[]>;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance', 'Date'] });
   html = new FakeEl(); local = memory(); session = memory(); winListeners = {};
+  nav = 'navigate';
+  (performance as unknown as { getEntriesByType: (t: string) => unknown[] }).getEntriesByType = (t) => (t === 'navigation' ? [{ type: nav }] : []);
   const made: FakeEl[] = [];
   vi.stubGlobal('document', { documentElement: html, body: new FakeEl(), createElement: () => { const e = new FakeEl(); made.push(e); return e; } });
   vi.stubGlobal('window', {
@@ -205,30 +201,115 @@ async function settleTime(p: Promise<void>, until = 12000): Promise<{ at: number
   return done ?? { at: Infinity, error: null };
 }
 const neverStage = () => new Promise<never>(() => {});
+/** A page's preload task as shell/preload.ts makes it: it ends after `ms`, or when released; it counts three files. */
+const preload = (ms: number) => {
+  let end: (() => void) | null = null, released = false, done = 0;
+  const run = vi.fn(() => new Promise<void>((r) => { end = r; setTimeout(() => { done = 3; end?.(); }, ms); }));
+  return { label: 'PRELOAD PAGE MEDIA', run, release: () => { released = true; end?.(); }, count: () => ({ done, total: 3, released }) };
+};
 
 describe('runBoot: the contract kept', () => {
-  it('a first visit stands at least 4 s, then resolves', async () => {
+  it('a new page stands at least 4 s, then resolves, and writes no note', async () => {
     const run = await boot();
     const r = await settleTime(run([quick('LOAD SITE MANIFEST'), quick('MOUNT TYPEFACES')], neverStage));
     expect(r.error).toBeNull();
     expect(r.at).toBeGreaterThanOrEqual(4000);
     expect(r.at).toBeLessThan(4100);
-    expect(session.getItem('rvl-booted')).toBe('1');
+    expect(session.getItem('rvl-booted')).toBeNull();
   });
-  it('a later page resolves at 250 ms', async () => {
+  it('a later page of the visit is a new page too: 4 s, even with the old note in the tab', async () => {
     session.setItem('rvl-booted', '1');
     const run = await boot();
     const r = await settleTime(run([quick('A'), quick('B')], neverStage));
+    expect(r.at).toBeGreaterThanOrEqual(4000);
+  });
+  it('a reload is a new page: 4 s', async () => {
+    nav = 'reload';
+    const run = await boot();
+    expect((await settleTime(run([quick('A')], neverStage))).at).toBeGreaterThanOrEqual(4000);
+  });
+  it('Back or Forward resolves at 250 ms and never runs the preload', async () => {
+    nav = 'back_forward';
+    const run = await boot();
+    const pre = preload(3000);
+    const r = await settleTime(run([quick('A'), quick('B'), pre], neverStage));
     expect(r.at).toBeGreaterThanOrEqual(250);
     expect(r.at).toBeLessThan(300);
+    expect(pre.run).not.toHaveBeenCalled();
   });
-  it('MOTION OFF: 250 ms, and the picture is never fetched (one still: the name)', async () => {
+  it("the checks' pin ?boot=quick: 250 ms, no preload", async () => {
+    vi.stubGlobal('location', { search: '?p=katara&boot=quick' });
+    const run = await boot();
+    const pre = preload(3000);
+    const r = await settleTime(run([quick('A'), pre], neverStage));
+    expect(r.at).toBeLessThan(300);
+    expect(pre.run).not.toHaveBeenCalled();
+  });
+  it('MOTION OFF: no picture fetched; waits for the preload, with no finale', async () => {
     html.classList.add('rvl-calm');
     const stage = vi.fn(neverStage);
     const run = await boot();
-    const r = await settleTime(run([quick('A')], stage));
-    expect(r.at).toBeLessThan(300);
+    const r = await settleTime(run([quick('A'), preload(1000)], stage));
     expect(stage).not.toHaveBeenCalled();
+    expect(r.at).toBeGreaterThanOrEqual(1000);
+    expect(r.at).toBeLessThan(1200);
+  });
+  it('a preload slower than 4 s: the screen closes 1.15 s after the page is ready', async () => {
+    const run = await boot();
+    const r = await settleTime(run([quick('A'), quick('B'), preload(6000)], neverStage));
+    expect(r.at).toBeGreaterThanOrEqual(6000 + 1150);
+    expect(r.at).toBeLessThan(7500);
+  });
+  it('a preload that never ends is released at 8.85 s: the screen is gone by 10 s, its line read OPENING', async () => {
+    const run = await boot();
+    const p = run([quick('A'), preload(60000)], neverStage);
+    const el = html.children[html.children.length - 1];
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(el.querySelector('.boot-count').html).toBe('OPENING');
+    const r = await settleTime(p);
+    expect(r.at + 9000).toBeGreaterThanOrEqual(9990);
+    expect(r.at + 9000).toBeLessThan(10060);
+  });
+  it('the count stands where the skip words stood: PRELOADING, then READY', async () => {
+    const run = await boot();
+    const p = run([quick('A'), preload(2000)], neverStage);
+    const el = html.children[html.children.length - 1];
+    await vi.advanceTimersByTimeAsync(500);
+    expect(el.querySelector('.boot-count').html).toBe('PRELOADING 0 / 3');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(el.querySelector('.boot-count').html).toBe('READY');
+    await settleTime(p);
+  });
+  it('the required tasks are never cut short: a task of 12 s holds the screen past the cap', async () => {
+    const run = await boot();
+    const r = await settleTime(run([quick('LOAD PROJECT INDEX', 12000)], neverStage), 20000);
+    expect(r.at).toBeGreaterThanOrEqual(12000 + 1150);
+  });
+  it('no skip: a press or a key on the screen changes nothing', async () => {
+    const run = await boot();
+    const p = run([quick('A'), quick('B')], neverStage);
+    const el = html.children[html.children.length - 1];
+    el.fire('pointerdown');
+    for (const f of winListeners.keydown ?? []) f();
+    const r = await settleTime(p);
+    expect(r.at).toBeGreaterThanOrEqual(4000);
+    expect(el.listeners.pointerdown ?? []).toEqual([]);
+    expect(winListeners.keydown ?? []).toEqual([]);
+  });
+  it('the pictures take turns on every new page; Back and MOTION OFF take none (owner: "Switch on every page")', async () => {
+    const run = await boot();
+    const scenes: string[] = [];
+    const page = async (how: 'new' | 'back' | 'calm') => {
+      nav = how === 'back' ? 'back_forward' : 'navigate';
+      html.classList.set.clear();
+      if (how === 'calm') html.classList.add('rvl-calm');
+      const p = run([quick('A')], neverStage);
+      scenes.push(html.children[html.children.length - 1].dataset.scene);
+      await settleTime(p);
+    };
+    await page('new'); await page('new'); await page('back'); await page('new'); await page('calm'); await page('new');
+    expect(scenes).toEqual(['A', 'C', 'C', 'A', 'A', 'C']);
+    expect(local.getItem(SCENE_KEY)).toBe('C');
   });
   it('never waits for the picture: its code failing, or never coming, changes nothing', async () => {
     const run = await boot();
@@ -246,41 +327,6 @@ describe('runBoot: the contract kept', () => {
     const r3 = await settleTime(run([quick('A'), quick('B')], broken));
     expect(r3.error).toBeNull();
     expect(r3.at).toBeLessThan(4100);
-  });
-  it('a press skips: the boot closes as soon as the tasks are done', async () => {
-    const run = await boot();
-    const p = run([quick('A', 300), quick('B', 300)], neverStage);
-    const el = html.children[html.children.length - 1];
-    el.fire('pointerdown');
-    const r = await settleTime(p);
-    expect(r.at).toBeLessThan(700);
-  });
-  it('a press or a key DURING THE HOLD closes the loader at once (tasks done at ~0.1 s, press at 1 s)', async () => {
-    const run = await boot();
-    for (const how of ['press', 'key'] as const) {
-      session.removeItem('rvl-booted');
-      const p = run([quick('A'), quick('B')], neverStage);
-      const el = html.children[html.children.length - 1];
-      let done = -1; const t0 = performance.now();
-      p.then(() => { done = performance.now() - t0; });
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(done, how).toBe(-1);
-      if (how === 'press') el.fire('pointerdown'); else for (const f of winListeners.keydown ?? []) f();
-      await vi.advanceTimersByTimeAsync(20);
-      expect(done, how).toBeGreaterThanOrEqual(1000);
-      expect(done, how).toBeLessThan(1050);
-      winListeners.keydown = [];
-    }
-  });
-  it('the pictures take turns visit after visit; the later pages of a visit keep the one it played', async () => {
-    const run = await boot();
-    const scenes: string[] = [];
-    const page = async (later: boolean) => { if (later) session.setItem('rvl-booted', '1'); else session.removeItem('rvl-booted'); const p = run([quick('A')], neverStage); scenes.push(html.children[html.children.length - 1].dataset.scene); await settleTime(p); };
-    await page(false); await page(true); await page(true); // visit 1: A, then two later pages
-    await page(false); await page(true); // visit 2: C
-    await page(false); // visit 3: A
-    expect(scenes).toEqual(['A', 'A', 'A', 'C', 'C', 'A']);
-    expect(local.getItem(SCENE_KEY)).toBe('A');
   });
   it('a ContentError still shows its readable FAIL state, and the promise rejects', async () => {
     const { ContentError } = await import('../src/lib/content');
@@ -366,7 +412,7 @@ describe('a failed picture never reloads the page; another failed chunk still re
 
   it('a later page: the picture failing after the short loader has closed still reloads nothing', async () => {
     const run = await bootAndHeal();
-    session.setItem('rvl-booted', '1');
+    nav = 'back_forward';
     const stage = () => viaVite(() => after(600, () => { throw new TypeError('Importing a module script failed.'); }));
     const r = await settleTime(run([quick('A'), quick('B')], stage));
     expect(r.error).toBeNull();
@@ -375,15 +421,12 @@ describe('a failed picture never reloads the page; another failed chunk still re
     expect(reloads).toBe(0);
   });
 
-  it('a skipped first page: the picture failing after the press closed the loader still reloads nothing', async () => {
+  it('a new page: the picture failing after the loader has closed still reloads nothing', async () => {
     const run = await bootAndHeal();
-    session.removeItem('rvl-booted');
-    const stage = () => viaVite(() => after(1500, () => { throw new TypeError('Importing a module script failed.'); }));
-    const p = run([quick('A'), quick('B')], stage);
-    (html.children[html.children.length - 1] as FakeEl).fire('pointerdown');
-    const r = await settleTime(p);
+    const stage = () => viaVite(() => after(5000, () => { throw new TypeError('Importing a module script failed.'); }));
+    const r = await settleTime(run([quick('A'), quick('B')], stage));
     expect(r.error).toBeNull();
-    expect(r.at).toBeLessThan(1500);
+    expect(r.at).toBeLessThan(5000);
     await vi.advanceTimersByTimeAsync(2000);
     expect(reloads).toBe(0);
   });
@@ -424,8 +467,11 @@ describe('a failed picture never reloads the page; another failed chunk still re
 
 describe('the boot path stays small, and keeps its words', () => {
   const src = readFileSync('src/shell/boot.ts', 'utf8');
-  it('the skip words are as they were', () => {
-    expect(src).toContain("finePointer() ? 'CLICK TO SKIP' : 'TAP TO SKIP'");
+  it('no skip: no SKIP words, no press or key listener on the screen (owner, 2026-12-09: "No skip")', () => {
+    expect(src).not.toContain('SKIP');
+    expect(src).not.toContain("addEventListener('pointerdown'");
+    expect(src).not.toContain("'keydown'");
+    expect(src).toContain('<p class="boot-count micro" aria-hidden="true"></p>');
   });
   it('the picture, its figures and the card\'s pictures are fetched lazily, never imported up front', () => {
     expect(src).toMatch(/import\('\.\/loader\/stage'\)/);

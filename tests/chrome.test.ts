@@ -180,10 +180,6 @@ describe('only what can be pressed looks pressable', () => {
 });
 
 describe('small words', () => {
-  it('a touch screen is told to TAP, not to CLICK', () => {
-    expect(readFileSync('src/shell/boot.ts', 'utf8')).toContain("finePointer() ? 'CLICK TO SKIP' : 'TAP TO SKIP'");
-  });
-
   it("the homepage's one plain line, who this is, is no longer its smallest type", () => {
     expect(rule(css('components'), '.home-data')).toContain('font-size: 13px');
   });

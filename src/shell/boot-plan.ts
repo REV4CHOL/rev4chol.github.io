@@ -1,11 +1,11 @@
 /** THE LOADING SCREEN'S PLAN: everything about it that is not drawing, pure (no document), so the tests hold it.
  *
  *  - Which picture plays (owner, 2026-11-30, of the two drafts: "I love both A and C. We can switch between these two
- *    in-between the website loading"): A "THE ORBIT WAKES" and C "THE CAST BUILDS THE NAME" take turns, one visit
- *    after the other (the first page of each), remembered in localStorage; the first ever is A.
- *  - How long (owner: "4 seconds"): the first page of a visit holds at least 4 s; a later page (sessionStorage
- *    `rvl-booted`) and MOTION OFF 250 ms, as before. A press or a key skips as before. Where site data is blocked and
- *    the note cannot be read, the way the page was reached tells a later page (`laterPage`).
+ *    in-between the website loading"; 2026-12-09: "Switch on every page"): A "THE ORBIT WAKES" and C "THE CAST BUILDS
+ *    THE NAME" take turns on every load that plays the whole picture (every new page, motion on), remembered in
+ *    localStorage; the first ever is A.
+ *  - How long (owner, 2026-12-09: "minimum 4 seconds", "Every new page; Back stays quick", "Up to 10 s, then open",
+ *    "No skip"): bootMode below. Nothing skips the screen.
  *  - The beats: the picture has four beats (the four orbits of A, the four pairs of letters of C), spaced through the
  *    4 s. A page has two to four real tasks; beat j comes when its time has come AND enough tasks are truly done, and
  *    a log line's OK shows with the first beat that needs its task. Slower tasks hold the beats back (the picture
@@ -13,8 +13,6 @@
 
 export type SceneKey = 'A' | 'C';
 export const SCENE_KEY = 'rvl-loader-v1';
-export const MIN_FIRST_MS = 4000;
-export const MIN_LATER_MS = 250;
 /** where the four beats fall on a first visit, seconds from the loader's start */
 export const BEATS_FIRST = [0.45, 1.25, 2.05, 2.85] as const;
 
@@ -77,8 +75,8 @@ interface Store { getItem(k: string): string | null; setItem(k: string, v: strin
 /** The scene after `last` (A when nothing was played before, or the note cannot be read). */
 export const nextScene = (last: string | null): SceneKey => (last === 'A' ? 'C' : 'A');
 
-/** Picks this page's scene. Only a load that plays the whole picture (`full`: the first page of a visit, motion on)
- *  takes the next turn and notes it; a later page of the visit and a MOTION OFF load show the scene last played and
+/** Picks this page's scene. Only a load that plays the whole picture (`full`: a new page, motion on: owner, 2026-12-09, "Switch on every page")
+ *  takes the next turn and notes it; Back, Forward and a MOTION OFF load show the scene last played and
  *  write nothing (so a 250 ms pass never uses up a turn the owner would not see). Storage that throws (a private
  *  window) never breaks the page: then A. */
 export function pickScene(store: () => Store | null, full = true): SceneKey {
@@ -88,33 +86,6 @@ export function pickScene(store: () => Store | null, full = true): SceneKey {
   const next = nextScene(last);
   try { s?.setItem(SCENE_KEY, next); } catch { /* ok */ }
   return next;
-}
-
-/** The loader's least time in ms: 4 s on the first page of a visit, 250 ms on a later page or with MOTION OFF. */
-export const minFor = (booted: boolean, calm: boolean): number => (booted || calm ? MIN_LATER_MS : MIN_FIRST_MS);
-
-/** How a page was reached: the page it came from (`document.referrer`, '' for none), this site's origin
- *  (`location.origin`) and the navigation's type ('navigate', 'reload', 'back_forward'; '' when the browser does not
- *  say). */
-export interface WayIn { referrer: string; origin: string; type: string }
-
-/**
- * Is this a later page of the visit? The tab's note decides wherever it can be read (`note`: `rvl-booted` in
- * sessionStorage, written as a page's loader closes), as it always did: a store that answers with no note is the
- * first page, whatever the way in (a new tab opened from a link of the site stays a first page).
- * Only when the note cannot be read at all does the way in decide (`way`, read only then). Blocked site data makes the
- * browser throw on sessionStorage itself, and the review's headless sweep (2026-12-08) saw such a visitor wait the
- * first page's 4 s on every page. A reload, a Back or a Forward, or a page reached from another page of this site, is
- * a later page; a page opened from elsewhere or typed in is the first. The origins are compared whole, so a
- * look-alike host is elsewhere; anything that cannot be read leaves the first page, as before.
- */
-export function laterPage(note: () => string | null, way: () => WayIn): boolean {
-  try { return note() === '1'; } catch { /* the note cannot be read: the way in decides */ }
-  try {
-    const { referrer, origin, type } = way();
-    if (type === 'reload' || type === 'back_forward') return true;
-    return referrer !== '' && new URL(referrer).origin === origin;
-  } catch { return false; }
 }
 
 /** How many tasks must be done before beat j (0..3) may come, for a page of n tasks. */

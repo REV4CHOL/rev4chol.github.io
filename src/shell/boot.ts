@@ -1,11 +1,19 @@
 import { ContentError } from '../lib/content';
-import { finePointer, reducedMotion } from '../lib/env';
+import { reducedMotion } from '../lib/env';
 import { escapeHtml } from '../lib/escape';
-import { laterPage, minFor, pickScene, shownAt, type SceneKey, type TaskRun } from './boot-plan';
+import { bootMode, closeWait, countWords, pickScene, quickPin, shownAt, type PreloadCount, type SceneKey, type TaskRun } from './boot-plan';
 import { FLAT_URL } from './loader/name';
 import { logBox, nameBox, stageFor } from './loader/layout';
 
-export interface BootTask { label: string; run: () => Promise<unknown> }
+export interface BootTask {
+  label: string;
+  run: () => Promise<unknown>;
+  /** A PRELOAD task only (shell/preload.ts): lets the page open with files still out (the cap, boot-plan.ts). Such a
+   *  task never rejects, and it is not run at all on Back, Forward or ?boot=quick. */
+  release?: () => void;
+  /** A PRELOAD task only: its count, for the line under the log. */
+  count?: () => PreloadCount;
+}
 
 /** The lazy picture, as boot.ts sees it (src/shell/loader/stage.ts) */
 interface Picture { draw(f: { t: number; S: { first: boolean; tasks: { start: number; ok: number; fail: boolean }[]; failAt: number | null }; arrive: number }): void; destroy(): void }
@@ -24,7 +32,7 @@ let stagePending = false;
 let held: unknown[] = [];
 /** How long the picture's request may hold the announcements: one that has neither come nor failed by then is taken
  *  as stalled, and the hold ends as if it had come (what was held goes on to the self-heal). The loader's close does
- *  NOT end it: on a later page the loader closes after 250 ms, and a skip closes it at once, while the picture is
+ *  NOT end it: on Back or Forward the loader closes after 250 ms, while the picture is
  *  still on its way, and its failure then must still reload nothing. Only a request that stalls this long and then
  *  fails reaches the self-heal (at most its one late reload). */
 export const STAGE_HOLD_MS = 15000;
@@ -54,30 +62,33 @@ function settleHeld(came: boolean): void {
  * direction from our thumbnail we made pls"; of the drafts, "I love both A and C. We can switch between these two
  * in-between the website loading", and "4 seconds"). The tasks run and the promise resolves as before; the picture
  * only follows them. This shell is what every page downloads first: the inlined lime name (frame 0 already shows
- * it), the log, the skip words, the clock and the beats (boot-plan.ts). The picture (A or C, its figures and the
+ * it), the log, the preload's count, the clock and the beats (boot-plan.ts). The picture (A or C, its figures and the
  * card's pictures) is fetched after, joins when it arrives, and is never waited for: if it never comes, the name and
  * the log stand alone and the page boots on time. MOTION OFF shows the name alone, still, for 250 ms.
  * The screen hangs on <html>, outside the body's zoom (the poster lock), so it never jumps in size when that lands.
  */
 export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Promise<void> {
-  // a later page of the visit: the tab's note; only where site data is blocked and the note cannot be read, the way
-  // this page was reached (boot-plan.ts). It sets the least time, the log, the pauses and whether a turn is taken.
-  const booted = laterPage(() => sessionStorage.getItem('rvl-booted'), () => ({
-    referrer: document.referrer,
-    origin: location.origin,
-    type: (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type ?? '',
-  }));
+  // every new page plays the whole picture for at least 4 s and waits for its preload; Back, Forward and ?boot=quick
+  // pass in 250 ms (boot-plan.ts bootMode; owner, 2026-12-09)
+  const navType = (() => {
+    try { return (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type ?? ''; } catch { return ''; }
+  })();
+  const quick = typeof location !== 'undefined' && quickPin(location.search ?? '');
   const calm = reducedMotion();
-  const scene = pickScene(() => localStorage, !booted && !calm);
+  const mode = bootMode(navType, calm, quick);
+  const scene = pickScene(() => localStorage, mode.full);
+  const run = mode.preload ? tasks : tasks.filter((t) => !t.release);
+  const pre = run.find((t) => t.release) ?? null;
 
   const el = document.createElement('div');
   el.id = 'boot';
   el.dataset.scene = scene;
-  el.innerHTML = `<img class="boot-name" alt="REVACHOL" src="${FLAT_URL}"><div class="boot-col"><div class="boot-log" aria-live="polite"></div><p class="boot-skip micro">${finePointer() ? 'CLICK TO SKIP' : 'TAP TO SKIP'}</p></div>`;
+  el.innerHTML = `<img class="boot-name" alt="REVACHOL" src="${FLAT_URL}"><div class="boot-col"><div class="boot-log" aria-live="polite"></div><p class="boot-count micro" aria-hidden="true"></p></div>`;
   document.documentElement.append(el);
   const logEl = el.querySelector('.boot-log') as HTMLElement;
   const nameEl = el.querySelector('.boot-name') as HTMLElement;
   const col = el.querySelector('.boot-col') as HTMLElement;
+  const countEl = el.querySelector('.boot-count') as HTMLElement;
   const place = () => {
     const L = stageFor(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1), n = nameBox(L), lb = logBox(L);
     Object.assign(nameEl.style, { left: `${n.x}px`, top: `${n.y}px`, width: `${n.w}px`, height: `${n.h}px` });
@@ -87,25 +98,20 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
   place();
   window.addEventListener('resize', place);
 
-  let skipped = false;
-  const MIN = minFor(booted, calm);
+  const MIN = mode.min;
   const t0 = performance.now();
   const now = () => (performance.now() - t0) / 1000;
-  // (a debug handle for the checks: which picture, since when, how long at least, when it closed)
-  const handle = { scene, start: t0, min: MIN, closedAt: null as number | null, picture: false };
+  // (a debug handle for the checks: which picture, since when, how long at least, when the page was ready and when the
+  // screen closed, and how it was told to behave)
+  const handle = { scene, start: t0, min: MIN, closedAt: null as number | null, readyAt: null as number | null, picture: false, mode };
   (window as unknown as { rvlBoot?: typeof handle }).rvlBoot = handle;
   let rushAt: number | null = null;
-  // a press or a key closes the loader at once, whenever it comes: the wait it is in (the hold, a pause between tasks)
-  // is released; the tasks themselves are never cut short (the page needs them)
-  let release: (() => void) | null = null;
-  const wait = (ms: number) => new Promise<void>((r) => { const id = setTimeout(() => { release = null; r(); }, ms); release = () => { clearTimeout(id); release = null; r(); }; });
-  const skip = () => { skipped = true; if (rushAt == null) rushAt = now(); release?.(); };
-  el.addEventListener('pointerdown', skip);
-  window.addEventListener('keydown', skip, { once: true });
+  let ready = false;
+  const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
   // the tasks as they really run, and the log as the beats let it show (boot-plan.ts)
-  const runs: TaskRun[] = tasks.map(() => ({ start: null, ok: null, fail: null }));
-  const lines = tasks.map((t) => {
+  const runs: TaskRun[] = run.map(() => ({ start: null, ok: null, fail: null }));
+  const lines = run.map((t) => {
     const l = document.createElement('span');
     l.className = 'boot-line';
     l.hidden = true;
@@ -116,9 +122,9 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
   });
   let picture: Picture | null = null, arrive = 0, ended = false, raf = 0, timer = 0;
   const tick = () => {
-    const t = now(), first = !booted && !calm;
+    const t = now(), first = mode.full;
     const shown = shownAt(runs, t, first, rushAt);
-    if (!booted) shown.lines.forEach((s, i) => {
+    if (mode.log) shown.lines.forEach((s, i) => {
       const { l, label } = lines[i];
       if (l.dataset.state === s) return;
       l.dataset.state = s;
@@ -126,6 +132,8 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
       if (s === 'ok') l.innerHTML = `&gt; ${escapeHtml(label)} <span class="ok">OK</span>`;
       if (s === 'fail') l.innerHTML = `&gt; ${escapeHtml(label)} <span class="err">FAIL</span>`;
     });
+    const words = countWords(pre?.count?.() ?? null, ready);
+    if (countEl.textContent !== words) countEl.textContent = words;
     if (picture) { try { picture.draw({ t, S: { first, tasks: shown.beats, failAt: shown.failAt }, arrive }); } catch { picture = null; } }
   };
   const loop = () => { tick(); if (!ended) raf = requestAnimationFrame(loop); };
@@ -149,8 +157,10 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
   }
 
   const runAll = (async () => {
-    for (const [i, t] of tasks.entries()) {
+    for (const [i, t] of run.entries()) {
       runs[i].start = now();
+      // the preload is released at the cap, whatever it still waits for (it never rejects)
+      const cap = t.release ? setTimeout(() => t.release?.(), Math.max(0, mode.release - (performance.now() - t0))) : null;
       try {
         await t.run();
         runs[i].ok = now();
@@ -159,17 +169,19 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
         if (rushAt == null) rushAt = now(); // a failure is shown at once: every done task says OK, this one FAIL
         throw e;
       } finally {
+        if (cap != null) clearTimeout(cap);
         tick();
       }
-      if (!booted && !skipped) await wait(90);
+      if (mode.log && i < run.length - 1) await wait(90);
     }
   })();
 
   return runAll
     .then(async () => {
-      const remain = MIN - (performance.now() - t0);
-      if (remain > 0 && !skipped) await wait(remain);
-      try { sessionStorage.setItem('rvl-booted', '1'); } catch { /* ok */ }
+      ready = true;
+      handle.readyAt = performance.now();
+      tick();
+      await wait(closeWait(mode, performance.now() - t0));
       if (rushAt == null) rushAt = now(); // whatever beat is still due lands as the screen fades
       tick();
       handle.closedAt = performance.now();
