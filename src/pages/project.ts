@@ -30,6 +30,9 @@ import { armScrollCue } from '../lib/swipe-nav';
 import { cueBottom } from '../project/cue-place';
 import { keepPlace } from '../lib/keep-place';
 import { startPage } from '../shell/page';
+import { preloadTask } from '../shell/preload';
+import { filmPreload } from '../project/preload-list';
+import { dataSaverNow } from '../lib/quality';
 import '../styles/project.css';
 
 // the visitor's place after a reload or Back (lib/keep-place.ts): armed before the boot builds the page
@@ -53,7 +56,28 @@ startPage(
     }
     render(projects[idx], projects, idx);
   },
-  [{ label: 'LOAD PROJECT INDEX', run: () => loadProjects() }],
+  [
+    { label: 'LOAD PROJECT INDEX', run: () => loadProjects() },
+    // THE PRELOAD (owner, 2026-12-09): the film's poster, top loop, thread and stills under the screen
+    // (project/preload-list.ts); the top loop in the page's own #p-hero-video, which mountHero adopts as it stands
+    preloadTask('PRELOAD PAGE MEDIA', async () => {
+      const slug = getSlugFromSearch(location.search);
+      const p = (await loadProjects()).find((x) => x.slug === slug);
+      if (!p) return [];
+      await loadLoopManifest();
+      const players = p.films
+        .map((f) => embedSrc(f))
+        .filter((s): s is string => !!s)
+        .map((s) => new URL(s, location.href).origin);
+      return filmPreload({
+        poster: projectAssetUrl(p.slug, 'poster.jpg'),
+        loop: loopSrcChain(p.slug)[0] ?? null,
+        stills: listedStills(p) ?? [],
+        thread: threadFrames(p.slug).map((f) => f.url),
+        players,
+      }, dataSaverNow(), document.getElementById('p-hero-video') as HTMLVideoElement | null);
+    }, { firstScreenOnly: dataSaverNow() }),
+  ],
 );
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -247,15 +271,19 @@ function mountHero(p: Project, stamp: string): void {
     void hero.play().catch((e) => { if (isRefusal(e)) noteRefusal(); /* (else: a load cut short; canplay tries again) */ });
   };
   onRefusal(apply);
-  hero.src = chain[0];
+  // (the boot's preload may have started this very element on the chain's first name: shell/preload.ts. It is adopted
+  // as it stands: its address kept, its ready step run at once, an error it already met heard below)
+  if (hero.getAttribute('src') !== chain[0]) hero.src = chain[0];
   // the early play() below can fire before data exists — canplay is the moment
   // playback is actually possible, so nudge again here or the hero can sit
   // frozen on its first frame
-  hero.addEventListener('canplay', () => {
+  const onCanPlay = () => {
     videoReady = true;
     tryPlay();
     apply();
-  }, { once: true });
+  };
+  if (hero.readyState >= 3) onCanPlay();
+  else hero.addEventListener('canplay', onCanPlay, { once: true });
   hero.addEventListener('playing', () => {
     playing = true;
     apply();
@@ -283,6 +311,7 @@ function mountHero(p: Project, stamp: string): void {
     hero.remove();
     apply();
   });
+  if (hero.error) hero.dispatchEvent(new Event('error')); // (the preload met it before this listener was here)
   // A TOUCH IS THE MOMENT a refusing browser allows a video: at the visitor's first touch anywhere (and every later one
   // until it plays) the real video is tried again inside that gesture, and on `playing` it takes over from the image or
   // the poster. Passive, nothing stopped: the hero's own press still brings the film into view and plays it.
@@ -300,6 +329,7 @@ function mountHero(p: Project, stamp: string): void {
       apply();
     }).observe(heroBox);
   }
+  if (!hero.paused) hero.dispatchEvent(new Event('playing')); // (its own autoplay may have started it after the preload let it go)
   tryPlay();
   apply(); // (a visit refused before starts on the image at once)
 
@@ -878,10 +908,16 @@ const STILL_CAP = 60;
  *  the wall at a single still until a refresh); the probe walk over
  *  numbered files (01.jpg, 02.gif, … contiguous from 01, capped at 60) is
  *  only the no-manifest fallback. The layout adapts to whatever is found. */
-async function resolveStills(p: Project): Promise<string[]> {
+/** The wall's stills as the content or the manifest lists them (wall order), or null where only probing can find them
+ *  (the preload asks this too: it never probes). */
+function listedStills(p: Project): string[] | null {
   if (p.stills.length) return p.stills.map((s) => projectAssetUrl(p.slug, `stills/${s}`));
-  const listed = manifestStills(p.slug);
-  if (listed) return listed.slice(0, STILL_CAP);
+  return manifestStills(p.slug)?.slice(0, STILL_CAP) ?? null;
+}
+
+async function resolveStills(p: Project): Promise<string[]> {
+  const listed = listedStills(p);
+  if (listed) return listed;
   const found: string[] = [];
   for (let base = 1; base <= STILL_CAP; base += 6) {
     const chunk = await Promise.all(
