@@ -263,9 +263,22 @@ startPage(
     }
 
     const staticEl = document.getElementById('ch-static')!;
+    // a flip that fails part-way (the floor's module refused again: Vite tells the self-heal itself) still ends: the
+    // switch takes presses again and the static lifts, never stuck on for the rest of the visit; the other chapter's
+    // tab builds a floor afresh
     const flip = async (key: ChannelKey) => {
       if (flipping || key === active) return;
       flipping = true;
+      try {
+        await tuneTo(key);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        staticEl.classList.remove('on');
+        flipping = false;
+      }
+    };
+    const tuneTo = async (key: ChannelKey) => {
       active = key;
       paint();
       // (the entry keeps what it shows: works/back-state.ts; the address keeps its other parameters: works/channels.ts)
@@ -314,8 +327,6 @@ startPage(
       // list could open, and the strip's wait leaves time to press ALL)
       hud.setCount(view === 'list' ? projects.length : channelProjects(projects, key).length);
       await new Promise((r) => setTimeout(r, reducedMotion() ? 80 : 380));
-      staticEl.classList.remove('on');
-      flipping = false;
     };
 
     paint();

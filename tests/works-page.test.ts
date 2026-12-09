@@ -337,6 +337,27 @@ describe('a chapter flip that THE LIST overlaps (its button stays live: the stat
   });
 });
 
+describe('a chapter flip that fails part-way', () => {
+  it('ends all the same: the static lifts, the switch takes presses again, and the other tab builds a floor', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const v = await visit('');
+    const statics = () => (document.getElementById('ch-static') as unknown as El).classList.contains('on');
+    h.createHeld = Promise.reject(new Error('Failed to fetch dynamically imported module'));
+    h.createHeld.catch(() => undefined);
+    v.tab('machine').dispatch('click');
+    await settle(150);
+    expect(statics(), 'the static lifted').toBe(false);
+    expect(quiet).toHaveBeenCalledTimes(1);
+    h.createHeld = null;
+    v.tab('human').dispatch('click');
+    await settle(150);
+    expect(v.world().chapter).toBe('human');
+    expect(running(v.world())).toBe(true);
+    expect(statics()).toBe(false);
+    quiet.mockRestore();
+  });
+});
+
 describe("a chapter flip keeps the address's other parameters", () => {
   it("only ch changes, and the entry's state is passed through", async () => {
     const v = await visit('?stats=1&gfx=lite');
@@ -438,6 +459,45 @@ describe("the floor's module (and Pixi with it) loads only where a floor is buil
     expect(h.worldLoads, "a PC's boot").toBe(1);
     await visit('');
     expect(h.worldLoads, 'loaded once').toBe(1);
+    expect(h.worlds.map((w) => w.chapter)).toEqual(['human']);
+  });
+
+  it("a PC's poster task waits for the floor's module: the loading screen closes on a floor ready to stand", async () => {
+    vi.resetModules();
+    const gate = held();
+    vi.doMock('../src/works/world', async () => {
+      await gate.p;
+      h.worldLoads++;
+      return { WorksWorld: h.World };
+    });
+    h.worldLoads = 0;
+    await import('../src/pages/works');
+    let done = false;
+    const run = boot('').then(() => { done = true; });
+    await settle(30);
+    expect(done, 'every poster is in, the module is not').toBe(false);
+    gate.open();
+    await run;
+    expect(done).toBe(true);
+    expect(h.worldLoads).toBe(1);
+  });
+
+  it("a floor's module that failed under the loading screen is asked for again by the mount, and the floor stands", async () => {
+    vi.resetModules();
+    let tries = 0;
+    vi.doMock('../src/works/world', () => {
+      tries++;
+      if (tries === 1) throw new Error('Failed to fetch dynamically imported module');
+      h.worldLoads++;
+      return { WorksWorld: h.World };
+    });
+    h.worldLoads = 0;
+    await import('../src/pages/works');
+    await boot(''); // (the boot's task meets the failure and goes on: the mount's to meet)
+    expect(tries).toBe(1);
+    expect(h.worldLoads).toBe(0);
+    await visit('');
+    expect(tries, 'the mount asked again').toBe(2);
     expect(h.worlds.map((w) => w.chapter)).toEqual(['human']);
   });
 });

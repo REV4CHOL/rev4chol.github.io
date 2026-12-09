@@ -565,7 +565,7 @@ describe('the posters the boot warms are the ones seen first', () => {
       }
       expect(firstPosters(films, key, false)).toEqual(chapter.slice(0, 4));
       const strip = stripFilms(chapter);
-      expect(firstPosters(films, key, true)).toEqual([strip[0], strip[1], strip[strip.length - 1]]);
+      expect(firstPosters(films, key, true)).toEqual([...new Set([strip[0], strip[1], strip[strip.length - 1]])].filter(Boolean)); // (a chapter of one or two films has fewer)
     }
     expect(slugs(firstPosters(films, 'human', true)).slice(0, 2)).toEqual(['xieu-long', 'philia']); // (the owner's 1 and 2)
   });
