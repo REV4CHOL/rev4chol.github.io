@@ -908,18 +908,6 @@ async function mountWall(p: Project): Promise<void> {
   // no grain or scanlines ever land on the stills
   armEffectHole('wall', wall);
 
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (e.isIntersecting) {
-          e.target.classList.add('revealed');
-          io.unobserve(e.target);
-        }
-      }
-    },
-    { threshold: 0.25 },
-  );
-
   let cursor = 0;
   const figureFor = (
     url: string,
@@ -933,13 +921,6 @@ async function mountWall(p: Project): Promise<void> {
     im.loading = 'lazy';
     im.alt = alt;
     im.src = url;
-    const veilC = document.createElement('canvas');
-    im.addEventListener('load', () => {
-      const d = ditherImageToCanvas(im, im.naturalWidth, im.naturalHeight, 200, '#060606', p.accent);
-      veilC.width = d.width;
-      veilC.height = d.height;
-      veilC.getContext('2d')?.drawImage(d, 0, 0);
-    });
     im.addEventListener('error', () => {
       // one honest retry first: transient drops are routine on phone
       // networks, and a removed still never comes back without a refresh
@@ -963,8 +944,7 @@ async function mountWall(p: Project): Promise<void> {
     const cap = document.createElement('figcaption');
     cap.className = 'micro';
     cap.textContent = caption;
-    wrap.append(im, veilC, num, cap);
-    io.observe(wrap);
+    wrap.append(im, num, cap);
     return wrap;
   };
 

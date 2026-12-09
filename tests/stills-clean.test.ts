@@ -15,11 +15,20 @@ describe("a film page's stills", () => {
     expect(project).not.toContain('corner ticks inset on every frame');
   });
 
-  it('keep their number, caption, hover push-in and reveal', () => {
+  it('keep their number, caption and hover push-in', () => {
     expect(project).toContain('\n.p-still-num {');
     expect(project).toContain('\n.p-still figcaption {');
     expect(project).toContain('.p-still:hover img { transform: scale(1.02); }');
-    expect(project).toContain('.p-still.revealed canvas { opacity: 0; }');
+  });
+
+  it('show the photo as it is: no pixel veil over a still, on any screen (owner, 2026-12-09: "Remove it cuz it looks too distracting for me"; "remove that pixel reveal effect on pc and tablet too")', () => {
+    expect(all).not.toMatch(/\.p-still[^{]*canvas/);
+    const page = readFileSync('src/pages/project.ts', 'utf8');
+    const figure = page.slice(page.indexOf('const figureFor = ('), page.indexOf('if (aspectRatio(p.aspect) < 1) {'));
+    expect(figure.length).toBeGreaterThan(200);
+    expect(figure).not.toContain('ditherImageToCanvas');
+    expect(figure).not.toContain("createElement('canvas')");
+    expect(page).not.toContain("classList.add('revealed')");
   });
 
   it("the hero's scan frame and the player's corner ticks are not stills, and stay", () => {
