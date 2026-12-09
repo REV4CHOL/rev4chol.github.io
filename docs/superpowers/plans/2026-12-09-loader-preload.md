@@ -1,6 +1,6 @@
 # The loader preloads the page; the stills lose their pixel reveal: Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Film-page stills show the plain photo on every screen. Every new page shows the loading screen for at least 4 s, with no skip, while that page's files are fetched behind it and handed over, so the page opens with nothing left to load. The screen is gone by 10 s at the latest.
 
@@ -46,7 +46,7 @@
 - Consumes: nothing.
 - Produces: nothing other tasks use.
 
-- [ ] **Step 1: Write the failing test.** First run `grep -rn "revealed" src`: the only hits that belong to the stills are `src/pages/project.ts` (the observer's `classList.add('revealed')`) and `.p-still.revealed canvas` in `src/styles/project.css` (`.is-revealed` on the homepage is another thing). If anything else keys on `.p-still.revealed`, stop and report. In `tests/stills-clean.test.ts`, rename the test `'keep their number, caption, hover push-in and reveal'` to `'keep their number, caption and hover push-in'`, keep its first three `expect` lines exactly as they stand, and delete only its fourth (`.p-still.revealed canvas { opacity: 0; }`). Then add after it (`readFileSync` is already imported there):
+- [x] **Step 1: Write the failing test.** First run `grep -rn "revealed" src`: the only hits that belong to the stills are `src/pages/project.ts` (the observer's `classList.add('revealed')`) and `.p-still.revealed canvas` in `src/styles/project.css` (`.is-revealed` on the homepage is another thing). If anything else keys on `.p-still.revealed`, stop and report. In `tests/stills-clean.test.ts`, rename the test `'keep their number, caption, hover push-in and reveal'` to `'keep their number, caption and hover push-in'`, keep its first three `expect` lines exactly as they stand, and delete only its fourth (`.p-still.revealed canvas { opacity: 0; }`). Then add after it (`readFileSync` is already imported there):
 
 ```ts
   it('show the photo as it is: no pixel veil over a still, on any screen (owner, 2026-12-09: "Remove it cuz it looks too distracting for me"; "remove that pixel reveal effect on pc and tablet too")', () => {
@@ -60,11 +60,11 @@
   });
 ```
 
-- [ ] **Step 2: Run it and see it fail.**
+- [x] **Step 2: Run it and see it fail.**
 Run: `npx vitest run tests/stills-clean.test.ts`
 Expected: FAIL in "show the photo as it is" (the CSS still has `.p-still canvas`).
 
-- [ ] **Step 3: Remove the veil.** In `src/pages/project.ts`, in `mountWall`:
+- [x] **Step 3: Remove the veil.** In `src/pages/project.ts`, in `mountWall`:
   - delete the whole `const io = new IntersectionObserver(...)` block (from `const io = new IntersectionObserver(` to its closing `);`);
   - in `figureFor`, delete `const veilC = document.createElement('canvas');` and the whole `im.addEventListener('load', () => { const d = ditherImageToCanvas(...); ... });` listener;
   - change `wrap.append(im, veilC, num, cap);` to `wrap.append(im, num, cap);`;
@@ -89,11 +89,11 @@ with:
    stays.) */
 ```
 
-- [ ] **Step 4: Run the tests and the type check.**
+- [x] **Step 4: Run the tests and the type check.**
 Run: `npx vitest run tests/stills-clean.test.ts && npm run check`
 Expected: PASS, tsc clean. If tsc reports `ditherImageToCanvas` unused, the hero's use was removed by mistake: put it back.
 
-- [ ] **Step 5: The whole suite, a build, and a picture.**
+- [x] **Step 5: The whole suite, a build, and a picture.**
 Run: `npm test` (expected: all pass apart from the known skips), then `npx vite build --outDir ../.lanes/build-stills --emptyOutDir`.
 Write `$P/kept/revachol-harness/visit/journeys/_tool/check-still-plain.json`:
 
@@ -112,7 +112,7 @@ Run it twice, once as `iphone-pro-max` and once as `win-1080`:
 `cd $P/kept/revachol-harness/visit && SLOT_LIMIT=200 timeout 230 bash ../browser-slot.sh node visit.mjs iphone-pro-max journeys/_tool/check-still-plain.json $P/.lanes/shown/still-plain/iphone limit=180000 build=$P/.lanes/build-stills`
 Expected: `stills = {"canvases":0,"stills":20}`, and the picture shows the photos. Look at the picture.
 
-- [ ] **Step 6: Commit, push, check live.**
+- [x] **Step 6: Commit, push, check live.**
 
 ```bash
 git add src/pages/project.ts src/styles/project.css tests/stills-clean.test.ts
@@ -152,7 +152,7 @@ Expected: green deploy; live `canvases: 0`.
   - `interface PreloadCount { done: number; total: number; released: boolean }`
   - `countWords(c: PreloadCount | null, ready: boolean): string`
 
-- [ ] **Step 1: Write the failing tests.** In `tests/loader.test.ts`, extend the import from `../src/shell/boot-plan` with `CAP_MS, FINALE_MS, bootMode, closeWait, countWords, quickPin`, and add after the `describe('how long it stands'` block:
+- [x] **Step 1: Write the failing tests.** In `tests/loader.test.ts`, extend the import from `../src/shell/boot-plan` with `CAP_MS, FINALE_MS, bootMode, closeWait, countWords, quickPin`, and add after the `describe('how long it stands'` block:
 
 ```ts
 describe('how long it stands, from 2026-12-09 (owner: "minimum 4 seconds", "Every new page; Back stays quick", "Up to 10 s, then open", "No skip")', () => {
@@ -201,11 +201,11 @@ describe('the count under the log (it stands where the skip words stood)', () =>
 });
 ```
 
-- [ ] **Step 2: Run them and see them fail.**
+- [x] **Step 2: Run them and see them fail.**
 Run: `npx vitest run tests/loader.test.ts`
 Expected: FAIL (`bootMode is not a function`, and the same for the others).
 
-- [ ] **Step 3: Add the rules.** In `src/shell/boot-plan.ts`, after `export const BEATS_FIRST = ...`, add:
+- [x] **Step 3: Add the rules.** In `src/shell/boot-plan.ts`, after `export const BEATS_FIRST = ...`, add:
 
 ```ts
 /* ---------- FROM 2026-12-09 (owner: "is it possible to make the loading screen longer (minimum 4 seconds)", "while the
@@ -263,11 +263,11 @@ export function countWords(c: PreloadCount | null, ready: boolean): string {
 }
 ```
 
-- [ ] **Step 4: Run the tests and the type check.**
+- [x] **Step 4: Run the tests and the type check.**
 Run: `npx vitest run tests/loader.test.ts && npm run check`
 Expected: PASS, tsc clean.
 
-- [ ] **Step 5: Commit.**
+- [x] **Step 5: Commit.**
 
 ```bash
 git add src/shell/boot-plan.ts tests/loader.test.ts
@@ -297,7 +297,7 @@ EOF
   - `BootTask` gains optional `release?: () => void` and `count?: () => PreloadCount`. A task with `release` is the page's preload task.
   - `window.rvlBoot` becomes `{ scene, start, min, closedAt, readyAt, picture, mode }`. `readyAt` is the `performance.now()` at which every task was done.
 
-- [ ] **Step 1: Write the failing tests.** In `tests/loader.test.ts`:
+- [x] **Step 1: Write the failing tests.** In `tests/loader.test.ts`:
   - The `FakeEl` class gains a setter next to its `textContent` getter: `set textContent(v: string) { this.html = v; }`.
   - In the top `beforeEach`, after `winListeners = {};`, add the navigation type the fake browser reports:
 
@@ -504,11 +504,11 @@ describe('site data readable: the same rules, and the old note decides nothing',
 // decides (boot-plan.ts bootMode): blocked storage changes nothing, and nothing is written.
 ```
 
-- [ ] **Step 2: Run them and see them fail.**
+- [x] **Step 2: Run them and see them fail.**
 Run: `npx vitest run tests/loader.test.ts tests/boot-storage.test.ts tests/chrome.test.ts`
 Expected: FAIL on the new cases (a later page still 250 ms, the skip words present, no `.boot-count`).
 
-- [ ] **Step 3: Change `runBoot`.** In `src/shell/boot.ts`:
+- [x] **Step 3: Change `runBoot`.** In `src/shell/boot.ts`:
 
   Two import lines change (lines 2 and 4; the others stay):
 
@@ -620,7 +620,7 @@ export interface BootTask {
 
   Then update the `runBoot` doc comment: `the log, the skip words, the clock and the beats` becomes `the log, the preload's count, the clock and the beats`.
 
-- [ ] **Step 4: Retire the old rules.** In `src/shell/boot-plan.ts`:
+- [x] **Step 4: Retire the old rules.** In `src/shell/boot-plan.ts`:
   - delete `MIN_FIRST_MS`, `MIN_LATER_MS`, `minFor`, `WayIn`, and `laterPage` with its doc comment;
   - in `pickScene`'s comment, replace `the first page of a visit, motion on` with `a new page, motion on: owner, 2026-12-09, "Switch on every page"` and `a later page of the visit and a MOTION OFF load` with `Back, Forward and a MOTION OFF load`;
   - replace the head comment's first two bullets with:
@@ -637,11 +637,11 @@ export interface BootTask {
   In `src/styles/base.css`, line 168 `.boot-skip { margin: 0; opacity: 0.5; }` becomes `.boot-count { margin: 0; opacity: 0.5; }`.
   Run `grep -rn "laterPage\|minFor\|MIN_FIRST_MS\|MIN_LATER_MS\|boot-skip\|rvl-booted" src tests scripts vite.config.ts *.html`. (The seven heads' self-heal reads `window.rvlBooted`, which `shell/page.ts` sets at once: not the note, and untouched.) The only hits left should be the tests' own deliberate uses of `rvl-booted`, the old note those tests set.
 
-- [ ] **Step 5: Run the tests and the type check.**
+- [x] **Step 5: Run the tests and the type check.**
 Run: `npx vitest run tests/loader.test.ts tests/boot-storage.test.ts tests/chrome.test.ts && npm run check && npm test`
 Expected: all pass, tsc clean.
 
-- [ ] **Step 6: Commit.**
+- [x] **Step 6: Commit.**
 
 ```bash
 git add src/shell/boot.ts src/shell/boot-plan.ts src/styles/base.css tests/loader.test.ts tests/boot-storage.test.ts tests/chrome.test.ts
@@ -680,7 +680,7 @@ EOF
   - In `src/lib/readout.ts`: `interface PreloadReading { ran: boolean; done: number; total: number; endedAt: number | null; releasedAt: number | null; loop: 'ready' | 'picture' | 'not-ready' | null; firstScreenOnly: boolean }`. `endedAt` and `releasedAt` are `performance.now()` values: ms since the page began.
   - `window.rvlPreload = { state: preloadReading }`
 
-- [ ] **Step 1: Write the failing tests.** Create `tests/preload.test.ts`:
+- [x] **Step 1: Write the failing tests.** Create `tests/preload.test.ts`:
 
 ```ts
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -869,11 +869,11 @@ describe('the preload task', () => {
 });
 ```
 
-- [ ] **Step 2: Run them and see them fail.**
+- [x] **Step 2: Run them and see them fail.**
 Run: `npx vitest run tests/preload.test.ts`
 Expected: FAIL (`Cannot find module '../src/shell/preload'`).
 
-- [ ] **Step 3: Add the reading type and the data-saver question.** In `src/lib/readout.ts`, append:
+- [x] **Step 3: Add the reading type and the data-saver question.** In `src/lib/readout.ts`, append:
 
 ```ts
 /** WHAT THE PRELOAD DID (shell/preload.ts; owner, 2026-12-09). The times are ms since the page began. */
@@ -904,7 +904,7 @@ export function dataSaverNow(): boolean {
 }
 ```
 
-- [ ] **Step 4: Write the module.** Create `src/shell/preload.ts`:
+- [x] **Step 4: Write the module.** Create `src/shell/preload.ts`:
 
 ```ts
 /** THE PRELOAD (owner, 2026-12-09: "while the loading screen is loading, the whole next page has already been preload
@@ -1068,11 +1068,11 @@ export function preloadTask(label: string, list: () => PreloadItem[] | Promise<P
 }
 ```
 
-- [ ] **Step 5: Run the tests and the type check.**
+- [x] **Step 5: Run the tests and the type check.**
 Run: `npx vitest run tests/preload.test.ts && npm run check`
 Expected: PASS, tsc clean. If tsc rejects `answered(im, ...)` because of the Image fake's typing, that only affects the tests: `HTMLImageElement` is an `EventTarget` in the DOM lib.
 
-- [ ] **Step 6: Commit.**
+- [x] **Step 6: Commit.**
 
 ```bash
 git add src/shell/preload.ts src/lib/quality.ts src/lib/readout.ts tests/preload.test.ts
@@ -1096,7 +1096,7 @@ EOF
 - Consumes: `PreloadReading` (Task 4) and `preloadReading()` from `src/shell/preload.ts`.
 - Produces: `preloadLine(r: PreloadReading | null): string | null`.
 
-- [ ] **Step 1: Write the failing test.** Create `tests/preload-line.test.ts`:
+- [x] **Step 1: Write the failing test.** Create `tests/preload-line.test.ts`:
 
 ```ts
 import { describe, expect, it } from 'vitest';
@@ -1123,11 +1123,11 @@ describe('the PRELOAD line', () => {
 });
 ```
 
-- [ ] **Step 2: Run it and see it fail.**
+- [x] **Step 2: Run it and see it fail.**
 Run: `npx vitest run tests/preload-line.test.ts`
 Expected: FAIL (`preloadLine is not a function`).
 
-- [ ] **Step 3: Add the line.** In `src/lib/readout.ts`, after `PreloadReading`, add:
+- [x] **Step 3: Add the line.** In `src/lib/readout.ts`, after `PreloadReading`, add:
 
 ```ts
 export function preloadLine(r: PreloadReading | null): string | null {
@@ -1147,11 +1147,11 @@ export function preloadLine(r: PreloadReading | null): string | null {
   - add `import { preloadReading } from './preload';`;
   - in the `text = [...]` array, after `touchLine(touch()),`, add `preloadLine(preloadReading()),`.
 
-- [ ] **Step 4: Run the tests and the type check.**
+- [x] **Step 4: Run the tests and the type check.**
 Run: `npx vitest run tests/preload-line.test.ts tests/phone-round.test.ts && npm run check`
 Expected: PASS.
 
-- [ ] **Step 5: Commit.**
+- [x] **Step 5: Commit.**
 
 ```bash
 git add src/lib/readout.ts src/shell/stats.ts tests/preload-line.test.ts
@@ -1177,7 +1177,7 @@ EOF
   - `interface FilmMedia { poster: string; loop: string | null; stills: string[]; thread: string[]; players: string[] }`
   - `filmPreload(m: FilmMedia, saver: boolean, hero: HTMLVideoElement | null): PreloadItem[]`
 
-- [ ] **Step 1: Write the failing tests.** Create `tests/film-preload.test.ts`:
+- [x] **Step 1: Write the failing tests.** Create `tests/film-preload.test.ts`:
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -1220,11 +1220,11 @@ describe("a film page's preload (owner, 2026-12-09)", () => {
 });
 ```
 
-- [ ] **Step 2: Run them and see them fail.**
+- [x] **Step 2: Run them and see them fail.**
 Run: `npx vitest run tests/film-preload.test.ts`
 Expected: FAIL (`Cannot find module '../src/project/preload-list'`).
 
-- [ ] **Step 3: Write the list.** Create `src/project/preload-list.ts`:
+- [x] **Step 3: Write the list.** Create `src/project/preload-list.ts`:
 
 ```ts
 /** WHAT A FILM PAGE PRELOADS under the loading screen (owner, 2026-12-09: "the whole next page has already been
@@ -1247,7 +1247,7 @@ export function filmPreload(m: FilmMedia, saver: boolean, hero: HTMLVideoElement
 }
 ```
 
-- [ ] **Step 4: Wire the film page.** In `src/pages/project.ts`:
+- [x] **Step 4: Wire the film page.** In `src/pages/project.ts`:
   - Add three imports (`embedSrc`, `loopSrcChain`, `threadFrames`, `manifestStills` and `Project` are already imported): `import { preloadTask } from '../shell/preload';`, `import { filmPreload } from '../project/preload-list';`, `import { dataSaverNow } from '../lib/quality';`.
   - Replace the task list `[{ label: 'LOAD PROJECT INDEX', run: () => loadProjects() }],` with:
 
@@ -1329,13 +1329,13 @@ async function resolveStills(p: Project): Promise<string[]> {
 
   The probing loop that follows stays as it was.
 
-- [ ] **Step 4b: The refusal rig on a build.** Build (`npx vite build --outDir ../.lanes/build-film-preload --emptyOutDir`) and run `bash $H/browser-slot.sh node $H/phone/hero-refusal.mjs $P/.lanes/build-film-preload $P/.lanes/shown/film-preload/refusal <case>` for `open`, `refused`, `press` and `remembered`, two at a time. Expected: each reads as on 08af5b0 (the rig's own expectations: the loop playing, the picture standing in on a refusal, a press starting the video and nothing pausing it afterwards). A video that a press started and that then stands paused means a listener of the preload is still on `#p-hero-video`.
+- [x] **Step 4b: The refusal rig on a build.** Build (`npx vite build --outDir ../.lanes/build-film-preload --emptyOutDir`) and run `bash $H/browser-slot.sh node $H/phone/hero-refusal.mjs $P/.lanes/build-film-preload $P/.lanes/shown/film-preload/refusal <case>` for `open`, `refused`, `press` and `remembered`, two at a time. Expected: each reads as on 08af5b0 (the rig's own expectations: the loop playing, the picture standing in on a refusal, a press starting the video and nothing pausing it afterwards). A video that a press started and that then stands paused means a listener of the preload is still on `#p-hero-video`.
 
-- [ ] **Step 5: Run the tests and the type check.**
+- [x] **Step 5: Run the tests and the type check.**
 Run: `npx vitest run tests/film-preload.test.ts && npm run check && npm test`
 Expected: all pass, tsc clean.
 
-- [ ] **Step 6: Commit.**
+- [x] **Step 6: Commit.**
 
 ```bash
 git add src/project/preload-list.ts src/pages/project.ts tests/film-preload.test.ts
@@ -1365,7 +1365,7 @@ EOF
 - Consumes: `preloadTask`, `takeVideo` (Task 4); `cityGate`, `probeGpu`, `STILL_SRC` from `src/about/city-gate.ts`; `aboutPortrait`, `homeLoopFiles` and `loadLoopManifest` from `src/lib/content.ts`.
 - Produces: `homeLoopUrl(file: string): string` in `src/lib/content.ts`.
 
-- [ ] **Step 1: Write the failing tests.** Create `tests/page-preload.test.ts`:
+- [x] **Step 1: Write the failing tests.** Create `tests/page-preload.test.ts`:
 
 ```ts
 import { readFileSync } from 'node:fs';
@@ -1399,11 +1399,11 @@ describe('each page preloads its own first screen (owner, 2026-12-09)', () => {
 });
 ```
 
-- [ ] **Step 2: Run them and see them fail.**
+- [x] **Step 2: Run them and see them fail.**
 Run: `npx vitest run tests/page-preload.test.ts`
 Expected: FAIL (`homeLoopUrl` is not exported).
 
-- [ ] **Step 3: The homepage.**
+- [x] **Step 3: The homepage.**
   - In `src/lib/content.ts`, after `homeLoopFiles`, add:
 
 ```ts
@@ -1450,7 +1450,7 @@ export const homeLoopUrl = (file: string): string => `/content/home/${encodeURIC
 
     with imports `import { preloadTask, type PreloadItem } from '../shell/preload';`, `import { homeLoopFiles, homeLoopUrl, loadLoopManifest } from '../lib/content';` (merged with any existing import from that module) and `import { dataSaverNow } from '../lib/quality';`.
 
-- [ ] **Step 4: ABOUT and STORY.**
+- [x] **Step 4: ABOUT and STORY.**
   - In `src/pages/about.ts`, the task list becomes:
 
 ```ts
@@ -1482,11 +1482,11 @@ export const homeLoopUrl = (file: string): string => `/content/home/${encodeURIC
 
   A module that fails to load raises Vite's `vite:preloadError`, which the page's self-heal answers during the boot exactly as it does when the page itself imports that chunk (a stale deploy's fix: fresh HTML). The preload task itself still never rejects.
 
-- [ ] **Step 5: Run the tests and the type check.**
+- [x] **Step 5: Run the tests and the type check.**
 Run: `npx vitest run tests/page-preload.test.ts && npm run check && npm test`
 Expected: all pass, tsc clean.
 
-- [ ] **Step 6: Commit.**
+- [x] **Step 6: Commit.**
 
 ```bash
 git add src/lib/content.ts src/home/hero.ts src/pages/index.ts src/pages/about.ts src/pages/story.ts tests/page-preload.test.ts
@@ -1514,17 +1514,17 @@ EOF
 
 **Files (repo):** `docs/superpowers/plans/2026-12-09-loader-preload.md` (ticked at the end)
 
-- [ ] **Step 1: The visit tool waits for the screen's close.** In `visit/visit.mjs`, line 292, the expression inside `booted()` becomes:
+- [x] **Step 1: The visit tool waits for the screen's close.** In `visit/visit.mjs`, line 292, the expression inside `booted()` becomes:
 
 ```js
 "document.readyState === 'complete' && (window.rvlBooted === undefined ? document.readyState === 'complete' : !!window.rvlBooted) && (!window.rvlBoot || window.rvlBoot.closedAt != null)"
 ```
 
-- [ ] **Step 2: phone-check.** At lines 173 and 437, `` `${site.url}${path}${path.includes('?') ? '&' : '?'}cb=${Date.now().toString(36)}` `` becomes `` `${site.url}${path}${path.includes('?') ? '&' : '?'}boot=quick&cb=${Date.now().toString(36)}` ``. Its subject is the strip, not the loader. At line 174, both wait expressions gain `&& (!window.rvlBoot || window.rvlBoot.closedAt != null)`.
+- [x] **Step 2: phone-check.** At lines 173 and 437, `` `${site.url}${path}${path.includes('?') ? '&' : '?'}cb=${Date.now().toString(36)}` `` becomes `` `${site.url}${path}${path.includes('?') ? '&' : '?'}boot=quick&cb=${Date.now().toString(36)}` ``. Its subject is the strip, not the loader. At line 174, both wait expressions gain `&& (!window.rvlBoot || window.rvlBoot.closedAt != null)`.
 
-- [ ] **Step 2b: The other waiters.** Every later page now stands 4 s where it stood 250 ms, so a tool that waits only for `window.rvlBooted` (set at once) and then presses would press the screen. In the gate tools' shared waits add `&& (!window.rvlBoot || window.rvlBoot.closedAt != null)`: `$H/checks/lib.mjs:88` (`'!!window.rvlBooted'`) and `$H/perf-tmp/tablet.mjs:92` (the same). `figures/routes.mjs` and `figures/tablet.mjs` (gates) and `figures/keywake-click.mjs`: read how each waits and navigates; give each wait the same condition, and `boot=quick` to any address a tool loads more than once in one browser when the loader is not its subject. `line-rig.mjs` loads one film page per browser (a first page: it has always met the 4 s screen) and needs nothing. Then `grep -rln "rvlBooted" $H --include=*.mjs | grep -v prev` and list in the round's notes the one-off probes left unchanged (they are not gates).
+- [x] **Step 2b: The other waiters.** Every later page now stands 4 s where it stood 250 ms, so a tool that waits only for `window.rvlBooted` (set at once) and then presses would press the screen. In the gate tools' shared waits add `&& (!window.rvlBoot || window.rvlBoot.closedAt != null)`: `$H/checks/lib.mjs:88` (`'!!window.rvlBooted'`) and `$H/perf-tmp/tablet.mjs:92` (the same). `figures/routes.mjs` and `figures/tablet.mjs` (gates) and `figures/keywake-click.mjs`: read how each waits and navigates; give each wait the same condition, and `boot=quick` to any address a tool loads more than once in one browser when the loader is not its subject. `line-rig.mjs` loads one film page per browser (a first page: it has always met the 4 s screen) and needs nothing. Then `grep -rln "rvlBooted" $H --include=*.mjs | grep -v prev` and list in the round's notes the one-off probes left unchanged (they are not gates).
 
-- [ ] **Step 3: verify-loader.** Read its header (lines 1-20) and the flow that fills `a1`, `w1`, `c2` and `f2`, then replace lines 93-96 with:
+- [x] **Step 3: verify-loader.** Read its header (lines 1-20) and the flow that fills `a1`, `w1`, `c2` and `f2`, then replace lines 93-96 with:
 
 ```js
   ok('the homepage plays A for at least 4 s and its picture joins', a1?.scene === 'A' && a1.min === 4000 && a1.closed >= 4000 && a1.closed < 5400 && a1.picture === true);
@@ -1535,7 +1535,7 @@ EOF
 
   Update the header lines 4-5 to say the same. If the flow sets `rvl-booted` by hand anywhere, remove that.
 
-- [ ] **Step 4: hold-rig.** Read `loader/tools/hold-rig.mjs` around line 59:
+- [x] **Step 4: hold-rig.** Read `loader/tools/hold-rig.mjs` around line 59:
   - in the `later` case, replace the setting of the `rvl-booted` note with the address pin `boot=quick` (the 250 ms screen);
   - delete the `skip` branch;
   - make the default `which = 'later'`;
@@ -1543,7 +1543,7 @@ EOF
 
   The rig still proves that the picture failing after a short screen has closed reloads nothing.
 
-- [ ] **Step 5: The film page's journey.** Create `visit/journeys/_tool/check-preload-film.json`:
+- [x] **Step 5: The film page's journey.** Create `visit/journeys/_tool/check-preload-film.json`:
 
 ```json
 [
@@ -1570,7 +1570,7 @@ EOF
 
   Look at every picture.
 
-- [ ] **Step 6: The gates.**
+- [x] **Step 6: The gates.**
 Run: `LANE=$P/SITE bash $P/.lanes/qol-fix/gates.sh preload` (background; it builds `.lanes/build-preload`). Then read `.lanes/gates-preload/summary.txt`.
 Expected:
   - check 0, tests all pass, build 0;
@@ -1580,7 +1580,7 @@ Expected:
 
   Also run `keywake-click.mjs` and the modulepreload grep, as in the last round (`.lanes/qol-ledger.md` names both). Time phone-check's own run: it must finish inside its 600 s slot. Then run `hold-rig.mjs <build> <out> later`; expected: reloads 0.
 
-- [ ] **Step 7: The privacy sweep, push, live.**
+- [x] **Step 7: The privacy sweep, push, live.**
   1. Run `git diff origin/master..HEAD | grep -nE 'D:[\\/]|/d/WOR[K]|C:[\\/]Users|@gmai[l]'` and check it for the owner's real name too. Nothing may come back.
   2. `git push origin master`.
   3. Watch the run for the head sha (`gh run list --limit 5`, then `gh run watch <id>`).
@@ -1588,7 +1588,7 @@ Expected:
 
   Expected: as on the build.
 
-- [ ] **Step 8: Records.**
+- [x] **Step 8: Records.**
   1. In `SITE\CLAUDE.md` (local only, never staged), add a section `## 2026-12-09: EVERY NEW PAGE STANDS 4 S AND IS PRELOADED; THE STILLS SHOW THE PHOTO`. It records:
      - the owner's words and choices;
      - the rules (bootMode, the closing rule, no skip, the count, the turns on every page);
