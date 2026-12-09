@@ -319,22 +319,51 @@ describe('a failed picture never reloads the page; another failed chunk still re
     expect(reloads).toBe(1);
   });
 
-  it('a picture that never comes holds nothing once the loader has closed: a later failure still heals', async () => {
+  it('a later page: the picture failing after the short loader has closed still reloads nothing', async () => {
     const run = await bootAndHeal();
+    session.setItem('rvl-booted', '1');
+    const stage = () => viaVite(() => after(600, () => { throw new TypeError('Importing a module script failed.'); }));
+    const r = await settleTime(run([quick('A'), quick('B')], stage));
+    expect(r.error).toBeNull();
+    expect(r.at).toBeLessThan(600); // (the loader closed before the picture failed)
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(reloads).toBe(0);
+  });
+
+  it('a skipped first page: the picture failing after the press closed the loader still reloads nothing', async () => {
+    const run = await bootAndHeal();
+    session.removeItem('rvl-booted');
+    const stage = () => viaVite(() => after(1500, () => { throw new TypeError('Importing a module script failed.'); }));
+    const p = run([quick('A'), quick('B')], stage);
+    (html.children[html.children.length - 1] as FakeEl).fire('pointerdown');
+    const r = await settleTime(p);
+    expect(r.error).toBeNull();
+    expect(r.at).toBeLessThan(1500);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(reloads).toBe(0);
+  });
+
+  it('a picture that never comes holds the announcements for STAGE_HOLD_MS at most: a later failure then heals', async () => {
+    const run = await bootAndHeal();
+    const { STAGE_HOLD_MS } = await import('../src/shell/boot');
     const p = run([quick('A'), quick('B')], () => viaVite(() => new Promise<typeof pictureModule>(() => { /* a stalled request */ })));
     const r = await settleTime(p);
     expect(r.error).toBeNull();
+    await vi.advanceTimersByTimeAsync(STAGE_HOLD_MS);
     await viaVite(() => Promise.reject(new TypeError('Importing a module script failed.'))).catch(() => {});
     expect(reloads).toBe(1);
   });
 
-  it('a failure held while a picture that never comes was on its way reaches the self-heal when the loader closes', async () => {
+  it('a failure held while a picture that never comes was on its way reaches the self-heal when the hold runs out', async () => {
     const run = await bootAndHeal();
+    const { STAGE_HOLD_MS } = await import('../src/shell/boot');
     const p = run([quick('A'), quick('B')], () => viaVite(() => new Promise<typeof pictureModule>(() => { /* a stalled request */ })));
     void viaVite(() => after(200, () => { throw new TypeError('Importing a module script failed.'); })).catch(() => {});
     await vi.advanceTimersByTimeAsync(1000);
     expect(reloads).toBe(0); // (held while the picture is on its way)
     await settleTime(p);
+    expect(reloads, 'the loader closing does not end the hold').toBe(0);
+    await vi.advanceTimersByTimeAsync(STAGE_HOLD_MS);
     expect(reloads).toBe(1);
   });
 

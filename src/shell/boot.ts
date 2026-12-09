@@ -22,6 +22,13 @@ const loadStage: StageLoader = () => import('./loader/stage');
  *  held was another chunk's failure, and it is announced again for the self-heal. */
 let stagePending = false;
 let held: unknown[] = [];
+/** How long the picture's request may hold the announcements: one that has neither come nor failed by then is taken
+ *  as stalled, and the hold ends as if it had come (what was held goes on to the self-heal). The loader's close does
+ *  NOT end it: on a later page the loader closes after 250 ms, and a skip closes it at once, while the picture is
+ *  still on its way, and its failure then must still reload nothing. Only a request that stalls this long and then
+ *  fails reaches the self-heal (at most its one late reload). */
+export const STAGE_HOLD_MS = 15000;
+let holdGen = 0;
 if (typeof window !== 'undefined') {
   window.addEventListener('vite:preloadError', (e) => {
     if (!stagePending) return;
@@ -30,9 +37,9 @@ if (typeof window !== 'undefined') {
     held.push((e as Event & { payload?: unknown }).payload);
   });
 }
-/** The picture has settled: had it come, nothing held was its own failure, so the first is announced again. The
- *  loader's close settles it too, as come: a picture still on its way then is never mounted (`ended`), and a stalled
- *  request must not keep every later failure from the self-heal for the rest of the page's life. */
+/** The picture has settled: had it come, nothing held was its own failure, so the first is announced again. A
+ *  request still on its way after STAGE_HOLD_MS is settled as come (it is never mounted once the loader has closed:
+ *  `ended`), so a stalled request cannot keep every later failure from the self-heal for the rest of the page's life. */
 function settleHeld(came: boolean): void {
   const first = held[0];
   const any = held.length > 0;
@@ -130,6 +137,8 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
   if (!calm) {
     held = [];
     stagePending = true;
+    const gen = ++holdGen;
+    setTimeout(() => { if (gen === holdGen && stagePending) settleHeld(true); }, STAGE_HOLD_MS);
     stage().then((m) => { settleHeld(!!m); return m; }, (e: unknown) => { settleHeld(false); throw e; }).then((m) => {
       if (ended || !el.isConnected) return;
       picture = m.mountStage(el, scene, nameEl, `${import.meta.env.BASE_URL}content/loader/`);
@@ -164,14 +173,12 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
       if (rushAt == null) rushAt = now(); // whatever beat is still due lands as the screen fades
       tick();
       handle.closedAt = performance.now();
-      if (stagePending) settleHeld(true);
       el.classList.add('hidden');
       setTimeout(() => { stop(); el.remove(); }, 450);
     })
     .catch((e: unknown) => {
       tick();
       ended = true; cancelAnimationFrame(raf); clearInterval(timer); // the picture stands still where the load failed
-      if (stagePending) settleHeld(true);
       el.classList.remove('hidden');
       el.classList.add('error');
       const box = document.createElement('div');
