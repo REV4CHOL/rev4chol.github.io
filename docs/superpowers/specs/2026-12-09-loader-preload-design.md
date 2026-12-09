@@ -62,7 +62,9 @@ This part ships on its own, first, as soon as it is built and checked: it does n
   screen waits for them, as it does today. Only the preload has the cap.
 - **Failures stay as they are**: a required task that fails shows CONTENT ERROR or SYSTEM ERROR and the self-heal
   runs as today. **The preload never fails the boot**: a file that does not come is counted and skipped; the preload
-  never rejects and never reaches `heal()`.
+  never rejects, so no rejection of it reaches `heal()`. One path still reaches it: a module item (the homepage's reel, STORY's
+  city) that fails to load still raises Vite's `vite:preloadError`, and the page's self-heal answers it exactly as it
+  would answer the page's own import of that chunk (one reload).
 
 ### No skip
 
@@ -70,12 +72,14 @@ The press and the key that closed the screen at once go (`skip()`, its `pointerd
 a click or a key on the screen does nothing. The words `CLICK TO SKIP` / `TAP TO SKIP` go; in their place, in the same
 quiet micro line (`.boot-skip` becomes `.boot-count`, the same look), the preload's count:
 
-- `PRELOADING 14 / 24` while the files come (a file that failed counts as done);
+- `PRELOADING 14 / 24` while the files come (a file that failed counts as done; the total names every file from the
+  moment the list comes, the second phase's too (§3), so the count climbs and never jumps);
 - `READY` once every file is in;
-- `OPENING` when the cap released the preload with files still out.
+- `OPENING` when the cap released the preload with files still out, or before its list had even come.
 
 A page with nothing to preload (CONTACT, 404) shows `READY` when its tasks are done. The log line of the preload task
-reads `> PRELOAD PAGE MEDIA` and takes its OK when the preload ends (released or done).
+reads `> PRELOAD PAGE MEDIA` and takes its OK when the preload ends (released or done). The count stands under the log
+and shows only where the log does: on Back, Forward and `?boot=quick` both are hidden.
 
 ### The beats and the picture
 
@@ -112,11 +116,23 @@ the page when it mounts:
   only once it plays) and paused on its first `playing`. The page adopts that element: it never makes a second one for
   the same file.
 - A `play()` refused under the screen (iOS Low Power Mode) is noted (`noteRefusal()`, as the page does today), and the
-  loop's file is fetched as an image instead (what the page's image mode asks for in that case).
+  loop's file is fetched as an image instead (what the page's image mode asks for in that case). A video the preload
+  made that failed or was refused is never handed to the page (a refused one's download is stopped too): the page
+  makes its own.
+- **The first screen first, in two phases.** The order of a list only sets the order its requests are made, not the
+  order their bytes arrive: a film's sixty stills started beside its top loop share the line with it, and on a slow
+  line the one moving thing on the first screen may come last. So a picture may be marked `later`: it starts only once
+  every counted item NOT marked later has answered (connections are not counted and hold nothing back; a list of later
+  pictures alone starts them at once). The count's total names every counted item from the moment the list comes.
+  Released (or ended) before the first phase has answered, no later picture ever starts: the page's own lazy pictures
+  take over.
 
-One new module, `src/shell/preload.ts`: `preloadTask(list, opts)` returns the boot task (never rejects, resolves when
-every file has answered or when released by the cap), keeps the count for the screen's line, and offers
-`takeVideo(url)` / `heldImage(url)` to the page. The lists are pure functions per page (testable without a document).
+One new module, `src/shell/preload.ts`: `preloadTask(label, list, opts)` returns the boot task (never rejects,
+resolves when every file has answered or when released by the cap), keeps the count for the screen's line, and offers
+`takeVideo(url)` to the page (a video it made, handed out once; the page's own element, given as `el`, is never handed
+out). There is no `heldImage`: the pictures are held inside the module for the page's life, and the page's own `<img>`
+of the same address is served from the browser's memory cache. The lists are pure functions per page (testable without
+a document).
 
 Save-Data or a 2g line (`dataSaver` in `src/lib/quality.ts`): only the first screen is preloaded (a film's poster and
 top loop; the homepage's first loop); a film's stills load as the visitor scrolls, as today.
@@ -131,13 +147,14 @@ top loop; the homepage's first loop); a film's stills load as the visitor scroll
     page runs. `mountHero` adopts it as it stands: it keeps the address if it is already the chain's first name, runs
     its `canplay` step at once when the element is already ready (`readyState >= 3`), and walks the chain as today when
     the first name failed. Ready = the element's first `playing`, or its error, or (refused) the image's load or error;
-  - every still in wall order, fetched only, never decoded up front (the wall is below the first screen on every
-    screen: the hero fills it);
-  - the thread's frames (`threadFrames(slug)`, small);
   - the player's host warmed: a `<link rel="preconnect">` to the host of each part of the film's address (from
     `film.src`, only hosts in `EMBED_HOSTS`). The player itself cannot load before the page exists; with the loop ready
     at the close, `wakeFrames` sends for it at once (its first rule: the hero's video already at `readyState >= 3`),
-    where today it waited for the loop's first frame.
+    where today it waited for the loop's first frame;
+  - then, the second phase (`later`: started only once the poster and the top loop have answered), the thread's frames
+    (`threadFrames(slug)`, small) and every still in wall order, fetched only, never decoded up front (the wall is below
+    the first screen on every screen: the hero fills it). Released before the poster and the loop have answered, they
+    are never started under the screen: the wall's own pictures load as the visitor scrolls.
 - **The homepage**: the reel's module (`import('../home/hero')`, which the page awaits anyway) and the reel's first
   clip in slot order (the loop manifest), as a video element `loadVideoClip` adopts through `takeVideo(url)` (it runs
   its `loadedmetadata` step at once when the element already has it). The other clips load after the close, as today.
@@ -147,7 +164,9 @@ top loop; the homepage's first loop); a film's stills load as the visitor scroll
   2026-11-25). STORY is NOT lag-free after this round, and nothing says it is.
 - **WORK**: as today (`CACHE FLOOR POSTERS`: the first posters and the floor's module). The panes' loops are not
   preloaded: the floor's graphics engine makes and plays them (`src/lib/video-texture.ts` and its laws), and handing it
-  elements made elsewhere would put those laws at risk.
+  elements made elsewhere would put those laws at risk. WORK has no preload task: `CACHE FLOOR POSTERS` is one of its
+  required tasks, so it is not under the 10 s cap (it was not before either); a line slow enough holds WORK's screen
+  past 10 s as any required task does.
 - **CONTACT, 404**: nothing beyond the faces and the manifest.
 - **Back or Forward**: no preload list is fetched (the files are in the browser's cache from the first open).
 
@@ -155,15 +174,17 @@ top loop; the homepage's first loop); a film's stills load as the visitor scroll
 
 `?stats=1` gains a line, `PRELOAD`, so the owner's phone can settle what cannot be tested here:
 `PRELOAD 24 OF 24 IN 3.4 S · TOP LOOP READY` (or `TOP LOOP AS A PICTURE`, `TOP LOOP NOT READY`), `· RELEASED AT 8.8 S`
-when the cap opened the page, `· NOT RUN (BACK)` or `· FIRST SCREEN ONLY (DATA SAVER)` where that applies. The numbers
-come from the registry; `rvlBoot` gains `preload: { done, total, releasedAt, loop }` for the checks.
+when the cap opened the page, `· FIRST SCREEN ONLY (DATA SAVER)` where that applies, and `PRELOAD NOT RUN (BACK,
+FORWARD OR ?boot=quick)` where it was not run. The numbers come from the module itself; the checks read the same
+reading through `window.rvlPreload.state()` (`ran`, `done`, `total`, `endedAt`, `releasedAt`, `loop`,
+`firstScreenOnly`). `rvlBoot` carries no preload.
 
 ## 4. Tests and checks
 
 - **Unit tests** (vitest, node): the closing rule as a pure function in `src/shell/boot-plan.ts` (new page, MOTION OFF,
   Back; the preload done early, late, released; a required task slower than 10 s); the turns on every page; the
-  preload lists per page (order, data saver, Back); the count line's words; the preload never rejecting; the stills
-  without a canvas. The cases that pinned the old behaviour change with it: `tests/chrome.test.ts` and
+  preload lists per page (order, data saver, Back); the two phases (a later picture waits for the first screen;
+  released first, it never starts); the count line's words; the preload never rejecting; the stills without a canvas. The cases that pinned the old behaviour change with it: `tests/chrome.test.ts` and
   `tests/loader.test.ts` (the skip words; the skipped-page cases; the later page's 250 ms), `tests/boot-storage.test.ts`
   (the blocked-storage fallback retires).
 - **Browser checks** (headless, through `browser-slot.sh`):
