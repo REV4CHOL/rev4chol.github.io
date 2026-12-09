@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BEATS_FIRST, MIN_FIRST_MS, MIN_LATER_MS, SCENE_KEY, minFor, needFor, nextScene, pickScene, shownAt, type TaskRun } from '../src/shell/boot-plan';
+import { BEATS_FIRST, CAP_MS, FINALE_MS, MIN_FIRST_MS, MIN_LATER_MS, SCENE_KEY, bootMode, closeWait, countWords, minFor, needFor, nextScene, pickScene, quickPin, shownAt, type TaskRun } from '../src/shell/boot-plan';
 import { logBox, nameBox, stageFor } from '../src/shell/loader/layout';
 
 // THE LOADING SCREEN (owner, 2026-11-30: "loading screen need to have fun animation. More of the style and art direction
@@ -49,6 +49,51 @@ describe('how long it stands', () => {
     expect(BEATS_FIRST.length).toBe(4);
     for (let i = 1; i < 4; i++) expect(BEATS_FIRST[i] - BEATS_FIRST[i - 1]).toBeGreaterThanOrEqual(0.6);
     expect(BEATS_FIRST[3]).toBeLessThan(3.3); // (the finale lands before the screen closes at 4 s)
+  });
+});
+
+describe('how long it stands, from 2026-12-09 (owner: "minimum 4 seconds", "Every new page; Back stays quick", "Up to 10 s, then open", "No skip")', () => {
+  it('a new page (a link, a typed address, a new tab, a reload): 4 s, the whole picture, the log, the preload', () => {
+    for (const nav of ['navigate', 'reload', 'prerender', '']) {
+      expect(bootMode(nav, false, false), nav).toEqual({ min: 4000, full: true, log: true, preload: true, finale: 1150, release: 8850 });
+    }
+  });
+  it("Back or Forward, and the checks' pin ?boot=quick: 250 ms, no log, no preload, no turn", () => {
+    const quick = { min: 250, full: false, log: false, preload: false, finale: 0, release: 0 };
+    expect(bootMode('back_forward', false, false)).toEqual(quick);
+    expect(bootMode('back_forward', true, false)).toEqual(quick);
+    expect(bootMode('navigate', false, true)).toEqual(quick);
+  });
+  it('MOTION OFF: at least 250 ms, the log and the preload, no finale, released at 10 s', () => {
+    expect(bootMode('navigate', true, false)).toEqual({ min: 250, full: false, log: true, preload: true, finale: 0, release: 10000 });
+  });
+  it('the closing rule: the later of the least time and the finale after ready; gone by 10 s once released', () => {
+    const m = bootMode('navigate', false, false);
+    expect(closeWait(m, 500)).toBe(3500); // ready at 0.5 s: closes at 4 s
+    expect(closeWait(m, 3900)).toBe(1150); // ready at 3.9 s: the finale's room
+    expect(closeWait(m, 6000)).toBe(1150); // ready at 6 s: closes at 7.15 s
+    expect(m.release + closeWait(m, m.release)).toBe(CAP_MS); // released at 8.85 s: gone at 10 s
+    const calm = bootMode('navigate', true, false);
+    expect(closeWait(calm, 100)).toBe(150);
+    expect(closeWait(calm, 7000)).toBe(0);
+    expect(BEATS_FIRST[3] + FINALE_MS / 1000).toBeCloseTo(4); // (the finale's room is what the 4 s left after the last beat)
+  });
+  it('the pin is read from the address only', () => {
+    expect(quickPin('?boot=quick')).toBe(true);
+    expect(quickPin('?p=katara&boot=quick')).toBe(true);
+    expect(quickPin('?boot=slow')).toBe(false);
+    expect(quickPin('')).toBe(false);
+  });
+});
+
+describe('the count under the log (it stands where the skip words stood)', () => {
+  it('counts, then READY; OPENING when the cap let the page open with files still out', () => {
+    expect(countWords({ done: 0, total: 0, released: false }, false)).toBe('');
+    expect(countWords({ done: 14, total: 24, released: false }, false)).toBe('PRELOADING 14 / 24');
+    expect(countWords({ done: 24, total: 24, released: false }, true)).toBe('READY');
+    expect(countWords({ done: 20, total: 24, released: true }, true)).toBe('OPENING');
+    expect(countWords(null, false)).toBe('');
+    expect(countWords(null, true)).toBe('READY');
   });
 });
 

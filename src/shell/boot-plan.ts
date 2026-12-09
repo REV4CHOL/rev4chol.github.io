@@ -18,6 +18,60 @@ export const MIN_LATER_MS = 250;
 /** where the four beats fall on a first visit, seconds from the loader's start */
 export const BEATS_FIRST = [0.45, 1.25, 2.05, 2.85] as const;
 
+/* ---------- FROM 2026-12-09 (owner: "is it possible to make the loading screen longer (minimum 4 seconds)", "while the
+ * loading screen is loading, the whole next page has already been preload"; by questionnaire: "Every new page; Back
+ * stays quick", "Up to 10 s, then open", "No skip", "Every screen", "Switch on every page"). */
+export const MIN_NEW_MS = 4000;
+export const MIN_QUICK_MS = 250;
+/** The room the picture's finale has once the page is ready: what the 4 s leave after the last beat (2.85 s). */
+export const FINALE_MS = 1150;
+/** The screen is gone by this time at the latest, whatever the preload still waits for (the required tasks excepted). */
+export const CAP_MS = 10000;
+
+/** How this load's screen behaves. */
+export interface BootMode {
+  /** least time on screen, ms */
+  min: number;
+  /** the whole picture plays (its beats on their times) and takes a turn */
+  full: boolean;
+  /** the log's lines show */
+  log: boolean;
+  /** the page's preload task runs */
+  preload: boolean;
+  /** ms the screen stays once the page is ready (the picture's finale) */
+  finale: number;
+  /** ms after the screen began at which a preload still out is released */
+  release: number;
+}
+
+/** Every new page (any navigation but Back or Forward, a reload included) plays the whole picture for at least 4 s and
+ *  waits for its preload; Back, Forward and the checks' pin `?boot=quick` pass in 250 ms with no log and no preload (a
+ *  page the browser restores from its back cache runs no script and shows no screen at all); MOTION OFF waits for the
+ *  preload with the name standing still, at least 250 ms. */
+export function bootMode(navType: string, calm: boolean, quick: boolean): BootMode {
+  if (quick || navType === 'back_forward') return { min: MIN_QUICK_MS, full: false, log: false, preload: false, finale: 0, release: 0 };
+  if (calm) return { min: MIN_QUICK_MS, full: false, log: true, preload: true, finale: 0, release: CAP_MS };
+  return { min: MIN_NEW_MS, full: true, log: true, preload: true, finale: FINALE_MS, release: CAP_MS - FINALE_MS };
+}
+
+/** How long the screen stays once the page is ready, `elapsed` ms after it began: the later of its least time and the
+ *  finale's room. */
+export const closeWait = (m: BootMode, elapsed: number): number => Math.max(0, m.min - elapsed, m.finale);
+
+/** The checks' pin (`?boot=quick`, like `?gfx=`): read from the address alone, never stored. */
+export function quickPin(search: string): boolean {
+  try { return new URLSearchParams(search).get('boot') === 'quick'; } catch { return false; }
+}
+
+/** The preload's count, for the line under the log. */
+export interface PreloadCount { done: number; total: number; released: boolean }
+/** The line under the log, where the skip words stood: the count while files come, READY when the page is ready,
+ *  OPENING when the cap let it open with files still out. */
+export function countWords(c: PreloadCount | null, ready: boolean): string {
+  if (c && c.total > 0 && c.done < c.total) return c.released ? 'OPENING' : `PRELOADING ${c.done} / ${c.total}`;
+  return ready ? 'READY' : '';
+}
+
 interface Store { getItem(k: string): string | null; setItem(k: string, v: string): void }
 
 /** The scene after `last` (A when nothing was played before, or the note cannot be read). */
