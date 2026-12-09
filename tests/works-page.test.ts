@@ -338,7 +338,7 @@ describe('a chapter flip that THE LIST overlaps (its button stays live: the stat
 });
 
 describe('a chapter flip that fails part-way', () => {
-  it('ends all the same: the static lifts, the switch takes presses again, and the other tab builds a floor', async () => {
+  it('ends all the same: the static lifts, the switch takes presses again, and either tab builds a floor', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const v = await visit('');
     const statics = () => (document.getElementById('ch-static') as unknown as El).classList.contains('on');
@@ -349,11 +349,19 @@ describe('a chapter flip that fails part-way', () => {
     expect(statics(), 'the static lifted').toBe(false);
     expect(quiet).toHaveBeenCalledTimes(1);
     h.createHeld = null;
+    v.tab('machine').dispatch('click'); // (its own tab again: no floor stands, so the press is not a no-op)
+    await settle(150);
+    expect(v.world().chapter).toBe('machine');
+    expect(running(v.world())).toBe(true);
+    expect(statics()).toBe(false);
+    const built = h.worlds.length;
+    v.tab('machine').dispatch('click'); // (a floor stands now: the active tab is a no-op again)
+    await settle(150);
+    expect(h.worlds.length).toBe(built);
     v.tab('human').dispatch('click');
     await settle(150);
     expect(v.world().chapter).toBe('human');
     expect(running(v.world())).toBe(true);
-    expect(statics()).toBe(false);
     quiet.mockRestore();
   });
 });

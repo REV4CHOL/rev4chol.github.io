@@ -24,8 +24,10 @@ import type { WorksWorld } from '../works/world';
  *  opening WORK cold downloaded it before its loading screen could show. The boot's poster task asks for it on a floor
  *  (it loads under the loading screen), and the floor's mount waits for it. A load that failed is asked for again by
  *  the next mount, never kept as failed. Vite announces the failure to the page's self-heal (shell/page.ts); while the
- *  loading screen's picture is on its way, shell/boot.ts holds that announcement and Vite then hands the import nothing,
- *  which is taken here as the failure it is, so the mount fails and the self-heal still hears of it. */
+ *  loading screen's picture is on its way (up to 15 s: shell/boot.ts STAGE_HOLD_MS, past the screen's close on a later
+ *  page or after a skip), boot.ts holds that announcement and Vite then hands the import nothing, which is taken here
+ *  as the failure it is, so the mount fails. The self-heal hears of it once the picture has come or the 15 s are out;
+ *  if the picture itself fails meanwhile, what was held is dropped with it (the first page has always had this). */
 let engine: Promise<typeof import('../works/world')> | null = null;
 const floorEngine = () => (engine ??= import('../works/world').then((m) => {
   if (!m) throw new Error('[revachol] the floor did not load');
@@ -107,6 +109,7 @@ startPage(
     let reel: Reel | null = null;
     let active: ChannelKey = channelFromSearch(location.search);
     let flipping = false;
+    let broken = false; // (a flip failed: no floor stands, and a press on its own tab may build it again)
 
     // THE TWO VIEWS: the floor, or the list. The address decides first, then what this history entry showed, then what
     // this visit chose (works/back-state.ts: the list has an entry of its own, so the browser's Back returns to the wall)
@@ -264,14 +267,16 @@ startPage(
 
     const staticEl = document.getElementById('ch-static')!;
     // a flip that fails part-way (the floor's module refused again: Vite tells the self-heal itself) still ends: the
-    // switch takes presses again and the static lifts, never stuck on for the rest of the visit; the other chapter's
-    // tab builds a floor afresh
+    // switch takes presses again and the static lifts, never stuck on for the rest of the visit; either tab, its own
+    // too, builds a floor afresh
     const flip = async (key: ChannelKey) => {
-      if (flipping || key === active) return;
+      if (flipping || (key === active && !broken)) return;
       flipping = true;
       try {
         await tuneTo(key);
+        broken = false;
       } catch (e) {
+        broken = true;
         console.error(e);
       } finally {
         staticEl.classList.remove('on');
