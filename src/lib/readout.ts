@@ -188,3 +188,18 @@ export function hitchLine(h: Hitches): string {
   if (h.lowest === null) return 'HITCHES    COUNTING';
   return `HITCHES    ${h.hitches} OVER 50 MS IN ${h.seconds} S · LONGEST FRAME ${Math.round(h.longest)} MS · SLOWEST SECOND ${Math.round(h.lowest)} FPS`;
 }
+
+/** WHAT THE PRELOAD DID (shell/preload.ts; owner, 2026-12-09). The times are ms since the page began. */
+export interface PreloadReading {
+  /** false: the screen did not run it (Back, Forward, ?boot=quick) */
+  ran: boolean;
+  done: number;
+  total: number;
+  endedAt: number | null;
+  /** when the screen let the page open with files still out (null: it ended by itself) */
+  releasedAt: number | null;
+  /** the page's top loop, if it had one to preload */
+  loop: 'ready' | 'picture' | 'not-ready' | null;
+  /** Save-Data or a 2g line: only the first screen */
+  firstScreenOnly: boolean;
+}

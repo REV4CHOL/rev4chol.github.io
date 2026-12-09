@@ -90,6 +90,14 @@ export function dataSaver(dev: Device): boolean {
   return !!c && (c.saveData === true || c.effectiveType === '2g' || c.effectiveType === 'slow-2g');
 }
 
+/** dataSaver for this browser's own line, now (the preload asks it: shell/preload.ts). */
+export function dataSaverNow(): boolean {
+  try {
+    const c = (navigator as Navigator & { connection?: Device['connection'] }).connection;
+    return dataSaver({ connection: c } as Device);
+  } catch { return false; }
+}
+
 /* ---------------------------------------------------------------- the window's verdict -- */
 
 /** A window is WINDOW frames. The display's own interval is the window's 10th-percentile interval, capped at 60 Hz
