@@ -1,4 +1,4 @@
-import { aspectRatio, FilmRef, getSlugFromSearch, isPlaceholder, loadLoopManifest, loadProjects, loopSrcChain, manifestStills, Project, projectAssetUrl, threadFrames } from '../lib/content';
+import { aspectRatio, FilmRef, getSlugFromSearch, isPlaceholder, loadLoopManifest, loadProjects, loopSrcChain, manifestStills, Project, projectAssetUrl, stillSize, threadFrames } from '../lib/content';
 import { ditherImageToCanvas } from '../lib/dither';
 import { embedSrc } from '../lib/embeds';
 import { mulberry32 } from '../lib/rng';
@@ -12,7 +12,7 @@ import { filmAddress } from '../lib/sitemap';
 import { baselineOf, fillTitle, heroLockupSize, lockupHtml, runningTitle, settleLockup, splitTitle, zoomOf } from '../lib/title';
 import { music } from '../lib/music';
 import { sound } from '../lib/sound';
-import { hashSlug, stillSlotUrls, wallRows } from '../project/dossier';
+import { hashSlug, stillSlotRatio, stillSlotUrls, wallRows, wideStills } from '../project/dossier';
 import { frameTarget, fullscreenApi, plainReason } from '../project/frame-size';
 import { holePad, holeProps, holeRect } from '../project/holes';
 import { linkParts, startedByFocus } from '../project/parts';
@@ -956,9 +956,15 @@ async function mountWall(p: Project): Promise<void> {
     n: number,
     caption = `STL·${stillCode(0, n)} // ${p.slug.toUpperCase()}`,
     alt = `${p.title} — still ${n}`,
+    own: number | null = null,
   ): HTMLElement => {
     const wrap = document.createElement('figure');
     wrap.className = 'p-still';
+    // a still wider than its film stands whole in its own shape, known before it loads (project/dossier.ts)
+    if (own) {
+      wrap.classList.add('p-still--own');
+      wrap.style.setProperty('--sratio', String(own));
+    }
     const im = new Image();
     im.loading = 'lazy';
     im.alt = alt;
@@ -1029,12 +1035,17 @@ async function mountWall(p: Project): Promise<void> {
     return;
   }
 
-  for (const kind of wallRows(urls.length, p.bigStills)) {
+  // A STILL WIDER THAN ITS FILM STANDS WHOLE ON A ROW OF ITS OWN (owner, 2026-12-17, of a 4:3 film with three wide
+  // scope stills: "Whole, own row"): each still's own size comes from the build (the media manifest), so a wide one's
+  // full row and its own shape are laid before any picture arrives; a still of unknown size keeps the film's shape
+  const ratio = aspectRatio(p.aspect);
+  const sizes = urls.map((u) => stillSize(p.slug, u));
+  for (const kind of wallRows(urls.length, p.bigStills, wideStills(sizes, ratio))) {
     const row = document.createElement('div');
     row.className = `p-row p-row-${kind}`;
     const take = kind === 'pair' ? 2 : 1;
     for (let i = 0; i < take && cursor < urls.length; i++, cursor++) {
-      row.append(figureFor(urls[cursor], cursor + 1));
+      row.append(figureFor(urls[cursor], cursor + 1, undefined, undefined, stillSlotRatio(sizes[cursor], ratio)));
     }
     wall.append(row);
   }

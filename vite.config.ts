@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { PHOTO_EXTS } from './src/about/operator';
 import { DATA_FILES, DATA_META, parseFloor, parseJson } from './src/lib/content';
+import { jpegSize } from './src/lib/jpeg-size';
 import { UNTOUCHED_PAGES, withCsp } from './src/lib/csp';
 import { pickLoopFiles } from './src/lib/loop-files';
 import { narrowCss } from './src/lib/narrow-css';
@@ -45,6 +46,43 @@ function scanStills(): Record<string, string[]> {
         .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       if (files.length) out[ent.name] = files;
     } catch { /* no stills folder */ }
+  }
+  return out;
+}
+
+/** A JPEG still's own size from its header: the first 16 KB are read (the frame header comes before the picture's
+ *  data), the whole file only when a long metadata segment pushed the header past them. Null for any other kind. */
+function stillSizeOnFile(file: string): [number, number] | null {
+  const head = Buffer.alloc(16384);
+  const fd = openSync(file, 'r');
+  let got = 0;
+  try {
+    got = readSync(fd, head, 0, head.length, 0);
+  } finally {
+    closeSync(fd);
+  }
+  return jpegSize(head.subarray(0, got)) ?? (got === head.length ? jpegSize(readFileSync(file)) : null);
+}
+
+/** Each still's own size, by film and file name (owner, 2026-12-17: a still wider than its film stands whole on a row
+ *  of its own; its slot takes its shape before the picture arrives, so the page never moves when it does). A picture
+ *  whose size is not read here (not a JPEG) is left out: its slot keeps the film's shape, as before. */
+export function scanStillSizes(root = p('public/content/projects/')): Record<string, Record<string, [number, number]>> {
+  const out: Record<string, Record<string, [number, number]>> = {};
+  if (!existsSync(root)) return out;
+  for (const ent of readdirSync(root, { withFileTypes: true })) {
+    if (!ent.isDirectory()) continue;
+    const dir = join(root, ent.name, 'stills');
+    let files: string[] = [];
+    try {
+      files = readdirSync(dir).filter((f) => /\.jpe?g$/i.test(f));
+    } catch { /* no stills folder */ }
+    const sizes: Record<string, [number, number]> = {};
+    for (const f of files) {
+      const size = stillSizeOnFile(join(dir, f));
+      if (size) sizes[f] = size;
+    }
+    if (Object.keys(sizes).length) out[ent.name] = sizes;
   }
   return out;
 }
@@ -106,13 +144,14 @@ export function scanAbout(dir = p('public/content/about/')): { portrait: string 
   return { portrait: PHOTO_EXTS.map((e) => `portrait.${e}`).find((f) => files.includes(f)) ?? null };
 }
 
-/** The whole manifest: the loops, the reel and the stills (scanLoops), then each chapter's wall video with only the
- *  tiles that are still good, the films that have a hover clip (src/lib/wall-scan.ts), each film's thread pictures and
- *  ABOUT's portrait: { projects, home, stills, walls, hover, threads, about }. The pages read walls, hover clips,
+/** The whole manifest: the loops, the reel and the stills (scanLoops), each still's own size (scanStillSizes), then
+ *  each chapter's wall video with only the tiles that are still good, the films that have a hover clip
+ *  (src/lib/wall-scan.ts), each film's thread pictures and ABOUT's portrait:
+ *  { projects, home, stills, stillSizes, walls, hover, threads, about }. The pages read walls, hover clips,
  *  threads and the portrait from here and never probe. */
 export function scanMedia() {
   const root = p('public/content/');
-  return { ...scanLoops(), walls: scanWalls(root), hover: scanHover(root), threads: scanThreads(), about: scanAbout() };
+  return { ...scanLoops(), stillSizes: scanStillSizes(), walls: scanWalls(root), hover: scanHover(root), threads: scanThreads(), about: scanAbout() };
 }
 
 function mediaManifest(): Plugin {

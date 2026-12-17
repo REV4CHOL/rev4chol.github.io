@@ -694,6 +694,9 @@
   width: 100%; aspect-ratio: var(--pratio, calc(16 / 9)); object-fit: cover; display: block;
   transition: transform 0.6s var(--ease-out);
 }
+/* a still wider than its film (owner, 2026-12-17: "Whole, own row"): its own row, its own shape (--sratio, set on its
+   figure from the size the build read), so it stands whole, never cropped to the film's */
+.p-still--own img { aspect-ratio: var(--sratio); }
 /* (no pixel reveal on a still: the photo shows as it is, on every screen. Owner, 2026-12-09: "Remove it cuz it looks
    too distracting for me"; "remove that pixel reveal effect on pc and tablet too". The hero's veil is not a still: it
    stays.) */

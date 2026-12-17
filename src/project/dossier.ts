@@ -42,10 +42,26 @@ export function wallRhythm(n: number): ('pair' | 'full')[] {
  *  pictures for the stills"; the 2-2-1 rhythm gives 18 stills four full rows, and the film has five main pictures).
  *  `big` names the stills (their numbers in the wall, from 1) that take a full row each; the others pair up in order
  *  between them, and one left alone before a named still, or at the wall's end, takes a full row too. A film that
- *  names none keeps the 2-2-1 rhythm. */
-export function wallRows(n: number, big: readonly number[] = []): ('pair' | 'full')[] {
-  const named = new Set(big.filter((b) => Number.isInteger(b) && b >= 1 && b <= n));
-  if (!named.size) return wallRhythm(n);
+ *  names none keeps the 2-2-1 rhythm. `wide` names the stills wider than the film (wideStills): each takes a full row
+ *  too, and a pair never holds one. */
+export function wallRows(n: number, big: readonly number[] = [], wide: readonly number[] = []): ('pair' | 'full')[] {
+  const inWall = (b: number) => Number.isInteger(b) && b >= 1 && b <= n;
+  const broad = new Set(wide.filter(inWall));
+  const named = new Set(big.filter(inWall));
+  // (a wide still takes a full row like a named one; without named stills the others keep the 2-2-1 rhythm, which
+  //  starts again after each wide row: a run of stills between two wide ones is laid as a wall of its own)
+  if (!named.size) {
+    const rows: ('pair' | 'full')[] = [];
+    let run = 0;
+    for (let i = 1; i <= n + 1; i++) {
+      if (i <= n && !broad.has(i)) { run++; continue; }
+      rows.push(...wallRhythm(run));
+      run = 0;
+      if (i <= n) rows.push('full');
+    }
+    return rows;
+  }
+  for (const b of broad) named.add(b);
   const rows: ('pair' | 'full')[] = [];
   let i = 1;
   while (i <= n) {
@@ -58,4 +74,23 @@ export function wallRows(n: number, big: readonly number[] = []): ('pair' | 'ful
     }
   }
   return rows;
+}
+
+
+/** A STILL WIDER THAN ITS FILM (owner, 2026-12-17, of a 4:3 film with three wide scope stills among its 4:3 ones: "Whole,
+ *  own row"): one whose own shape is more than WIDE_STILL times the film's. It is never cropped to the film's shape: it
+ *  takes a full row by itself (wallRows' `wide`), in its own shape (stillSlotRatio). The line stands well clear of the
+ *  films of today: the widest still on file against its film is PHILIA's 1600 x 844 in a 16:9 film, 1.066 times. */
+export const WIDE_STILL = 1.15;
+
+/** The wall's wide stills, by their number in it (from 1), from each still's own size (null where it is not known: such
+ *  a still is never wide, and behaves as before). */
+export function wideStills(sizes: readonly ([number, number] | null)[], filmRatio: number): number[] {
+  return sizes.flatMap((s, i) => (s && s[1] > 0 && s[0] / s[1] > filmRatio * WIDE_STILL ? [i + 1] : []));
+}
+
+/** A still's slot shape: the still's own (width over height) when it is wider than its film, so it stands whole; null
+ *  for every other still, whose slot keeps the film's shape as before. */
+export function stillSlotRatio(size: [number, number] | null, filmRatio: number): number | null {
+  return wideStills([size], filmRatio).length ? size![0] / size![1] : null;
 }

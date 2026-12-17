@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { jpegSize as jpegHeaderSize } from '../src/lib/jpeg-size';
 import { THREAD_DIR, THREAD_LONG_SIDE, threadPicks, wallCodes, wallOrder, type ThreadEntry } from '../src/lib/thread-files';
 
 // EVERY FILM'S THREAD HAS ITS PICTURES (npm run threads). Run it again after a film's stills are added, replaced or
@@ -10,18 +11,9 @@ const films = JSON.parse(readFileSync(`${root}projects.json`, 'utf8')) as { slug
 const map = JSON.parse(readFileSync(`${root}threads.json`, 'utf8')) as Record<string, ThreadEntry[]>;
 const STILL = /\.(jpe?g|png|gif|webp|avif)$/i;
 const ffprobe = spawnSync('ffprobe', ['-version']).status === 0;
-/** A JPEG's own size, read from its frame header (every still and thumbnail today is a JPEG: no program is run). */
-const jpegSize = (file: string): [number, number] | null => {
-  const b = readFileSync(file);
-  if (b[0] !== 0xff || b[1] !== 0xd8) return null;
-  for (let i = 2; i + 9 < b.length; ) {
-    if (b[i] !== 0xff) return null;
-    const m = b[i + 1];
-    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)];
-    i += 2 + b.readUInt16BE(i + 2);
-  }
-  return null;
-};
+/** A JPEG's own size, read from its frame header (every still and thumbnail today is a JPEG: no program is run). The
+ *  reader is the build's own (src/lib/jpeg-size.ts: the stills' sizes in the media manifest). */
+const jpegSize = (file: string): [number, number] | null => jpegHeaderSize(readFileSync(file));
 /** Any picture's size: a JPEG from its header, another kind through ffprobe (null where that is not installed). */
 const sizeOf = (file: string): [number, number] | null => {
   const own = jpegSize(file);

@@ -59,7 +59,7 @@ You never need to rebuild the site for content changes — edit, save, refresh.
 | credits | list of `{ "role": …, "name": … }` | |
 | film | where the full film lives — see below | |
 | stills | leave it out: the film's wall shows every picture in its `stills/` folder (up to 60) by itself. A list here would hold the wall to that list (a still added later would not show), and the tests refuse it | |
-| bigStills | the stills that each take a full-width row on the film's wall, by their place on the wall, counted in number order (1 is the first picture, which is `01.jpg` when the numbers have no gaps); the others pair up between them. Leave it out for the usual two, two, one rhythm | `[1, 6, 12]` |
+| bigStills | the stills that each take a full-width row on the film's wall, by their place on the wall, counted in number order (1 is the first picture, which is `01.jpg` when the numbers have no gaps); the others pair up between them. Leave it out for the usual two, two, one rhythm. A still wider than the film takes a full row of its own by itself, named or not | `[1, 6, 12]` |
 | position | leave out (auto layout) or pin the pane to a slot on its chapter's band. Slots are counted from the middle of the band, a minus number to the left or up: CH·01's band is 5 panes wide and 3 high today, so its columns run -2 to 2 and its rows -1 to 1, and `{ "col": 2, "row": -1 }` = the 5th pane of the top row. Check a pin again whenever its chapter gains or loses a film | |
 | phoneOrder | the film's place on a **phone's** rolling strip in WORK, counted from 1 inside its chapter: the films with a number come first, lowest first, and the films without one follow in this file's order. Use each number once per chapter. Leave it out for none. It changes nothing on a tablet or a computer, in THE LIST or in the next-film links | `1` |
 
@@ -135,6 +135,14 @@ from the fields above — nothing extra to maintain:
   full-width, repeat — edge to edge, no gaps, every frame in the film's own
   ratio (`aspect`: 16:9, 4:3, 3:2 or 2.39:1). A lone
   leftover goes full-width.
+  **A still wider than its film** (a 1600 x 670 scope frame among a
+  4:3 film's stills, say: anything more than 1.15 times as wide as the
+  film's own shape) stands **whole, on a full-width row of its own**, in
+  its own shape, never cropped; the stills between two such frames keep
+  the two, two, one rhythm, starting it again after each. Nothing to set:
+  the site reads each JPEG's size when it is built. (Only JPEG stills are
+  measured: a wide `.png` or `.webp` would still be cropped to the film's
+  shape.)
 - **A vertical film (`"aspect": "9:16"`) gets a portrait wall**: 4 stills
   across on a wide screen, 3 on a tablet, 2 on a phone. For a film in
   parts, name each still by its part — `1-01.jpg`, `1-02.jpg`, … for part 1,

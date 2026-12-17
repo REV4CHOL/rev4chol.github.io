@@ -412,6 +412,8 @@ let loopManifest: Record<string, string[]> | null | undefined; // undefined = no
  *  canonical name chain below still works without it. */
 let homeManifest: string[] | null | undefined;
 let stillsManifest: Record<string, string[]> | null | undefined;
+/** each still's own size, by film and file name (the build's `stillSizes`): empty until a manifest lists them */
+let stillSizesManifest: Record<string, Record<string, [number, number]>> = {};
 /** each chapter's wall video, and the films that have a hover clip: empty until a manifest lists them */
 let wallsManifest: Record<string, WallEntry> = {};
 let hoverManifest: string[] = [];
@@ -468,6 +470,34 @@ export function homeLoopFiles(): string[] | null {
  *  the reel's: shell/preload.ts takeVideo). */
 export const homeLoopUrl = (file: string): string => `/content/home/${encodeURIComponent(file)}`;
 
+/** The manifest's still sizes as the page may use them (owner, 2026-12-17: a still wider than its film stands whole on
+ *  a row of its own, its slot in its own shape before the picture arrives): per film, a still's file name and a whole
+ *  positive width and height. Anything else is dropped; a film left with none is not listed. */
+export function readStillSizes(raw: unknown): Record<string, Record<string, [number, number]>> {
+  const out: Record<string, Record<string, [number, number]>> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [slug, files] of Object.entries(raw as Record<string, unknown>)) {
+    if (!files || typeof files !== 'object' || Array.isArray(files)) continue;
+    const good: Record<string, [number, number]> = {};
+    for (const [file, size] of Object.entries(files as Record<string, unknown>)) {
+      if (Array.isArray(size) && size.length === 2 && size.every((v) => typeof v === 'number' && Number.isInteger(v) && v > 0))
+        good[file] = [size[0], size[1]];
+    }
+    if (Object.keys(good).length) out[slug] = good;
+  }
+  return out;
+}
+
+/** A still's own size as the manifest lists it, by its film and its address (the last part of it, the file's name);
+ *  null where the manifest does not say (the still's slot then keeps the film's shape, as before). */
+export function stillSize(slug: string, url: string): [number, number] | null {
+  let file = url.slice(url.lastIndexOf('/') + 1);
+  try {
+    file = decodeURIComponent(file);
+  } catch { /* a name with a stray %: as written */ }
+  return stillSizesManifest[slug]?.[file] ?? null;
+}
+
 /** A project's stills wall as the manifest lists it (full urls, wall order),
  *  or null when no manifest is available — callers fall back to probing.
  *  Listing beats probing hard on phones: the probe path reads one dropped
@@ -494,6 +524,7 @@ export async function loadLoopManifest(): Promise<void> {
       projects?: Record<string, string[]>;
       home?: string[];
       stills?: Record<string, string[]>;
+      stillSizes?: unknown;
       walls?: unknown;
       hover?: unknown;
       threads?: unknown;
@@ -502,6 +533,7 @@ export async function loadLoopManifest(): Promise<void> {
     loopManifest = data.projects ?? null;
     homeManifest = Array.isArray(data.home) ? data.home : null;
     stillsManifest = data.stills ?? null;
+    stillSizesManifest = readStillSizes(data.stillSizes);
     wallsManifest = readWalls(data.walls);
     hoverManifest = Array.isArray(data.hover) ? data.hover.filter((s): s is string => typeof s === 'string') : [];
     threadsManifest = readThreads(data.threads);
