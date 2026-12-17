@@ -518,7 +518,7 @@
     "tileSize": "normal",
     "bigStills": [1, 6, 9, 12, 15, 18],
     "position": {
-      "col": -1,
+      "col": 0,
       "row": 1
     }
   },
@@ -527,6 +527,7 @@
     "title": "The Garden",
     "year": 2026,
     "role": "Colorist",
+    "director": "Khadarec [XPOKIT]",
     "productionHouse": "XPOKIT",
     "tags": ["commercial advertising"],
     "accent": "#FF8A6B",
@@ -555,8 +556,29 @@
     "category": "machine",
     "tileSize": "normal",
     "position": {
-      "col": -2,
+      "col": -1,
       "row": 1
+    }
+  },
+  {
+    "slug": "hanoi-premium",
+    "title": "Hanoi Premium 2026 Teaser",
+    "year": 2026,
+    "role": "AI Generalist",
+    "productionHouse": "Táo Hậu Kỳ",
+    "tags": ["commercial advertising"],
+    "accent": "#3FD0FF",
+    "aspect": "4:5",
+    "credits": [
+      { "role": "AI Generalist", "name": "Revachol" }
+    ],
+    "film": null,
+    "filmPending": true,
+    "category": "machine",
+    "tileSize": "normal",
+    "position": {
+      "col": 2,
+      "row": -1
     }
   }
 ]

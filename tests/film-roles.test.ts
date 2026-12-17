@@ -164,7 +164,7 @@ describe('every place that shows a film goes through the rule', () => {
   // (2026-12-17: THE GARDEN and ANESSA came with their production house and no director's name: the first two films
   //  without a DIRECTED BY line; each shows its house's gold line in its place. And GALAXY names its house: "Galaxy Z
   //  fold project in chapter 2 will also have: Production house: Táo Hậu Kỳ")
-  it('the films as they stand today: eleven directed by REVACHOL, nine by the names the owner gave, THE GARDEN and ANESSA by none but with their house, every role line A to Z', () => {
+  it('the films as they stand today: eleven directed by REVACHOL, ten by the names the owner gave, ANESSA and HANOI PREMIUM by none but with their house, every role line A to Z', () => {
     const films = JSON.parse(readFileSync('public/content/projects.json', 'utf8')) as { slug: string; role?: string; director?: string; productionHouse?: string }[];
     const by = (name: (d: string) => boolean) => films.filter((f) => name(directorOf({ role: f.role ?? '', director: f.director ?? '' }))).map((f) => f.slug);
     expect(by((d) => d === 'Revachol')).toEqual([
@@ -180,11 +180,12 @@ describe('every place that shows a film goes through the rule', () => {
       philia: 'Bá Hương',
       'mission-impassible': 'Khang Nguyễn',
       'xieu-long': 'Khadarec [XPOKIT]',
+      'the-garden': 'Khadarec [XPOKIT]', // (owner, 2026-12-17: "The garden also have Directed by Khadarec [XPOKIT] too")
     };
     expect(Object.fromEntries(films.filter((f) => f.director).map((f) => [f.slug, f.director]))).toEqual(named);
     for (const name of Object.values(named)) expect(name, name).toBe(name.normalize('NFC')); // (each accented letter one letter)
-    expect(by((d) => d === '')).toEqual(['the-garden', 'anessa']); // (none until 2026-12-17)
-    for (const slug of ['the-garden', 'anessa']) {
+    expect(by((d) => d === '')).toEqual(['anessa', 'hanoi-premium']); // (none until 2026-12-17; THE GARDEN left them the same day)
+    for (const slug of ['anessa', 'hanoi-premium']) {
       const f = films.find((g) => g.slug === slug)!;
       expect(directedLine({ role: f.role ?? '', director: f.director ?? '' }), slug).toBe(''); // (no DIRECTED BY line)
       expect(houseLine(f), slug).not.toBe(''); // (the gold PRODUCTION HOUSE line stands in its place)
@@ -195,6 +196,7 @@ describe('every place that shows a film goes through the rule', () => {
       'xieu-long': 'XPOKIT',
       'the-garden': 'XPOKIT',
       anessa: 'Táo Hậu Kỳ',
+      'hanoi-premium': 'Táo Hậu Kỳ',
     };
     expect(Object.fromEntries(films.filter((f) => houseOf(f)).map((f) => [f.slug, houseOf(f)]))).toEqual(houses);
     for (const name of Object.values(houses)) expect(name, name).toBe(name.normalize('NFC'));

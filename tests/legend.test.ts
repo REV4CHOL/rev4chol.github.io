@@ -62,7 +62,7 @@ describe("the floor's legend (owner's testers, 2026-09-27: 'not knowing what to 
   });
 });
 
-describe('placeholders: none left (19 linked films, MIEN VIEN private, THE GARDEN and ANESSA waiting on their links)', () => {
+describe('placeholders: none left (19 linked films, MIEN VIEN private, THE GARDEN, ANESSA and HANOI PREMIUM waiting on their links)', () => {
   it('isPlaceholder', () => {
     expect(isPlaceholder(film())).toBe(false);
     expect(isPlaceholder(film({ film: null, filmPending: true }))).toBe(false);
@@ -70,20 +70,20 @@ describe('placeholders: none left (19 linked films, MIEN VIEN private, THE GARDE
     expect(isPlaceholder(film({ film: null }))).toBe(true);
   });
 
-  it('MIEN VIEN is private for good (owner 2026-09-28: "it will never arrive"); only THE GARDEN and ANESSA wait on a link', () => {
+  it('MIEN VIEN is private for good (owner 2026-09-28: "it will never arrive"); only THE GARDEN, ANESSA and HANOI PREMIUM wait on a link', () => {
     const root = fileURLToPath(new URL('../public/content/', import.meta.url));
     const projects = parseProjects(parseJson(readFileSync(root + 'projects.json', 'utf8'), 'projects.json'));
     const mien = projects.find((p) => p.slug === 'mien-vien')!;
     expect([mien.film, mien.filmPending, mien.filmPrivate]).toEqual([null, false, true]);
     // (until 2026-11-24 none did; then the owner, of THE LOVERS and XIÊU LÒNG: "Film coming soon"; both links came
-    // the same day. None waited again until THE GARDEN and ANESSA came without theirs, 2026-12-17)
-    expect(projects.filter((p) => p.filmPending).map((p) => p.slug)).toEqual(['the-garden', 'anessa']);
+    // the same day. None waited again until THE GARDEN, ANESSA and HANOI PREMIUM came without theirs, 2026-12-17)
+    expect(projects.filter((p) => p.filmPending).map((p) => p.slug)).toEqual(['the-garden', 'anessa', 'hanoi-premium']);
     for (const p of projects.filter((q) => q.filmPending)) expect([p.film, p.filmPrivate, isPlaceholder(p)], p.slug).toEqual([null, false, false]);
     expect(projects.filter((p) => p.filmPrivate).map((p) => p.slug)).toEqual(['mien-vien']);
     expect(projects.filter((p) => p.film).length).toBe(19); // (18 until DEATHMAN joined CH·02 with its link, 2026-11-24)
   });
 
-  it('projects.json today: no placeholder at all, 22 films; mien-vien is not one', () => {
+  it('projects.json today: no placeholder at all, 23 films; mien-vien is not one', () => {
     const root = fileURLToPath(new URL('../public/content/', import.meta.url));
     const projects = parseProjects(parseJson(readFileSync(root + 'projects.json', 'utf8'), 'projects.json'));
     // (24 until NEON LITURGY left; 23 until MISSION: IMPASSIBLE took COPPER LULLABY's pane, owner 2026-09-27;
@@ -91,6 +91,6 @@ describe('placeholders: none left (19 linked films, MIEN VIEN private, THE GARDE
     // all placeholder panes from the work section"; 18 until the last of them, SALINE THRONE, went the same day)
     expect(projects.filter(isPlaceholder).map((p) => p.slug)).toEqual([]);
     expect(isPlaceholder(projects.find((p) => p.slug === 'mien-vien')!)).toBe(false);
-    expect(projects).toHaveLength(22); // (17 until THE LOVERS and XIÊU LÒNG, 2026-11-24; 19 until DEATHMAN, the same day; 20 until THE GARDEN and ANESSA, 2026-12-17)
+    expect(projects).toHaveLength(23); // (17 until THE LOVERS and XIÊU LÒNG, 2026-11-24; 19 until DEATHMAN, the same day; 20 until THE GARDEN and ANESSA, 2026-12-17; 22 until HANOI PREMIUM, the same day)
   });
 });

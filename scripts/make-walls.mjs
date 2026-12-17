@@ -50,9 +50,14 @@ function probe(file) {
 // wall stays under its weight (16 MiB full, 6 MiB half: tests/walls.test.ts). With ANESSA, CH·02's seventh tile, the
 // machine wall came to 16.9 MB at `medium` and 16.5 MB at `slow` (`slower` 16.7 MB). x264 keeps its reference frames
 // within level 4.0's own limit.
-const encode = (frames, extra) => [
+// With HANOI PREMIUM (2026-12-17), CH·02's eighth tile and its first two-row 4:5 one (ice, sparks, fast moves), the
+// machine wall came to 21.0 MB at CRF 23 (half 7.3 MB) and 18.7 MB at CRF 24 (half 6.5 MB): the machine wall alone takes
+// CRF 25, the smallest step that brings it under its weight again (16.6 MB, half 5.8 MB); the human wall keeps CRF 23, so
+// its files come back byte for byte.
+const WALL_CRF = { human: 23, machine: 25 };
+const encode = (frames, extra, crf) => [
   '-frames:v', String(frames), '-r', String(WALL_FPS), '-c:v', 'libx264', '-preset', 'slow', ...extra, '-pix_fmt', 'yuv420p',
-  '-crf', '23', '-g', String(2 * WALL_FPS), '-keyint_min', String(2 * WALL_FPS), '-sc_threshold', '0', '-an', '-movflags', '+faststart',
+  '-crf', String(crf), '-g', String(2 * WALL_FPS), '-keyint_min', String(2 * WALL_FPS), '-sc_threshold', '0', '-an', '-movflags', '+faststart',
 ];
 const mb = (file) => (statSync(file).size / 1e6).toFixed(1);
 
@@ -102,8 +107,8 @@ for (const chapter of ['human', 'machine']) {
   const small = `${chapter}-s.mp4`;
   const r = run('ffmpeg', [
     '-v', 'error', '-y', ...tiles.flatMap((t) => ['-i', t.path]), '-filter_complex', chains.join(';'),
-    '-map', '[full]', ...encode(len.frames, ['-profile:v', 'high', '-level:v', '4.0']), join(tmp, full),
-    '-map', '[small]', ...encode(len.frames, ['-profile:v', 'high']), join(tmp, small),
+    '-map', '[full]', ...encode(len.frames, ['-profile:v', 'high', '-level:v', '4.0'], WALL_CRF[chapter]), join(tmp, full),
+    '-map', '[small]', ...encode(len.frames, ['-profile:v', 'high'], WALL_CRF[chapter]), join(tmp, small),
   ]);
   if (r.status !== 0) stop(`ffmpeg failed on ${chapter}: ${(r.stderr || '').trim().split('\n').slice(-3).join(' | ')}`);
 

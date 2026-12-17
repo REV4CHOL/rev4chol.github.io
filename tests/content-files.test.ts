@@ -342,7 +342,7 @@ describe('shipped content files', () => {
   //  when SALINE THRONE left it)
   it('the CH·01 moves: FAR EAST and SODA COAST in their new places; both held places filled, none left', () => {
     const floor = parseFloor(rawProjects());
-    expect(floor).toHaveLength(22); // (17 until THE LOVERS and XIÊU LÒNG joined at the chapter's end, 2026-11-24; 19 until DEATHMAN; 20 until THE GARDEN and ANESSA, 2026-12-17)
+    expect(floor).toHaveLength(23); // (17 until THE LOVERS and XIÊU LÒNG joined at the chapter's end, 2026-11-24; 19 until DEATHMAN; 20 until THE GARDEN and ANESSA, 2026-12-17; 22 until HANOI PREMIUM, the same day)
     expect(floor.some(isBlank)).toBe(false);
     const slot = (i: number) => [floor[i].slug, floor[i].tileSize];
     expect(slot(6)).toEqual(['an-hoi', 'large']); // the upper held place
@@ -488,41 +488,47 @@ describe('shipped content files', () => {
   //  at the right of GALAXY's top half, with a hole under it and DEATHMAN alone on the row below. It is pinned beside
   //  DEATHMAN, under FOREST ONSEN, slot `col -2, row 1` (a design call): the chapter is a 3 × 3 block with ONE open
   //  corner, under GALAXY, the shape the owner chose for CH·01, and the six keep their cells and their place)
-  it('CH·02: the four landscape films 2 × 2, GALAXY standing the height of both rows at their right, DEATHMAN under JAECOO J5, ANESSA beside it', () => {
+  // (2026-12-17, the owner: HANOI PREMIUM, a 4:5 film shown whole, a tall pane two slots high, joins CH·02. It is
+  //  pinned at the right of GALAXY, slot `col 2, row -1` (a design call): the two tall panes stand side by side the
+  //  height of the top two rows, so the cluster's top is one even edge and the seven keep their cells and their place
+  //  in the world. The band grows to four columns, so the slots are counted from a new middle: DEATHMAN's and
+  //  ANESSA's pins move one column on (`col 0` and `col -1`, row 1) to name the same two slots as before)
+  it('CH·02: the four landscape films 2 × 2, GALAXY and HANOI PREMIUM standing the height of both rows at their right, DEATHMAN under JAECOO J5, ANESSA beside it', () => {
     expect(cells('machine')).toEqual({
-      katara: [0, 0], 'the-father': [1, 0], 'galaxy-z-fold-8-ultra': [2, 0],
+      katara: [0, 0], 'the-father': [1, 0], 'galaxy-z-fold-8-ultra': [2, 0], 'hanoi-premium': [3, 0],
       'forest-onsen': [0, 1], 'jaecoo-j5': [1, 1],
       anessa: [0, 2], deathman: [1, 2],
     });
-    // the world places the six exactly where they stood before ANESSA came (lattice cells, not just their order)
+    // the world places the seven exactly where they stood before HANOI PREMIUM came (lattice cells, not just their order)
     const at = Object.fromEntries(placedOf('machine').map((p) => [p.slug, [p.col, p.row]]));
     expect(at).toEqual({
       katara: [-3, -2], 'the-father': [-1, -2], 'galaxy-z-fold-8-ultra': [1, -2],
       'forest-onsen': [-3, 0], 'jaecoo-j5': [-1, 0],
-      anessa: [-3, 2], deathman: [-1, 2],
+      anessa: [-3, 2], deathman: [-1, 2], 'hanoi-premium': [3, -2],
     });
-    expect(placedOf('machine').filter((p) => p.tall).map((p) => p.slug)).toEqual(['galaxy-z-fold-8-ultra']);
-    // a 3 × 3 block: GALAXY takes two slots, one over the other; the one slot left open is the corner under it
+    expect(placedOf('machine').filter((p) => p.tall).map((p) => p.slug)).toEqual(['galaxy-z-fold-8-ultra', 'hanoi-premium']);
+    // a 4 × 3 block: GALAXY and HANOI PREMIUM take two slots each, one over the other; the two slots left open are
+    // the two under them
     const taken = new Set(placedOf('machine').flatMap((p) => {
       const [c, r] = cells('machine')[p.slug];
       return p.tall ? [`${c},${r}`, `${c},${r + 1}`] : [`${c},${r}`];
     }));
-    expect(taken.size).toBe(8); // (no two panes share a slot)
+    expect(taken.size).toBe(10); // (no two panes share a slot)
     const open: number[][] = [];
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) if (!taken.has(`${c},${r}`)) open.push([c, r]);
-    expect(open).toEqual([[2, 2]]);
-    expect([...taken].every((k) => k.split(',').map(Number).every((v) => v >= 0 && v < 3))).toBe(true); // (nothing outside the block)
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) if (!taken.has(`${c},${r}`)) open.push([c, r]);
+    expect(open).toEqual([[2, 2], [3, 2]]);
+    expect([...taken].every((k) => { const [c, r] = k.split(',').map(Number); return c >= 0 && c < 4 && r >= 0 && r < 3; })).toBe(true); // (nothing outside the block)
   });
 
-  it('projects.json is valid: CH·01 holds 15 films (6 featured), CH·02 7 (5 featured): 22 in all', () => {
+  it('projects.json is valid: CH·01 holds 15 films (6 featured), CH·02 8 (5 featured): 23 in all', () => {
     const films = parseProjects(rawProjects());
     const human = films.filter((p) => p.category === 'human');
     const machine = films.filter((p) => p.category === 'machine');
-    expect(machine).toHaveLength(7); // (5 until DEATHMAN, 2026-11-24; 6 until ANESSA, 2026-12-17)
+    expect(machine).toHaveLength(8); // (5 until DEATHMAN, 2026-11-24; 6 until ANESSA, 2026-12-17; 7 until HANOI PREMIUM, the same day)
     expect(machine.filter((p) => p.tileSize === 'large')).toHaveLength(5);
     expect(human).toHaveLength(15); // (12 until THE LOVERS and XIÊU LÒNG, 2026-11-24; 14 until THE GARDEN, 2026-12-17)
     expect(human.filter((p) => p.tileSize === 'large')).toHaveLength(6);
-    expect(films).toHaveLength(22); // (20 until THE GARDEN and ANESSA, 2026-12-17)
+    expect(films).toHaveLength(23); // (20 until THE GARDEN and ANESSA, 2026-12-17; 22 until HANOI PREMIUM, the same day)
   });
 
   // the owner, 2026-11-24: "here's embed code for the DEATHMAN film" (YouTube: "DEATHMAN | AI Short Film"), with its
@@ -534,15 +540,15 @@ describe('shipped content files', () => {
   it('DEATHMAN joins the end of CH·02: 4:3, linked, a regular pane, with its media (owner 2026-11-24)', () => {
     const floor = parseFloor(rawProjects());
     expect(floor.findIndex((it) => it.slug === 'deathman')).toBe(19);
-    // (the last of CH·02 until ANESSA joined after it, 2026-12-17)
-    expect(floor.filter((it) => it.category === 'machine').slice(-2).map((it) => it.slug)).toEqual(['deathman', 'anessa']);
+    // (the last of CH·02 until ANESSA and HANOI PREMIUM joined after it, 2026-12-17)
+    expect(floor.filter((it) => it.category === 'machine').slice(-3).map((it) => it.slug)).toEqual(['deathman', 'anessa', 'hanoi-premium']);
     const p = parseProjects(rawProjects()).find((q) => q.slug === 'deathman')!;
     expect([p.title, p.year, p.aspect, p.category, p.tileSize]).toEqual(['DEATHMAN', 2026, '4:3', 'machine', 'normal']);
     expect([p.film, p.filmPending, p.filmPrivate]).toEqual([{ type: 'youtube', src: 'https://www.youtube.com/embed/mdSUGmCclTY' }, false, false]);
     const role = 'Director / Editor / Colorist / Sound Designer';
     expect([p.role, p.tags, p.runtime]).toEqual([role, ['short film', 'experimental'], '']);
     expect(p.credits).toEqual([{ role, name: 'Revachol' }]);
-    expect(p.position).toEqual({ col: -1, row: 1 }); // (the slot under JAECOO J5)
+    expect(p.position).toEqual({ col: 0, row: 1 }); // (the slot under JAECOO J5; `col -1` until CH·02's band grew a fourth column with HANOI PREMIUM, 2026-12-17)
     expect([p.client, p.artist, p.director, p.productionHouse]).toEqual(['', '', '', '']);
     expect(p.accent).toBe('#DCD3BE');
     const dir = `${root}projects/deathman/`;
@@ -626,13 +632,20 @@ describe('shipped content files', () => {
   // never guessed), and both pages say FILM LINK COMING SOON. THE GARDEN's stills came as 1920 x 1080 frames, twenty a
   // 4:3 picture between side bars (cut to 1440 x 1080) and three a scope picture between top and bottom bars (1920 x
   // 804, cut to the picture and set at 1600 x 670); its loop and poster are the 4:3 picture, 960 x 720, never upscaled.
+  // Later the same day: "The garden also have Directed by Khadarec [XPOKIT] too" (TEMPTATION's spelling), and the
+  // third film: "Production house: Táo Hậu Kỳ / Year: 2026 / Role : AI Generalist / Genre: Commercial Advertising /
+  // Project name: Hanoi Premium 2026 Teaser", shown in its own 4:5 shape ("A: 4:5 whole"): no director given, none
+  // written. ANESSA's pin moved one column on when HANOI PREMIUM widened CH·02's band (the same slot as before).
   const BATCH6 = [
     { slug: 'the-garden', slot: 20, title: 'The Garden', category: 'human', aspect: '4:3', role: 'Colorist', house: 'XPOKIT',
-      accent: '#FF8A6B', position: null, poster: [960, 720], loop: { size: [960, 720], seconds: 201 / 24 },
+      director: 'Khadarec [XPOKIT]', accent: '#FF8A6B', position: null, poster: [960, 720], loop: { size: [960, 720], seconds: 201 / 24 },
       stills: 23, still: [1440, 1080], wide: { at: [3, 4, 5], size: [1600, 670] } },
     { slug: 'anessa', slot: 21, title: 'Anessa UV Sunscreen 2026 Social Ad', category: 'machine', aspect: '16:9', role: 'AI Generalist',
-      house: 'Táo Hậu Kỳ', accent: '#5B9BFF', position: { col: -2, row: 1 }, poster: [1280, 720], loop: { size: [1280, 720], seconds: 167 / 25 },
+      house: 'Táo Hậu Kỳ', director: '', accent: '#5B9BFF', position: { col: -1, row: 1 }, poster: [1280, 720], loop: { size: [1280, 720], seconds: 167 / 25 },
       stills: 9, still: [1600, 900], wide: { at: [], size: [0, 0] } },
+    { slug: 'hanoi-premium', slot: 22, title: 'Hanoi Premium 2026 Teaser', category: 'machine', aspect: '4:5', role: 'AI Generalist',
+      house: 'Táo Hậu Kỳ', director: '', accent: '#3FD0FF', position: { col: 2, row: -1 }, poster: [728, 910], loop: { size: [728, 910], seconds: 183 / 25 },
+      stills: 6, still: [1280, 1600], wide: { at: [], size: [0, 0] } },
   ] as const;
 
   for (const f of BATCH6) it(`${f.title} joins the end of ${f.category === 'human' ? 'CH·01' : 'CH·02'}: ${f.aspect}, waiting on its link, with its production house and its media (owner 2026-12-17)`, () => {
@@ -643,9 +656,10 @@ describe('shipped content files', () => {
     expect(p.credits).toEqual([{ role: f.role, name: 'Revachol' }]);
     expect([p.film, p.filmPending, p.filmPrivate]).toEqual([null, true, false]); // (FILM LINK COMING SOON until the link comes)
     expect(isPlaceholder(p)).toBe(false);
-    expect([p.productionHouse, p.director, p.client, p.artist, p.runtime]).toEqual([f.house, '', '', '', '']);
+    expect([p.productionHouse, p.director, p.client, p.artist, p.runtime]).toEqual([f.house, f.director, '', '', '']);
     expect(p.productionHouse).toBe(p.productionHouse.normalize('NFC')); // (each accented letter one letter)
-    expect([directedLine(p), houseLine(p)]).toEqual(['', `PRODUCTION HOUSE ${f.house.toUpperCase()}`]); // (no DIRECTED BY line, the house's in gold)
+    // (a DIRECTED BY line only where the owner named who directed; the house's line in gold)
+    expect([directedLine(p), houseLine(p)]).toEqual([f.director ? `DIRECTED BY ${f.director.toUpperCase()}` : '', `PRODUCTION HOUSE ${f.house.toUpperCase()}`]);
     expect(p.position).toEqual(f.position);
     const dir = `${root}projects/${f.slug}/`;
     expect(jpegSize(readFileSync(`${dir}poster.jpg`))).toEqual([...f.poster]);

@@ -1,6 +1,6 @@
 {
-  "width": 1676,
-  "height": 1080,
+  "width": 1908,
+  "height": 984,
   "fps": 24,
   "frames": 642,
   "seconds": 26.75,
@@ -8,10 +8,10 @@
   "small": "machine-s.mp4",
   "tiles": {
     "katara": {
-      "x": 412,
+      "x": 902,
       "y": 4,
-      "w": 626,
-      "h": 352,
+      "w": 568,
+      "h": 320,
       "fps": 24,
       "loop": {
         "file": "preview.mp4",
@@ -20,10 +20,10 @@
       }
     },
     "the-father": {
-      "x": 1046,
-      "y": 4,
-      "w": 626,
-      "h": 352,
+      "x": 902,
+      "y": 332,
+      "w": 568,
+      "h": 320,
       "fps": 24,
       "loop": {
         "file": "preview.mp4",
@@ -32,10 +32,10 @@
       }
     },
     "forest-onsen": {
-      "x": 412,
-      "y": 364,
-      "w": 626,
-      "h": 352,
+      "x": 4,
+      "y": 660,
+      "w": 568,
+      "h": 320,
       "fps": 24,
       "loop": {
         "file": "preview.mp4",
@@ -44,10 +44,10 @@
       }
     },
     "jaecoo-j5": {
-      "x": 1046,
-      "y": 364,
-      "w": 626,
-      "h": 352,
+      "x": 580,
+      "y": 660,
+      "w": 568,
+      "h": 320,
       "fps": 23.976,
       "loop": {
         "file": "preview.mp4",
@@ -58,8 +58,8 @@
     "galaxy-z-fold-8-ultra": {
       "x": 4,
       "y": 4,
-      "w": 400,
-      "h": 712,
+      "w": 364,
+      "h": 648,
       "fps": 29.97,
       "loop": {
         "file": "preview.mp4",
@@ -68,10 +68,10 @@
       }
     },
     "deathman": {
-      "x": 638,
-      "y": 724,
-      "w": 470,
-      "h": 352,
+      "x": 1478,
+      "y": 4,
+      "w": 426,
+      "h": 320,
       "fps": 24,
       "loop": {
         "file": "preview.mp4",
@@ -80,15 +80,27 @@
       }
     },
     "anessa": {
-      "x": 4,
-      "y": 724,
-      "w": 626,
-      "h": 352,
+      "x": 1156,
+      "y": 660,
+      "w": 568,
+      "h": 320,
       "fps": 25,
       "loop": {
         "file": "preview.mp4",
         "bytes": 1632760,
         "sha256": "92c8fbe731b8a8b543e40b4aa31b2bcc34275a96a1266fd27e8e536767fc728c"
+      }
+    },
+    "hanoi-premium": {
+      "x": 376,
+      "y": 4,
+      "w": 518,
+      "h": 648,
+      "fps": 25,
+      "loop": {
+        "file": "preview.mp4",
+        "bytes": 2263323,
+        "sha256": "307b97fdb07368362dcf9edbebd9fcb06f23221f5a14dda5b57c6f612da1bfcd"
       }
     }
   }

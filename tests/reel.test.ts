@@ -348,7 +348,7 @@ describe('the strip, measured in units: two panes on an upright screen', () => {
     expect(REEL_QUERY).toContain(SIDE_QUERY); // (the short screen the page asks about is the sideways one)
   });
 
-  it("a pane's place is the units before it, and a lap is all of them: the two chapters hold 15 and 7", () => {
+  it("a pane's place is the units before it, and a lap is all of them: the two chapters hold 15 and 8", () => {
     expect(places([1, 1, 1, 1, 2])).toEqual([0, 1, 2, 3, 4]);
     expect(places([2, 1, 1])).toEqual([0, 2, 3]);
     expect(places([])).toEqual([]);
@@ -356,9 +356,9 @@ describe('the strip, measured in units: two panes on an upright screen', () => {
     expect(lapUnits([])).toBe(0);
     expect(lapUnits(unitsOf('human'))).toBe(15); // (fourteen films since THE LOVERS and XIÊU LÒNG, 2026-11-24; fifteen since THE GARDEN, 2026-12-17)
     // (seven films, one unit each since ANESSA, 2026-12-17: GALAXY Z FOLD 8 ULTRA, 9:16, was two units, and the lap of
-    // six films 7, until 2026-11-29)
-    expect(unitsOf('machine')).toEqual([1, 1, 1, 1, 1, 1, 1]);
-    expect(lapUnits(unitsOf('machine'))).toBe(7);
+    // six films 7, until 2026-11-29; eight films since HANOI PREMIUM, the same day: a 4:5 film is one unit too)
+    expect(unitsOf('machine')).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);
+    expect(lapUnits(unitsOf('machine'))).toBe(8);
   });
 
   it("the pace is one screen's height every 18 seconds, whatever a pane's height", () => {
