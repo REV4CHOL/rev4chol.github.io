@@ -173,7 +173,7 @@ describe('the unseen keep the plain string with its slash', () => {
   it('aria labels and the screen-reader list', () => {
     // (the label is works/reel.ts paneLabel: the plain title first, as written; tests/directed-panes.test.ts reads it)
     expect(src('src/works/reel-view.ts')).toContain("a.setAttribute('aria-label', paneLabel(p));");
-    expect(src('src/works/reel.ts')).toContain("return [p.title, who ? `Directed by ${who}` : '', rolesShown(p), 'Open this film']");
+    expect(src('src/works/reel.ts')).toContain("return [p.title, who ? `Directed by ${who}` : '', house ? `Production house ${house}` : '', rolesShown(p), 'Open this film']");
     expect(src('src/pages/works.ts')).toContain("a.textContent = `${p.title} (${p.year})${isPlaceholder(p) ? ' — placeholder' : ''}`;");
   });
 });

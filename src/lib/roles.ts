@@ -34,3 +34,21 @@ export function directedLine(p: { role: string; director: string }): string {
   const who = directorOf(p);
   return who ? `${DIRECTED_BY} ${who.toUpperCase()}` : '';
 }
+
+/** THE PRODUCTION HOUSE, UNDER WHO DIRECTED, IN THE SAME GOLD (owner, 2026-12-17, of the film page's sheet: "I also want
+ *  a new row: PRODUCTION HOUSE, under Directed by. it will also be painted in the same yellow"; asked where, by
+ *  questionnaire: "Everywhere DIRECTED BY is"). Every place that draws the directed line draws this one directly under
+ *  it (or in its place, when a film has a house and no director on record), through this rule only
+ *  (tests/film-roles.test.ts holds it). Two names are written `A / B` and parted by the cross where they are drawn. */
+export const PRODUCTION_HOUSE = 'PRODUCTION HOUSE';
+
+/** The house that made the film, as written; '' when none is on record (a house is never guessed). */
+export function houseOf(p: { productionHouse?: string }): string {
+  return (p.productionHouse ?? '').trim();
+}
+
+/** The line a pane shows under the directed line: `PRODUCTION HOUSE XPOKIT`, in capitals; '' when none is on record. */
+export function houseLine(p: { productionHouse?: string }): string {
+  const house = houseOf(p);
+  return house ? `${PRODUCTION_HOUSE} ${house.toUpperCase()}` : '';
+}

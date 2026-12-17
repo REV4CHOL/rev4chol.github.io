@@ -133,6 +133,7 @@
 #tile-label .tl-title { font-size: calc(var(--t-lg) * var(--uiz)); }
 #tile-label .tl-meta { font-size: calc(var(--t-xs) * var(--uiz)); }
 #tile-label .tl-dir { font-size: calc(var(--t-xs) * var(--uiz)); } /* (the directed line: the facts' size, never larger) */
+#tile-label .tl-house { font-size: calc(var(--t-xs) * var(--uiz)); } /* (the house line too) */
 #cursor .x { transform: translate(-50%, -50%) scale(var(--uiz)); }
 #cursor .cursor-label { font-size: calc(10px * var(--uiz)); }
 #cursor .cursor-coords { font-size: calc(9px * var(--uiz)); }
@@ -556,6 +557,16 @@
   text-shadow: 0 0 4px rgba(6, 6, 6, 0.95), 0 1px 2px rgba(6, 6, 6, 0.9);
 }
 #tile-label .tl-dir:not([hidden]) + .tl-meta { margin-top: 0; }
+/* THE PRODUCTION HOUSE (owner, 2026-12-17: "I also want a new row: PRODUCTION HOUSE, under Directed by. it will also be
+   painted in the same yellow"; "Everywhere DIRECTED BY is"): directly under the directed line, the same gold, the same
+   block; in its place when a film has a house and no director on record (world.ts makes the two lines together) */
+#tile-label .tl-house {
+  margin-top: 6px; color: var(--credit); line-height: 1.6;
+  text-shadow: 0 0 4px rgba(6, 6, 6, 0.95), 0 1px 2px rgba(6, 6, 6, 0.9);
+}
+#tile-label .tl-dir:not([hidden]) + .tl-house { margin-top: 0; }
+#tile-label .tl-house:not([hidden]) + .tl-meta,
+#tile-label .tl-dir:not([hidden]) + .tl-house[hidden] + .tl-meta { margin-top: 0; }
 
 /* ---- work: the orthogonal poster layer ----
    Screen-fixed and hard-square, deliberately at odds with the sheared floor.
@@ -725,6 +736,14 @@
    the facts keep the row's middle, as in a row without the line, and the line rides above them (one line up); the
    tight rows and the phone's stand it in the flow */
 .fl-dir { display: block; color: var(--credit); margin-top: -1.6em; }
+/* the production house (owner, 2026-12-17: "PRODUCTION HOUSE, under Directed by ... the same yellow"): the next line, the
+   same gold. Without a director on record it rides where the directed line would; with one, the two ride two lines up
+   and the row stands one line taller (88 + 17.6 px), so the facts keep the row's middle and the gold clears its top
+   edge (pages/works.ts marks such a row) */
+.fl-house { display: block; color: var(--credit); }
+.fl-meta > .fl-house:first-child { margin-top: -1.6em; }
+.fl-row--two { min-height: 106px; }
+.fl-row--two .fl-dir { margin-top: -3.2em; }
 /* narrow: layout */
 @media (max-width: 640px) and (pointer: coarse) {
   .film-list { top: 204px; padding: 26px 16px 72px; }
@@ -743,6 +762,8 @@
   .fl-meta { grid-area: meta; }
   .fl-open { display: none; }
   .fl-dir { margin-top: 0; }
+  .fl-row--two { min-height: 88px; }
+  .fl-row--two .fl-dir, .fl-meta > .fl-house:first-child { margin-top: 0; }
 }
 
 /* WORK ON A PHONE: THE REEL (works/reel.ts, works/reel-view.ts; owner, 2026-10-20: "on Phone, its completely
@@ -834,6 +855,8 @@
 /* who directed (owner, 2026-11-25: "Directed by REVACHOL, placed above ROLE"; "On panes too"): the role line's first
    line, its own 10 px, in the credit colour (tokens.css); a film without a director on record has none (reel-view.ts) */
 .rl-dir { display: block; color: var(--credit); }
+/* the production house: the next line, the same gold (owner, 2026-12-17: "Everywhere DIRECTED BY is"; reel-view.ts) */
+.rl-house { display: block; color: var(--credit); }
 .rl-link:active .rl-title { color: var(--acc); }
 /* a keyboard's focus on a pane: base.css draws the ring 3 px outside the element, where the frame clips it, and an
    outline pulled inside the link is painted under its own pane. So the ring is the link's top layer, 2 px inside the
@@ -931,6 +954,8 @@ html.rvl-list-tight .fl-thumb { grid-area: thumb; }
 html.rvl-list-tight .fl-title { grid-area: title; align-self: end; }
 html.rvl-list-tight .fl-meta { grid-area: meta; align-self: start; }
 html.rvl-list-tight .fl-dir { margin-top: 0; }
+html.rvl-list-tight .fl-row--two { min-height: 88px; }
+html.rvl-list-tight .fl-row--two .fl-dir, html.rvl-list-tight .fl-meta > .fl-house:first-child { margin-top: 0; }
 html.rvl-list-tight .fl-open { grid-area: open; }
 /* A TABLET'S LIST (owner, of THE LIST on an iPad: "The film list does not have the animations appear"). A touch screen
    held on its side is its own plate (no poster lock): the same rule, margins 300 for the machines, the column narrowing

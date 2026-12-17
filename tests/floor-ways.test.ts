@@ -45,7 +45,7 @@ describe('a plain list of every film', () => {
   it('a row carries its title, its facts and its link; no number (the films\' own numbers skip inside a chapter)', () => {
     const [human] = listGroups(all);
     expect(human.rows.find((r) => r.slug === 'philia')).toEqual({
-      slug: 'philia', title: 'PHILIA', href: '/project.html?p=philia', meta: '2026 · COLORIST', directed: '', accent: '#c8ff00', thumb: { w: 128, h: 72 },
+      slug: 'philia', title: 'PHILIA', href: '/project.html?p=philia', meta: '2026 · COLORIST', directed: '', house: '', accent: '#c8ff00', thumb: { w: 128, h: 72 },
     });
   });
 

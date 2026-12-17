@@ -13,7 +13,7 @@
  *  strips. And we can slide our finger up and down to scroll through the strip"). Pure: which screens get it, the
  *  strip's arithmetic, its words, the loops' rule; works/reel-view.ts builds it. */
 
-import { directorOf, rolesShown } from '../lib/roles';
+import { directorOf, houseOf, rolesShown } from '../lib/roles';
 import { channelProjects, type ChannelKey } from './channels';
 
 /** A phone: touch, and narrow (portrait) or short (landscape). A tablet and a desktop keep the floor. */
@@ -79,10 +79,14 @@ export function roleLine(p: { role: string }): string {
 }
 
 /** A pane's link, read aloud: `Soda Coast. Directed by Revachol. Colorist / Editor / Sound Designer. Open this film.`;
- *  the name as written (a two-language name keeps its slash), who directed only when someone is on record. */
-export function paneLabel(p: { title: string; role: string; director: string }): string {
+ *  the name as written (a two-language name keeps its slash), who directed only when someone is on record, then the
+ *  production house only when one is (`Production house XPOKIT`, owner, 2026-12-17: "Everywhere DIRECTED BY is"). */
+export function paneLabel(p: { title: string; role: string; director: string; productionHouse?: string }): string {
   const who = directorOf(p);
-  return [p.title, who ? `Directed by ${who}` : '', rolesShown(p), 'Open this film'].filter(Boolean).join('. ') + '.';
+  const house = houseOf(p);
+  return [p.title, who ? `Directed by ${who}` : '', house ? `Production house ${house}` : '', rolesShown(p), 'Open this film']
+    .filter(Boolean)
+    .join('. ') + '.';
 }
 
 /* ---------------------------------------------------------------------- the rolling strip -- */

@@ -48,8 +48,10 @@ describe('where the cross stands', () => {
   it("a film page: the hero's ROLE readout and the sheet's rows", () => {
     const page = src('src/pages/project.ts');
     expect(page).toContain('${k} :: ${crossedHtml(v.toUpperCase())}');
-    for (const field of ['client', 'artist', 'productionHouse'])
+    for (const field of ['client', 'artist'])
       expect(page, field).toContain(`<span>\${crossedHtml(p.${field}.toUpperCase())}</span>`);
+    // (the production house comes from the one rule too since 2026-12-17, under DIRECTED BY: two names, one cross)
+    expect(page).toContain('<span>${crossedHtml(house.toUpperCase())}</span>');
     // (who directed and the roles come from the one rule, lib/roles.ts: two directors, or two roles, are parted by the cross)
     expect(page).toContain('<span>${crossedHtml(director.toUpperCase())}</span>');
     expect(page).toContain('<span>${crossedHtml(roles.toUpperCase())}</span>');
@@ -61,6 +63,10 @@ describe('where the cross stands', () => {
     expect(src('src/works/reel-view.ts')).toContain("fillCrossed(el('span', 'rl-dir'), dir)");
     expect(src('src/pages/works.ts')).toContain("fillCrossed(span('fl-dir', ''), r.directed)");
     expect(src('src/works/world.ts')).toContain('fillCrossed(dir, directed)');
+    // (and the PRODUCTION HOUSE line under it on all three, 2026-12-17)
+    expect(src('src/works/reel-view.ts')).toContain("fillCrossed(el('span', 'rl-house'), house)");
+    expect(src('src/pages/works.ts')).toContain("fillCrossed(span('fl-house', ''), r.house)");
+    expect(src('src/works/world.ts')).toContain('fillCrossed(house, housed)');
     expect(src('src/pages/works.ts')).toContain("fillCrossed(span('fl-meta micro', ''), r.meta)");
     expect(src('src/works/world.ts')).toContain('fillCrossed(meta, captionMeta(p, finePointer()))');
   });

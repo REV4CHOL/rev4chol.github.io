@@ -233,6 +233,10 @@
 }
 .p-callout { display: flex; align-items: center; gap: 12px; }
 .p-callout--dir { color: var(--credit); } /* who directed: the line's own colour (owner, 2026-11-25; tokens.css) */
+/* a film with a director AND a production house (owner, 2026-12-17: PRODUCTION HOUSE under DIRECTED BY, the same gold)
+   has four readouts: they stand closer, so the four end at 264 px, where three ended at 250, clear of the 4:3 / 3:2
+   dress's right tag (282 px) and its ring, as three were */
+.p-callouts:has(> .p-callout:nth-child(4)) { gap: 10px; }
 /* ink and halo, the homepage's nav treatment (no plates): over a bright picture the marks read as nothing, ROLE, YR
    and RT white on a white sky (the review's walkthroughs, 2026-09-30) */
 .p-status, .p-index, .p-callouts, .p-up {

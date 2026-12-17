@@ -111,3 +111,66 @@ describe('the films as they stand', () => {
     expect(roleLine(by('soda-coast'))).toBe('COLORIST / EDITOR / SOUND DESIGNER');
   });
 });
+
+// THE PRODUCTION HOUSE, UNDER WHO DIRECTED, IN THE SAME GOLD (owner, 2026-12-17, of the film page's sheet: "I also want
+// a new row: PRODUCTION HOUSE, under Directed by. it will also be painted in the same yellow"; asked where: "Everywhere
+// DIRECTED BY is"). The wall's caption, THE LIST's rows, the phone's strip and a pane's spoken label carry a
+// PRODUCTION HOUSE line directly under the directed line (or in its place when nobody directed on record).
+describe('PRODUCTION HOUSE on the panes', () => {
+  const film = (over: Partial<Project>): Project =>
+    ({ slug: 'f', title: 'F', year: 2026, role: 'Colorist', director: '', productionHouse: '', category: 'human', aspect: '16:9',
+      accent: '#c8ff00', film: { type: 'youtube', src: 'x' }, filmPending: false, filmPrivate: false, ...over }) as Project;
+
+  it("THE LIST: a row carries its house line, or none, beside its directed line", () => {
+    const rows = listGroups([
+      film({ slug: 'a', title: 'A', role: 'Colorist', director: 'Khadarec [XPOKIT]', productionHouse: 'XPOKIT' }),
+      film({ slug: 'b', title: 'B', role: 'AI Generalist', productionHouse: 'Táo Hậu Kỳ' }),
+      film({ slug: 'c', title: 'C', role: 'Director / Colorist' }),
+    ])[0].rows;
+    expect(rows.map((r) => [r.directed, r.house])).toEqual([
+      ['DIRECTED BY KHADAREC [XPOKIT]', 'PRODUCTION HOUSE XPOKIT'],
+      ['', 'PRODUCTION HOUSE TÁO HẬU KỲ'],
+      ['DIRECTED BY REVACHOL', ''],
+    ]);
+  });
+
+  it('THE LIST draws the house line after the directed line, gold, inside the meta', () => {
+    const page = src('src/pages/works.ts');
+    expect(page).toContain("fillCrossed(span('fl-house', ''), r.house)");
+    const dir = page.indexOf("span('fl-dir'"), house = page.indexOf("span('fl-house'");
+    expect(dir).toBeGreaterThan(0);
+    expect(house).toBeGreaterThan(0);
+    expect(src('src/styles/components.css')).toMatch(/\.fl-house \{[^}]*color: var\(--credit\);/);
+  });
+
+  it("the strip draws the house line after the directed line, at the head of the role line, gold", () => {
+    const view = src('src/works/reel-view.ts');
+    expect(view).toContain('houseLine(p)');
+    expect(view).toContain("fillCrossed(el('span', 'rl-house'), house)");
+    expect(src('src/styles/components.css')).toMatch(/\.rl-house \{[^}]*color: var\(--credit\);/);
+  });
+
+  it("the wall's caption draws the house line after the directed line, before the facts, gold, the facts' size", () => {
+    const world = src('src/works/world.ts');
+    expect(world).toContain('houseLine(p)');
+    expect(world).toContain("'tl-house micro'");
+    expect(world).toContain('fillCrossed(house, housed)');
+    const css = src('src/styles/components.css');
+    expect(css).toMatch(/#tile-label \.tl-house \{[^}]*color: var\(--credit\);/);
+    expect(css).toMatch(/#tile-label \.tl-house \{ font-size: calc\(var\(--t-xs\) \* var\(--uiz\)\); \}/);
+  });
+
+  it('the link reads the house after who directed', () => {
+    expect(paneLabel({ title: 'Temptation / Xiêu Lòng', role: 'Colorist', director: 'Khadarec [XPOKIT]', productionHouse: 'XPOKIT' })).toBe(
+      'Temptation / Xiêu Lòng. Directed by Khadarec [XPOKIT]. Production house XPOKIT. Colorist. Open this film.');
+    expect(paneLabel({ title: 'Teaser', role: 'AI Generalist', director: '', productionHouse: 'Táo Hậu Kỳ' })).toBe(
+      'Teaser. Production house Táo Hậu Kỳ. AI Generalist. Open this film.');
+    expect(paneLabel({ title: 'Philia', role: 'Colorist', director: '', productionHouse: '' })).toBe('Philia. Colorist. Open this film.');
+  });
+
+  it('TEMPTATION, as the file has it: directed by KHADAREC [XPOKIT], made by XPOKIT', () => {
+    const films = parseProjects(parseJson(src('public/content/projects.json'), 'projects.json'));
+    const row = listGroups(films).flatMap((g) => g.rows).find((r) => r.slug === 'xieu-long')!;
+    expect([row.directed, row.house]).toEqual(['DIRECTED BY KHADAREC [XPOKIT]', 'PRODUCTION HOUSE XPOKIT']);
+  });
+});

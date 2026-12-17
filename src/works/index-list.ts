@@ -1,6 +1,6 @@
 import type { Project } from '../lib/content';
 import { aspectRatio } from '../lib/content';
-import { directedLine, rolesShown } from '../lib/roles';
+import { directedLine, houseLine, rolesShown } from '../lib/roles';
 import { splitTitle } from '../lib/title';
 import { CHANNELS, channelProjects, type ChannelKey } from './channels';
 import { REEL_WORDS } from './reel';
@@ -66,6 +66,8 @@ export interface ListRow {
   meta: string;
   /** `DIRECTED BY REVACHOL`, standing above the meta; '' when nobody is on record (lib/roles.ts) */
   directed: string;
+  /** `PRODUCTION HOUSE XPOKIT`, standing under the directed line; '' when none is on record (lib/roles.ts) */
+  house: string;
   accent: string;
   thumb: { w: number; h: number };
 }
@@ -99,6 +101,7 @@ export function listGroups(projects: Project[]): ListGroup[] {
         title: p.title,
         meta: rowMeta(p),
         directed: directedLine(p),
+        house: houseLine(p),
         accent: p.accent,
         thumb: thumbSize(aspectRatio(p.aspect)),
       })),

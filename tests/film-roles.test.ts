@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CROSS, crossedHtml } from '../src/lib/cross';
-import { DIRECTED_BY, directedLine, directorOf, rolesShown } from '../src/lib/roles';
+import { DIRECTED_BY, directedLine, directorOf, houseLine, houseOf, PRODUCTION_HOUSE, rolesShown } from '../src/lib/roles';
 
 // THE ROLES AS THE SITE SHOWS THEM (owner, 2026-11-25: "In many panes and films' page, EDITOR are going before
 // COLORIST. But this violate the alphabetic order. So it should be COLORIST, then EDITOR. And in the future, other
@@ -80,6 +80,45 @@ describe('who directed a film', () => {
   });
 });
 
+// THE PRODUCTION HOUSE STANDS UNDER WHO DIRECTED, IN THE SAME GOLD (owner, 2026-12-17, of the film page's sheet: "I also
+// want a new row: PRODUCTION HOUSE, under Directed by. it will also be painted in the same yellow"; asked where, by
+// questionnaire: "Everywhere DIRECTED BY is"). One rule beside the director's: the film's `productionHouse`, as written.
+describe('the production house that made a film', () => {
+  const made = (productionHouse?: string) => ({ productionHouse });
+
+  it('as written, in capitals on its line: PRODUCTION HOUSE <NAME>', () => {
+    expect(houseOf(made('XPOKIT'))).toBe('XPOKIT');
+    expect(houseLine(made('XPOKIT'))).toBe('PRODUCTION HOUSE XPOKIT');
+    expect(houseOf(made('  Táo Hậu Kỳ '))).toBe('Táo Hậu Kỳ');
+    const shouted = houseLine(made('Táo Hậu Kỳ'));
+    expect(shouted).toBe('PRODUCTION HOUSE TÁO HẬU KỲ');
+    expect(shouted).toBe(shouted.normalize('NFC'));
+    expect(PRODUCTION_HOUSE).toBe('PRODUCTION HOUSE');
+  });
+
+  it('none on record: no line, never a guess', () => {
+    expect(houseOf(made(''))).toBe('');
+    expect(houseOf(made('   '))).toBe('');
+    expect(houseOf(made())).toBe('');
+    expect(houseLine(made(''))).toBe('');
+    expect(houseLine(made())).toBe('');
+  });
+
+  it('two names are parted by the cross, as two directors are', () => {
+    const line = houseLine(made('XPOKIT / Táo Hậu Kỳ'));
+    expect(line).toBe('PRODUCTION HOUSE XPOKIT / TÁO HẬU KỲ');
+    expect(crossedHtml(line).split(CROSS).length - 1).toBe(1);
+    expect(crossedHtml(line).split(CROSS).join('')).not.toContain(' / '); // (no plain slash outside the cross)
+  });
+
+  it('stands apart from who directed: a film may have either, both or neither', () => {
+    const film = { role: 'Colorist', director: 'Khadarec [XPOKIT]', productionHouse: 'XPOKIT' };
+    expect([directedLine(film), houseLine(film)]).toEqual(['DIRECTED BY KHADAREC [XPOKIT]', 'PRODUCTION HOUSE XPOKIT']);
+    const houseOnly = { role: 'AI Generalist', director: '', productionHouse: 'Táo Hậu Kỳ' };
+    expect([directedLine(houseOnly), houseLine(houseOnly)]).toEqual(['', 'PRODUCTION HOUSE TÁO HẬU KỲ']);
+  });
+});
+
 describe("the line's colour", () => {
   // (owner, 2026-11-25: "The phrase "DIRECTED BY REVACHOL" must have a special color to make it stand out"; of four
   //  colours shown on a film's sheet they chose "B: Gold")
@@ -102,6 +141,21 @@ describe('every place that shows a film goes through the rule', () => {
       .filter((f) => !f.includes('about-old') && /(^|[^\w.])\w+\.(role|director)\b/.test(readFileSync(f, 'utf8')))
       .sort();
     expect(readers).toEqual(['src/lib/content.ts', 'src/lib/roles.ts']);
+  });
+
+  // (the production house stands wherever who directed stands, in the same gold: one rule for it too, houseOf and
+  //  houseLine, so a new surface cannot show the director's line and forget the house's)
+  it("no file under src reads a film's production house but the parser and lib/roles.ts", () => {
+    const readers = walk('src')
+      .filter((f) => !f.includes('about-old') && /(^|[^\w.])\w+\.productionHouse\b/.test(readFileSync(f, 'utf8')))
+      .sort();
+    expect(readers).toEqual(['src/lib/content.ts', 'src/lib/roles.ts']);
+  });
+
+  it('every file that draws the directed line draws the house line too', () => {
+    const drawers = walk('src').filter((f) => !f.includes('about-old') && !f.endsWith('lib/roles.ts'));
+    const uses = (re: RegExp) => drawers.filter((f) => re.test(readFileSync(f, 'utf8'))).sort();
+    expect(uses(/\b(houseLine|houseOf)\(/)).toEqual(uses(/\b(directedLine|directorOf)\(/));
   });
 
   // (the names are the owner's own words, letter for letter: REMNANTS and TEMPTATION on 2026-11-24 and 25, the other

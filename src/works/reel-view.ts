@@ -25,7 +25,7 @@
 import { aspectRatio, loopSrcChain, projectAssetUrl, type Project } from '../lib/content';
 import { autoplayRefused, imageLoopsWork, isRefusal, loopsAsImages, noteImageLoops, noteRefusal, onRefusal } from '../lib/autoplay';
 import { reducedMotion } from '../lib/env';
-import { directedLine } from '../lib/roles';
+import { directedLine, houseLine } from '../lib/roles';
 import { fillCrossed } from '../lib/cross';
 import { softBreaks } from '../lib/escape';
 import { fillTitle, settleLockup } from '../lib/title';
@@ -120,6 +120,9 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     // who directed: a small line in the credit colour at the head of the roles (owner, 2026-11-25: "Directed by
     // REVACHOL, placed above ROLE", "On panes too"); none when nobody is on record (lib/roles.ts)
     const dir = directedLine(p);
+    // the production house directly under it, in the same gold (owner, 2026-12-17: "Everywhere DIRECTED BY is")
+    const house = houseLine(p);
+    if (house) cap.querySelector('.rl-role')!.prepend(fillCrossed(el('span', 'rl-house'), house), ' ');
     if (dir) cap.querySelector('.rl-role')!.prepend(fillCrossed(el('span', 'rl-dir'), dir), ' ');
     a.append(pane, cap);
     li.append(a);

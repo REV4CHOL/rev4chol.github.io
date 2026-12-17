@@ -3,7 +3,7 @@ import { ditherImageToCanvas } from '../lib/dither';
 import { embedSrc } from '../lib/embeds';
 import { mulberry32 } from '../lib/rng';
 import { crossedHtml } from '../lib/cross';
-import { DIRECTED_BY, directorOf, rolesShown } from '../lib/roles';
+import { DIRECTED_BY, directorOf, houseOf, PRODUCTION_HOUSE, rolesShown } from '../lib/roles';
 import { escapeHtml, softBreaks } from '../lib/escape';
 import { reducedMotion } from '../lib/env';
 import { armPosterLock, posterZoom } from '../lib/poster-lock';
@@ -352,9 +352,11 @@ function mountHero(p: Project, stamp: string): void {
 
   document.getElementById('p-index')!.innerHTML = `<span>${stamp}</span>`;
 
-  // (who directed stands above ROLE, the roles A to Z without Director: owner, 2026-11-25, lib/roles.ts)
+  // (who directed stands above ROLE, the roles A to Z without Director: owner, 2026-11-25, lib/roles.ts; the production
+  //  house directly under who directed, in the same gold: owner, 2026-12-17, "Everywhere DIRECTED BY is")
   const rows: [string, string][] = [
     [DIRECTED_BY, directorOf(p)],
+    [PRODUCTION_HOUSE, houseOf(p)],
     ['ROLE', rolesShown(p)],
     ['YR', String(p.year)],
   ]; // (no running time: owner, 2026-11-24, "Remove runtime from all sections on the website")
@@ -362,7 +364,7 @@ function mountHero(p: Project, stamp: string): void {
     .filter(([, v]) => v)
     .map(
       ([k, v], i) =>
-        `<div class="p-callout${k === DIRECTED_BY ? ' p-callout--dir' : ''}" style="--d:${i * 90}ms"><span class="pc-line"></span><span>${k} :: ${crossedHtml(v.toUpperCase())}</span></div>`, // (a list's slashes stand as the red cross: lib/cross.ts)
+        `<div class="p-callout${k === DIRECTED_BY || k === PRODUCTION_HOUSE ? ' p-callout--dir' : ''}" style="--d:${i * 90}ms"><span class="pc-line"></span><span>${k} :: ${crossedHtml(v.toUpperCase())}</span></div>`, // (a list's slashes stand as the red cross: lib/cross.ts)
     )
     .join('');
 
@@ -425,14 +427,14 @@ function mountHero(p: Project, stamp: string): void {
 /* ---------------------------------------------------------- spec sheet -- */
 
 // The rows stand in the owner's order (2026-11-24: "the order shouldve been ARTIST - DIRECTOR - PRODUCTION HOUSE - GENRE -
-// ROLE", then "Website-wide: YEAR go under ROLE, Genre go above ROLE"), each only when its film carries it; CLIENT, which
+// ROLE", then "Website-wide: YEAR go under ROLE, Genre go above ROLE"; since 2026-12-17: CLIENT, ARTIST, GENRE, DIRECTED
+// BY, PRODUCTION HOUSE, ROLE, YEAR), each only when its film carries it; CLIENT, which
 // they did not name, keeps the top. No running time stands here, nor anywhere on the site ("Remove runtime from all
 // sections on the website").
 function mountSpec(p: Project): void {
   const rows: [label: string, value: string, mark?: string][] = [];
   if (p.client) rows.push(['CLIENT', `<span>${crossedHtml(p.client.toUpperCase())}</span>`]);
   if (p.artist) rows.push(['ARTIST', `<span>${crossedHtml(p.artist.toUpperCase())}</span>`]);
-  if (p.productionHouse) rows.push(['PRODUCTION HOUSE', `<span>${crossedHtml(p.productionHouse.toUpperCase())}</span>`]);
   if (p.tags.length)
     rows.push(['GENRE', p.tags.map((t) => `<span class="p-pill">${escapeHtml(t.toUpperCase())}</span>`).join('')]);
   // WHO DIRECTED, DIRECTLY ABOVE ROLE (owner, 2026-11-25: "As for DIRECTOR, I dont want it to be in ROLE anymore ... I
@@ -441,6 +443,10 @@ function mountSpec(p: Project): void {
   // treatment as ours too"). One row for every direction; the roles under it stand A to Z without Director.
   const director = directorOf(p);
   if (director) rows.push([DIRECTED_BY, `<span>${crossedHtml(director.toUpperCase())}</span>`, 'p-spec-dir']);
+  // THE PRODUCTION HOUSE, DIRECTLY UNDER WHO DIRECTED, IN THE SAME GOLD (owner, 2026-12-17: "I also want a new row:
+  // PRODUCTION HOUSE, under Directed by. it will also be painted in the same yellow"). It stood between ARTIST and GENRE.
+  const house = houseOf(p);
+  if (house) rows.push([PRODUCTION_HOUSE, `<span>${crossedHtml(house.toUpperCase())}</span>`, 'p-spec-dir']);
   const roles = rolesShown(p);
   if (roles) rows.push(['ROLE', `<span>${crossedHtml(roles.toUpperCase())}</span>`]);
   rows.push(['YEAR', `<span>${p.year}</span>`]);

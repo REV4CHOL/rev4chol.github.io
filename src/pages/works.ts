@@ -427,8 +427,12 @@ function buildFilmList(host: HTMLElement, projects: Project[]): void {
       thumb.append(img);
       const meta = fillCrossed(span('fl-meta micro', ''), r.meta);
       // who directed: a small line in the credit colour at the head of the meta, the facts under it (owner, 2026-11-25:
-      // "Directed by REVACHOL, placed above ROLE", "On panes too"); none when nobody is on record (lib/roles.ts)
+      // "Directed by REVACHOL, placed above ROLE", "On panes too"); none when nobody is on record (lib/roles.ts). The
+      // production house directly under it, in the same gold (owner, 2026-12-17: "Everywhere DIRECTED BY is"); a row
+      // with both lines is marked, so its wide row makes room for them (components.css)
+      if (r.house) meta.prepend(fillCrossed(span('fl-house', ''), r.house), ' ');
       if (r.directed) meta.prepend(fillCrossed(span('fl-dir', ''), r.directed), ' ');
+      if (r.directed && r.house) a.classList.add('fl-row--two');
       a.append(thumb, titleSpan('fl-title', r.title, softBreaks), meta, span('fl-open micro', 'OPEN ▸'));
       const li = document.createElement('li');
       li.append(a);

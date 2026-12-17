@@ -14,7 +14,7 @@ import {
 import { offerFloorReadings, type FloorReadings } from '../lib/readout';
 import type { WallEntry } from '../lib/wall-files';
 import { fillCrossed } from '../lib/cross';
-import { directedLine } from '../lib/roles';
+import { directedLine, houseLine } from '../lib/roles';
 import { softBreaks } from '../lib/escape';
 import { fillTitle, settleLockup } from '../lib/title';
 import { scrambleEl } from '../lib/scramble';
@@ -976,17 +976,27 @@ export class WorksWorld {
     meta.style.color = p.accent;
     // who directed: a small line in the credit colour between the name and the facts (owner, 2026-11-25: "Directed by
     // REVACHOL, placed above ROLE", "On panes too"); none when nobody is on record (lib/roles.ts). Written afresh for
-    // every pane, before the caption is measured and placed
+    // every pane, before the caption is measured and placed. The production house directly under it, in the same gold
+    // (owner, 2026-12-17: "Everywhere DIRECTED BY is"): the two lines are made together, so they always stand in that
+    // order whichever film is woken first
     let dir = el.querySelector<HTMLElement>('.tl-dir');
+    let house = el.querySelector<HTMLElement>('.tl-house');
     const directed = directedLine(p);
-    if (directed && !dir) {
+    const housed = houseLine(p);
+    if ((directed || housed) && !dir) {
       dir = document.createElement('p');
       dir.className = 'tl-dir micro';
-      meta.before(dir);
+      house = document.createElement('p');
+      house.className = 'tl-house micro';
+      meta.before(dir, house);
     }
     if (dir) {
       fillCrossed(dir, directed);
       dir.hidden = !directed;
+    }
+    if (house) {
+      fillCrossed(house, housed);
+      house.hidden = !housed;
     }
     // (placed by its real words; the scramble then runs over them. A two-language name stands as its lockup, each line
     // scrambling in its own span: lib/title.ts)
