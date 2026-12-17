@@ -319,6 +319,10 @@ export class WorksWorld {
     // full pinch-out on any device reveals what a ~1920px desktop sees —
     // a phone reaches ~0.2, a tablet ~0.4, a wide screen keeps 0.5
     const minZoom = () => Math.max(0.16, Math.min(0.5, app.screen.width / 1920));
+    // a tablet's opening shows the whole chapter (works/opening.ts `tabletOpening`), which may lie further out than
+    // that floor: the pinch can always get back out to where the floor opened
+    let openedAt = Infinity;
+    const zoomFloor = () => Math.min(minZoom(), openedAt);
     w.pan = new PanController(
       host,
       { minX: -maxX, maxX: -minX, minY: -maxY, maxY: -minY },
@@ -329,22 +333,24 @@ export class WorksWorld {
         get: () => w.worldC.scale.x || 1,
         set: (s) => w.worldC.scale.set(s),
         center: () => ({ x: app.screen.width / 2, y: app.screen.height / 2 }),
-        min: minZoom,
+        min: zoomFloor,
       },
     );
 
     // THE FIRST FRAME (works/opening.ts), decided as the floor is built, like the rest: a mouse opens FULLY ZOOMED
     // OUT, the cluster at the middle (owner, 2026-11-25: "for PC's work section when first booting up, I want the view
     // to already be maxed zoomed out"), in a wide window and a narrow one alike; a tablet the cluster as a full-HD
-    // desktop showed it at scale 1 (owner, on an iPad: "zoomed WAY TOO CLOSE"); a phone-shaped touch screen one whole
+    // desktop showed it at scale 1 (owner, on an iPad: "zoomed WAY TOO CLOSE"), since 2026-12-17 the whole chapter, every
+    // pane whole (owner: "Zoom out on iPad"); a phone-shaped touch screen one whole
     // featured pane, fitted and centred, not the seam between two (owner's testers, 2026-09-27).
     const frame = openingFor(
-      [...w.tiles.values()].map((t) => ({ x: t.x, y: t.y, halfW: t.extentX(), featured: t.project.tileSize === 'large' })),
+      [...w.tiles.values()].map((t) => ({ x: t.x, y: t.y, halfW: t.extentX(), halfH: t.extentY(), featured: t.project.tileSize === 'large' })),
       { w: app.screen.width, h: app.screen.height },
       finePointer(),
       minZoom(),
     );
     if (frame) {
+      if (!finePointer()) openedAt = frame.scale;
       w.worldC.scale.set(frame.scale);
       w.pan.panTo(frame.x, frame.y);
     }

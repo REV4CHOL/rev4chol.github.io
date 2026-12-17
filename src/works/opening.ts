@@ -10,6 +10,8 @@ export interface FramePane {
   y: number;
   /** the pane's drawn half-width at scale 1 (`extentX()`), shear included */
   halfW: number;
+  /** the pane's drawn half-height at scale 1 (`extentY()`); a pane without one counts as 16:9 */
+  halfH?: number;
   featured: boolean;
 }
 
@@ -55,9 +57,8 @@ export const DESKTOP_VIEW_W = 1920;
  *  - a phone-shaped touch screen (the strip's own cut, `reelMode`): the phone's frame, one whole pane. The strip is
  *    decided once, as the page loads, so the floor reaches such a screen only when a tablet narrowed after loading
  *    (split view, multi-window) and builds its next chapter at that size;
- *  - any other touch screen, a tablet: the desktop's cluster at the origin, scaled so the screen's width shows the
- *    width of world a full-HD desktop shows (a featured pane the same share of the screen, the same panes across),
- *    never closer than scale 1 and never past the pinch's floor. */
+ *  - any other touch screen, a tablet: the whole chapter, every pane whole (`tabletOpening`, since 2026-12-17; until
+ *    then the desktop's cluster at the origin at `w / 1920`, which cut CH·02's outer panes on an iPad). */
 export function openingFor(
   panes: FramePane[],
   screen: { w: number; h: number },
@@ -66,7 +67,37 @@ export function openingFor(
 ): OpeningFrame | null {
   if (fine) return pcOpening(minScale);
   if (reelMode({ coarse: true, width: screen.w, height: screen.h })) return openingFrame(panes, screen.w, minScale);
-  return desktopOpening(screen.w, minScale);
+  return tabletOpening(panes, screen, minScale);
+}
+
+/** The furthest out a tablet's opening may go: the pinch's own lowest floor (world.ts `minZoom`). */
+export const TABLET_FLOOR = 0.16;
+
+/** A TABLET OPENS ON THE WHOLE CHAPTER (owner, 2026-12-17, asked whether the iPad should open the AI floor zoomed out
+ *  far enough to show all eight panes whole: "Zoom out on iPad"). At the desktop's `w / 1920` an iPad showed only the
+ *  middle panes of CH·02 whole, and the pinch could go no further out (0.5) than a scale that still cut its edges.
+ *  Now: every pane's drawn box together, centred on the screen and fitted inside it with `margin` on each side, never
+ *  closer than the desktop's opening (`desktopOpening`: a chapter that already fits there opens at that scale, centred
+ *  on its panes) and never further out than `TABLET_FLOOR`. world.ts lets the pinch reach this scale again. */
+export function tabletOpening(
+  panes: FramePane[],
+  screen: { w: number; h: number },
+  minScale: number,
+  margin = 18,
+): OpeningFrame {
+  const desk = desktopOpening(screen.w, minScale);
+  if (!panes.length) return desk;
+  let L = Infinity, R = -Infinity, T = Infinity, B = -Infinity;
+  for (const p of panes) {
+    const hh = p.halfH ?? p.halfW * 0.5625;
+    L = Math.min(L, p.x - p.halfW);
+    R = Math.max(R, p.x + p.halfW);
+    T = Math.min(T, p.y - hh);
+    B = Math.max(B, p.y + hh);
+  }
+  const fit = Math.min((screen.w - 2 * margin) / (R - L), (screen.h - 2 * margin) / (B - T));
+  const scale = Math.max(TABLET_FLOOR, Math.min(desk.scale, fit));
+  return { x: 0 - ((L + R) / 2) * scale, y: 0 - ((T + B) / 2) * scale, scale };
 }
 
 /** A PC OPENS FULLY ZOOMED OUT (owner, 2026-11-25: "for PC's work section when first booting up, I want the view to

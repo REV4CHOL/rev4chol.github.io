@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { DESKTOP_VIEW_W, openingFor, openingFrame, pcOpening } from '../src/works/opening';
+import { DESKTOP_VIEW_W, openingFor, openingFrame, pcOpening, TABLET_FLOOR, tabletOpening } from '../src/works/opening';
 import { reelMode } from '../src/works/reel';
 
 const pane = (x: number, y: number, featured = true, halfW = 460) => ({ x, y, halfW, featured });
@@ -61,18 +61,56 @@ describe('a tablet opens on what a desktop shows (owner, on an iPad: "it got zoo
     expect(world).not.toMatch(/if \(touchLayout\(\)\) \{\s*const frame/);
   });
 
-  it('a touch screen the floor reaches opens on the cluster, showing the width of world a full-HD desktop shows', () => {
+  // (owner, 2026-12-17, asked whether the iPad should open the AI floor zoomed out far enough to show all eight panes
+  // whole: "Zoom out on iPad". At w / 1920 an iPad showed only CH·02's middle panes whole.)
+  it('a tablet opens on the whole chapter: every pane on the screen, never closer than the desktop\'s w / 1920', () => {
     for (const [w, h] of [[1366, 939], [1180, 735], [1024, 1281], [1280, 672], [800, 1152], [2732, 2048]]) {
       const f = openingFor(floor, { w, h }, false, min(w))!;
-      expect(f.x).toBe(0);
-      expect(f.y).toBe(0);
-      expect(f.scale).toBeCloseTo(Math.min(1, Math.max(min(w), w / DESKTOP_VIEW_W)), 9);
+      expect(f).toEqual(tabletOpening(floor, { w, h }, min(w)));
+      expect(f.scale).toBeLessThanOrEqual(Math.min(1, Math.max(min(w), w / DESKTOP_VIEW_W)) + 1e-12);
+      expect(f.scale).toBeGreaterThanOrEqual(TABLET_FLOOR);
     }
-    // the iPad 13-inch in landscape: 1366 / 1920 of the full-HD view, every pane at the size it has on that desktop
-    expect(openingFor(floor, { w: 1366, h: 939 }, false, 0.5)!.scale).toBeCloseTo(1366 / 1920, 9);
-    // never closer than a desktop's scale 1, never further out than the pinch allows
-    expect(openingFor(floor, { w: 2732, h: 2048 }, false, 0.5)!.scale).toBe(1);
-    expect(openingFor(floor, { w: 700, h: 1000 }, false, 0.5)!.scale).toBe(0.5);
+  });
+
+  // CH·02 as it stood on 2026-12-17 (eight panes, measured on the live site): its panes' box ran x -1625..1804,
+  // y -831..809 at scale 1. Two panes give the same box.
+  const ai = [
+    { x: -1625 + 460, y: -831 + 300, halfW: 460, halfH: 300, featured: true },
+    { x: 1804 - 230, y: 809 - 400, halfW: 230, halfH: 400, featured: false },
+  ];
+  const onScreen = (f: { x: number; y: number; scale: number }, w: number, h: number, margin = 18) => {
+    const sx = (x: number) => w / 2 + f.x + x * f.scale, sy = (y: number) => h / 2 + f.y + y * f.scale;
+    return sx(-1625) >= margin - 1e-6 && sx(1804) <= w - margin + 1e-6 && sy(-831) >= margin - 1e-6 && sy(809) <= h - margin + 1e-6;
+  };
+
+  it('the AI chapter stands whole on an iPad, an 11-inch iPad, both upright, and an Android tablet', () => {
+    for (const [w, h] of [[1366, 939], [1024, 1281], [1180, 735], [820, 1106], [1280, 672], [800, 1152]]) {
+      const f = openingFor(ai, { w, h }, false, min(w))!;
+      expect(onScreen(f, w, h), `${w} x ${h}`).toBe(true);
+    }
+    // the iPad 13-inch on its side: the chapter's width fills the screen bar the margins (it stood at 1366 / 1920)
+    expect(openingFor(ai, { w: 1366, h: 939 }, false, 0.5)!.scale).toBeCloseTo((1366 - 36) / 3429, 9);
+  });
+
+  it('a chapter that already fits at w / 1920 opens at that scale, centred on its panes', () => {
+    const f = tabletOpening(floor, { w: 1366, h: 939 }, 0.5);
+    expect(f.scale).toBeCloseTo(1366 / 1920, 9);
+    // the box runs x -880..880, y -488.75..458.75
+    expect(f.x).toBeCloseTo(0, 9);
+    expect(f.y).toBeCloseTo(15 * f.scale, 9);
+    expect(tabletOpening([], { w: 1366, h: 939 }, 0.5)).toEqual({ x: 0, y: 0, scale: 1366 / 1920 });
+  });
+
+  it('never further out than the pinch\'s lowest floor', () => {
+    expect(tabletOpening([{ x: 0, y: 0, halfW: 50000, featured: true }], { w: 1366, h: 939 }, 0.5).scale).toBe(TABLET_FLOOR);
+  });
+
+  it('world.ts lets the pinch reach a tablet\'s opening again (it may lie below the 0.5 floor)', () => {
+    const world = readFileSync('src/works/world.ts', 'utf8');
+    expect(world).toMatch(/const zoomFloor = \(\) => Math\.min\(minZoom\(\), openedAt\);/);
+    expect(world).toMatch(/min: zoomFloor,/);
+    expect(world).toMatch(/if \(!finePointer\(\)\) openedAt = frame\.scale;/);
+    expect(world).toMatch(/halfH: t\.extentY\(\)/);
   });
 
   it("the phone's cut is the strip's own (reelMode): a phone-shaped screen on the floor still opens on one pane", () => {
@@ -84,7 +122,7 @@ describe('a tablet opens on what a desktop shows (owner, on an iPad: "it got zoo
     }
     for (const [w, h] of [[641, 900], [900, 501]]) {
       expect(reelMode({ coarse: true, width: w, height: h })).toBe(false);
-      expect(openingFor(floor, { w, h }, false, min(w))!.x).toBe(0);
+      expect(openingFor(floor, { w, h }, false, min(w))).toEqual(tabletOpening(floor, { w, h }, min(w)));
     }
   });
 
