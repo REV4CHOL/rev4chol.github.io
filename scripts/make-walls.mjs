@@ -46,8 +46,12 @@ function probe(file) {
   }
 }
 
+// CRF 23 at x264's `slow` preset (its default, `medium`, until 2026-12-17): the same quality aim in fewer bytes, so a
+// wall stays under its weight (16 MiB full, 6 MiB half: tests/walls.test.ts). With ANESSA, CH·02's seventh tile, the
+// machine wall came to 16.9 MB at `medium` and 16.5 MB at `slow` (`slower` 16.7 MB). x264 keeps its reference frames
+// within level 4.0's own limit.
 const encode = (frames, extra) => [
-  '-frames:v', String(frames), '-r', String(WALL_FPS), '-c:v', 'libx264', ...extra, '-pix_fmt', 'yuv420p',
+  '-frames:v', String(frames), '-r', String(WALL_FPS), '-c:v', 'libx264', '-preset', 'slow', ...extra, '-pix_fmt', 'yuv420p',
   '-crf', '23', '-g', String(2 * WALL_FPS), '-keyint_min', String(2 * WALL_FPS), '-sc_threshold', '0', '-an', '-movflags', '+faststart',
 ];
 const mb = (file) => (statSync(file).size / 1e6).toFixed(1);

@@ -7,7 +7,10 @@ import { pickLoopFiles } from '../src/lib/loop-files';
 import { layoutProjects } from '../src/works/layout';
 import { stripName } from '../src/works/legend';
 import { splitTitle } from '../src/lib/title';
-import { wallRows } from '../src/project/dossier';
+import { wallRows, wideStills } from '../src/project/dossier';
+import { jpegSize } from '../src/lib/jpeg-size';
+import { directedLine, houseLine } from '../src/lib/roles';
+import { scanStillSizes } from '../vite.config';
 
 const root = fileURLToPath(new URL('../public/content/', import.meta.url));
 const read = (f: string) => readFileSync(root + f, 'utf8');
@@ -339,7 +342,7 @@ describe('shipped content files', () => {
   //  when SALINE THRONE left it)
   it('the CH·01 moves: FAR EAST and SODA COAST in their new places; both held places filled, none left', () => {
     const floor = parseFloor(rawProjects());
-    expect(floor).toHaveLength(20); // (17 until THE LOVERS and XIÊU LÒNG joined at the chapter's end, 2026-11-24; 19 until DEATHMAN)
+    expect(floor).toHaveLength(22); // (17 until THE LOVERS and XIÊU LÒNG joined at the chapter's end, 2026-11-24; 19 until DEATHMAN; 20 until THE GARDEN and ANESSA, 2026-12-17)
     expect(floor.some(isBlank)).toBe(false);
     const slot = (i: number) => [floor[i].slug, floor[i].tileSize];
     expect(slot(6)).toEqual(['an-hoi', 'large']); // the upper held place
@@ -368,9 +371,11 @@ describe('shipped content files', () => {
   //  follow MISTCHILD, the last two of CH·01's order)
   // (later that day, the owner: 'Also swap the place between "MISTCHILD" with "FAR EAST" for me': MISTCHILD takes
   //  FAR EAST's place, first of the regular films, and FAR EAST stands where MISTCHILD stood)
-  it("FAR EAST stands last of CH·01's films before the two newest, where MISTCHILD stood; NEON LITURGY and the open gap are gone", () => {
+  // (2026-12-17, the owner: THE GARDEN goes to Chapter 1; it joins at the chapter's end, after XIÊU LÒNG: the newest
+  //  are three, and FAR EAST still stands last before them)
+  it("FAR EAST stands last of CH·01's films before the three newest, where MISTCHILD stood; NEON LITURGY and the open gap are gone", () => {
     const floor = parseFloor(rawProjects());
-    expect(floor.filter((it) => it.category === 'human').slice(-3).map((it) => it.slug)).toEqual(['far-east', 'the-lovers', 'xieu-long']);
+    expect(floor.filter((it) => it.category === 'human').slice(-4).map((it) => it.slug)).toEqual(['far-east', 'the-lovers', 'xieu-long', 'the-garden']);
     expect(floor.findIndex((it) => it.slug === 'mistchild')).toBe(5);
     expect(floor.findIndex((it) => it.slug === 'far-east')).toBe(16);
     expect(floor.some(isBlank)).toBe(false);
@@ -453,47 +458,71 @@ describe('shipped content files', () => {
   //  at the chapter's end: fourteen, and the layout's own choice is a 5 × 3 band — the six featured 3 × 2 in its
   //  middle, the regular films round them in json order, the two new ones last on the bottom row — with ONE slot
   //  open, the bottom-right corner. That slot is a design call left to the owner: they asked for no gap in a block;
-  //  later on 2026-11-24 the owner had MISTCHILD and FAR EAST switch places: top left and bottom row, second)
-  it('CH·01 lies cell by cell: 14 films on a 5 × 3 band, every pane a real film, one corner slot open', () => {
+  //  later on 2026-11-24 the owner had MISTCHILD and FAR EAST switch places: top left and bottom row, second;
+  //  2026-12-17, the owner: THE GARDEN, a 4:3 regular pane, "go to Chapter 1": the fifteenth film closes the open
+  //  corner, as the floor's rule said a fifteenth would, and the fourteen keep their cells and their place in the world)
+  it('CH·01 lies cell by cell: 15 films on a 5 × 3 band, every pane a real film, THE GARDEN closing the corner', () => {
     expect(cells('human')).toEqual({
       mistchild: [0, 0], 'remnants-of-a-dream': [1, 0], 'mien-vien': [2, 0], 'an-hoi': [3, 0], 'soda-coast': [4, 0],
       'soft-hours-lonely-lands': [0, 1], 'lien-quan': [1, 1], 'electric-fish': [2, 1], philia: [3, 1], 'mission-impassible': [4, 1],
-      halide: [0, 2], 'far-east': [1, 2], 'the-lovers': [2, 2], 'xieu-long': [3, 2],
+      halide: [0, 2], 'far-east': [1, 2], 'the-lovers': [2, 2], 'xieu-long': [3, 2], 'the-garden': [4, 2],
     });
     const taken = new Set(Object.values(cells('human')).map(([c, r]) => `${c},${r}`));
     const open: number[][] = [];
     for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) if (!taken.has(`${c},${r}`)) open.push([c, r]);
-    expect(open).toEqual([[4, 2]]);
+    expect(open).toEqual([]); // (the bottom-right corner, [4, 2], was open until THE GARDEN, 2026-12-17)
+    expect(taken.size).toBe(15); // (no two panes share a slot)
+    // the world places the fourteen exactly where they stood before THE GARDEN came (lattice cells, not just their order)
+    const at = Object.fromEntries(placedOf('human').map((p) => [p.slug, [p.col, p.row]]));
+    expect(at).toEqual({
+      mistchild: [-5, -2], 'remnants-of-a-dream': [-3, -2], 'mien-vien': [-1, -2], 'an-hoi': [1, -2], 'soda-coast': [3, -2],
+      'soft-hours-lonely-lands': [-5, 0], 'lien-quan': [-3, 0], 'electric-fish': [-1, 0], philia: [1, 0], 'mission-impassible': [3, 0],
+      halide: [-5, 2], 'far-east': [-3, 2], 'the-lovers': [-1, 2], 'xieu-long': [1, 2], 'the-garden': [3, 2],
+    });
   });
 
   // (owner 2026-09-28: "The verticle pane must be bigger and larger, as they are allowed to run irregular sizing")
   // (2026-11-24, the owner: "Place this film in a new pane under JAECOO J5". DEATHMAN, a regular pane, is pinned to the
   //  slot under JAECOO J5: the chapter grows a third row, and the five keep their cells and their place in the world)
-  it('CH·02: the four landscape films 2 × 2, GALAXY standing the height of both rows at their right, DEATHMAN under JAECOO J5', () => {
+  // (2026-12-17, the owner: ANESSA goes "to chapter 2 AI". Left to itself the layout put it in a fourth column, alone
+  //  at the right of GALAXY's top half, with a hole under it and DEATHMAN alone on the row below. It is pinned beside
+  //  DEATHMAN, under FOREST ONSEN, slot `col -2, row 1` (a design call): the chapter is a 3 × 3 block with ONE open
+  //  corner, under GALAXY, the shape the owner chose for CH·01, and the six keep their cells and their place)
+  it('CH·02: the four landscape films 2 × 2, GALAXY standing the height of both rows at their right, DEATHMAN under JAECOO J5, ANESSA beside it', () => {
     expect(cells('machine')).toEqual({
       katara: [0, 0], 'the-father': [1, 0], 'galaxy-z-fold-8-ultra': [2, 0],
       'forest-onsen': [0, 1], 'jaecoo-j5': [1, 1],
-      deathman: [1, 2],
+      anessa: [0, 2], deathman: [1, 2],
     });
-    // the world places the five exactly where they stood before DEATHMAN came (lattice cells, not just their order)
+    // the world places the six exactly where they stood before ANESSA came (lattice cells, not just their order)
     const at = Object.fromEntries(placedOf('machine').map((p) => [p.slug, [p.col, p.row]]));
     expect(at).toEqual({
       katara: [-3, -2], 'the-father': [-1, -2], 'galaxy-z-fold-8-ultra': [1, -2],
       'forest-onsen': [-3, 0], 'jaecoo-j5': [-1, 0],
-      deathman: [-1, 2],
+      anessa: [-3, 2], deathman: [-1, 2],
     });
     expect(placedOf('machine').filter((p) => p.tall).map((p) => p.slug)).toEqual(['galaxy-z-fold-8-ultra']);
+    // a 3 × 3 block: GALAXY takes two slots, one over the other; the one slot left open is the corner under it
+    const taken = new Set(placedOf('machine').flatMap((p) => {
+      const [c, r] = cells('machine')[p.slug];
+      return p.tall ? [`${c},${r}`, `${c},${r + 1}`] : [`${c},${r}`];
+    }));
+    expect(taken.size).toBe(8); // (no two panes share a slot)
+    const open: number[][] = [];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) if (!taken.has(`${c},${r}`)) open.push([c, r]);
+    expect(open).toEqual([[2, 2]]);
+    expect([...taken].every((k) => k.split(',').map(Number).every((v) => v >= 0 && v < 3))).toBe(true); // (nothing outside the block)
   });
 
-  it('projects.json is valid: CH·01 holds 14 films (6 featured), CH·02 6 (5 featured): 20 in all', () => {
+  it('projects.json is valid: CH·01 holds 15 films (6 featured), CH·02 7 (5 featured): 22 in all', () => {
     const films = parseProjects(rawProjects());
     const human = films.filter((p) => p.category === 'human');
     const machine = films.filter((p) => p.category === 'machine');
-    expect(machine).toHaveLength(6); // (5 until DEATHMAN, 2026-11-24)
+    expect(machine).toHaveLength(7); // (5 until DEATHMAN, 2026-11-24; 6 until ANESSA, 2026-12-17)
     expect(machine.filter((p) => p.tileSize === 'large')).toHaveLength(5);
-    expect(human).toHaveLength(14); // (12 until THE LOVERS and XIÊU LÒNG, 2026-11-24)
+    expect(human).toHaveLength(15); // (12 until THE LOVERS and XIÊU LÒNG, 2026-11-24; 14 until THE GARDEN, 2026-12-17)
     expect(human.filter((p) => p.tileSize === 'large')).toHaveLength(6);
-    expect(films).toHaveLength(20);
+    expect(films).toHaveLength(22); // (20 until THE GARDEN and ANESSA, 2026-12-17)
   });
 
   // the owner, 2026-11-24: "here's embed code for the DEATHMAN film" (YouTube: "DEATHMAN | AI Short Film"), with its
@@ -505,7 +534,8 @@ describe('shipped content files', () => {
   it('DEATHMAN joins the end of CH·02: 4:3, linked, a regular pane, with its media (owner 2026-11-24)', () => {
     const floor = parseFloor(rawProjects());
     expect(floor.findIndex((it) => it.slug === 'deathman')).toBe(19);
-    expect(floor.filter((it) => it.category === 'machine').at(-1)!.slug).toBe('deathman');
+    // (the last of CH·02 until ANESSA joined after it, 2026-12-17)
+    expect(floor.filter((it) => it.category === 'machine').slice(-2).map((it) => it.slug)).toEqual(['deathman', 'anessa']);
     const p = parseProjects(rawProjects()).find((q) => q.slug === 'deathman')!;
     expect([p.title, p.year, p.aspect, p.category, p.tileSize]).toEqual(['DEATHMAN', 2026, '4:3', 'machine', 'normal']);
     expect([p.film, p.filmPending, p.filmPrivate]).toEqual([{ type: 'youtube', src: 'https://www.youtube.com/embed/mdSUGmCclTY' }, false, false]);
@@ -586,6 +616,61 @@ describe('shipped content files', () => {
     const stills = readdirSync(`${dir}stills`).sort();
     expect(stills).toEqual(Array.from({ length: f.stills }, (_, i) => `${String(i + 1).padStart(2, '0')}.jpg`));
     expect(f.still[0] / f.still[1]).toBeCloseTo(aspectRatio(f.aspect), 2);
+  });
+
+  // the owner, 2026-12-17: "Production house: XPOKIT / Year: 2026 / Role : Colorist / Genre: Commercial Advertising /
+  // Project name: The Garden" and "Production house: Táo Hậu Kỳ / Year: 2026 / Role : AI Generalist / Genre: Commercial
+  // Advertising / Project name: Anessa UV Sunscreen 2026 Social Ad"; "First two go to chapter 2 AI. Last one go to
+  // Chapter 1. Be mindful that Chapter 1 has three 16:9 images. But most other images are 4:3 in 16:9 frame. So follow
+  // our 4:3 rule for its work page". No film link, director, client or runtime was given: none is written (a credit is
+  // never guessed), and both pages say FILM LINK COMING SOON. THE GARDEN's stills came as 1920 x 1080 frames, twenty a
+  // 4:3 picture between side bars (cut to 1440 x 1080) and three a scope picture between top and bottom bars (1920 x
+  // 804, cut to the picture and set at 1600 x 670); its loop and poster are the 4:3 picture, 960 x 720, never upscaled.
+  const BATCH6 = [
+    { slug: 'the-garden', slot: 20, title: 'The Garden', category: 'human', aspect: '4:3', role: 'Colorist', house: 'XPOKIT',
+      accent: '#FF8A6B', position: null, poster: [960, 720], loop: { size: [960, 720], seconds: 201 / 24 },
+      stills: 23, still: [1440, 1080], wide: { at: [3, 4, 5], size: [1600, 670] } },
+    { slug: 'anessa', slot: 21, title: 'Anessa UV Sunscreen 2026 Social Ad', category: 'machine', aspect: '16:9', role: 'AI Generalist',
+      house: 'Táo Hậu Kỳ', accent: '#5B9BFF', position: { col: -2, row: 1 }, poster: [1280, 720], loop: { size: [1280, 720], seconds: 167 / 25 },
+      stills: 9, still: [1600, 900], wide: { at: [], size: [0, 0] } },
+  ] as const;
+
+  for (const f of BATCH6) it(`${f.title} joins the end of ${f.category === 'human' ? 'CH·01' : 'CH·02'}: ${f.aspect}, waiting on its link, with its production house and its media (owner 2026-12-17)`, () => {
+    expect(parseFloor(rawProjects()).findIndex((it) => it.slug === f.slug)).toBe(f.slot);
+    const p = parseProjects(rawProjects()).find((q) => q.slug === f.slug)!;
+    expect(p.title).toBe(f.title);
+    expect([p.year, p.role, p.category, p.tileSize, p.aspect, p.tags, p.accent]).toEqual([2026, f.role, f.category, 'normal', f.aspect, ['commercial advertising'], f.accent]);
+    expect(p.credits).toEqual([{ role: f.role, name: 'Revachol' }]);
+    expect([p.film, p.filmPending, p.filmPrivate]).toEqual([null, true, false]); // (FILM LINK COMING SOON until the link comes)
+    expect(isPlaceholder(p)).toBe(false);
+    expect([p.productionHouse, p.director, p.client, p.artist, p.runtime]).toEqual([f.house, '', '', '', '']);
+    expect(p.productionHouse).toBe(p.productionHouse.normalize('NFC')); // (each accented letter one letter)
+    expect([directedLine(p), houseLine(p)]).toEqual(['', `PRODUCTION HOUSE ${f.house.toUpperCase()}`]); // (no DIRECTED BY line, the house's in gold)
+    expect(p.position).toEqual(f.position);
+    const dir = `${root}projects/${f.slug}/`;
+    expect(jpegSize(readFileSync(`${dir}poster.jpg`))).toEqual([...f.poster]);
+    const loop = mp4Facts(`${dir}preview.mp4`);
+    expect(loop.seconds).toBeCloseTo(f.loop.seconds, 2);
+    expect(loop.boxes.indexOf('moov')).toBeGreaterThanOrEqual(0);
+    expect(loop.boxes.indexOf('moov')).toBeLessThan(loop.boxes.indexOf('mdat')); // faststart
+    expect(loop.bytes).toBeLessThan(3 * 1024 * 1024);
+    expect(mp4Size(`${dir}preview.mp4`)).toEqual([...f.loop.size]); // in its own ratio, the bars cut away
+    expect(f.loop.size[0] / f.loop.size[1]).toBeCloseTo(aspectRatio(f.aspect), 6);
+    const stills = readdirSync(`${dir}stills`).sort();
+    expect(stills).toEqual(Array.from({ length: f.stills }, (_, i) => `${String(i + 1).padStart(2, '0')}.jpg`));
+    // each still's size as the build lists it for the wall (vite.config.ts scanStillSizes)
+    const listed = scanStillSizes()[f.slug] ?? {};
+    const sizes = stills.map((s) => listed[s] ?? null);
+    sizes.forEach((size, i) => expect(size, stills[i]).toEqual((f.wide.at as readonly number[]).includes(i + 1) ? [...f.wide.size] : [...f.still]));
+    expect(f.still[0] / f.still[1]).toBeCloseTo(aspectRatio(f.aspect), 6);
+    // a still wider than its film stands whole on a full row of its own (owner 2026-12-17: "Whole, own row")
+    expect(wideStills(sizes, aspectRatio(f.aspect))).toEqual([...f.wide.at]);
+    const rows = wallRows(f.stills, p.bigStills, wideStills(sizes, aspectRatio(f.aspect)));
+    const full: number[] = [];
+    let at = 0;
+    for (const kind of rows) { at += kind === 'pair' ? 2 : 1; if (kind === 'full') full.push(at); }
+    expect(at).toBe(f.stills);
+    for (const w of f.wide.at) expect(full, `still ${w} alone on its row`).toContain(w);
   });
 
   it('the homepage has a first frame: a hero image or at least one loop', () => {

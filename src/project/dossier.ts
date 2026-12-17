@@ -80,7 +80,8 @@ export function wallRows(n: number, big: readonly number[] = [], wide: readonly 
 /** A STILL WIDER THAN ITS FILM (owner, 2026-12-17, of a 4:3 film with three wide scope stills among its 4:3 ones: "Whole,
  *  own row"): one whose own shape is more than WIDE_STILL times the film's. It is never cropped to the film's shape: it
  *  takes a full row by itself (wallRows' `wide`), in its own shape (stillSlotRatio). The line stands well clear of the
- *  films of today: the widest still on file against its film is PHILIA's 1600 x 844 in a 16:9 film, 1.066 times. */
+ *  films of today: THE GARDEN's three scope stills (1600 x 670 in a 4:3 film, 1.79 times) pass it; the widest of every
+ *  other still on file against its film is PHILIA's 1600 x 844 in a 16:9 film, 1.066 times. */
 export const WIDE_STILL = 1.15;
 
 /** The wall's wide stills, by their number in it (from 1), from each still's own size (null where it is not known: such

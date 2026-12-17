@@ -161,8 +161,11 @@ describe('every place that shows a film goes through the rule', () => {
   // (the names are the owner's own words, letter for letter: REMNANTS and TEMPTATION on 2026-11-24 and 25, the other
   //  seven on 2026-11-25, answering "Who directed the seven films that show no DIRECTED BY line yet?". A credit is
   //  never guessed: a new film without a name shows no line until the owner gives one.)
-  it('the films as they stand today: eleven directed by REVACHOL, nine by the names the owner gave, none without a name, every role line A to Z', () => {
-    const films = JSON.parse(readFileSync('public/content/projects.json', 'utf8')) as { slug: string; role?: string; director?: string }[];
+  // (2026-12-17: THE GARDEN and ANESSA came with their production house and no director's name: the first two films
+  //  without a DIRECTED BY line; each shows its house's gold line in its place. And GALAXY names its house: "Galaxy Z
+  //  fold project in chapter 2 will also have: Production house: Táo Hậu Kỳ")
+  it('the films as they stand today: eleven directed by REVACHOL, nine by the names the owner gave, THE GARDEN and ANESSA by none but with their house, every role line A to Z', () => {
+    const films = JSON.parse(readFileSync('public/content/projects.json', 'utf8')) as { slug: string; role?: string; director?: string; productionHouse?: string }[];
     const by = (name: (d: string) => boolean) => films.filter((f) => name(directorOf({ role: f.role ?? '', director: f.director ?? '' }))).map((f) => f.slug);
     expect(by((d) => d === 'Revachol')).toEqual([
       'katara', 'mistchild', 'an-hoi', 'jaecoo-j5', 'soda-coast', 'electric-fish', 'soft-hours-lonely-lands', 'halide', 'far-east', 'the-lovers', 'deathman',
@@ -180,7 +183,21 @@ describe('every place that shows a film goes through the rule', () => {
     };
     expect(Object.fromEntries(films.filter((f) => f.director).map((f) => [f.slug, f.director]))).toEqual(named);
     for (const name of Object.values(named)) expect(name, name).toBe(name.normalize('NFC')); // (each accented letter one letter)
-    expect(by((d) => d === '')).toEqual([]);
+    expect(by((d) => d === '')).toEqual(['the-garden', 'anessa']); // (none until 2026-12-17)
+    for (const slug of ['the-garden', 'anessa']) {
+      const f = films.find((g) => g.slug === slug)!;
+      expect(directedLine({ role: f.role ?? '', director: f.director ?? '' }), slug).toBe(''); // (no DIRECTED BY line)
+      expect(houseLine(f), slug).not.toBe(''); // (the gold PRODUCTION HOUSE line stands in its place)
+    }
+    // the houses the owner named, letter for letter (XIÊU LÒNG's on 2026-11-24; the other three on 2026-12-17)
+    const houses: Record<string, string> = {
+      'galaxy-z-fold-8-ultra': 'Táo Hậu Kỳ',
+      'xieu-long': 'XPOKIT',
+      'the-garden': 'XPOKIT',
+      anessa: 'Táo Hậu Kỳ',
+    };
+    expect(Object.fromEntries(films.filter((f) => houseOf(f)).map((f) => [f.slug, houseOf(f)]))).toEqual(houses);
+    for (const name of Object.values(houses)) expect(name, name).toBe(name.normalize('NFC'));
     const order = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
     for (const f of films) {
       const shown = rolesShown({ role: f.role ?? '' }).split(' / ');

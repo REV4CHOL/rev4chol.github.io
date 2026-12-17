@@ -281,6 +281,7 @@
     "role": "AI Generalist",
     "runtime": "0:24 & 0:37",
     "director": "Võ Thành Công",
+    "productionHouse": "Táo Hậu Kỳ",
     "tags": [
       "commercial advertising"
     ],
@@ -518,6 +519,43 @@
     "bigStills": [1, 6, 9, 12, 15, 18],
     "position": {
       "col": -1,
+      "row": 1
+    }
+  },
+  {
+    "slug": "the-garden",
+    "title": "The Garden",
+    "year": 2026,
+    "role": "Colorist",
+    "productionHouse": "XPOKIT",
+    "tags": ["commercial advertising"],
+    "accent": "#FF8A6B",
+    "aspect": "4:3",
+    "credits": [
+      { "role": "Colorist", "name": "Revachol" }
+    ],
+    "film": null,
+    "filmPending": true,
+    "category": "human",
+    "tileSize": "normal"
+  },
+  {
+    "slug": "anessa",
+    "title": "Anessa UV Sunscreen 2026 Social Ad",
+    "year": 2026,
+    "role": "AI Generalist",
+    "productionHouse": "Táo Hậu Kỳ",
+    "tags": ["commercial advertising"],
+    "accent": "#5B9BFF",
+    "credits": [
+      { "role": "AI Generalist", "name": "Revachol" }
+    ],
+    "film": null,
+    "filmPending": true,
+    "category": "machine",
+    "tileSize": "normal",
+    "position": {
+      "col": -2,
       "row": 1
     }
   }

@@ -66,8 +66,9 @@ describe('`phoneOrder` in projects.json (lib/content.ts)', () => {
 });
 
 describe('the site\'s own films', () => {
+  // (THE GARDEN joined at the chapter's end, 2026-12-17, with no place on the strip given: it follows the rest)
   const FLOOR = ['remnants-of-a-dream', 'mien-vien', 'mistchild', 'an-hoi', 'lien-quan', 'soda-coast', 'electric-fish',
-    'soft-hours-lonely-lands', 'philia', 'mission-impassible', 'halide', 'far-east', 'the-lovers', 'xieu-long'];
+    'soft-hours-lonely-lands', 'philia', 'mission-impassible', 'halide', 'far-east', 'the-lovers', 'xieu-long', 'the-garden'];
   // Temptation, Philia, Miên Viễn, Mr. Purple, The Lovers, The Betrothal, HALIDE, Far East: the owner's eight, by slug
   const FIRST = ['xieu-long', 'philia', 'mien-vien', 'electric-fish', 'the-lovers', 'an-hoi', 'halide', 'far-east'];
 
@@ -75,7 +76,7 @@ describe('the site\'s own films', () => {
     const strip = slugs(stripFilms(channelProjects(real(), 'human')));
     expect(strip.slice(0, 8)).toEqual(FIRST);
     expect(strip.slice(8)).toEqual(FLOOR.filter((s) => !FIRST.includes(s)));
-    expect(strip.slice(8)).toEqual(['remnants-of-a-dream', 'mistchild', 'lien-quan', 'soda-coast', 'soft-hours-lonely-lands', 'mission-impassible']);
+    expect(strip.slice(8)).toEqual(['remnants-of-a-dream', 'mistchild', 'lien-quan', 'soda-coast', 'soft-hours-lonely-lands', 'mission-impassible', 'the-garden']);
   });
   it('the eight are named by the titles the owner used', () => {
     const title = (slug: string) => real().find((p) => p.slug === slug)!.title;
@@ -86,13 +87,14 @@ describe('the site\'s own films', () => {
     expect(slugs(channelProjects(real(), 'human'))).toEqual(FLOOR);
   });
   // GALAXY FOLD, DEATHMAN, JAECOO, KATARA: the owner's four for chapter two, by slug
-  const FLOOR_TWO = ['katara', 'the-father', 'forest-onsen', 'jaecoo-j5', 'galaxy-z-fold-8-ultra', 'deathman'];
+  // (ANESSA joined at the chapter's end, 2026-12-17, with no place on the strip given: it follows the rest)
+  const FLOOR_TWO = ['katara', 'the-father', 'forest-onsen', 'jaecoo-j5', 'galaxy-z-fold-8-ultra', 'deathman', 'anessa'];
   const FIRST_TWO = ['galaxy-z-fold-8-ultra', 'deathman', 'jaecoo-j5', 'katara'];
   it('chapter two\'s strip opens on the owner\'s four, in their order, then the rest in the file\'s order', () => {
     const strip = slugs(stripFilms(channelProjects(real(), 'machine')));
     expect(strip.slice(0, 4)).toEqual(FIRST_TWO);
     expect(strip.slice(4)).toEqual(FLOOR_TWO.filter((s) => !FIRST_TWO.includes(s)));
-    expect(strip.slice(4)).toEqual(['the-father', 'forest-onsen']);
+    expect(strip.slice(4)).toEqual(['the-father', 'forest-onsen', 'anessa']);
   });
   it('chapter two\'s four are named by the titles the owner used', () => {
     const title = (slug: string) => real().find((p) => p.slug === slug)!.title;

@@ -174,6 +174,18 @@
         "bytes": 1277985,
         "sha256": "82ee7ee6ef4ae80e2e11f0e751e13fe6c3df4f20c75822125c35d05c2603df1a"
       }
+    },
+    "the-garden": {
+      "x": 1436,
+      "y": 814,
+      "w": 350,
+      "h": 262,
+      "fps": 24,
+      "loop": {
+        "file": "preview.mp4",
+        "bytes": 768156,
+        "sha256": "167068c041669810a35f559c38d12a9a7b8234766495d5cc2ebbcdfe2674a355"
+      }
     }
   }
 }

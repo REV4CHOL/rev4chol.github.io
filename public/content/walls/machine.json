@@ -68,7 +68,7 @@
       }
     },
     "deathman": {
-      "x": 4,
+      "x": 638,
       "y": 724,
       "w": 470,
       "h": 352,
@@ -77,6 +77,18 @@
         "file": "preview.mp4",
         "bytes": 1074478,
         "sha256": "1a4752353d569008969bcc0ce44f887a807763e0ddd7a200be164a36e2b0194f"
+      }
+    },
+    "anessa": {
+      "x": 4,
+      "y": 724,
+      "w": 626,
+      "h": 352,
+      "fps": 25,
+      "loop": {
+        "file": "preview.mp4",
+        "bytes": 1632760,
+        "sha256": "92c8fbe731b8a8b543e40b4aa31b2bcc34275a96a1266fd27e8e536767fc728c"
       }
     }
   }
