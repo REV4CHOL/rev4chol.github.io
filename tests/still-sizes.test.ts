@@ -130,7 +130,7 @@ describe("the film page's wall stands a wide still whole, in its own shape", () 
   const css = readFileSync('src/styles/project.css', 'utf8');
 
   it('the row plan is told which stills are wide; a vertical film\'s wall is not touched', () => {
-    expect(page).toContain('wallRows(urls.length, p.bigStills, wideStills(sizes, ratio))');
+    expect(page).toContain('wallRows(urls.length, p.bigStills, wideStills(sizes, ratio), narrowStills(sizes, ratio))');
     const vertical = page.indexOf('if (aspectRatio(p.aspect) < 1) {');
     const plan = page.indexOf('wideStills(sizes, ratio)');
     const sized = page.indexOf('stillSize(p.slug, u)');
@@ -145,5 +145,18 @@ describe("the film page's wall stands a wide still whole, in its own shape", () 
     expect(page).toContain("wrap.style.setProperty('--sratio', String(own))");
     expect(css).toMatch(/\.p-still--own img \{ aspect-ratio: var\(--sratio\); \}/);
     expect(css).toMatch(/\.p-still img \{[^}]*aspect-ratio: var\(--pratio, calc\(16 \/ 9\)\);/); // (every other slot as before)
+  });
+
+  // (owner, 2026-12-17: "for aspect ratio other than 16:9, 21:9 (mostly the wide aspect ratios), do not force them to
+  //  become whole, wide rows") a narrow still left alone stands at a pair's size in the middle of its row, its sides
+  //  hatched like a vertical wall's empty cell; on a phone, where a pair stacks, it is as wide as the screen like them
+  it("a lone narrow still ('solo') stands at a pair's size, centred, never stretched to the full width", () => {
+    expect(css).toMatch(/\.p-row-solo \{[^}]*grid-template-columns: 1fr 2fr 1fr;/);
+    expect(css).toMatch(/\.p-row-solo > \.p-still \{ grid-column: 2; \}/);
+    const at = css.indexOf('.p-row-pair { grid-template-columns: 1fr; }');
+    const phone = css.slice(css.lastIndexOf('@media', at), at + 400);
+    expect(phone.startsWith('@media (max-width: 760px) and (pointer: coarse)')).toBe(true);
+    expect(phone).toContain('.p-row-solo { grid-template-columns: 1fr; }');
+    expect(phone).toContain('.p-row-solo > .p-still { grid-column: 1; }');
   });
 });

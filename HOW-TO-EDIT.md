@@ -135,6 +135,12 @@ from the fields above — nothing extra to maintain:
   full-width, repeat — edge to edge, no gaps, every frame in the film's own
   ratio (`aspect`: 16:9, 4:3, 3:2 or 2.39:1). A lone
   leftover goes full-width.
+  **Only a wide still (16:9 or wider) stands alone on a full-width row.**
+  A narrower one (4:3, 3:2) is never stretched across the whole width: a
+  4:3 or 3:2 film's stills simply pair up, two by two, and one left over
+  stands at a pair's size in the middle of its row, its sides hatched.
+  Nothing to set: the site reads each JPEG's shape. Big stills a film names
+  (`bigStills`) keep their full rows.
   **A still wider than its film** (a 1600 x 670 scope frame among a
   4:3 film's stills, say: anything more than 1.15 times as wide as the
   film's own shape) stands **whole, on a full-width row of its own**, in

@@ -7,7 +7,7 @@ import { pickLoopFiles } from '../src/lib/loop-files';
 import { layoutProjects } from '../src/works/layout';
 import { stripName } from '../src/works/legend';
 import { splitTitle } from '../src/lib/title';
-import { wallRows, wideStills } from '../src/project/dossier';
+import { narrowStills, wallRows, wideStills } from '../src/project/dossier';
 import { jpegSize } from '../src/lib/jpeg-size';
 import { directedLine, houseLine } from '../src/lib/roles';
 import { scanStillSizes } from '../vite.config';
@@ -671,6 +671,34 @@ describe('shipped content files', () => {
     for (const kind of rows) { at += kind === 'pair' ? 2 : 1; if (kind === 'full') full.push(at); }
     expect(at).toBe(f.stills);
     for (const w of f.wide.at) expect(full, `still ${w} alone on its row`).toContain(w);
+  });
+
+  // (owner, 2026-12-17: "for aspect ratio other than 16:9, 21:9 (mostly the wide aspect ratios), do not force them to
+  //  become whole, wide rows") on every landscape film's wall, as the page lays it from the build's sizes: a full row
+  // holds a wide still (16:9 or wider) or one the film names (DEATHMAN's big stills), never a forced narrow one
+  it('every wall: a full row only for a wide still or a named one; a narrow one pairs up or stands alone', () => {
+    const sizesOf = scanStillSizes();
+    const changed: string[] = [];
+    for (const p of parseProjects(rawProjects())) {
+      if (aspectRatio(p.aspect) < 1) continue; // (a vertical film's wall is a grid of its own: no rows)
+      const files = readdirSync(`${root}projects/${p.slug}/stills`).filter((n) => /\.(jpe?g|png|gif|webp)$/i.test(n)).sort();
+      const sizes = files.map((n) => sizesOf[p.slug]?.[n] ?? null);
+      const ratio = aspectRatio(p.aspect);
+      const narrow = narrowStills(sizes, ratio);
+      const rows = wallRows(files.length, p.bigStills, wideStills(sizes, ratio), narrow);
+      let at = 0;
+      for (const kind of rows) {
+        const first = at + 1;
+        at += kind === 'pair' ? 2 : 1;
+        if (kind === 'full') expect(!narrow.includes(first) || p.bigStills.includes(first), `${p.slug} still ${first}`).toBe(true);
+        if (kind === 'solo') expect(narrow, `${p.slug} still ${first}`).toContain(first);
+      }
+      expect(at, p.slug).toBe(files.length);
+      if (narrow.length === 0) expect(rows, `${p.slug}: a wall of wide stills as before`).toEqual(wallRows(files.length, p.bigStills, wideStills(sizes, ratio)));
+      else if (JSON.stringify(rows) !== JSON.stringify(wallRows(files.length, p.bigStills, wideStills(sizes, ratio)))) changed.push(p.slug);
+    }
+    // the walls this rule changed: every 4:3 and 3:2 film's but DEATHMAN's (its big stills are named)
+    expect(changed.sort()).toEqual(['an-hoi', 'electric-fish', 'mien-vien', 'the-garden', 'the-lovers', 'xieu-long']);
   });
 
   it('the homepage has a first frame: a hero image or at least one loop', () => {

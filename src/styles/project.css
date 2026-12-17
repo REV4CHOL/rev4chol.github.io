@@ -687,6 +687,14 @@
 }
 .p-row { display: grid; gap: 0; }
 .p-row-pair { grid-template-columns: 1fr 1fr; }
+/* A NARROW STILL LEFT ALONE (owner, 2026-12-17: "for aspect ratio other than 16:9, 21:9 (mostly the wide aspect ratios),
+   do not force them to become whole, wide rows"): it stands at a pair's size in the middle of its row, never stretched
+   to the full width; its sides are hatched like a vertical wall's empty cell, never blank */
+.p-row-solo {
+  grid-template-columns: 1fr 2fr 1fr;
+  background: repeating-linear-gradient(135deg, rgba(237, 237, 230, 0) 0, rgba(237, 237, 230, 0.13) 1px, rgba(237, 237, 230, 0) 2px 12px);
+}
+.p-row-solo > .p-still { grid-column: 2; }
 
 .p-still { position: relative; margin: 0; overflow: hidden; background: #000; }
 .p-still img {
@@ -872,6 +880,9 @@
   .p-spec dt { padding-right: 20px; }
 
   .p-row-pair { grid-template-columns: 1fr; }
+  /* (a pair stacks on a phone, each still the screen's width: a lone one is the same size) */
+  .p-row-solo { grid-template-columns: 1fr; }
+  .p-row-solo > .p-still { grid-column: 1; }
   .p-confirm { padding: 72px 18px 64px; }
   .p-back, .p-nextlink { font-size: var(--t-lg); }
 }

@@ -12,7 +12,7 @@ import { filmAddress } from '../lib/sitemap';
 import { baselineOf, fillTitle, heroLockupSize, lockupHtml, runningTitle, settleLockup, splitTitle, zoomOf } from '../lib/title';
 import { music } from '../lib/music';
 import { sound } from '../lib/sound';
-import { hashSlug, stillSlotRatio, stillSlotUrls, wallRows, wideStills } from '../project/dossier';
+import { hashSlug, narrowStills, stillSlotRatio, stillSlotUrls, wallRows, wideStills } from '../project/dossier';
 import { frameTarget, fullscreenApi, plainReason } from '../project/frame-size';
 import { holePad, holeProps, holeRect } from '../project/holes';
 import { linkParts, startedByFocus } from '../project/parts';
@@ -1040,7 +1040,10 @@ async function mountWall(p: Project): Promise<void> {
   // full row and its own shape are laid before any picture arrives; a still of unknown size keeps the film's shape
   const ratio = aspectRatio(p.aspect);
   const sizes = urls.map((u) => stillSize(p.slug, u));
-  for (const kind of wallRows(urls.length, p.bigStills, wideStills(sizes, ratio))) {
+  // ONLY A WIDE STILL STANDS ALONE ON A FULL ROW (owner, 2026-12-17: "for aspect ratio other than 16:9, 21:9 (mostly the
+  // wide aspect ratios), do not force them to become whole, wide rows"): a still narrower than 16:9 pairs up, and one left
+  // alone stands at a pair's size in the middle of its row ('solo'); a film's named big stills keep their full rows
+  for (const kind of wallRows(urls.length, p.bigStills, wideStills(sizes, ratio), narrowStills(sizes, ratio))) {
     const row = document.createElement('div');
     row.className = `p-row p-row-${kind}`;
     const take = kind === 'pair' ? 2 : 1;
