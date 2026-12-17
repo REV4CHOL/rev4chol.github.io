@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { jpegSize as jpegHeaderSize } from '../src/lib/jpeg-size';
 import { THREAD_DIR, THREAD_LONG_SIDE, threadPicks, wallCodes, wallOrder, type ThreadEntry } from '../src/lib/thread-files';
+import { ratioOfAspect } from '../src/lib/wall-files';
 
 // EVERY FILM'S THREAD HAS ITS PICTURES (npm run threads). Run it again after a film's stills are added, replaced or
 // removed, and commit what it writes: this file fails when the map and a stills folder disagree.
@@ -31,7 +32,7 @@ describe("the threads' pictures (npm run threads)", () => {
   it("each film's entries are the six picks of its stills as they stand today, by their wall codes", () => {
     for (const f of films) {
       const stills = wallOrder(readdirSync(`${root}projects/${f.slug}/stills`).filter((n) => STILL.test(n)));
-      const codes = wallCodes(stills, f.aspect === '9:16');
+      const codes = wallCodes(stills, ratioOfAspect(f.aspect ?? '16:9') < 1);
       expect(map[f.slug].map((e) => e[0]), `${f.slug}: run npm run threads`).toEqual(threadPicks(stills.length).map((i) => codes[i]));
     }
   });
@@ -66,5 +67,21 @@ describe("the threads' pictures (npm run threads)", () => {
         expect(Math.abs(w / h / (still[0] / still[1]) - 1), `${f.slug} ${code} shape`).toBeLessThan(0.03); // (rounded to whole, even px)
       });
     }
+  });
+});
+
+// (owner 2026-12-17: "A: 4:5 whole") A portrait film's stills stand in pillars by part, whatever its portrait shape: the
+// script reads the film's ratio, never the one literal "9:16", so a 4:5 film's codes are a vertical film's codes
+describe("the threads' script reads a vertical film by its ratio", () => {
+  it('make-threads.mjs asks ratioOfAspect(...) < 1, not aspect === "9:16"', () => {
+    const script = readFileSync('scripts/make-threads.mjs', 'utf8');
+    expect(script).toContain("wallCodes(files, ratioOfAspect(f.aspect ?? '16:9') < 1)");
+    expect(script).not.toMatch(/===\s*'9:16'/);
+  });
+
+  it('a 4:5 film in two parts is coded in pillars like a 9:16 one', () => {
+    const files = ['1-01.jpg', '1-02.jpg', '2-01.jpg'];
+    expect(wallCodes(files, ratioOfAspect('4:5') < 1)).toEqual(wallCodes(files, ratioOfAspect('9:16') < 1));
+    expect(ratioOfAspect('4:5')).toBe(0.8);
   });
 });

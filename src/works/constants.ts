@@ -13,7 +13,8 @@ export const STEP_W = CARD_W + SEAM;
 export const STEP_H = CARD_H + SEAM;
 
 /** A pane's card: the carpet's row height, the width its film's ratio gives (400 for 16:9, 300 for 4:3, 538 for
-    scope); a tall pane (a vertical film's, layout.ts) is two rows and the seam between them high — 258 × 458 at 9:16. */
+    scope); a tall pane (a vertical film's, layout.ts) is two rows and the seam between them high — 258 × 458 at 9:16, 366 × 458 at 4:5 (owner 2026-12-17: "A: 4:5 whole"):
+    a portrait picture whole, narrower than a 16:9 pane, so a tall pane of either keeps one column of the carpet. */
 export function cardSize(ratio: number, tall: boolean): { cw: number; ch: number } {
   const ch = tall ? 2 * CARD_H + SEAM : CARD_H;
   return { cw: Math.round(ch * ratio), ch };

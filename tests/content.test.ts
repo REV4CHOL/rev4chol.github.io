@@ -244,12 +244,25 @@ describe('helpers', () => {
     expect(() => parseProjects([{ ...validProject(), aspect: '1:1' }])).toThrow(ContentError);
   });
 
+  // (owner 2026-12-17, of HANOI PREMIUM's 4:5 footage, shown it whole, cropped into the 9:16 pane, and inside the 9:16
+  //  pane with bars: "A: 4:5 whole")
+  it('aspect 4:5, a portrait film shown whole in its own shape: vertical like 9:16, at 0.8', () => {
+    expect(parseProjects([{ ...validProject(), aspect: '4:5' }])[0].aspect).toBe('4:5');
+    expect(aspectRatio('4:5')).toBe(0.8);
+    expect(aspectRatio('4:5')).toBeLessThan(1); // (every surface that stands a vertical film upright reads ratio < 1)
+    for (const bad of ['5:4', '4:5 ', '0.8', '4/5'])
+      expect(() => parseProjects([{ ...validProject(), aspect: bad }]), bad).toThrow(/aspect must be "16:9", "4:3", "3:2", "2.39:1", "9:16" or "4:5"/);
+    // the shapes before it read as they did
+    expect(aspectRatio('9:16')).toBe(9 / 16);
+    expect(aspectRatio('16:9')).toBe(16 / 9);
+  });
+
   // (owner 2026-11-24, asked with pictures, of XIÊU LÒNG's 3:2 picture: "Keep 3:2, add that pane")
   it('aspect 3:2, a film in its own 3:2 ratio: the pane, the hero and the wall at 1.5', () => {
     expect(parseProjects([{ ...validProject(), aspect: '3:2' }])[0].aspect).toBe('3:2');
     expect(aspectRatio('3:2')).toBe(1.5);
     expect(() => parseProjects([{ ...validProject(), aspect: '3:1' }])).toThrow(ContentError);
-    expect(() => parseProjects([{ ...validProject(), aspect: 'wide' }])).toThrow(/aspect must be "16:9", "4:3", "3:2", "2.39:1" or "9:16"/);
+    expect(() => parseProjects([{ ...validProject(), aspect: 'wide' }])).toThrow(/aspect must be "16:9", "4:3", "3:2", "2.39:1", "9:16" or "4:5"/);
   });
 
   it('film as a list (owner 2026-09-28: "one watch will spawn two"): every part in order as films, the first as film', () => {

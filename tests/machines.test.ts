@@ -92,6 +92,7 @@ describe('the list\'s machines', () => {
     expect(tall.h).toBe(18); expect(tall.w).toBeLessThan(18); expect(tall.x).toBeGreaterThan(0);
     expect(fitAspect('4:3', 32, 18)).toEqual({ x: 4, y: 0, w: 24, h: 18 });
     expect(fitAspect('3:2', 32, 18)).toEqual({ x: 2, y: 0, w: 27, h: 18 });
+    expect(fitAspect('4:5', 32, 18)).toEqual({ x: 9, y: 0, w: 14, h: 18 }); // (owner 2026-12-17: "A: 4:5 whole")
     const d = new Uint8ClampedArray(4 * 16 * 4).map((_, i) => (i * 37) % 256);
     ditherRGB(d, 4, 16);
     for (let i = 0; i < d.length; i++) expect(i % 4 === 3 ? d[i] === 255 : [0, 85, 170, 255].includes(d[i])).toBe(true);

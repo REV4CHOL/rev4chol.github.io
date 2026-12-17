@@ -81,6 +81,7 @@ describe('a plain list of every film', () => {
     expect(thumbSize(3 / 2)).toEqual({ w: 108, h: 72 });
     expect(thumbSize(2.39)).toEqual({ w: 128, h: 54 });
     expect(thumbSize(9 / 16)).toEqual({ w: 41, h: 72 });
+    expect(thumbSize(4 / 5)).toEqual({ w: 58, h: 72 }); // (owner 2026-12-17: "A: 4:5 whole")
   });
 
   it('the control that opens it says what it gives, and the way back says where it leads', () => {

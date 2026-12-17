@@ -24,7 +24,7 @@ export function posterMix(p: Project): number {
 
 /** The dithered poster's width. 640: a 400pt card at ~1.6x, so the Bayer pattern stays a fine screen instead of
  *  upscaling into a visible mosaic. Every landscape card keeps its 640; a portrait card's poster scales with its tall
- *  card (413 for 9:16's 258), the same 1.6 poster pixels per card unit. */
+ *  card (413 for 9:16's 258, 586 for 4:5's 366), the same 1.6 poster pixels per card unit. */
 export function posterWidthFor(p: Pick<Project, 'aspect'>): number {
   const ratio = aspectRatio(p.aspect);
   return ratio < 1 ? Math.round((640 * cardSize(ratio, true).cw) / CARD_W) : 640;
@@ -53,11 +53,16 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
+/** The generated fallback's size: a landscape film's 240 x 135, a vertical film's 240 high in its own shape, like its
+ *  pane (135 for 9:16, 192 for 4:5: owner 2026-12-17, "A: 4:5 whole"). */
+export function fallbackSize(p: Pick<Project, 'aspect'>): { w: number; h: number } {
+  const ratio = aspectRatio(p.aspect);
+  return ratio < 1 ? { w: Math.round(240 * ratio), h: 240 } : { w: 240, h: 135 };
+}
+
 function fallbackPoster(p: Project): HTMLCanvasElement {
   // a vertical film's fallback stands portrait, like its pane
-  const portrait = aspectRatio(p.aspect) < 1;
-  const w = portrait ? 135 : 240;
-  const h = portrait ? 240 : 135;
+  const { w, h } = fallbackSize(p);
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;

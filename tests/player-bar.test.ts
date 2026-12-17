@@ -581,6 +581,8 @@ describe("Android's player", () => {
     expect(lockFor(3 / 2, 'android')).toBe('landscape');
     expect(lockFor(2.39, 'android')).toBe('landscape');
     expect(lockFor(9 / 16, 'android')).toBe('portrait');
+    expect(lockFor(4 / 5, 'android')).toBe('portrait'); // (a 4:5 film, owner 2026-12-17: upright like 9:16)
+    expect(lockFor(4 / 5, 'big')).toBeNull();
     expect(lockFor(1, 'android')).toBe('landscape');
     expect(lockFor(16 / 9, 'big')).toBeNull();
     expect(lockFor(9 / 16, 'big')).toBeNull();

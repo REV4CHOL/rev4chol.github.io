@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as pillars from '../src/project/pillars';
 import { stillParts } from '../src/project/pillars';
 import { cardSize, hoverFit } from '../src/works/constants';
-import { posterWidthFor } from '../src/works/poster';
+import { fallbackSize, posterWidthFor } from '../src/works/poster';
 import { spineFit } from '../src/works/spine';
 
 // The owner, 2026-09-28 (GALAXY Z FOLD 8 ULTRA, the first vertical film): "whenever I bring you vertical footage, you
@@ -111,6 +111,16 @@ describe("a pane's card: the carpet's row height, or two rows and the seam for a
     expect(cardSize(9 / 16, true)).toEqual({ cw: 258, ch: 458 });
   });
 
+  // (owner 2026-12-17: "A: 4:5 whole"). A 4:5 pane stands tall like 9:16, two rows and their seam: 366 x 458, the whole
+  // picture with no crop. It is narrower than a 16:9 pane (400), so it keeps one column of the carpet, and it fills 91%
+  // of the two landscape slots it stands in (9:16 fills 65%). One row high it would be 180 x 225, half a 16:9 pane's
+  // area: smaller than its neighbours, against the owner's word that the vertical pane is the bigger one
+  it('the 4:5 card 366 × 458: two rows tall, narrower than a 16:9 pane', () => {
+    expect(cardSize(4 / 5, true)).toEqual({ cw: 366, ch: 458 });
+    expect(cardSize(4 / 5, true).cw).toBeLessThan(cardSize(16 / 9, false).cw);
+    expect(Math.abs(366 / 458 / 0.8 - 1)).toBeLessThan(0.005); // the picture's own shape, within a unit's rounding
+  });
+
   // (upright and lifted 1.18x, the 916-unit card stood 1081 px at the floor's opening zoom: over any laptop's height)
   it("a tall pane's hover fits 84% of the screen's height; never enlarged past the plain lift", () => {
     expect(hoverFit(458, 2, 1, 900)).toBeCloseTo((900 * 0.84) / (458 * 2 * 1.18), 6); // ≈ 0.70: 756 px tall
@@ -131,6 +141,16 @@ describe("the vertical pane's poster keeps the floor's dither screen", () => {
   it('1.6 poster pixels per card unit: 413 for the tall 9:16 card; every landscape card keeps its 640', () => {
     expect(posterWidthFor({ aspect: '9:16' })).toBe(413);
     for (const aspect of ['16:9', '4:3', '3:2', '2.39:1'] as const) expect(posterWidthFor({ aspect })).toBe(640);
+  });
+
+  it('586 for the tall 4:5 card (366 units), the same 1.6 poster pixels per card unit', () => {
+    expect(posterWidthFor({ aspect: '4:5' })).toBe(586);
+  });
+
+  it("the fallback poster (no poster on file) stands in its film's shape: 9:16 and every landscape film as before", () => {
+    expect(fallbackSize({ aspect: '9:16' })).toEqual({ w: 135, h: 240 });
+    expect(fallbackSize({ aspect: '4:5' })).toEqual({ w: 192, h: 240 });
+    for (const aspect of ['16:9', '4:3', '3:2', '2.39:1'] as const) expect(fallbackSize({ aspect })).toEqual({ w: 240, h: 135 });
   });
 });
 

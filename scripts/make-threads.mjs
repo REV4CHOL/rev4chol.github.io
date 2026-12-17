@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import {
   THREAD_DIR, THREAD_LONG_SIDE, THREAD_SATURATION, threadPicks, wallCodes, wallOrder,
 } from '../src/lib/thread-files.ts';
+import { ratioOfAspect } from '../src/lib/wall-files.ts';
 
 const root = fileURLToPath(new URL('../public/content/', import.meta.url));
 
@@ -46,7 +47,8 @@ for (const f of films) {
   try { names = readdirSync(join(root, 'projects', f.slug, 'stills')); } catch { /* no folder: reported below */ }
   const files = wallOrder(names.filter((n) => STILL.test(n)));
   if (files.length === 0) stop(`${f.slug} has no stills.`);
-  const codes = wallCodes(files, f.aspect === '9:16');
+  // (a vertical film by its ratio, 9:16 or 4:5 alike: owner 2026-12-17, "A: 4:5 whole")
+  const codes = wallCodes(files, ratioOfAspect(f.aspect ?? '16:9') < 1);
   const dir = join(tmp, f.slug);
   mkdirSync(dir, { recursive: true });
   map[f.slug] = [];

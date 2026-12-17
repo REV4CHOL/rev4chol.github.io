@@ -93,6 +93,7 @@ describe('a still wider than its film', () => {
     expect(wideStills([[1600, 844], [1600, 900]], 16 / 9)).toEqual([]);
     expect(wideStills([[1600, 668], [1600, 670]], 2.39)).toEqual([]);
     expect(wideStills([[900, 1600]], 9 / 16)).toEqual([]);
+    expect(wideStills([[1280, 1600]], 4 / 5)).toEqual([]); // (a 4:5 film's own stills, owner 2026-12-17)
     // (just under the line is not wide, 1.13 times; just past it is, 1.154 times)
     expect(wideStills([[1600, 1060]], FOUR_THREE)).toEqual([]);
     expect(wideStills([[1600, 1040]], FOUR_THREE)).toEqual([1]);

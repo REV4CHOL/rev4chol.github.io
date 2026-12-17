@@ -33,6 +33,14 @@ describe('the big frame: 2160 device px on its short side, scaled down into the 
     expect(f.scale).toBeCloseTo(364 / 2160, 3);
   });
 
+  // a 4:5 film (owner 2026-12-17: "A: 4:5 whole") in its own 4:5 box: sized on its width, the short side, 2160 x 2700
+  it('a 4:5 box is sized on its width, the short side', () => {
+    const f = bigFrame({ width: 520, height: 650 }, 1, 1, 4 / 5)!;
+    expect(Math.round(f.width)).toBe(2160);
+    expect(f.rows).toBe(2700);
+    expect(f.scale).toBeCloseTo(520 / 2160, 3);
+  });
+
   // measured: under the poster lock's zoom 0.75 a frame laid out 2160 tall reported devicePixelRatio 0.75 inside (1620
   // device px): the lock's zoom counts like the screen's ratio
   it("the poster lock's zoom counts with the pixel ratio", () => {

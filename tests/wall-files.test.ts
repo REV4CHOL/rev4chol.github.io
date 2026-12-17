@@ -113,11 +113,34 @@ describe('the packing: rows of one height in a frame no larger than 1920×1080',
     expect(packWall([film('a', '9:16')]), 'a tall tile needs two rows').toMatchObject({ rows: 2 });
   });
 
+  // (owner 2026-12-17: "A: 4:5 whole") A 4:5 film's tile stands two rows tall like its pane on the floor (366 x 458
+  // card units: two rows and their seam), in the pane's own shape, so the wall's picture fills the pane uncropped
+  it('a 4:5 tile is tall, two rows and their gutters, in its pane\'s shape', () => {
+    expect(film('a', '4:5')).toEqual({ slug: 'a', ratio: 0.8, tall: true });
+    expect(tileSize(film('a', '4:5'), 262)).toEqual({ w: 426, h: 532 });
+    const p = packWall([...CH02, film('hanoi', '4:5')])!;
+    expect(p).not.toBeNull();
+    expect(p.width).toBeLessThanOrEqual(WALL_MAX_W);
+    expect(p.height).toBeLessThanOrEqual(WALL_MAX_H);
+    const t = p.tiles.hanoi, g = p.tiles['galaxy-z-fold-8-ultra'];
+    expect(t.h).toBe(2 * p.rowHeight + 2 * WALL_GUTTER); // two rows, as the 9:16 tile
+    expect(t.h).toBe(g.h);
+    const pane = 366 / 458; // its card on the floor (constants.cardSize(0.8, true))
+    expect(Math.abs(t.w / t.h / pane - 1)).toBeLessThan(0.005);
+    // no two tiles meet, gutters included
+    const rects = Object.values(p.tiles).map((r) => ({ x: r.x - WALL_GUTTER, y: r.y - WALL_GUTTER, w: r.w + 2 * WALL_GUTTER, h: r.h + 2 * WALL_GUTTER }));
+    for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+      const a = rects[i], b = rects[j];
+      expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h, `${i} ${j}`).toBe(false);
+    }
+  });
+
   it('a ratio is read as written, with no list to keep: W:H is W over H', () => {
     expect(ratioOfAspect('16:9')).toBe(16 / 9);
     expect(ratioOfAspect('4:3')).toBe(4 / 3);
     expect(ratioOfAspect('2.39:1')).toBe(2.39);
     expect(ratioOfAspect('9:16')).toBe(9 / 16);
+    expect(ratioOfAspect('4:5')).toBe(0.8);
     expect(ratioOfAspect('3:2')).toBe(1.5);
     for (const odd of ['anything else', '', '16:0', '0:9', '16/9']) expect(ratioOfAspect(odd), odd).toBe(16 / 9);
   });

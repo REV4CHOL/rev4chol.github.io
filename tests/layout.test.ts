@@ -281,6 +281,25 @@ describe('a tall pane: a vertical film stands two pane rows high', () => {
     noOverlaps(placed);
   });
 
+  // (owner 2026-12-17: "A: 4:5 whole") a 4:5 film is tall like a 9:16 one, by its ratio: a featured 9:16 and a regular
+  // 4:5 stand side by side, each two slots high, nothing overlapping; the 4:5 card is 366 wide (two rows of 458), so its
+  // doubled width (740) is less than a 16:9 pane's (808) and its column packs as tight as the 9:16 one's
+  it('a 4:5 film stands tall by its ratio, beside a 9:16 one, nothing overlapping', () => {
+    expect(aspectRatio('4:5') < 1).toBe(true);
+    const placed = layoutProjects([item('katara', 'large'), item('father', 'large'), item('onsen', 'large'), item('jaecoo', 'large'), tall('galaxy'), item('deathman'), item('anessa'), tall('hanoi', 'normal')]);
+    expect(placed.filter((p) => p.tall).map((p) => p.slug).sort()).toEqual(['galaxy', 'hanoi']);
+    noOverlaps(placed);
+    const W45 = 366, W916 = 258;
+    const u = packRows(placed, (p) => (p.slug === 'hanoi' ? W45 : p.slug === 'galaxy' ? W916 : W169), SEAM, STEP);
+    const half = (p: Placed) => ((p.slug === 'hanoi' ? W45 : p.slug === 'galaxy' ? W916 : W169) * 2 + SEAM) / 2;
+    for (const a of placed) for (const b of placed) {
+      if (a === b) continue;
+      const rowsA = new Set(Array.from({ length: rowsOf(a) }, (_, k) => a.row + k));
+      if (!Array.from({ length: rowsOf(b) }, (_, k) => b.row + k).some((r) => rowsA.has(r))) continue;
+      expect(Math.abs(u.get(a.slug)! - u.get(b.slug)!), `${a.slug} and ${b.slug}`).toBeGreaterThanOrEqual(half(a) + half(b) + SEAM - 1e-9);
+    }
+  });
+
   it('the lego pass advances all four lattice rows of a tall pane together', () => {
     const placed: Placed[] = [
       { slug: 'a', col: 0, row: 0, span: 2 },

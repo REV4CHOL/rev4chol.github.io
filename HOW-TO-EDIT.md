@@ -53,7 +53,7 @@ You never need to rebuild the site for content changes — edit, save, refresh.
 | tags | list of words | `["short film","sci-fi"]` |
 | accent | this film's color, hex | `"#C8FF00"` |
 | tileSize | `"normal"` or `"large"` (large = FEATURED: the centre cluster and the featured dress — every landscape pane is the same size; a vertical film's stands two rows tall) | `"large"` |
-| aspect | `"16:9"` (default), `"4:3"`, `"3:2"`, `"2.39:1"` or `"9:16"` (vertical footage) — the floor pane AND the whole dossier (hero + stills) present in this ratio; the carpet packs neighbors tight around any width. A `"4:3"` or `"3:2"` film's hero stands between two rack panels. A `"9:16"` film gets the tall vertical pane (two pane rows high, its name up a spine on the left edge; featured, it stands in the right-hand column of the centre cluster), a vertical hero and a wall of portrait stills | `"4:3"` |
+| aspect | `"16:9"` (default), `"4:3"`, `"3:2"`, `"2.39:1"`, `"9:16"` or `"4:5"` (both vertical footage) — the floor pane AND the whole dossier (hero + stills) present in this ratio; the carpet packs neighbors tight around any width. A `"4:3"` or `"3:2"` film's hero stands between two rack panels. A `"9:16"` film gets the tall vertical pane (two pane rows high, its name up a spine on the left edge; featured, it stands in the right-hand column of the centre cluster), a vertical hero and a wall of portrait stills. A `"4:5"` film is vertical the same way, shown whole in its own 4:5 shape: its pane is two rows high too (a little wider than a 9:16 one, still narrower than a 16:9 pane), with the same spine, hero and portrait wall. Media for a `"4:5"` film: the poster at the loop's own picture size (never upscaled), the loop at its native size, stills 1280×1600 | `"4:3"` |
 | focus | where the picture's subject sits, `"X% Y%"` — how far across, then how far down (`"0% 0%"` top-left, `"50% 50%"` the middle, the default). A phone shows each film in a pane half its screen high and crops the picture around this point; set it when the subject sits off the middle | `"60% 50%"` |
 | category | which works channel: `"human"` or `"machine"` (leave out = human) | `"machine"` |
 | credits | list of `{ "role": …, "name": … }` | |
@@ -143,7 +143,7 @@ from the fields above — nothing extra to maintain:
   the site reads each JPEG's size when it is built. (Only JPEG stills are
   measured: a wide `.png` or `.webp` would still be cropped to the film's
   shape.)
-- **A vertical film (`"aspect": "9:16"`) gets a portrait wall**: 4 stills
+- **A vertical film (`"aspect": "9:16"` or `"4:5"`) gets a portrait wall**: 4 stills
   across on a wide screen, 3 on a tablet, 2 on a phone. For a film in
   parts, name each still by its part — `1-01.jpg`, `1-02.jpg`, … for part 1,
   `2-01.jpg`, `2-02.jpg`, … for part 2 — and the wall stands in **pillars**
@@ -243,7 +243,7 @@ build step, no terminal.
   as one cluster at the centre of the floor (where the page opens) and wear
   the featured dress (double frame, FEATURED tag, resting glow, photographic
   poster). Every pane on the floor is the same size, featured or not —
-  except a vertical (`"9:16"`) film's, which stands two rows tall.
+  except a vertical (`"9:16"` or `"4:5"`) film's, which stands two rows tall.
   Six featured films make the best centre block.
 - **Remove a film:** delete its entry from `projects.json`, and delete its
   folder from `public/content/projects/` too. Every folder there is
@@ -282,10 +282,10 @@ build step, no terminal.
   film has one, and its **`role`** — nothing else (the gold **PRODUCTION
   HOUSE** line stands under DIRECTED BY when the film has a house). The picture is
   cropped to the pane **around the film's `focus`** (the middle unless you set
-  one). A `"9:16"` film's pane is half the screen like the others, so its
+  one). A `"9:16"` or `"4:5"` film's pane is half the screen like the others, so its
   picture shows as a band across its middle: give the film a `focus` (for
   example `"50% 30%"`) to move that band up or down. On a phone held sideways
-  every pane is the whole screen, and a `"9:16"` film stands whole in the
+  every pane is the whole screen, and a `"9:16"` or `"4:5"` film stands whole in the
   middle. Nothing to set up; a tablet and a computer keep the floor.
 - **Loops on an iPhone in Low Power Mode:** iOS refuses to start videos by
   themselves there. The site then shows the same loop files as moving images,

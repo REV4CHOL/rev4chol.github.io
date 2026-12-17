@@ -25,7 +25,7 @@ export class ProjectTile extends Container {
   readonly m = { ...ISO }; // live matrix state — tweened for hover/enter
   readonly sizeMul: number;
   /** card dimensions (constants.cardSize) — height is the carpet's 225, or 458 for a tall (vertical) pane, two rows
-   *  and their seam; width follows the film's true ratio (400 for 16:9, 300 for 4:3, 538 for scope, 258 for 9:16);
+   *  and their seam; width follows the film's true ratio (400 for 16:9, 300 for 4:3, 538 for scope, 258 for 9:16, 366 for 4:5);
    *  the packed carpet (layout.packRows) pulls neighbors tight against whatever the width is */
   readonly cw: number;
   readonly ch: number;

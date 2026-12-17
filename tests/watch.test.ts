@@ -30,6 +30,7 @@ describe("what stands under the film's thread", () => {
 describe("the player's shape", () => {
   it('vertical footage stands vertical, in its own ratio', () => {
     expect(playerRatio(9 / 16)).toBeCloseTo(0.5625, 4);
+    expect(playerRatio(4 / 5)).toBe(0.8); // (owner 2026-12-17: "A: 4:5 whole"): its own shape, never the 16:9 player
   });
 
   it('every other film plays in the 16:9 player (the embed letterboxes scope, 3:2 and 4:3 inside it)', () => {
