@@ -169,6 +169,9 @@ function placeCue(cue: HTMLElement): void {
 function mountHero(p: Project, stamp: string): void {
   const hero = document.getElementById('p-hero-video') as HTMLVideoElement;
   const veil = document.getElementById('p-hero-veil') as HTMLCanvasElement;
+  // NO SCAN LINES OVER THE TOP SECTION (owner, 2026-12-18: "remove this CRT filter from this part in all work pages"):
+  // the scan layer carries a hole over the whole section, on every screen; the section is always there, its loop may not be
+  armEffectHole('hero', document.getElementById('p-hero')!);
 
   if (p.aspect !== '16:9') {
     // no dead space around an odd-ratio picture: the side fields are rack
@@ -749,8 +752,10 @@ function mountParts(p: Project, player: HTMLElement): Mounted {
 /** The site's film layers (grain + scanlines) must never land on an open
  *  player or on the footage wall: punch a hole per region in both layers,
  *  tracking each rect on scroll and resize. The rest of the page keeps its
- *  texture. Two named slots ('player', 'wall') map to the two mask holes. */
-const holeTargets: { player?: HTMLElement; wall?: HTMLElement } = {};
+ *  texture. Two named slots ('player', 'wall') map to the two mask holes.
+ *  A third, 'hero', is THE SCAN LINES' ONLY (owner, 2026-12-18, of the film page's top picture on their phone: "remove
+ *  this CRT filter from this part in all work pages"): the whole top section carries no scan lines; its grain stays. */
+const holeTargets: { player?: HTMLElement; wall?: HTMLElement; hero?: HTMLElement } = {};
 let holesWired = false;
 /** What each layer's mask was last given (a scroll that moves no hole writes nothing). */
 const holesWritten = new WeakMap<HTMLElement, string>();
@@ -773,18 +778,20 @@ function syncHoles(): void {
   const de = document.documentElement;
   const vw = Math.max(window.innerWidth, de.clientWidth), vh = Math.max(window.innerHeight, de.clientHeight), pad = holePad(vh, z);
   const boxOf = (t?: HTMLElement) => (t && t.isConnected ? t.getBoundingClientRect() : null);
-  const pl = boxOf(holeTargets.player), wl = boxOf(holeTargets.wall);
+  const pl = boxOf(holeTargets.player), wl = boxOf(holeTargets.wall), hr = boxOf(holeTargets.hero);
   const huds = [...document.querySelectorAll<HTMLElement>('.hud-bl, .hud-br')].map((h) => [h, h.getBoundingClientRect()] as const);
   const props = holeProps([
     ['--hole', pl && holeRect(pl, z, vw, vh, pad)],
     ['--hole2', wl && holeRect(wl, z, vw, vh, pad)],
   ]);
-  const key = props.map(([k, v]) => `${k}:${v}`).join(';');
+  const scanOnly = holeProps([['--hole3', hr && holeRect(hr, z, vw, vh, pad)]]);
   for (const el of layers) {
+    const own = el.classList.contains('scan-layer') ? [...props, ...scanOnly] : props;
+    const key = own.map(([k, v]) => `${k}:${v}`).join(';');
     if (holesWritten.get(el) === key) continue;
     holesWritten.set(el, key);
     el.classList.add('has-hole');
-    for (const [k, v] of props) el.style.setProperty(k, v);
+    for (const [k, v] of own) el.style.setProperty(k, v);
   }
   // the HUD's foot readouts (fixed, above the page) step aside while they meet the player: on a short screen a centred
   // player reaches the screen's foot, and the timecode stood over the picture's corner (measured, Android 1280 x 672)
@@ -793,7 +800,7 @@ function syncHoles(): void {
 
 let holesRO: ResizeObserver | null = null;
 
-function armEffectHole(slot: 'player' | 'wall', target: HTMLElement): void {
+function armEffectHole(slot: 'player' | 'wall' | 'hero', target: HTMLElement): void {
   holeTargets[slot] = target;
   syncHoles();
   if (!holesWired) {
