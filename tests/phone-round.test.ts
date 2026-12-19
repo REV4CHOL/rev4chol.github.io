@@ -16,8 +16,8 @@ describe("WORK's phone strip carries no viewfinder (owner)", () => {
     expect(css).not.toContain('rl-marks');
     expect(view).toContain('a.append(pane, cap);');
   });
-  it('the rest of the pane stands as it was: the scan lines, the sprockets, the dark the words stand on', () => {
-    expect(view).toContain("pane.append(img, el('i', 'rl-scan'));");
+  it('the rest of the pane stands as it was: the sprockets, the dark the words stand on (the scan lines left on 2026-12-19, the owner\'s word)', () => {
+    expect(view).toContain('pane.append(img);');
     expect(css).toContain('\n.rl-frame::before {');
     expect(css).toMatch(/\n\.rl-pane::after \{[^}]*height: max\(48%, calc\(var\(--reel-foot\) \+ env\(safe-area-inset-bottom\) \+ 226px\)\);/);
   });

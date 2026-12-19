@@ -819,7 +819,6 @@
 /* (the crop keeps the film's subject: its focus point, "X% Y%" in projects.json — owner, 2026-10-20) */
 .rl-loop { opacity: 0; transition: opacity 0.25s; }
 .rl-loop.is-live { opacity: 1; }
-.rl-scan { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(6, 6, 6, 0.16) 0 1px, transparent 1px 3px); }
 /* the dark the words and the foot stand on: in a half pane it reaches over the words' whole span — their distance from
    the pane's foot (the .rl-cap rule) and 200 px, room for the tallest name (143 px, measured) */
 .rl-pane::after {

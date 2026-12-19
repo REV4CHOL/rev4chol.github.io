@@ -30,6 +30,10 @@ function noiseTile(spread: number): string {
 }
 
 export function mountAtmosphere(): void {
+  // NO GRAIN AND NO SCAN LINES ON WORK (owner, 2026-12-19, after the film pages' top section went clean: "remove all
+  // the grain and CRT effects from the primary work section too"): the page makes neither layer, so nothing re-deals
+  // there either. The film wall, THE LIST and the phone's strip are all this page.
+  if (document.body.classList.contains('page-work')) return;
   const grain = document.createElement('div');
   grain.id = 'grain';
 

@@ -114,7 +114,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     img.draggable = false;
     img.loading = eager ? 'eager' : 'lazy'; // (the panes on the screen at arrival, and the next to come in)
     img.src = projectAssetUrl(p.slug, 'poster.jpg');
-    pane.append(img, el('i', 'rl-scan'));
+    pane.append(img); // (no scan lines over the pane since 2026-12-19, the owner's word: shell/grain.ts)
     const cap = el('span', 'rl-cap');
     cap.append(el('i', 'rl-bar'), fillTitle(el('span', 'rl-title'), p.title, softBreaks), fillCrossed(el('span', 'rl-role micro'), roleLine(p))); // (a long name breaks at its _; a two-language name stands as two lines, lib/title.ts)
     // who directed: a small line in the credit colour at the head of the roles (owner, 2026-11-25: "Directed by
@@ -468,7 +468,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     if (l) return l;
     const chain = loopSrcChain(li.dataset.slug!);
     l = kind(onScreen) === 'image' ? imageLoop(li, chain) : videoLoop(chain);
-    li.querySelector('.rl-pane')!.insertBefore(l, li.querySelector('.rl-scan'));
+    li.querySelector('.rl-pane')!.append(l); // (over the poster, after any loop before it)
     loops.set(li, l);
     return l;
   };
