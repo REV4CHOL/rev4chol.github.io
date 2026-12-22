@@ -95,6 +95,8 @@ describe("a screen reader is not read the HUD's foot readouts, and keeps the swi
       expect(hidden(b!), id).toBe(false);
       expect(b!.getAttribute('aria-pressed'), id).toMatch(/^(true|false)$/);
     }
+    // one name each, whatever the state: aria-pressed alone carries it
+    expect(['hud-snd', 'hud-mus', 'hud-mtn'].map((id) => body.querySelector(`#${id}`)!.getAttribute('aria-label'))).toEqual(['SFX', 'MUSIC', 'MOTION']);
     expect(read).toMatch(/SFX (ON|OFF)/);
     expect(read).toMatch(/MUSIC (ON|OFF)/);
     expect(read).toContain('MOTION ON');
