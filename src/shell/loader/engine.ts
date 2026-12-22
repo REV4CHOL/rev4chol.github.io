@@ -47,14 +47,17 @@ function dimmed(img: CanvasImageSource, w: number, h: number, k: number): HTMLCa
   const g = c.getContext('2d')!; g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(0,0,0,${1 - k})`; g.fillRect(0, 0, w, h);
   return c;
 }
+/** Raised by releaseAssets: a picture that decodes after its loader has gone is dropped, not kept. */
+let gen = 0;
 let BASE = '/content/loader/';
 export function loadAssets(base: string): void {
   BASE = base;
+  const mine = gen;
   const img = new Image(); img.src = `${base}${MAP.file}?v=${MAP.v}`;
-  decode(img).then(() => { sheet = { lit: img, dim: dimmed(img, img.naturalWidth, img.naturalHeight, 0.6) }; onAsset(); }).catch(() => {});
+  decode(img).then(() => { if (mine !== gen) return; sheet = { lit: img, dim: dimmed(img, img.naturalWidth, img.naturalHeight, 0.6) }; onAsset(); }).catch(() => {});
   for (const name of ['moon', 'plus']) {
     const im = new Image(); im.src = `${base}${name}.png`;
-    decode(im).then(() => { extra[name] = { img: im, dim: dimmed(im, im.naturalWidth, im.naturalHeight, 0.6) }; onAsset(); }).catch(() => {});
+    decode(im).then(() => { if (mine !== gen) return; extra[name] = { img: im, dim: dimmed(im, im.naturalWidth, im.naturalHeight, 0.6) }; onAsset(); }).catch(() => {});
   }
   readMask();
 }
@@ -78,13 +81,16 @@ const IMG: Record<string, { ready: boolean; img: HTMLImageElement }> = {};
 function loadImg(key: string, src: string) {
   if (IMG[key]) return IMG[key];
   const o: { ready: boolean; img: HTMLImageElement } = IMG[key] = { ready: false, img: new Image() };
-  o.img.src = src; decode(o.img).then(() => { o.ready = true; onAsset(); }).catch(() => {});
+  const mine = gen;
+  o.img.src = src; decode(o.img).then(() => { if (mine !== gen) return; o.ready = true; onAsset(); }).catch(() => {});
   return o;
 }
 let limeAlpha: { a: Uint8Array; w: number; h: number; img: HTMLImageElement } | null = null;
 function readMask(): void {
+  const mine = gen;
   const img = new Image(); img.src = FLAT_URL;
   decode(img).then(() => {
+    if (mine !== gen) return;
     const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
     const g = c.getContext('2d')!; g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, c.width, c.height).data, a = new Uint8Array(c.width * c.height);
@@ -209,6 +215,15 @@ export function orbit(o: Orbit, gap = 3.5): OPt[] {
     last = p;
   }
   orbitCache.set(key, pts); return pts;
+}
+/** The loader has closed (stage.ts destroy): it plays once a page, so nothing it drew from stays in memory for the
+ *  page's life. A canvas is emptied by its size: a phone gives its memory back at once. loadAssets starts afresh. */
+export function releaseAssets(): void {
+  gen += 1;
+  for (const c of [sheet?.dim, ...Object.values(extra).map((e) => e?.dim)]) if (c) { c.width = 0; c.height = 0; }
+  sheet = null; limeAlpha = null;
+  for (const o of [extra, IMG]) for (const key of Object.keys(o)) delete o[key];
+  orbitCache.clear();
 }
 /** A point on an orbit at fraction u (0..1) of its turn. */
 export function onOrbit(o: Orbit, u: number): { x: number; y: number; far: boolean } {

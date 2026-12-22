@@ -532,6 +532,34 @@ describe('a failed picture never reloads the page; another failed chunk still re
   });
 });
 
+describe('the picture leaves nothing in memory when the loader closes (the audit, 2026-12-23)', () => {
+  it('its canvases are emptied, a late decode is dropped, and a second picture starts afresh', async () => {
+    vi.resetModules();
+    const canvases: { width: number; height: number }[] = [], waiting: (() => void)[] = [];
+    vi.stubGlobal('document', { createElement: () => {
+      const c = { width: 0, height: 0, getContext: () => ({ drawImage() {}, fillRect() {}, getImageData: () => ({ data: new Uint8Array(16) }) }) };
+      canvases.push(c); return c;
+    } });
+    vi.stubGlobal('Image', class { src = ''; naturalWidth = 2; naturalHeight = 2; decode() { return new Promise<void>((r) => waiting.push(r)); } });
+    const flush = async () => { waiting.splice(0).forEach((r) => r()); for (let i = 0; i < 5; i++) await Promise.resolve(); };
+    const E = await import('../src/shell/loader/engine');
+    E.loadAssets('/x/');
+    await flush();
+    expect([E.sheetReady(), E.nameReady(), E.figReady('moon')]).toEqual([true, true, true]);
+    const dims = canvases.filter((c) => c.width === 2).length;
+    E.releaseAssets();
+    expect([E.sheetReady(), E.nameReady(), E.figReady('moon')]).toEqual([false, false, false]);
+    expect(dims - canvases.filter((c) => c.width === 2).length).toBe(3); // (the sheet's, the moon's and the spark's dimmed copies)
+    E.loadAssets('/x/');
+    E.releaseAssets(); // (closed before anything had decoded)
+    await flush();
+    expect([E.sheetReady(), E.nameReady(), E.figReady('moon')]).toEqual([false, false, false]);
+    E.loadAssets('/x/');
+    await flush();
+    expect([E.sheetReady(), E.nameReady(), E.figReady('moon')]).toEqual([true, true, true]);
+  });
+});
+
 describe('the boot path stays small, and keeps its words', () => {
   const src = readFileSync('src/shell/boot.ts', 'utf8');
   it('no skip: no SKIP words, no press or key listener on the screen (owner, 2026-12-09: "No skip")', () => {
