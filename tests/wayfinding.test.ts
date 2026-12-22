@@ -77,10 +77,10 @@ describe('the pane under the pointer is the one awake (a pane crossed in one qui
 
 describe('the signposts are wired (pins)', () => {
   const pins: Array<[string, string]> = [
-    ['index.html', 'id="home-door"'],
-    ['index.html', 'class="home-cta-row"'],
+    ['home.html', 'id="home-door"'],
+    ['home.html', 'class="home-cta-row"'],
     // the door (owner, 2026-09-28: "ENTER MY WORK" → "ENTER" only; the arrow is the house's button arrow, as on WATCH ▸)
-    ['index.html', 'href="/works.html" data-internal data-cursor="ENTER ▸">ENTER ▸</a>'],
+    ['home.html', 'href="/works.html" data-internal data-cursor="ENTER ▸">ENTER ▸</a>'],
     ['src/pages/index.ts', 'doorFromVoidClick('],
     ['src/pages/index.ts', 'leaveTo('],
     ['src/styles/components.css', '.home-door {'],
@@ -147,7 +147,7 @@ describe('the signposts are wired (pins)', () => {
   }
 
   it('the button says ENTER and nothing else — no "MY WORK", no film count (owner)', () => {
-    const html = readFileSync('index.html', 'utf8');
+    const html = readFileSync('home.html', 'utf8');
     expect(html).not.toMatch(/\d+ FILMS/);
     expect(html).not.toContain('ENTER MY WORK');
   });

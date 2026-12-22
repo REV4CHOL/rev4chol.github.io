@@ -7,7 +7,6 @@
   <style>html{background:#060606;color-scheme:dark}body{visibility:hidden}</style>
   <script>/* stale-deploy self-heal: cached HTML can 404 its renamed chunks after a deploy - if the app never boots, fetch fresh HTML once and stop */addEventListener("load",function(){setTimeout(function(){if(window.rvlBooted)return;try{if(sessionStorage.getItem("rvl-heal"))return;sessionStorage.setItem("rvl-heal","1")}catch(e){return}location.reload()},1400)});</script>
   <script>/* music boot (owner: continuous across pages, on before the loading screen; off by default since 2026-11-24, so only for a visitor who switched the music on): the last page's place, seeked and playing before any chunk loads; the music module adopts this element. Refused (a phone's cold load: iOS grants no sound before a gesture on the document) it plays inside the page's first activating gesture — pointerup, touchend, click, keydown */(function(){try{if(localStorage.getItem('rvl-music-v2')!=='on')return;var s=sessionStorage.getItem('rvl-music-pos'),p=s?JSON.parse(s):null,a=document.createElement('audio');a.preload='auto';a.loop=true;a.volume=0;a.src='/content/music/night-road.mp3';a.addEventListener('loadedmetadata',function(){if(p&&a.duration>0){var t=p.held?p.t:p.t+Math.max(0,(Date.now()-p.at)/1000);a.currentTime=((t%a.duration)+a.duration)%a.duration}});a.addEventListener('playing',function(){if(!window.rvlMusicAt)window.rvlMusicAt=performance.now();if(a.volume<0.3){var k=0,f=function(){k++;a.volume=Math.min(0.3,0.03*k);if(k<10)setTimeout(f,12)};f()}});var r=a.play();if(r&&r.catch)r.catch(function(){var g=function(){var q=a.play();if(q&&q.catch)q.catch(function(){})};['pointerup','touchend','click','keydown'].forEach(function(t){document.addEventListener(t,g,{once:true,passive:true})})});window.rvlMusicBoot=a}catch(e){}})();</script>
-  <link rel="preload" href="/content/media-manifest.json" as="fetch" />
   <title>REVACHOL</title>
   <meta name="description" content="AI Generalist • Colorist • Editor • Filmmaker" />
   <meta property="og:type" content="website" />
@@ -26,22 +25,25 @@
   <meta name="theme-color" content="#060606" />
   <link rel="canonical" href="https://rev4chol.github.io/" />
 </head>
-<body class="page-home">
-  <div id="hero-host" aria-hidden="true"></div>
-  <div class="home-vignette" aria-hidden="true"></div>
-  <main id="app" class="home-main">
-    <h1 class="home-statement" id="statement">
-      <span class="amp-bg" aria-hidden="true">&amp;</span>
-      <span class="st-row"><span class="st-idx" aria-hidden="true">[01]</span><span class="st-clash" data-glitch><span class="gl">PURPLE</span></span></span>
-      <span class="st-row st-row-2"><span class="st-clash st-outline" data-glitch><span class="gl">DREAMS</span></span><span class="st-idx st-idx-2" aria-hidden="true">[02]</span></span>
-      <span class="st-row st-row-3"><span class="st-plate"><span class="gl" data-glitch>&amp;_ELECTRIC_SHEEPS</span><span class="caret caret-plate" aria-hidden="true">▮</span></span></span>
-    </h1>
-    <p class="home-data" id="tagline"></p>
-    <p class="home-cta-row"><a class="home-door" id="home-door" href="/works.html" data-internal data-cursor="ENTER ▸">ENTER ▸</a></p>
+<body class="page-work">
+  <main id="app" class="works-main">
+    <h1 class="sr-only">Work: the films</h1>
+    <p class="floor-hint micro" id="floor-hint"></p>
+    <div id="floor" aria-hidden="true"></div>
+    <section id="film-list" class="film-list" aria-label="All films" tabindex="-1" hidden></section>
+    <nav id="ch-switch" class="ch-switch" aria-label="Work channels"></nav>
+    <div id="ch-static" class="ch-static" aria-hidden="true">
+      <div class="ch-ident">
+        <span class="ch-ident-idx micro" id="ch-ident-idx"></span>
+        <span class="ch-ident-name" id="ch-ident-name"></span>
+      </div>
+    </div>
+    <ul id="sr-projects" class="sr-only" aria-label="Projects"></ul>
+    <aside id="tile-label" hidden>
+      <h2 class="tl-title"></h2>
+      <p class="tl-meta micro"></p>
+    </aside>
   </main>
-  <p class="hk-kicker"><span class="gl" data-glitch>//SYS.HOME ▸ REVACHOL.OS_v4.3</span><span class="caret">▮</span></p>
-  <div class="hk-spine" aria-hidden="true">PURPLE_DREAMS_&amp;_ELECTRIC_SHEEPS ∷ RVL//HOME ∷ SIGNAL_LIVE</div>
-  <div class="scan-sweep" aria-hidden="true"></div>
-  <script type="module" src="/src/pages/index.ts"></script>
+  <script type="module" src="/src/pages/works.ts"></script>
 </body>
 </html>

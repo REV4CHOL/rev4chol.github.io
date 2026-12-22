@@ -261,8 +261,9 @@ export default defineConfig({
     target: 'es2022',
     rollupOptions: {
       input: {
-        index: p('index.html'),
+        index: p('index.html'), // the landing: the WORK page itself, a second copy of works.html (tests/landing.test.ts holds the two equal)
         works: p('works.html'),
+        home: p('home.html'), // the old homepage, disabled (owner, 2026-12-23): kept whole, linked from nowhere
         about: p('about.html'),
         aboutOld: p('about-old.html'), // the pre-remake ABOUT, archived live
         story: p('story.html'), // the city — the tour rides here now

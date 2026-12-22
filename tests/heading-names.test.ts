@@ -48,7 +48,7 @@ describe('a heading is read once', () => {
   });
 
   it("the homepage's h1 reads its three lines once each: the index marks and the caret stay drawn, unread", () => {
-    const page = readFileSync('index.html', 'utf8');
+    const page = readFileSync('home.html', 'utf8');
     const h1 = page.slice(page.indexOf('<h1 class="home-statement"'), page.indexOf('</h1>') + 5);
     expect(h1).toContain('[01]');
     expect(h1).toContain('[02]');
