@@ -23,7 +23,7 @@ import { leaveTo } from '../lib/transitions';
 import { setCursorLabel } from '../shell/cursor';
 import { captionSpot } from './caption';
 import { captionMeta, markFloorOpened } from './legend';
-import { openingFor, type Box } from './opening';
+import { openingFor, reopens, type Box } from './opening';
 import {
   CARD_H, CARD_W, HOVER_LIFT, HOVER_M, ISO, SEAM, STEP_W, WORLD_PAD, cardSize, hoverFit, hoverFitIn, previewBox, rowAxisWorld, tabsOver,
 } from './constants';
@@ -168,6 +168,9 @@ export class WorksWorld {
     return out;
   }
 
+  /** The screen changed under the floor: set by create() once the floor has opened */
+  private refit: (() => void) | null = null;
+
   /** What the cast can tell of the floor (works/life-plan.ts): the pointer, the film that is awake, what is in view. */
   private senses(): Senses {
     const s = this.worldC.scale.x || 1;
@@ -309,7 +312,7 @@ export class WorksWorld {
     }
     app.stage.eventMode = 'static';
     app.stage.hitArea = app.screen;
-    app.renderer.on('resize', () => { app.stage.hitArea = app.screen; w.measureTabs(); });
+    app.renderer.on('resize', () => { app.stage.hitArea = app.screen; w.measureTabs(); w.refit?.(); });
     w.measureTabs();
     app.stage.on('pointertap', (e) => {
       // (the main button only: a right or a middle click on the dark floor is the browser's, as on a pane)
@@ -404,18 +407,46 @@ export class WorksWorld {
     // desktop showed it at scale 1 (owner, on an iPad: "zoomed WAY TOO CLOSE"), since 2026-12-17 the whole chapter, every
     // pane whole (owner: "Zoom out on iPad"); a phone-shaped touch screen one whole
     // featured pane, fitted and centred, not the seam between two (owner's testers, 2026-09-27).
-    const frame = openingFor(
-      [...w.tiles.values()].map((t) => ({ x: t.x, y: t.y, halfW: t.extentX(), halfH: t.extentY(), card: { w: t.cw * t.sizeMul, h: t.ch * t.sizeMul }, featured: t.project.tileSize === 'large' })),
+    // (the panes as they rest, measured before any is lifted: the same ones open the floor again when the screen turns)
+    const rests = [...w.tiles.values()].map((t) => ({ x: t.x, y: t.y, halfW: t.extentX(), halfH: t.extentY(), card: { w: t.cw * t.sizeMul, h: t.ch * t.sizeMul }, featured: t.project.tileSize === 'large' }));
+    const opening = () => openingFor(
+      rests,
       { w: app.screen.width, h: app.screen.height },
       finePointer(),
       minZoom(),
       finePointer() ? w.chrome() : [],
     );
+    const frame = opening();
     if (frame) {
       openedAt = frame.scale;
       w.worldC.scale.set(frame.scale);
       w.pan.panTo(frame.x, frame.y);
     }
+    // THE SCREEN TURNS (finding audit-tablet-1, 2026-12-23): a tablet opened on its side and turned upright kept the
+    // sideways opening, its outer films off the screen, and the pinch could go no further out. A tablet's turn, and any
+    // new size of a PC's window, works the opening out afresh: the zoom's floor follows it at once, and a wall still
+    // standing where it opened opens again. A wall the visitor has moved, a film awake or opening, stays as it is.
+    // Under THE LIST the page's chrome is not where the wall has it: the wall is fitted as it comes back (resume), a
+    // floor built under the list too.
+    const underList = document.getElementById('app')?.classList.contains('is-list') === true;
+    let opened = frame, size = finePointer() && underList ? { w: 0, h: 0 } : { w: app.screen.width, h: app.screen.height };
+    w.refit = () => {
+      if (w.paused) return;
+      const now = { w: app.screen.width, h: app.screen.height }, was = size;
+      if (w.exiting || !reopens(was, now, finePointer())) return; // (a tier change re-sizes too, to the same size)
+      size = now;
+      const next = opening(), s = w.worldC.scale.x;
+      if (!next || !opened) return;
+      const asOpened = Math.abs(s - opened.scale) < 1e-6
+        && (!finePointer() || Math.hypot(w.pan.pos.x - opened.x, w.pan.pos.y - opened.y) < 1);
+      opened = next;
+      if (asOpened && !w.hoveredSlug && !w.entering && !w.pan.dragging) {
+        openedAt = next.scale;
+        gsap.killTweensOf(w.pan.pos);
+        w.worldC.scale.set(next.scale);
+        w.pan.panTo(next.x, next.y);
+      } else openedAt = Math.min(next.scale, s); // (never a floor over where the wall stands: the next pinch would jump)
+    };
 
     let coordsClock = 0;
     app.ticker.add((tk) => {
@@ -605,6 +636,7 @@ export class WorksWorld {
     this.paused = false;
     this.measureTabs(); // (under THE LIST the tabs are hidden and cannot be measured: the screen may have turned)
     this.app.start();
+    this.refit?.(); // (the window may have changed under the list)
     quality.floorBuilt();
     this.takeMode(this.modeNow());
   }

@@ -1,3 +1,4 @@
+import { turned } from '../project/turn';
 import { reelMode } from './reel';
 
 /** THE PHONE'S FIRST FRAME (owner's testers, 2026-09-27). The floor's camera opens on the world origin, and the
@@ -76,6 +77,12 @@ export function openingFor(
   if (fine) return wholeOpening(panes, screen, minScale, chrome);
   if (reelMode({ coarse: true, width: screen.w, height: screen.h })) return openingFrame(panes, screen.w, minScale);
   return tabletOpening(panes, screen, minScale);
+}
+
+/** The floor's opening is worked out again for a screen of a new size: a touch screen's when the device was turned
+ *  (its browser's bars come and go, and that is no new screen), a PC's window's at any new size. */
+export function reopens(was: { w: number; h: number }, now: { w: number; h: number }, fine: boolean): boolean {
+  return fine ? was.w !== now.w || was.h !== now.h : turned(was, now);
 }
 
 /** The furthest out a tablet's opening may go. It stood at 0.16, the pinch's own lowest floor, until COLORIST grew to

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { DESKTOP_VIEW_W, openingFor, openingFrame, pcOpening, standsClear, TABLET_FLOOR, tabletOpening } from '../src/works/opening';
+import { DESKTOP_VIEW_W, openingFor, openingFrame, pcOpening, reopens, standsClear, TABLET_FLOOR, tabletOpening } from '../src/works/opening';
 import { reelMode } from '../src/works/reel';
 import { aspectRatio, isBlank, parseFloor, parseJson } from '../src/lib/content';
 import { CHANNELS, channelProjects, type ChannelKey } from '../src/works/channels';
@@ -81,7 +81,9 @@ describe('a tablet opens on what a desktop shows (owner, on an iPad: "it got zoo
 
   it('world.ts asks the one rule for every screen, a mouse included', () => {
     const world = readFileSync('src/works/world.ts', 'utf8');
-    expect(world).toMatch(/const frame = openingFor\(\s*\[\.\.\.w\.tiles\.values\(\)\]/);
+    expect(world).toMatch(/const rests = \[\.\.\.w\.tiles\.values\(\)\]\.map\(/);
+    expect(world).toMatch(/const opening = \(\) => openingFor\(\s*rests,/);
+    expect(world).toContain('const frame = opening();');
     expect(world).toMatch(/\{ w: app\.screen\.width, h: app\.screen\.height \},\s*finePointer\(\),\s*minZoom\(\),/);
     expect(world).not.toMatch(/if \(touchLayout\(\)\) \{\s*const frame/);
   });
@@ -225,6 +227,29 @@ describe('a PC opens on the whole category, clear of the page\'s chrome', () => 
     const world = readFileSync('src/works/world.ts', 'utf8');
     expect(world).toContain('finePointer() ? w.chrome() : [],');
     for (const sel of ['.fh-text', '.view-toggle', '#ch-switch', '.nav-links', '.brand', '.hud-tr']) expect(world).toContain(sel);
+  });
+});
+
+// (finding audit-tablet-1, 2026-12-23: opened at 0.278 on its side, an Android tablet stood at 0.278 upright, where the
+// whole chapter needs 0.171, and two pinches out changed nothing)
+describe('a tablet turned over a floor that stands', () => {
+  const [side, upright] = [{ w: 1280, h: 672 }, { w: 800, h: 1152 }];
+  it('is a new screen when it turns, never when only its bars come and go', () => {
+    expect(reopens(side, upright, false)).toBe(true);
+    expect(reopens(upright, side, false)).toBe(true);
+    expect(reopens(side, { w: 1280, h: 740 }, false)).toBe(false);
+    expect(reopens(side, side, false)).toBe(false);
+  });
+  it('a PC window is a new screen at any new size, never at the same one (a tier change re-sizes too)', () => {
+    expect(reopens(side, { w: 1280, h: 740 }, true)).toBe(true);
+    expect(reopens(side, side, true)).toBe(false);
+  });
+  it('world.ts opens an unmoved wall again, and lets the zoom reach the new opening either way', () => {
+    const world = readFileSync('src/works/world.ts', 'utf8');
+    expect(world).toContain('w.measureTabs(); w.refit?.(); });');
+    expect(world).toContain('if (asOpened && !w.hoveredSlug && !w.entering && !w.pan.dragging) {');
+    expect(world).toContain('openedAt = Math.min(next.scale, s);');
+    expect(world).toMatch(/resume\(\): void \{[\s\S]{0,120}?this\.refit\?\.\(\);/); // (THE LIST hides the tabs: fitted as it closes)
   });
 });
 
