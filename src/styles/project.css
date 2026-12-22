@@ -185,10 +185,11 @@
 #p-hero-video, #p-hero-img { animation: p-vhs 13s steps(2) infinite; }
 .rvl-calm #p-hero-video, .rvl-lite #p-hero-video, .rvl-calm #p-hero-img, .rvl-lite #p-hero-img { animation: none; }
 
-/* blueprint ring — the machine's lens, half off-frame like the reference */
+/* blueprint ring — the machine's lens, half off-frame like the reference (/--plate, here and on the arc below: under
+   browser zoom both drew small and shifted while the page round them held still) */
 .p-ring {
-  position: absolute; right: -20vmin; top: 50%; translate: 0 -50%;
-  width: 76vmin; height: 76vmin; z-index: 2; color: var(--field);
+  position: absolute; right: calc(-20vmin / var(--plate, 1)); top: 50%; translate: 0 -50%;
+  width: calc(76vmin / var(--plate, 1)); height: calc(76vmin / var(--plate, 1)); z-index: 2; color: var(--field);
   opacity: 0.9; animation: p-ring-spin 90s linear infinite; pointer-events: none;
 }
 .p-ring circle { fill: none; stroke: currentColor; }
@@ -349,8 +350,8 @@
 
 .p-arc-clip { position: absolute; inset: -96px 0 -72px; overflow: hidden; pointer-events: none; }
 .p-arc {
-  position: absolute; left: 38%; top: -46vmax;
-  width: 60vmax; height: 60vmax; border-radius: 50%;
+  position: absolute; left: 38%; top: calc(-46vmax / var(--plate, 1));
+  width: calc(60vmax / var(--plate, 1)); height: calc(60vmax / var(--plate, 1)); border-radius: 50%;
   border: 12px solid rgba(183, 156, 255, 0.38);
 }
 .p-plus {
