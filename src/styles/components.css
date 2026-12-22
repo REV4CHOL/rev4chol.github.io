@@ -1103,6 +1103,13 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
   .ch-switch { display: grid; grid-template-columns: auto auto; gap: calc(10px * var(--uiz)) calc(44px * var(--uiz)); justify-items: center; }
   .ch-by { grid-column: 1 / -1; align-self: auto; margin: 0; }
 }
+/* the foot's readouts leave WORK while the tabs need their corners: the row of tabs is 826 px wide and the timecode
+   ends 222 px in from the right, so the two boxes are clear of each other from 1272 px (at 1024 px the timecode was
+   printed across AI's underline, and the coordinates under BY ROLE) */
+/* narrow: layout */
+@media (min-width: 641px) and (max-width: 1279px) and (pointer: coarse) {
+  .page-work .hud-bl, .page-work .hud-br { display: none; }
+}
 
 /* phone: the two names stack — lift the stack clear of the bottom HUD.
    (Must sit AFTER the base .ch-* rules above: equal specificity, order wins.)
