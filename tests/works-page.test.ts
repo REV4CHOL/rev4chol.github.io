@@ -209,6 +209,7 @@ async function visit(search: string, phone = false, opts: { create?: Promise<voi
     replaceState(state: unknown, _t: string, url?: string) { entries[at] = go(state, url); },
     pushState(state: unknown, _t: string, url?: string) { const e = go(state, url); entries.splice(at + 1); entries.push(e); at++; },
     back() { if (at > 0) { at--; setTimeout(() => win.dispatch('popstate', {}), 0); } },
+    forward() { if (at < entries.length - 1) { at++; setTimeout(() => win.dispatch('popstate', {}), 0); } },
   };
   const loc = {
     get search() { return entries[at].url.search; },
@@ -470,6 +471,26 @@ describe("a chapter flip keeps the address's other parameters", () => {
     expect(v.loc.search).toBe('');
     expect(v.loc.pathname).toBe('/works.html');
     expect(v.world().chapter).toBe('human');
+  });
+});
+
+describe("a history entry names the category on show", () => {
+  it("THE LIST's entry, opened on COLORIST and come back to from AI, is AI's; its state is kept", async () => {
+    const v = await visit('?stats=1');
+    v.toggle.dispatch('click');
+    v.toggle.dispatch('click'); // (back in history, to the wall's entry)
+    await settle(20);
+    v.tab('machine').dispatch('click');
+    await settle(150);
+    v.hist.forward();
+    await settle(20);
+    expect(v.main.classList.contains('is-list')).toBe(true);
+    expect(v.loc.search).toBe('?stats=1&view=list&ch=machine');
+    expect(v.hist.state).toMatchObject({ view: 'list', pushed: true });
+    v.hist.back();
+    await settle(20);
+    expect(v.loc.search).toBe('?stats=1&ch=machine');
+    expect(v.world().chapter).toBe('machine');
   });
 });
 

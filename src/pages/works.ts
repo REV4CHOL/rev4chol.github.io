@@ -248,6 +248,11 @@ startPage(
       goingBack = false;
       const v = viewOnLoad(location.search, entryOf(history.state), null);
       if (v !== view) setView(v); // (and the visit's memory follows: setView writes it)
+      // an entry left before a change of category names the old one: it takes the one on show, so a page loaded afresh
+      // from any entry (a reload, a Back from a film) stands on the category the visitor last saw there
+      if (channelFromSearch(location.search) !== active) {
+        history.replaceState(history.state, '', searchForChannel(location.search, active) || location.pathname);
+      }
     });
     (window as unknown as { rvlGsap: typeof gsap }).rvlGsap = gsap; // debug handle for verification
 
