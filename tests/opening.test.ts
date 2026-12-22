@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { DESKTOP_VIEW_W, openingFor, openingFrame, pcOpening, TABLET_FLOOR, tabletOpening } from '../src/works/opening';
 import { reelMode } from '../src/works/reel';
+import { aspectRatio, isBlank, parseFloor, parseJson } from '../src/lib/content';
+import { CHANNELS, channelProjects } from '../src/works/channels';
+import { CARD_W, cardSize, ISO, rowAxisWorld, SEAM, SIZE_MUL_LARGE, STEP_W } from '../src/works/constants';
+import { floorLayout, packRows, rowsOf } from '../src/works/layout';
 
 const pane = (x: number, y: number, featured = true, halfW = 460) => ({ x, y, halfW, featured });
 
@@ -92,6 +96,47 @@ describe('a tablet opens on what a desktop shows (owner, on an iPad: "it got zoo
     expect(openingFor(ai, { w: 1366, h: 939 }, false, 0.5)!.scale).toBeCloseTo((1366 - 36) / 3429, 9);
   });
 
+  // THE FOUR FLOORS AS THEY SHIP (owner, 2026-12-23: "I should sort my work through categories"): COLORIST's twenty panes
+  // are 4790 units wide, and an iPad mini upright (744 px) cut its outer two while the opening could go no further out
+  // than 0.16. The panes stand here as world.ts stands them.
+  const stream = parseFloor(parseJson(readFileSync('public/content/projects.json', 'utf8'), 'projects.json'));
+  const floorOf = (key: (typeof CHANNELS)[number]['key']) => {
+    const items = channelProjects(stream, key);
+    const placed = floorLayout(items, key);
+    const size = new Map(items.map((it) => {
+      const pl = placed.find((p) => p.slug === it.slug)!;
+      return [it.slug, isBlank(it) ? cardSize(16 / 9, false) : cardSize(aspectRatio(it.aspect), pl.tall === true)];
+    }));
+    const u = packRows(placed, (pl) => size.get(pl.slug)?.cw ?? CARD_W, SEAM, STEP_W);
+    return placed.filter((pl) => !isBlank(items.find((it) => it.slug === pl.slug)!)).map((pl) => {
+      const { cw, ch } = size.get(pl.slug)!, mul = pl.span === 2 ? SIZE_MUL_LARGE : 1;
+      const { x, y } = rowAxisWorld(u.get(pl.slug)!, pl.row + (rowsOf(pl) - 1) / 2);
+      const halfW = ((Math.abs(ISO.a) * cw + Math.abs(ISO.c) * ch) / 2) * mul;
+      const halfH = ((Math.abs(ISO.b) * cw + Math.abs(ISO.d) * ch) / 2) * mul;
+      return { slug: pl.slug, x, y, halfW, halfH, featured: false };
+    });
+  };
+
+  it('each of the four floors stands whole on every tablet, from the narrowest that gets the floor (641 px) up', () => {
+    // (the same floor in the browser, an iPad on its side: 0.27764)
+    expect(openingFor(floorOf('human'), { w: 1366, h: 939 }, false, 0.5)!.scale).toBeCloseTo(0.27764, 3);
+    for (const { key } of CHANNELS) {
+      const panes = floorOf(key);
+      expect(panes.length).toBeGreaterThan(0);
+      for (const [w, h] of [[641, 960], [653, 1000], [744, 1053], [768, 954], [800, 1152], [820, 1106], [1024, 1281], [1366, 939]]) {
+        const f = openingFor(panes, { w, h }, false, min(w))!;
+        for (const p of panes) {
+          const at = `${key} ${p.slug} at ${w} x ${h}`;
+          const sx = w / 2 + f.x + p.x * f.scale, sy = h / 2 + f.y + p.y * f.scale;
+          expect(sx - p.halfW * f.scale, `${at}, left`).toBeGreaterThanOrEqual(18 - 1e-6);
+          expect(sx + p.halfW * f.scale, `${at}, right`).toBeLessThanOrEqual(w - 18 + 1e-6);
+          expect(sy - p.halfH * f.scale, `${at}, top`).toBeGreaterThanOrEqual(18 - 1e-6);
+          expect(sy + p.halfH * f.scale, `${at}, foot`).toBeLessThanOrEqual(h - 18 + 1e-6);
+        }
+      }
+    }
+  });
+
   it('a chapter that already fits at w / 1920 opens at that scale, centred on its panes', () => {
     const f = tabletOpening(floor, { w: 1366, h: 939 }, 0.5);
     expect(f.scale).toBeCloseTo(1366 / 1920, 9);
@@ -101,7 +146,7 @@ describe('a tablet opens on what a desktop shows (owner, on an iPad: "it got zoo
     expect(tabletOpening([], { w: 1366, h: 939 }, 0.5)).toEqual({ x: 0, y: 0, scale: 1366 / 1920 });
   });
 
-  it('never further out than the pinch\'s lowest floor', () => {
+  it('never further out than TABLET_FLOOR', () => {
     expect(tabletOpening([{ x: 0, y: 0, halfW: 50000, featured: true }], { w: 1366, h: 939 }, 0.5).scale).toBe(TABLET_FLOOR);
   });
 

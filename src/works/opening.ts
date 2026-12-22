@@ -70,8 +70,10 @@ export function openingFor(
   return tabletOpening(panes, screen, minScale);
 }
 
-/** The furthest out a tablet's opening may go: the pinch's own lowest floor (world.ts `minZoom`). */
-export const TABLET_FLOOR = 0.16;
+/** The furthest out a tablet's opening may go. It stood at 0.16, the pinch's own lowest floor, until COLORIST grew to
+ *  twenty panes (2026-12-23), 4790 units wide: an iPad mini upright cut the outer two. The narrowest screen that gets
+ *  the floor by touch (641 px) needs 0.126; world.ts lets the pinch follow the opening out (`zoomFloor`). */
+export const TABLET_FLOOR = 0.12;
 
 /** A TABLET OPENS ON THE WHOLE CHAPTER (owner, 2026-12-17, asked whether the iPad should open the AI floor zoomed out
  *  far enough to show all eight panes whole: "Zoom out on iPad"). At the desktop's `w / 1920` an iPad showed only the
