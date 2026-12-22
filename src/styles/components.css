@@ -604,6 +604,13 @@
   font-family: var(--f-micro); font-size: calc(var(--t-2xs) * var(--uiz));
   letter-spacing: 0.18em; color: rgba(237, 237, 230, 0.45); white-space: nowrap;
 }
+/* the kicker before the tabs (owner, 2026-12-23: "I should sort my work through categories"): they are the sorting. It
+   stands on the names' line, in the labels' ink; it takes no press */
+.ch-by {
+  align-self: flex-end; margin: 0 calc(-14px * var(--uiz)) calc(9px * var(--uiz)) 0;
+  font-size: calc(var(--t-2xs) * var(--uiz)); letter-spacing: 0.18em; white-space: nowrap;
+  color: color-mix(in srgb, var(--bone) 78%, transparent);
+}
 /* THE TAB NOT SHOWING IS NO LONGER HALF INK (the review's walkthroughs, 2026-09-30: five of the seventeen films stood behind
    "a near-invisible AI switch"): its name and its count of films read as clearly as a menu link, over any picture */
 .ch-name {
@@ -1072,6 +1079,14 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
 .rvl-lite .ch-static.on .ch-ident-idx { animation: none; }
 .rvl-lite .ch-ident-name::before,
 .rvl-lite .ch-ident-name::after { display: none; }
+
+/* the four tabs stand on one row from 900 px; under it they take two rows of two, the kicker on a line of its own above
+   them (the floor's rooms over them follow their real height: works/constants.ts tabsOver) */
+/* narrow: layout */
+@media (max-width: 899px) and (pointer: coarse) {
+  .ch-switch { display: grid; grid-template-columns: auto auto; gap: calc(10px * var(--uiz)) calc(44px * var(--uiz)); justify-items: center; }
+  .ch-by { grid-column: 1 / -1; align-self: auto; margin: 0; }
+}
 
 /* phone: the two names stack — lift the stack clear of the bottom HUD.
    (Must sit AFTER the base .ch-* rules above: equal specificity, order wins.)

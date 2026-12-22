@@ -35,15 +35,23 @@ export function hoverFitIn(cw: number, ch: number, sizeMul: number, zoom: number
 
 /** A touch screen's preview stands under the header and the switches… */
 const PREVIEW_TOP = 132;
-/** …and over the caption's room and the chapter tabs. */
+/** …and over the caption's room and the category tabs, one row of them. */
 const PREVIEW_FOOT = 232;
+
+/** How much higher than one row the category tabs stand, in screen px: 0 on one row; under 900 px of width they take two
+    rows and a line above (components.css), and every room kept over them grows by this. `tabs` is the whole switch's
+    height, `row` one tab's. Hidden tabs (under THE LIST) measure 0 and tell nothing: null. */
+export function tabsOver(tabs: number, row: number): number | null {
+  return row > 0 ? Math.max(0, Math.round(tabs - row)) : null;
+}
 
 /** The box a lifted preview must fit, in screen px. A mouse lifts a pane where it lies: the box is the screen less the
     margins the tall pane always had. A touch screen has no pointer to follow, so the pane comes to the box's middle:
-    between the header and the caption's room over the chapter tabs; at least 40% of a short screen's height. */
-export function previewBox(screenW: number, screenH: number, coarse: boolean): { x: number; y: number; w: number; h: number } {
+    between the header and the caption's room over the category tabs (`over`: what they stand higher than one row, tabsOver);
+    at least 40% of a short screen's height. */
+export function previewBox(screenW: number, screenH: number, coarse: boolean, over = 0): { x: number; y: number; w: number; h: number } {
   if (!coarse) return { x: screenW * 0.04, y: screenH * 0.08, w: screenW * 0.92, h: screenH * 0.84 };
-  return { x: screenW * 0.04, y: PREVIEW_TOP, w: screenW * 0.92, h: Math.max(screenH * 0.4, screenH - PREVIEW_TOP - PREVIEW_FOOT) };
+  return { x: screenW * 0.04, y: PREVIEW_TOP, w: screenW * 0.92, h: Math.max(screenH * 0.4, screenH - PREVIEW_TOP - PREVIEW_FOOT - over) };
 }
 
 /** Lattice basis = the card's own projected edges, so tiles butt edge-to-edge

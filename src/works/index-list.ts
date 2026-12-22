@@ -30,10 +30,10 @@ export function searchForView(search: string, view: WorkView): string {
 
 const films = (n: number) => `${n} ${n === 1 ? 'FILM' : 'FILMS'}`;
 
-/** A chapter tab's small line: the chapter showing counts its films, the other says how many MORE stand behind it
- *  (the tab read as a caption, and nobody pressed it). */
-export function chapterTabLabel(index: string, count: number, on: boolean): string {
-  return `${index} ▪ ${count} ${on ? '' : 'MORE '}${count === 1 ? 'FILM' : 'FILMS'}`;
+/** A category tab's small line: its index and how many films stand in it, on every tab. (Until 2026-12-23 the tab not
+ *  shown said how many MORE stood behind it; a film stands in every category it belongs to now, so none are "more".) */
+export function chapterTabLabel(index: string, count: number): string {
+  return `${index} ▪ ${films(count)}`;
 }
 
 /** The control that changes the view says what it gives; the way back says where it leads — on a phone, the reel

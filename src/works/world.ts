@@ -25,7 +25,7 @@ import { captionSpot } from './caption';
 import { captionMeta, markFloorOpened } from './legend';
 import { openingFor } from './opening';
 import {
-  CARD_H, CARD_W, HOVER_LIFT, HOVER_M, ISO, SEAM, STEP_W, WORLD_PAD, cardSize, hoverFit, hoverFitIn, previewBox, rowAxisWorld,
+  CARD_H, CARD_W, HOVER_LIFT, HOVER_M, ISO, SEAM, STEP_W, WORLD_PAD, cardSize, hoverFit, hoverFitIn, previewBox, rowAxisWorld, tabsOver,
 } from './constants';
 import { buildDebris } from './debris';
 import { buildFields } from './fields';
@@ -123,6 +123,17 @@ export class WorksWorld {
   /** where a mouse's pointer is on the floor's canvas, screen px; null when it is off it */
   private pointerAt: { x: number; y: number } | null = null;
 
+  /** what the category tabs stand higher than one row, screen px (constants.tabsOver): the preview, its caption and the
+   *  cast keep clear of the tabs as they really stand */
+  private over = 0;
+  /** measured when the floor is built, on a resize, at a hover and when THE LIST closes; never per frame */
+  private measureTabs(): number {
+    const tabs = document.getElementById('ch-switch');
+    const row = tabs?.querySelector('button')?.getBoundingClientRect().height ?? 0;
+    this.over = tabsOver(tabs?.getBoundingClientRect().height ?? 0, row) ?? this.over;
+    return this.over;
+  }
+
   /** What the cast can tell of the floor (works/life-plan.ts): the pointer, the film that is awake, what is in view. */
   private senses(): Senses {
     const s = this.worldC.scale.x || 1;
@@ -131,7 +142,7 @@ export class WorksWorld {
     // tabs; the cast keeps to it where it can, so no figure idles behind a line of type)
     // (a touch screen's hint runs to two lines, so its header stands lower)
     const v = this.viewRect(), h = this.app.screen.height;
-    const top = Math.min(finePointer() ? 236 : 330, h * 0.3) / s, foot = Math.min(150, h * 0.16) / s;
+    const top = Math.min(finePointer() ? 236 : 330, h * 0.3) / s, foot = (Math.min(150, h * 0.16) + this.over) / s;
     return {
       pointer: this.pointerAt && !this.pan.dragging
         ? { x: (this.pointerAt.x - this.worldC.x) / s, y: (this.pointerAt.y - this.worldC.y) / s } : null,
@@ -247,7 +258,8 @@ export class WorksWorld {
     }
     app.stage.eventMode = 'static';
     app.stage.hitArea = app.screen;
-    app.renderer.on('resize', () => { app.stage.hitArea = app.screen; });
+    app.renderer.on('resize', () => { app.stage.hitArea = app.screen; w.measureTabs(); });
+    w.measureTabs();
     app.stage.on('pointertap', (e) => {
       // (the main button only: a right or a middle click on the dark floor is the browser's, as on a pane)
       if (e.target !== app.stage || e.button !== 0 || w.pan.lastGestureDist > 8) return;
@@ -645,7 +657,7 @@ export class WorksWorld {
     const sw = this.app.screen.width;
     const sh = this.app.screen.height;
     const coarse = !finePointer();
-    const box = previewBox(sw, sh, coarse);
+    const box = previewBox(sw, sh, coarse, this.measureTabs());
     this.lift = this.liftAt(tile, zs, box);
     tile.enterHover(this.lift);
     // where the lifted card's centre will stand on the screen: where the pane lies…
@@ -1027,7 +1039,7 @@ export class WorksWorld {
     const ph = window.innerHeight / z;
     // the room captions may use: under the header, the legend and the list button; over the chapter tabs
     const head = coarse ? 132 : 172;
-    const view = { x: 16, y: head, w: pw - 32, h: ph - head - (coarse ? 104 : 96) };
+    const view = { x: 16, y: head, w: pw - 32, h: ph - head - (coarse ? 104 : 96) - this.over / z };
     const spot = captionSpot({ x: cx / z - w / 2, y: cy / z - h / 2, w, h }, view, (max) => {
       el.style.maxWidth = `${max}px`;
       return { w: el.offsetWidth, h: el.offsetHeight };
@@ -1054,7 +1066,7 @@ export class WorksWorld {
     if (zs !== c.zs) {
       // the zoom changed under the awake pane: its preview is fitted afresh (it grew with the zoom, past the screen),
       // then its caption
-      const lift = this.liftAt(tile, zs, previewBox(this.app.screen.width, this.app.screen.height, !finePointer()));
+      const lift = this.liftAt(tile, zs, previewBox(this.app.screen.width, this.app.screen.height, !finePointer(), this.over));
       if (Math.abs(lift - this.lift) > 0.001) {
         this.lift = lift;
         tile.enterHover(lift);

@@ -4,7 +4,7 @@ import type { Project } from '../src/lib/content';
 import { softBreaks } from '../src/lib/escape';
 import { scrambleFrame } from '../src/lib/scramble';
 import { captionSpot } from '../src/works/caption';
-import { hoverFitIn, previewBox } from '../src/works/constants';
+import { hoverFitIn, previewBox, tabsOver } from '../src/works/constants';
 import { chapterTabLabel, listGroups, rowMeta, searchForView, thumbSize, toggleText, viewFromSearch } from '../src/works/index-list';
 import { COLUMN } from '../src/works/list-art';
 import { PanController } from '../src/works/input';
@@ -113,10 +113,26 @@ describe('the view a visitor chose', () => {
 });
 
 describe('a chapter tab says how many films stand behind it', () => {
-  it('the chapter showing counts its films; the other says how many MORE', () => {
-    expect(chapterTabLabel('CH·01', 12, true)).toBe('CH·01 ▪ 12 FILMS');
-    expect(chapterTabLabel('CH·02', 5, false)).toBe('CH·02 ▪ 5 MORE FILMS');
-    expect(chapterTabLabel('CH·02', 1, false)).toBe('CH·02 ▪ 1 MORE FILM');
+  // ("n MORE FILMS" on the tab not shown until 2026-12-23: false once a film stands in every category it belongs to)
+  it('every tab counts its films the same way, shown or not', () => {
+    expect(chapterTabLabel('CH·01', 12)).toBe('CH·01 ▪ 12 FILMS');
+    expect(chapterTabLabel('CH·04', 1)).toBe('CH·04 ▪ 1 FILM');
+  });
+
+  it('a kicker before the tabs says they are the sorting: BY ROLE, for the eye only', () => {
+    const page = readFileSync('src/pages/works.ts', 'utf8');
+    expect(page).toContain("by.textContent = 'BY ROLE ::';");
+    expect(page).toContain("by.setAttribute('aria-hidden', 'true');");
+  });
+
+  it('two rows of tabs: the rooms kept over them grow by what they stand higher than one row', () => {
+    expect(tabsOver(52, 52)).toBe(0);
+    expect(tabsOver(140, 52)).toBe(88);
+    expect(tabsOver(0, 0), 'hidden under THE LIST: nothing learnt').toBeNull();
+    expect(previewBox(820, 1106, true, 88).h).toBe(previewBox(820, 1106, true).h - 88);
+    const world = readFileSync('src/works/world.ts', 'utf8');
+    expect(world).toContain('foot = (Math.min(150, h * 0.16) + this.over) / s;'); // (the cast)
+    expect(world).toContain('(coarse ? 104 : 96) - this.over / z };'); // (the caption, in plate px)
   });
 
   it('the tab not showing is no longer half ink: it reads as clearly as a menu link', () => {
@@ -246,7 +262,7 @@ describe('the floor is wired (pins)', () => {
 
   it("a touch screen's first tap brings the pane to the middle of its box, fitted", () => {
     expect(world).toContain('hoverFitIn(tile.cw, tile.ch, tile.sizeMul, zs, box.w, box.h)');
-    expect(world).toContain('const box = previewBox(sw, sh, coarse);');
+    expect(world).toContain('const box = previewBox(sw, sh, coarse, this.measureTabs());');
     expect(world).toContain('if (coarse) {');
   });
 

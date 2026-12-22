@@ -241,8 +241,14 @@ startPage(
       buildSemanticList(list, world);
     };
 
-    // the channel switcher — two names, one floor at a time
+    // the channel switcher — four categories, one floor at a time (owner, 2026-12-23: "I should sort my work through
+    // categories"); a kicker before them says they are the sorting (the nav's own name says it to a screen reader)
     const sw = document.getElementById('ch-switch')!;
+    const by = document.createElement('span');
+    by.className = 'ch-by micro';
+    by.setAttribute('aria-hidden', 'true');
+    by.textContent = 'BY ROLE ::';
+    sw.append(by);
     const paint = () => {
       for (const b of sw.querySelectorAll<HTMLButtonElement>('button')) {
         const on = b.dataset.ch === active;
@@ -250,10 +256,9 @@ startPage(
         b.setAttribute('aria-pressed', String(on));
         const mark = b.querySelector('.ch-mark') as HTMLElement;
         mark.textContent = on ? '▸ ' : '';
-        // the small line counts the films behind the tab: the chapter not showing says how many MORE (the tab read
-        // as a caption, and five of the seventeen films stood behind it unseen; the review's walkthroughs, 2026-09-30)
+        // the small line counts the films behind the tab, on every tab (works/index-list.ts)
         const ch = CHANNELS.find((c) => c.key === b.dataset.ch)!;
-        (b.querySelector('.ch-idx') as HTMLElement).textContent = chapterTabLabel(ch.index, channelProjects(projects, ch.key).length, on);
+        (b.querySelector('.ch-idx') as HTMLElement).textContent = chapterTabLabel(ch.index, channelProjects(projects, ch.key).length);
       }
     };
     for (const ch of CHANNELS) {
