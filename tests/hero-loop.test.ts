@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { heroMode, imageNext, playsAgain, veilLifted } from '../src/project/hero-loop';
+import { heroMode, imageNext, loopNext, playsAgain, veilLifted } from '../src/project/hero-loop';
 
 // THE PHONE'S TOP LOOP PLAYS AT ONCE, WITH NO PLAY BUTTON (owner, 2026-11-25, an iPhone in Safari with Low Power Mode on:
 // "I dont like the play button on the top previewer in the film's page. Remove it. I want the preview loop to
@@ -54,6 +54,23 @@ describe("an image that fails", () => {
   it('at the end of the names, or on a file the video has already loaded from, this browser shows no MP4 in an image', () => {
     expect(imageNext(3, 4, false)).toBeNull();
     expect(imageNext(0, 4, true)).toBeNull(); // (a real file: no need to ask for every other name)
+  });
+});
+
+// The overnight audit, 2026-12-23 (correctness-7): one dropped request took the loop off the page until a reload.
+describe('a video that fails', () => {
+  it('walks the names, goes round once more when they run out, and only then gives up', () => {
+    expect(loopNext(0, 5, false)).toBe(1);
+    expect(loopNext(4, 5, false)).toBe('again');
+    expect(loopNext(0, 5, true)).toBe(1);
+    expect(loopNext(4, 5, true)).toBeNull();
+  });
+
+  it('the page covers a loop that had shown, and waits for the next one that can play', () => {
+    expect(page).toMatch(/if \(videoReady\) \{\s+videoReady = false;\s+playing = false;\s+armRetry\(\);\s+hero\.addEventListener\('canplay', onCanPlay, \{ once: true \}\);\s+apply\(\);/);
+    expect(page).toContain('setTimeout(() => { hero.src = chain[0]; tryPlay(); }, LOOP_AGAIN_MS);');
+    // (an error the preload met is heard after the touch retry is declared: a const read before its line throws)
+    expect(page.indexOf("if (hero.error) hero.dispatchEvent(new Event('error'));")).toBeGreaterThan(page.indexOf('const armRetry = () =>'));
   });
 });
 

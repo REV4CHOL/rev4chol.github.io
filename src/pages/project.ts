@@ -26,7 +26,7 @@ import { meets, playerRatio, watchKind } from '../project/watch';
 import { wayBack } from '../project/way-back';
 import { armStamps } from '../lib/stamps';
 import { autoplayRefused, imageLoopsWork, isRefusal, noteImageLoops, noteRefusal, onRefusal } from '../lib/autoplay';
-import { heroMode, imageNext, playsAgain, veilLifted } from '../project/hero-loop';
+import { heroMode, imageNext, LOOP_AGAIN_MS, loopNext, playsAgain, veilLifted } from '../project/hero-loop';
 import { armScrollCue } from '../lib/swipe-nav';
 import { cueBottom } from '../project/cue-place';
 import { keepPlace } from '../lib/keep-place';
@@ -328,9 +328,26 @@ function mountHero(p: Project, stamp: string): void {
     apply();
     armRetry();
   });
+  // ONE DROPPED REQUEST IS NOT THE END OF THE LOOP (the overnight audit, 2026-12-23): when every name has failed, the page
+  // walks them once more a moment later, as a still is asked for twice. A loop that had shown is covered until it can play
+  let wentRound = false;
   hero.addEventListener('error', () => {
-    chainIdx += 1;
-    if (chainIdx < chain.length) {
+    if (videoReady) {
+      videoReady = false;
+      playing = false;
+      armRetry();
+      hero.addEventListener('canplay', onCanPlay, { once: true });
+      apply();
+    }
+    const next = loopNext(chainIdx, chain.length, wentRound);
+    if (next === 'again') {
+      wentRound = true;
+      chainIdx = 0;
+      setTimeout(() => { hero.src = chain[0]; tryPlay(); }, LOOP_AGAIN_MS);
+      return;
+    }
+    if (next !== null) {
+      chainIdx = next;
       hero.src = chain[chainIdx];
       tryPlay();
       return;
@@ -340,7 +357,6 @@ function mountHero(p: Project, stamp: string): void {
     hero.remove();
     apply();
   });
-  if (hero.error) hero.dispatchEvent(new Event('error')); // (the preload met it before this listener was here)
   // A TOUCH IS THE MOMENT a refusing browser allows a video: at the visitor's first touch anywhere (and every later one
   // until it plays) the real video is tried again inside that gesture, and on `playing` it takes over from the image or
   // the poster. Passive, nothing stopped: the hero's own press still brings the film into view and plays it.
@@ -353,6 +369,7 @@ function mountHero(p: Project, stamp: string): void {
     window.addEventListener('touchend', retry, { passive: true });
   };
   armRetry();
+  if (hero.error) hero.dispatchEvent(new Event('error')); // (the preload met it before this listener was here)
   // an animated picture is drawn by the page, not by the video chip: off the screen, the image is let go
   if (typeof IntersectionObserver !== 'undefined') {
     new IntersectionObserver((es) => {

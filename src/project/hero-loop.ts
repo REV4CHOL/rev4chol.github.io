@@ -46,6 +46,16 @@ export function veilLifted(f: VeilFacts): boolean {
   return false;
 }
 
+/** The video failed on loop name `at` of `length`: the next name; `again` once, when the names have run out for the first
+ *  time (a phone changing its line fails the real file, and the names after it are guesses that answer 404); null when
+ *  they have run out twice, and the dithered poster is the hero for good. */
+export function loopNext(at: number, length: number, wentRound: boolean): number | 'again' | null {
+  if (at + 1 < length) return at + 1;
+  return wentRound ? null : 'again';
+}
+/** How long the page waits before it walks the names again (ms). */
+export const LOOP_AGAIN_MS = 1500;
+
 export interface ReturnFacts {
   /** every loop name failed */
   dead: boolean;
