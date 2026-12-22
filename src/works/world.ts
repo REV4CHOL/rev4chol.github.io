@@ -328,13 +328,14 @@ export class WorksWorld {
     // own pointerover/pointerout could not be trusted)
     app.stage.on('globalpointermove', (e) => {
       if (!finePointer()) return;
-      w.pointerAt = document.elementFromPoint(e.clientX, e.clientY) === app.canvas ? { x: e.global.x, y: e.global.y } : null;
+      const over = document.elementFromPoint(e.clientX, e.clientY) === app.canvas; // (asked once a move)
+      w.pointerAt = over ? { x: e.global.x, y: e.global.y } : null;
       let hit: string | null = null;
       for (let o = e.target as Container | null; o; o = o.parent) if (o instanceof ProjectTile) { hit = o.project.slug; break; }
       // only the floor itself wakes a pane: Pixi hit-tests every pointer move on the whole document, so a pane lying
       // under the page's chrome woke — lifted, looped, and took the cursor's label as ENTER ▸ — while the pointer was
       // on a chapter tab (found fixing the owner's stuck SWITCH ▸, 2026-09-27)
-      const onFloor = hit !== null && document.elementFromPoint(e.clientX, e.clientY) === app.canvas;
+      const onFloor = hit !== null && over;
       const next = paneToWake(hit, onFloor, w.hoveredSlug, w.pan.dragging);
       w.followPointer(next);
     });
