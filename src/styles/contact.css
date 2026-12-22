@@ -104,11 +104,11 @@
 
 .c-eof {
   /* 96 px under the end mark: the scroll cue stands at the screen's foot, and the mark was printed under it */
-  position: relative; display: grid; justify-items: center; gap: 12px;
+  position: relative; overflow: hidden; display: grid; justify-items: center; gap: 12px;
   padding: 56px 28px 96px; color: rgba(237, 237, 230, 0.5); letter-spacing: 0.16em;
 }
 .c-eof::before {
-  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 10px;
+  content: ''; position: absolute; top: 0; left: -25.456px; right: 0; height: 10px;
   background: repeating-linear-gradient(45deg, rgba(255, 46, 99, 0.55) 0 8px, transparent 8px 18px);
 }
 
@@ -143,6 +143,41 @@
   .c-body > .c-radar { grid-column: 2; grid-row: 1 / span 5; align-self: start; width: min(440px, calc(28 * var(--zw))); margin: 0; }
 }
 
+/* THE PAGE'S MOTION WITHOUT A CANVAS (owner, 2026-12-23: "more animated motions and stuff"). Everything is in steps, as
+   the site's pixels move, and every rule here asks for MOTION ON: with it off nothing waits, moves or loops and the
+   page stands as it ends. The entry (pages/contact.ts) marks a piece `is-wait` while the loading screen covers it and
+   `is-in` when it comes into view, once. */
+html:not(.rvl-calm) .c-freq[data-text]::before { animation: c-twin-in 0.42s steps(5) backwards; }
+html:not(.rvl-calm) .c-freq.is-jolt[data-text]::before { animation: c-twin-in 0.42s steps(5) backwards, c-twin-jolt 0.6s step-end; }
+@keyframes c-twin-in { from { opacity: 0; translate: -0.11em -0.1em; } }
+@keyframes c-twin-jolt {
+  0% { translate: 0.12em 0.04em; } 15% { translate: -0.1em 0; } 30% { translate: 0.08em -0.05em; }
+  45% { translate: -0.05em 0.04em; } 60% { translate: 0.04em 0; } 78%, 100% { translate: 0 0; }
+}
+
+/* each leader draws from its dot (at its right end here, at its left end on a phone), then its words follow */
+.c-callout { --undrawn: inset(-4px -4px -4px 100%); }
+html:not(.rvl-calm) .c-callouts.is-wait .c-callout { opacity: 0; }
+html:not(.rvl-calm) .c-callouts.is-in .cc-line { animation: c-draw 0.4s steps(8) calc(var(--d) * 2) backwards; }
+html:not(.rvl-calm) .c-callouts.is-in .cc-line + span { animation: c-type 0.5s steps(14) calc(var(--d) * 2 + 0.35s) backwards; }
+@keyframes c-draw { from { clip-path: var(--undrawn); } to { clip-path: inset(-4px); } }
+@keyframes c-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+/* the radar's screen opens from its middle line; the pills lock on, one after the other */
+html:not(.rvl-calm) .c-radar.is-wait, html:not(.rvl-calm) #c-socials.is-wait .c-social-cell { opacity: 0; }
+html:not(.rvl-calm) .c-radar.is-in { animation: c-open 0.5s steps(8) backwards; }
+@keyframes c-open { from { clip-path: inset(49.5% -1px); } to { clip-path: inset(-1px); } }
+html:not(.rvl-calm) #c-socials.is-in .c-social-cell { animation: c-lock 0.42s step-end backwards; }
+html:not(.rvl-calm) #c-socials.is-in .c-social-cell:nth-child(2) { animation-delay: 0.14s; }
+html:not(.rvl-calm) #c-socials.is-in .c-social-cell:nth-child(3) { animation-delay: 0.28s; }
+html:not(.rvl-calm) #c-socials.is-in .c-social-cell:nth-child(n + 4) { animation-delay: 0.42s; }
+@keyframes c-lock { 0% { opacity: 0; } 25% { opacity: 1; } 45% { opacity: 0.25; } 65%, 100% { opacity: 1; } }
+
+/* the hazard stripe marches: its strip is one period (18 px across its slant, 25.456 px along the line) longer than the
+   page at the left, and walks that period in eight steps; standing still it is the stripe as it was */
+html:not(.rvl-calm) .c-eof::before { animation: c-march 2.4s steps(8) infinite; }
+@keyframes c-march { to { translate: 25.456px 0; } }
+
 /* phone — AFTER base rules: equal specificity, source order decides.
    Coarse-gated: the poster lock must never see this block (a zoomed-in
    desktop viewport crosses 760px too; only actual touch devices reflow) */
@@ -158,7 +193,7 @@
   .c-meter { height: 64px; gap: 4px; margin-top: 40px; }
   .c-callouts { margin-top: 36px; }
   .c-plus-sig, .c-plus-alr { right: 0; }
-  .c-callout { flex-direction: row; }
+  .c-callout { flex-direction: row; --undrawn: inset(-4px 100% -4px -4px); }
   .cc-line::before { right: auto; left: -2px; }
   /* AUX CHANNELS (the overnight sweep, 2026-12-08: the three pills were one unbreakable run, 364 px wide on every
      screen, and a 360 px phone cut YOUTUBE's end, a 320 px one showed YOUT): a wrapping row of the pills' cells, so a

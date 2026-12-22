@@ -75,3 +75,32 @@ describe("the address's twin and the fixes round it", () => {
     expect(CSS).not.toContain('.c-index');
   });
 });
+
+describe("the page's motion without a canvas", () => {
+  it('every moving rule asks for MOTION ON (the caret keeps its own stop)', () => {
+    const moving = CSS.split('}').map((r) => r.trim()).filter((r) => /animation(-delay)?:(?! none)/.test(r));
+    expect(moving.length).toBeGreaterThan(6);
+    for (const r of moving) {
+      if (r.startsWith('.c-caret')) continue;
+      for (const sel of r.slice(0, r.lastIndexOf('{')).split(',')) expect(sel.trim()).toMatch(/^html:not\(\.rvl-calm\) /);
+    }
+    expect(CSS).toContain('.rvl-calm .c-caret { animation: none; }');
+  });
+
+  it('nothing waits unseen with MOTION OFF', () => {
+    for (const m of CSS.matchAll(/([^{}]*\.is-wait[^{}]*)\{/g))
+      for (const sel of m[1].split(',')) expect(sel.trim()).toMatch(/^html:not\(\.rvl-calm\) /);
+  });
+
+  it('moves by transform, opacity and clip-path only', () => {
+    const frames = [...CSS.matchAll(/@keyframes [\w-]+ \{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)].map((m) => m[1]).join(' ');
+    const props = new Set([...frames.matchAll(/([a-z-]+):/g)].map((m) => m[1]));
+    expect([...props].sort()).toEqual(['clip-path', 'opacity', 'translate']);
+  });
+
+  it('the stripe walks exactly one period, so its still picture is the stripe as it was', () => {
+    const period = 18 * Math.SQRT2;
+    expect(Number(/\.c-eof::before \{[^}]*left: -([\d.]+)px/.exec(CSS)![1])).toBeCloseTo(period, 2);
+    expect(Number(/@keyframes c-march \{ to \{ translate: ([\d.]+)px 0/.exec(CSS)![1])).toBeCloseTo(period, 2);
+  });
+});

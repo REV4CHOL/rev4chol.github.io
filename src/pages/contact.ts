@@ -51,11 +51,15 @@ startPage('contact', ({ site }) => {
     }, 1600);
   };
   let art: ContactArt | null = null; // (the radar and the courier: loaded below, when the page stands)
+  let joltTimer = 0;
   const confirmCopied = () => {
     sound.click();
     answer('COPIED ▸', 'Email address copied');
     art?.ping();
     art?.dash();
+    freq.classList.add('is-jolt'); // (the twin jumps: contact.css)
+    clearTimeout(joltTimer);
+    joltTimer = window.setTimeout(() => freq.classList.remove('is-jolt'), 600);
   };
   // Neither way could write to the clipboard: the address on the page is selected for the visitor to copy by hand,
   // and the button says so (it said nothing before: a press seemed to do nothing).
@@ -158,6 +162,22 @@ startPage('contact', ({ site }) => {
   }
 
   armStamps();
+
+  // -- the entrance ------------------------------------------------------
+  // The callouts, the radar's frame and the pills wait unseen under the loading screen and step in, once, as each comes
+  // into view after that screen has faded (450 ms). The steps are contact.css's, and only while MOTION is on.
+  if (typeof IntersectionObserver !== 'undefined') {
+    const pieces = ['c-radar', 'c-callouts', 'c-socials'].map((id) => document.getElementById(id)!).filter(Boolean);
+    const seen = new IntersectionObserver((entries) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue;
+        seen.unobserve(target);
+        target.classList.replace('is-wait', 'is-in');
+      }
+    }, { threshold: 0.15 });
+    for (const p of pieces) p.classList.add('is-wait');
+    window.setTimeout(() => { for (const p of pieces) seen.observe(p); }, 450);
+  }
 
   // -- the pictures ------------------------------------------------------
   // The radar and the courier (src/contact/art.ts) are decoration: fetched once the page stands, and the page is whole
