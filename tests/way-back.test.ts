@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { TABS, wayBack } from '../src/project/way-back';
 
 // The overnight audit, 2026-12-23 (audit-desk-02, audit-phone-02): ALL FILMS and BACK TO ALL FILMS on an AI film led to
-// the COLORIST wall. They lead to the tab the visitor came from, when the address they came from names it.
+// the COLORIST wall. They lead to the tab the visitor came from. COLORIST, the first tab, writes no `ch`, and an AI film can
+// stand in it too: a WORK address without a `ch` is COLORIST, whatever the film.
 const HERE = 'https://site.test';
 
 describe('the way back from a film', () => {
@@ -15,10 +16,24 @@ describe('the way back from a film', () => {
             .toBe(tab === 'human' ? '/works.html' : `/works.html?ch=${tab}`);
   });
 
+  it('leads back to the first tab from a WORK address that names no other, an AI film too', () => {
+    for (const path of ['/', '/index.html', '/works.html'])
+      for (const query of ['', '?view=list', '?ch=', '?ch=human', '?ch=colorist', '?ch=nothing', '?ch=toString'])
+        for (const category of ['human', 'machine'] as const)
+          expect(wayBack(`${HERE}${path}${query}`, HERE, category), `${path}${query} ${category}`).toBe('/works.html');
+  });
+
+  it('reads the older names of a tab as WORK does', () => {
+    for (const category of ['human', 'machine'] as const) {
+      expect(wayBack(`${HERE}/works.html?ch=ai`, HERE, category)).toBe('/works.html?ch=machine');
+      expect(wayBack(`${HERE}/?ch=director`, HERE, category)).toBe('/works.html?ch=filmmaker');
+    }
+  });
+
   it('leads an AI film to AI, and any other to the first tab, when the visitor came from anywhere else', () => {
     for (const from of [
-      '', 'not an address', `${HERE}/works.html`, `${HERE}/works.html?ch=nothing`, `${HERE}/about.html?ch=editor`,
-      `${HERE}/project.html?p=x&ch=editor`, 'https://elsewhere.test/works.html?ch=editor', 'http://site.test/works.html?ch=editor',
+      '', 'not an address', `${HERE}/about.html?ch=editor`,
+      `${HERE}/project.html?p=x&ch=editor`, 'https://elsewhere.test/works.html?ch=editor', 'https://elsewhere.test/?ch=machine', 'http://site.test/works.html?ch=editor',
     ]) {
       expect(wayBack(from, HERE, 'machine'), from).toBe('/works.html?ch=machine');
       expect(wayBack(from, HERE, 'human'), from).toBe('/works.html');
