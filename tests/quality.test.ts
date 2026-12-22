@@ -7,6 +7,8 @@ import {
   videoCapFor, weakBy, type FloorFacts, type FloorMode, type Governor, type KeyStore, type Tier,
 } from '../src/lib/quality';
 import { computePlaySet } from '../src/works/priority';
+import { parseJson, parseProjects } from '../src/lib/content';
+import { CHANNELS, channelProjects } from '../src/works/channels';
 
 /** A window of frame intervals: `n` frames at `ms`, or a pattern repeated. */
 const frames = (n: number, ms: number | number[]) => Array.from({ length: n }, (_, i) => (Array.isArray(ms) ? ms[i % ms.length] : ms));
@@ -194,8 +196,10 @@ describe('the knobs by tier', () => {
   //  floor passes. So a 15th film, which the guide adds with "Nothing else to configure", needs no number raised by hand,
   //  and this guard holds the floor's own cap, not the table's 14)
   it("a desktop's FULL and BALANCED cap holds the largest chapter whole: it grows when a chapter does", () => {
-    const films = JSON.parse(readFileSync('public/content/projects.json', 'utf8')) as { category?: string }[];
-    const largest = Math.max(...['human', 'machine'].map((c) => films.filter((f) => (f.category ?? 'human') === c).length));
+    // (a chapter is a category of the page since 2026-12-23: COLORIST, the page a visitor lands on, holds 20)
+    const films = parseProjects(parseJson(readFileSync('public/content/projects.json', 'utf8'), 'projects.json'));
+    const largest = Math.max(...CHANNELS.map((c) => channelProjects(films, c.key).length));
+    expect(largest).toBe(20);
     for (const t of [2, 1] as const) expect(ownLoopCap('own', t, false, largest)).toBeGreaterThanOrEqual(largest);
   });
 

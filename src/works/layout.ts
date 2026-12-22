@@ -1,3 +1,5 @@
+import { aspectRatio, isBlank, type FloorItem } from '../lib/content';
+
 /** `tall`: a vertical film's pane, standing two pane rows high (owner 2026-09-28: "The verticle pane must be bigger
     and larger, as they are allowed to run irregular sizing") — two slots, one over the other. */
 export interface Placed { slug: string; col: number; row: number; span: 1 | 2; tall?: boolean }
@@ -155,6 +157,18 @@ export function layoutProjects(items: LayoutInput[]): Placed[] {
     const s = slot.get(it.slug)!;
     return { slug: it.slug, col: 2 * s.c + dx, row: 2 * s.r + dy, span: 2 as const, ...(it.tall ? { tall: true } : {}) };
   });
+}
+
+/** A floor's stream (the films and the held places, in json order) as the layout takes it. A vertical film's pane stands
+    tall (owner 2026-09-28: "The verticle pane must be bigger and larger, as they are allowed to run irregular sizing").
+    A `position` pin counts on the AI floor only (`chapter` machine): every pin was made on that band, and since a film
+    stands in several categories (owner, 2026-12-23) the same slot is another place on COLORIST's, EDITOR's or
+    FILMMAKER's. */
+export function floorLayout(stream: readonly FloorItem[], chapter: string): Placed[] {
+  return layoutProjects(stream.map((it) => ({
+    slug: it.slug, tileSize: it.tileSize, position: chapter === 'machine' ? it.position : null,
+    tall: !isBlank(it) && aspectRatio(it.aspect) < 1,
+  })));
 }
 
 /** The pane's row on the band (a 2×2 pane covers two lattice rows) — what the

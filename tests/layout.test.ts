@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { aspectRatio, isBlank, parseFloor, parseJson } from '../src/lib/content';
-import { layoutProjects, packRows, paneBand, Placed, rowsOf } from '../src/works/layout';
+import { aspectRatio, parseFloor, parseJson } from '../src/lib/content';
+import { channelProjects } from '../src/works/channels';
+import { floorLayout, layoutProjects, packRows, paneBand, Placed, rowsOf } from '../src/works/layout';
 
 const W169 = 400;
 const W43 = 300;
@@ -222,26 +223,42 @@ describe('layoutProjects (a carpet of equal panes)', () => {
   // (a pin's slot is counted from the middle of its chapter's band: c0 = -floor(cols / 2), r0 = -floor(rows / 2). The
   //  guide's own example once sent a pane two slots past CH·01's right edge, leaving a middle row of six; review
   //  2026-12-09)
-  it("the owner's guide's example pin lands where the guide says, on today's CH·01", () => {
+  // (a pin counts on the AI floor only since the four categories, 2026-12-23: the guide's example moved from CH·01's
+  //  band to the AI floor's, where HANOI PREMIUM carries that very pin)
+  it("the owner's guide's example pin lands where the guide says, on today's AI floor", () => {
     const guide = readFileSync('HOW-TO-EDIT.md', 'utf8').replace(/\r\n/g, '\n');
     const row = guide.split('\n').find((l) => l.startsWith('| position |'))!;
     expect(row).toMatch(/middle/);
-    expect(row).toMatch(/5th pane of the top row/);
+    expect(row).toMatch(/4th pane of the top row/);
+    expect(row).toMatch(/columns -1 to 2 and rows -1 to 1/);
     const ex = /`(\{ "col": -?\d+, "row": -?\d+ \})`/.exec(row);
     expect(ex, 'the row gives an example pin').not.toBeNull();
     const pin = JSON.parse(ex![1]) as { col: number; row: number };
-    const human = parseFloor(parseJson(readFileSync('public/content/projects.json', 'utf8'), 'projects.json'))
-      .filter((it) => it.category === 'human');
-    const target = human.find((it) => !isBlank(it) && it.tileSize === 'normal' && !it.position)!.slug;
-    const placed = layoutProjects(human.map((it) => ({
-      slug: it.slug, tileSize: it.tileSize, position: it.slug === target ? pin : it.position,
-      tall: !isBlank(it) && aspectRatio(it.aspect) < 1,
-    })));
+    const ai = channelProjects(parseFloor(parseJson(readFileSync('public/content/projects.json', 'utf8'), 'projects.json')), 'machine');
+    const target = ai.find((it) => it.position?.col === pin.col && it.position.row === pin.row)!.slug;
+    const placed = floorLayout(ai, 'machine');
     const top = Math.min(...placed.map((p) => p.row));
     const topRow = placed.filter((p) => p.row === top).sort((a, b) => a.col - b.col);
-    expect(topRow.map((p) => p.slug).indexOf(target), `${target} pinned at ${ex![1]}`).toBe(4);
-    expect(topRow).toHaveLength(5);
+    expect(topRow.map((p) => p.slug).indexOf(target), `${target} pinned at ${ex![1]}`).toBe(3);
+    expect(topRow).toHaveLength(4);
+    // the columns and rows the guide names: the pinned pane's slot is the ruler
+    const at = placed.find((p) => p.slug === target)!;
+    const slots = placed.map((p) => [pin.col + (p.col - at.col) / 2, pin.row + (p.row - at.row) / 2]);
+    expect([Math.min(...slots.map((s) => s[0])), Math.max(...slots.map((s) => s[0]))]).toEqual([-1, 2]);
+    expect([Math.min(...slots.map((s) => s[1])), Math.max(...slots.map((s) => s[1]))]).toEqual([-1, 1]);
     noOverlaps(placed);
+  });
+
+  // (DEATHMAN is pinned under JAECOO J5 on the AI floor and stands on all four since 2026-12-23: the same slot is
+  //  another place on another band)
+  it('a pin moves its film on the AI floor and on no other', () => {
+    const floor = parseFloor(parseJson(readFileSync('public/content/projects.json', 'utf8'), 'projects.json'));
+    const bare = floor.map((it) => ({ ...it, position: null }));
+    expect(floor.find((it) => it.slug === 'deathman')!.position).not.toBeNull();
+    for (const key of ['human', 'editor', 'filmmaker'] as const)
+      expect(floorLayout(channelProjects(floor, key), key), key).toEqual(floorLayout(channelProjects(bare, key), key));
+    expect(floorLayout(channelProjects(floor, 'machine'), 'machine')).not.toEqual(floorLayout(channelProjects(bare, 'machine'), 'machine'));
+    expect(readFileSync('src/works/world.ts', 'utf8')).toContain('const placed = floorLayout(stream, chapter);');
   });
 
   it('paneBand alternates row by row, so the flights keep their rhythm on even lattice rows', () => {

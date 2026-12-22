@@ -33,7 +33,7 @@ import { GRAIN, joltCamera, misregister, streakBurst, type Burst, type Misreg } 
 import { paneToWake } from './hover';
 import { PanController } from './input';
 import { BlankPane } from './blank';
-import { layoutProjects, packRows, paneBand, rowsOf, type Placed } from './layout';
+import { floorLayout, packRows, paneBand, rowsOf, type Placed } from './layout';
 
 import { mountLife, type FloorLife } from './life';
 import { CAST_LIGHT, FEW, USUAL } from './life-cast';
@@ -168,13 +168,7 @@ export class WorksWorld {
     // the layout runs on the whole stream (held places and open gaps keep their spots); only films get posters
     const projects = stream.filter((it): it is Project => !isBlank(it));
     const posters = await Promise.all(projects.map((p) => loadPosterCanvas(p)));
-    // a vertical film's pane stands tall, two pane rows high (owner 2026-09-28: "The verticle pane must be bigger and
-    // larger, as they are allowed to run irregular sizing")
-    const placed = layoutProjects(
-      stream.map((it) => ({
-        slug: it.slug, tileSize: it.tileSize, position: it.position, tall: !isBlank(it) && aspectRatio(it.aspect) < 1,
-      })),
-    );
+    const placed = floorLayout(stream, chapter);
     const placedBySlug = new Map(placed.map((pl) => [pl.slug, pl]));
     // the lego pass: pack each row by the panes' REAL widths, so a 4:3 card
     // sits brick-tight against its 16:9 neighbors instead of on fixed columns

@@ -338,7 +338,7 @@ describe('the rolling strip', () => {
 // screen: "Right now on PHONE, the pane for GALAXY Fold is way too long in length, so it needs to be shortened"; shown
 // three lengths beside it they chose "A: Half, cropped")
 describe('the strip, measured in units: two panes on an upright screen', () => {
-  const unitsOf = (cat: string) => films.filter((p) => p.category === cat).map(() => PANE_UNITS);
+  const unitsOf = (key: Parameters<typeof channelProjects>[1]) => channelProjects(films, key).map(() => PANE_UNITS);
 
   it("upright a pane is half the screen, a vertical film's too; on its side every pane is the screen", () => {
     expect(screenUnits(false)).toBe(2);
@@ -349,13 +349,17 @@ describe('the strip, measured in units: two panes on an upright screen', () => {
     expect(REEL_QUERY).toContain(SIDE_QUERY); // (the short screen the page asks about is the sideways one)
   });
 
-  it("a pane's place is the units before it, and a lap is all of them: the two chapters hold 15 and 8", () => {
+  it("a pane's place is the units before it, and a lap is all of them: the four categories hold 20, 12, 11 and 8", () => {
     expect(places([1, 1, 1, 1, 2])).toEqual([0, 1, 2, 3, 4]);
     expect(places([2, 1, 1])).toEqual([0, 2, 3]);
     expect(places([])).toEqual([]);
     expect(lapUnits([1, 1, 1, 1, 2])).toBe(6);
     expect(lapUnits([])).toBe(0);
-    expect(lapUnits(unitsOf('human'))).toBe(15); // (fourteen films since THE LOVERS and XIÊU LÒNG, 2026-11-24; fifteen since THE GARDEN, 2026-12-17)
+    // (COLORIST: fourteen films since THE LOVERS and XIÊU LÒNG, 2026-11-24; fifteen since THE GARDEN, 2026-12-17; twenty
+    //  since the four categories, 2026-12-23, which put the five AI films the owner graded there too)
+    expect(lapUnits(unitsOf('human'))).toBe(20);
+    expect(lapUnits(unitsOf('editor'))).toBe(12);
+    expect(lapUnits(unitsOf('filmmaker'))).toBe(11);
     // (seven films, one unit each since ANESSA, 2026-12-17: GALAXY Z FOLD 8 ULTRA, 9:16, was two units, and the lap of
     // six films 7, until 2026-11-29; eight films since HANOI PREMIUM, the same day: a 4:5 film is one unit too)
     expect(unitsOf('machine')).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);

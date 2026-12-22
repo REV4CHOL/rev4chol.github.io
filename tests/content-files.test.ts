@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { aspectRatio, isBlank, isPlaceholder, parseFloor, parseJson, parseProjects, parseSite } from '../src/lib/content';
 import { loopCandidates } from '../src/home/loops';
 import { pickLoopFiles } from '../src/lib/loop-files';
-import { layoutProjects } from '../src/works/layout';
+import { CHANNELS, channelProjects, type ChannelKey } from '../src/works/channels';
+import { floorLayout } from '../src/works/layout';
 import { stripName } from '../src/works/legend';
 import { splitTitle } from '../src/lib/title';
 import { narrowStills, wallRows, wideStills } from '../src/project/dossier';
@@ -439,15 +440,10 @@ describe('shipped content files', () => {
     expect(short).toMatch(/cop(y|ies)/);
   });
 
-  // a chapter's floor as the layout lays it (a vertical film stands tall): slug → [column, row] of its pane slot
-  const placedOf = (category: 'human' | 'machine') => {
-    const items = parseFloor(rawProjects()).filter((it) => it.category === category);
-    return layoutProjects(items.map((it) => ({
-      slug: it.slug, tileSize: it.tileSize, position: it.position, tall: !isBlank(it) && aspectRatio(it.aspect) < 1,
-    })));
-  };
-  const cells = (category: 'human' | 'machine') => {
-    const placed = placedOf(category);
+  // a category's floor as the page lays it (a vertical film stands tall; pins count on the AI floor only): slug → its slot
+  const placedOf = (key: ChannelKey) => floorLayout(channelProjects(parseFloor(rawProjects()), key), key);
+  const cells = (key: ChannelKey) => {
+    const placed = placedOf(key);
     const c0 = Math.min(...placed.map((p) => p.col));
     const r0 = Math.min(...placed.map((p) => p.row));
     return Object.fromEntries(placed.map((p) => [p.slug, [(p.col - c0) / 2, (p.row - r0) / 2]]));
@@ -461,24 +457,40 @@ describe('shipped content files', () => {
   //  later on 2026-11-24 the owner had MISTCHILD and FAR EAST switch places: top left and bottom row, second;
   //  2026-12-17, the owner: THE GARDEN, a 4:3 regular pane, "go to Chapter 1": the fifteenth film closes the open
   //  corner, as the floor's rule said a fifteenth would, and the fourteen keep their cells and their place in the world)
-  it('CH·01 lies cell by cell: 15 films on a 5 × 3 band, every pane a real film, THE GARDEN closing the corner', () => {
+  // (2026-12-23, the owner: "I should sort my work through categories (Colorist, editor, etc.)": COLORIST is every film
+  //  they graded, the five AI films among them; twenty fill a 5 × 4 band. EDITOR's twelve fill 4 × 3; FILMMAKER's eleven
+  //  leave the last corner of a 4 × 3 open. In each the featured films hold the middle and the rest follow the file)
+  const open = (key: ChannelKey, cols: number, rows: number) => {
+    const taken = new Set(Object.values(cells(key)).map(([c, r]) => `${c},${r}`));
+    expect(taken.size, `${key}: no two panes share a slot`).toBe(placedOf(key).length);
+    const out: number[][] = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (!taken.has(`${c},${r}`)) out.push([c, r]);
+    return out;
+  };
+  it('CH·01 COLORIST lies cell by cell: 20 films on a 5 × 4 band, no slot open', () => {
     expect(cells('human')).toEqual({
-      mistchild: [0, 0], 'remnants-of-a-dream': [1, 0], 'mien-vien': [2, 0], 'an-hoi': [3, 0], 'soda-coast': [4, 0],
-      'soft-hours-lonely-lands': [0, 1], 'lien-quan': [1, 1], 'electric-fish': [2, 1], philia: [3, 1], 'mission-impassible': [4, 1],
-      halide: [0, 2], 'far-east': [1, 2], 'the-lovers': [2, 2], 'xieu-long': [3, 2], 'the-garden': [4, 2],
+      'remnants-of-a-dream': [0, 0], 'mien-vien': [1, 0], katara: [2, 0], 'the-father': [3, 0], mistchild: [4, 0],
+      'forest-onsen': [0, 1], 'an-hoi': [1, 1], 'lien-quan': [2, 1], 'jaecoo-j5': [3, 1], 'soda-coast': [4, 1],
+      'electric-fish': [0, 2], philia: [1, 2], 'soft-hours-lonely-lands': [2, 2], 'mission-impassible': [3, 2], halide: [4, 2],
+      'far-east': [0, 3], 'the-lovers': [1, 3], 'xieu-long': [2, 3], deathman: [3, 3], 'the-garden': [4, 3],
     });
-    const taken = new Set(Object.values(cells('human')).map(([c, r]) => `${c},${r}`));
-    const open: number[][] = [];
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) if (!taken.has(`${c},${r}`)) open.push([c, r]);
-    expect(open).toEqual([]); // (the bottom-right corner, [4, 2], was open until THE GARDEN, 2026-12-17)
-    expect(taken.size).toBe(15); // (no two panes share a slot)
-    // the world places the fourteen exactly where they stood before THE GARDEN came (lattice cells, not just their order)
-    const at = Object.fromEntries(placedOf('human').map((p) => [p.slug, [p.col, p.row]]));
-    expect(at).toEqual({
-      mistchild: [-5, -2], 'remnants-of-a-dream': [-3, -2], 'mien-vien': [-1, -2], 'an-hoi': [1, -2], 'soda-coast': [3, -2],
-      'soft-hours-lonely-lands': [-5, 0], 'lien-quan': [-3, 0], 'electric-fish': [-1, 0], philia: [1, 0], 'mission-impassible': [3, 0],
-      halide: [-5, 2], 'far-east': [-3, 2], 'the-lovers': [-1, 2], 'xieu-long': [1, 2], 'the-garden': [3, 2],
+    expect(open('human', 5, 4)).toEqual([]);
+  });
+  it('CH·02 EDITOR: 12 films on a 4 × 3 band, no slot open', () => {
+    expect(cells('editor')).toEqual({
+      'mien-vien': [0, 0], katara: [1, 0], 'an-hoi': [2, 0], mistchild: [3, 0],
+      'jaecoo-j5': [0, 1], 'electric-fish': [1, 1], 'soda-coast': [2, 1], 'soft-hours-lonely-lands': [3, 1],
+      halide: [0, 2], 'far-east': [1, 2], 'the-lovers': [2, 2], deathman: [3, 2],
     });
+    expect(open('editor', 4, 3)).toEqual([]);
+  });
+  it('CH·03 FILMMAKER: 11 films on a 4 × 3 band, the last corner open', () => {
+    expect(cells('filmmaker')).toEqual({
+      mistchild: [0, 0], katara: [1, 0], 'an-hoi': [2, 0], 'soda-coast': [3, 0],
+      'soft-hours-lonely-lands': [0, 1], 'jaecoo-j5': [1, 1], 'electric-fish': [2, 1], halide: [3, 1],
+      'far-east': [0, 2], 'the-lovers': [1, 2], deathman: [2, 2],
+    });
+    expect(open('filmmaker', 4, 3)).toEqual([[3, 2]]);
   });
 
   // (owner 2026-09-28: "The verticle pane must be bigger and larger, as they are allowed to run irregular sizing")
@@ -493,7 +505,7 @@ describe('shipped content files', () => {
   //  height of the top two rows, so the cluster's top is one even edge and the seven keep their cells and their place
   //  in the world. The band grows to four columns, so the slots are counted from a new middle: DEATHMAN's and
   //  ANESSA's pins move one column on (`col 0` and `col -1`, row 1) to name the same two slots as before)
-  it('CH·02: the four landscape films 2 × 2, GALAXY and HANOI PREMIUM standing the height of both rows at their right, DEATHMAN under JAECOO J5, ANESSA beside it', () => {
+  it('CH·04 AI (CH·02 until 2026-12-23): the four landscape films 2 × 2, GALAXY and HANOI PREMIUM standing the height of both rows at their right, DEATHMAN under JAECOO J5, ANESSA beside it', () => {
     expect(cells('machine')).toEqual({
       katara: [0, 0], 'the-father': [1, 0], 'galaxy-z-fold-8-ultra': [2, 0], 'hanoi-premium': [3, 0],
       'forest-onsen': [0, 1], 'jaecoo-j5': [1, 1],
@@ -520,7 +532,12 @@ describe('shipped content files', () => {
     expect([...taken].every((k) => { const [c, r] = k.split(',').map(Number); return c >= 0 && c < 4 && r >= 0 && r < 3; })).toBe(true); // (nothing outside the block)
   });
 
-  it('projects.json is valid: CH·01 holds 15 films (6 featured), CH·02 8 (5 featured): 23 in all', () => {
+  it('projects.json is valid: COLORIST holds 20 films (10 featured), EDITOR 12 (5), FILMMAKER 11 (4), AI 8 (5); 23 in all', () => {
+    const at = CHANNELS.map((c) => channelProjects(parseProjects(rawProjects()), c.key));
+    expect(at.map((list) => list.length)).toEqual([20, 12, 11, 8]);
+    expect(at.map((list) => list.filter((p) => p.tileSize === 'large').length)).toEqual([10, 5, 4, 5]);
+  });
+  it('by kind the file holds 15 human films (6 featured) and 8 machine ones (5 featured)', () => {
     const films = parseProjects(rawProjects());
     const human = films.filter((p) => p.category === 'human');
     const machine = films.filter((p) => p.category === 'machine');
