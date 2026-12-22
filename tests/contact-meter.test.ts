@@ -66,7 +66,8 @@ describe('at rest', () => {
 describe("the page's loop", () => {
   const TS = readFileSync('src/pages/contact.ts', 'utf8').replace(/\r\n/g, '\n');
   it('runs only in view, on a page that is shown, with MOTION on, and follows the switch live', () => {
-    expect(TS).toContain('meterSeen && !document.hidden && !reducedMotion()');
+    expect(TS).toContain('const running = () => meterSeen && !document.hidden && !reducedMotion();');
+    expect(TS).toContain('if (!running()) { raf = 0; return; }');
     expect(TS).toContain("document.addEventListener('visibilitychange', syncMeter);");
     expect(TS).toMatch(/new MutationObserver\(syncMeter\)\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \['class'\] \}\)/);
   });

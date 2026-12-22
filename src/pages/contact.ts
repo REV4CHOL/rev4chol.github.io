@@ -148,7 +148,9 @@ startPage('contact', ({ site }) => {
   drawMeter();
   if (typeof IntersectionObserver !== 'undefined') {
     let meterSeen = false, raf = 0, lastStep = -1;
+    const running = () => meterSeen && !document.hidden && !reducedMotion();
     const tick = (now: number) => {
+      if (!running()) { raf = 0; return; } // (a frame that came through although it was called off ends here)
       raf = requestAnimationFrame(tick);
       const step = Math.floor((now / 1000) * METER_FPS);
       if (step === lastStep) return;
@@ -157,7 +159,7 @@ startPage('contact', ({ site }) => {
       drawMeter();
     };
     const syncMeter = () => {
-      if (meterSeen && !document.hidden && !reducedMotion()) { if (!raf) raf = requestAnimationFrame(tick); return; }
+      if (running()) { if (!raf) raf = requestAnimationFrame(tick); return; }
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       if (reducedMotion()) { levels.set(restLevels(METER_BARS)); drawMeter(); }
