@@ -3,13 +3,14 @@
  *  Both files answered 404 on the live site until 2026-12-08. The film pages are one file (`project.html?p=<slug>`)
  *  filled in by script, so a crawler that reads no script found no way to them but the links WORK draws: the sitemap
  *  names each film's page by its full address. It is made from projects.json at every build, so a new film is in it
- *  without anyone remembering to add it. The archived ABOUT and the 404 page are left out (neither is a page to land
- *  on); nothing is barred to a crawler. Pure: the build hands in the slugs. */
+ *  without anyone remembering to add it. The archived ABOUT, the old homepage and the 404 page are left out (none is
+ *  a page to land on); nothing is barred to a crawler. Pure: the build hands in the slugs. */
 
 export const SITE_ORIGIN = 'https://rev4chol.github.io';
 
-/** The five pages a visitor reaches from the header, in the header's order. */
-export const MAPPED_PAGES = ['/', '/works.html', '/about.html', '/story.html', '/contact.html'] as const;
+/** The four pages of the header: WORK first, by the site's own address (it is the landing page since 2026-12-23, and
+ *  `/works.html` is the same page: one content, listed once). */
+export const MAPPED_PAGES = ['/', '/about.html', '/story.html', '/contact.html'] as const;
 
 const SLUG = /^[a-z0-9-]+$/;
 
@@ -19,7 +20,7 @@ export const filmAddress = (slug: string, origin: string = SITE_ORIGIN): string 
 const esc = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
-/** sitemaps.org's urlset: the five pages, then every film page in the order given. A value that is not a slug is
+/** sitemaps.org's urlset: the header's pages, then every film page in the order given. A value that is not a slug is
  *  skipped (content.ts refuses one anyway; the build must never write a broken address). */
 export function sitemapXml(slugs: readonly string[], origin: string = SITE_ORIGIN): string {
   const urls = [

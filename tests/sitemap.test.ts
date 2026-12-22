@@ -18,17 +18,24 @@ describe('the sitemap', () => {
     expect(xml.trimEnd().endsWith('</urlset>')).toBe(true);
   });
 
-  it('lists the five pages of the header and every film page, each once, by its full address', () => {
+  it('lists the four pages of the header and every film page, each once, by its full address', () => {
     expect(locs).toEqual([
       ...MAPPED_PAGES.map((p) => `${SITE_ORIGIN}${p}`),
       ...projects.map((p) => `${SITE_ORIGIN}/project.html?p=${p.slug}`),
     ]);
     expect(new Set(locs).size).toBe(locs.length);
-    expect(locs.length).toBe(5 + projects.length);
+    expect(locs.length).toBe(4 + projects.length);
   });
 
-  it('leaves out the archived ABOUT and the 404 page', () => {
+  it('lists WORK once, by the site\'s own address (`/` and `/works.html` are the same page since 2026-12-23)', () => {
+    expect(locs[0]).toBe(`${SITE_ORIGIN}/`);
+    expect(xml).not.toContain('works.html');
+    expect(xml).not.toContain('index.html');
+  });
+
+  it('leaves out the archived ABOUT, the old homepage and the 404 page', () => {
     expect(xml).not.toContain('about-old');
+    expect(xml).not.toContain('home.html');
     expect(xml).not.toContain('404');
   });
 

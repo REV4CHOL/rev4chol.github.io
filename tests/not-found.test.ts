@@ -28,14 +28,16 @@ describe("the site's own not-found page (404.html)", () => {
     expect(html).toContain('THIS PAGE DOES NOT EXIST');
   });
 
-  it('gives two ways on, to the homepage and to all films', () => {
-    expect(html).toContain('<a class="btn" href="/index.html" data-internal>BACK TO THE HOMEPAGE ▸</a>');
-    expect(html).toContain('<a class="btn" href="/works.html" data-internal>BACK TO ALL FILMS ▸</a>');
+  // (it gave two, the homepage and all films, until WORK became the landing page: owner, 2026-12-23)
+  it('gives one way on, to all films, at the site\'s own address', () => {
+    expect(html).toContain('<a class="btn" href="/" data-internal>BACK TO ALL FILMS ▸</a>');
+    expect(html.split('class="btn"').length).toBe(2);
+    expect(html).not.toContain('HOMEPAGE');
   });
 
   it('names every address from the root, so it works at any depth', () => {
     const refs = [...html.matchAll(/\b(?:src|href)="([^"]*)"/g)].map((m) => m[1]);
-    expect(refs.length).toBeGreaterThan(4);
+    expect(refs.length).toBe(4); // (two icons, the way on, the script)
     for (const r of refs) expect(r, r).toMatch(/^\//);
     for (const m of html.matchAll(/'(\/[^']*\.(?:mp3|json|png|ico))'/g)) expect(m[1]).toMatch(/^\//);
   });
