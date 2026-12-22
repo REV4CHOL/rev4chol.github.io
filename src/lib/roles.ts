@@ -35,6 +35,27 @@ export function directedLine(p: { role: string; director: string }): string {
   return who ? `${DIRECTED_BY} ${who.toUpperCase()}` : '';
 }
 
+/** THE FOUR CATEGORIES OF WORK (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.).
+ *  Please no 1st AD and Sound Designer tho, cuz those are not my mains."). A film stands in every category it belongs
+ *  to, and its role line says which: COLORIST for `Colorist`, EDITOR for `Editor`, FILMMAKER for `Director`. AI is the
+ *  film's `category`. The keys `human` (COLORIST) and `machine` (AI) are the two chapters' old ones, so every shared
+ *  link, history entry and wall file keeps working. */
+export type ChannelKey = 'human' | 'editor' | 'filmmaker' | 'machine';
+
+const ROLE_OF: readonly (readonly [ChannelKey, RegExp])[] = [
+  ['human', /^colorist$/i], ['editor', /^editor$/i], ['filmmaker', /^director$/i],
+];
+
+/** The categories a film stands in, in the tabs' order. A role counts only as a whole one ("AI Lead", "1st AD", "Art
+ *  Director" and "Sound Designer" are no category). An entry without a role line (a held place on the floor) stands in
+ *  its own `category`. */
+export function channelsOf(p: { role?: string; category: 'human' | 'machine' }): ChannelKey[] {
+  const roles = parts(p.role ?? '');
+  if (!roles.length) return [p.category];
+  const out = ROLE_OF.filter(([, is]) => roles.some((r) => is.test(r))).map(([key]) => key);
+  return p.category === 'machine' ? [...out, 'machine'] : out;
+}
+
 /** THE PRODUCTION HOUSE, UNDER WHO DIRECTED, IN THE SAME GOLD (owner, 2026-12-17, of the film page's sheet: "I also want
  *  a new row: PRODUCTION HOUSE, under Directed by. it will also be painted in the same yellow"; asked where, by
  *  questionnaire: "Everywhere DIRECTED BY is"). Every place that draws the directed line draws this one directly under
