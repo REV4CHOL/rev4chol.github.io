@@ -214,7 +214,9 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
       ready = true;
       handle.readyAt = performance.now();
       tick();
-      await wait(closeWait(mode, performance.now() - t0));
+      // (rounded UP: a timer drops the fraction of its wait, so a wait of 3499.6 ms closed the screen at 3999.6 ms, a
+      // breath before the least time it must stand: the loader's check read "closed at 3999 ms", 2026-12-23)
+      await wait(Math.ceil(closeWait(mode, performance.now() - t0)));
       if (rushAt == null) rushAt = now(); // whatever beat is still due lands as the screen fades
       tick();
       handle.closedAt = performance.now();

@@ -56,6 +56,16 @@ describe('how long it stands, from 2026-12-09 (owner: "minimum 4 seconds", "Ever
     expect(bootMode('back_forward', true, false)).toEqual(quick);
     expect(bootMode('navigate', false, true)).toEqual(quick);
   });
+  it('the screen never closes a fraction early: the wait before the close is rounded up (a timer drops the fraction)', () => {
+    // closeWait hands back what is left to the least time, to the fraction (ready at 500.4 ms: 3499.6 ms); setTimeout
+    // would wait 3499 ms and the screen would close at 3999.4 ms, under the owner's "at least 4 s"
+    const m = bootMode('navigate', false, false);
+    expect(closeWait(m, 500.4)).toBeCloseTo(3499.6);
+    expect(500.4 + Math.ceil(closeWait(m, 500.4))).toBeGreaterThanOrEqual(m.min);
+    const src = readFileSync('src/shell/boot.ts', 'utf8');
+    expect(src).toContain('await wait(Math.ceil(closeWait(mode, performance.now() - t0)));');
+    expect(src).not.toContain('await wait(closeWait(');
+  });
   it('MOTION OFF: at least 250 ms, the log and the preload, no finale, released at 10 s', () => {
     expect(bootMode('navigate', true, false)).toEqual({ min: 250, full: false, log: true, preload: true, finale: 0, release: 10000 });
   });
