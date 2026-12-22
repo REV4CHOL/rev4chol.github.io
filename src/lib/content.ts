@@ -550,9 +550,11 @@ export async function loadLoopManifest(): Promise<void> {
 
 /** A chapter's wall video as the manifest lists it (one video that plays every pane's loop as a tile: lib/wall-files.ts,
  *  works/wall.ts), with only the tiles that are still good. Null without a manifest, without a built wall, or with no
- *  good tile left. The floor reads walls only from here and never probes for a file. */
+ *  good tile left. The floor reads walls only from here and never probes for a file. There are two walls: EDITOR and
+ *  FILMMAKER borrow COLORIST's (`human`), which holds their films too; a pane whose film has no tile in it plays its
+ *  own loop. */
 export function wallFor(chapter: string): WallEntry | null {
-  return wallsManifest[chapter] ?? null;
+  return wallsManifest[chapter === 'editor' || chapter === 'filmmaker' ? 'human' : chapter] ?? null;
 }
 
 export function wallAssetUrl(file: string): string {

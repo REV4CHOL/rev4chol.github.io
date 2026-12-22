@@ -5,24 +5,26 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pickLoopFiles } from './loop-files';
+import { wallsOf, type WallKey } from './roles';
 import { wallManifestEntry, type LoopPrint, type WallEntry, type WallMap } from './wall-files';
 
-/** a chapter is a film's `category` */
-export const CHAPTERS = ['human', 'machine'] as const;
+/** the walls there are: COLORIST's (EDITOR and FILMMAKER borrow it: lib/content.ts wallFor) and AI's */
+export const CHAPTERS = ['human', 'machine'] as const satisfies readonly WallKey[];
 
-export interface ChapterFilm { slug: string; chapter: string; film: string | null }
+export interface ChapterFilm { slug: string; walls: WallKey[]; film: string | null }
 
-/** The films of projects.json (held places and gaps left out), each with its chapter and its self-hosted film file,
- *  which is never taken for the loop. */
+/** The films of projects.json (held places and gaps left out), each with the walls it has a tile in (lib/roles.ts
+ *  wallsOf: the script that builds the walls asks the same rule) and its self-hosted film file, which is never taken
+ *  for the loop. */
 export function chapterFilms(contentRoot: string): ChapterFilm[] {
-  type Row = { slug?: unknown; blank?: unknown; gap?: unknown; category?: unknown; film?: { type?: unknown; src?: unknown } | null } | null;
+  type Row = { slug?: unknown; blank?: unknown; gap?: unknown; role?: unknown; category?: unknown; film?: { type?: unknown; src?: unknown } | null } | null;
   try {
     const parsed = JSON.parse(readFileSync(join(contentRoot, 'projects.json'), 'utf8')) as unknown;
     const out: ChapterFilm[] = [];
     for (const e of (Array.isArray(parsed) ? parsed : []) as Row[]) {
       if (!e || typeof e.slug !== 'string' || e.blank || e.gap) continue;
       const src = e.film?.type === 'local' && typeof e.film.src === 'string' ? e.film.src : null;
-      out.push({ slug: e.slug, chapter: e.category === 'machine' ? 'machine' : 'human', film: src });
+      out.push({ slug: e.slug, walls: wallsOf(e), film: src });
     }
     return out;
   } catch {
@@ -62,7 +64,7 @@ export function scanWalls(contentRoot: string): Record<string, WallEntry> {
   for (const chapter of CHAPTERS) {
     try {
       const map = JSON.parse(readFileSync(join(dir, `${chapter}.json`), 'utf8')) as WallMap;
-      const mine = films.filter((f) => f.chapter === chapter);
+      const mine = films.filter((f) => f.walls.includes(chapter));
       const loops: Record<string, LoopPrint | undefined> = {};
       for (const f of mine) loops[f.slug] = loopPrintOf(contentRoot, f.slug, f.film) ?? undefined;
       const entry = wallManifestEntry(map, mine.map((f) => f.slug), loops, {

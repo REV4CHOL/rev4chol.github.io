@@ -1,4 +1,5 @@
-// THE WALL VIDEOS (npm run walls). One video per chapter that plays every pane's loop as a tile, a half-size copy of
+// THE WALL VIDEOS (npm run walls). Two walls, `human` (the COLORIST films, which EDITOR and FILMMAKER borrow) and
+// `machine` (the AI ones); src/lib/roles.ts wallsOf says which films each holds. One video per wall that plays every pane's loop as a tile, a half-size copy of
 // it, and a map of where each tile lies: public/content/walls/<chapter>.mp4, <chapter>-s.mp4, <chapter>.json.
 // The arithmetic is src/lib/wall-files.ts; this file only reads the loops and runs ffmpeg.
 // Run it after a loop is added or replaced, and after a film joins or leaves a chapter. Commit what it writes.
@@ -9,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pickLoopFiles } from '../src/lib/loop-files.ts';
+import { wallsOf } from '../src/lib/roles.ts';
 import {
   WALL_FPS, WALL_GUTTER, WALL_SHORT_PASS_SECONDS, dropsEveryFifth, packWall, passFrames, ratioOfAspect, sharedLength,
 } from '../src/lib/wall-files.ts';
@@ -54,6 +56,8 @@ function probe(file) {
 // machine wall came to 21.0 MB at CRF 23 (half 7.3 MB) and 18.7 MB at CRF 24 (half 6.5 MB): the machine wall alone takes
 // CRF 25, the smallest step that brings it under its weight again (16.6 MB, half 5.8 MB); the human wall keeps CRF 23, so
 // its files come back byte for byte.
+// With the four categories (2026-12-23) the human wall holds the twenty COLORIST films, five of the AI kind among them:
+// 1896x1080 in five rows of 208 px, 15.4 MB at CRF 23 (half 5.5 MB), so its CRF stands.
 const WALL_CRF = { human: 23, machine: 25 };
 const encode = (frames, extra, crf) => [
   '-frames:v', String(frames), '-r', String(WALL_FPS), '-c:v', 'libx264', '-preset', 'slow', ...extra, '-pix_fmt', 'yuv420p',
@@ -64,7 +68,7 @@ const mb = (file) => (statSync(file).size / 1e6).toFixed(1);
 const films = JSON.parse(readFileSync(join(root, 'projects.json'), 'utf8')).filter((e) => e && e.slug && !e.blank && !e.gap);
 const built = [];
 for (const chapter of ['human', 'machine']) {
-  const list = films.filter((f) => (f.category === 'machine' ? 'machine' : 'human') === chapter);
+  const list = films.filter((f) => wallsOf(f).includes(chapter));
   if (list.length === 0) continue;
   const tiles = [];
   for (const f of list) {

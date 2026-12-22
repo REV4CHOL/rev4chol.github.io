@@ -56,6 +56,16 @@ export function channelsOf(p: { role?: string; category: 'human' | 'machine' }):
   return p.category === 'machine' ? [...out, 'machine'] : out;
 }
 
+/** THE WALL VIDEOS A FILM HAS A TILE IN (public/content/walls/): `human` holds the COLORIST films, which are EDITOR's and
+ *  FILMMAKER's too, and `machine` the AI ones. It takes a row of projects.json as it is written, so the script that
+ *  builds the walls (scripts/make-walls.mjs, run by Node: this file imports nothing) and the manifest that lists them
+ *  (lib/wall-scan.ts) hold to this one rule. */
+export type WallKey = 'human' | 'machine';
+export function wallsOf(row: { role?: unknown; category?: unknown }): WallKey[] {
+  const at = channelsOf({ role: typeof row.role === 'string' ? row.role : '', category: row.category === 'machine' ? 'machine' : 'human' });
+  return at.filter((key): key is WallKey => key === 'human' || key === 'machine');
+}
+
 /** THE PRODUCTION HOUSE, UNDER WHO DIRECTED, IN THE SAME GOLD (owner, 2026-12-17, of the film page's sheet: "I also want
  *  a new row: PRODUCTION HOUSE, under Directed by. it will also be painted in the same yellow"; asked where, by
  *  questionnaire: "Everywhere DIRECTED BY is"). Every place that draws the directed line draws this one directly under

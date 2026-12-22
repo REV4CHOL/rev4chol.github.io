@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { parseJson, parseProjects } from '../src/lib/content';
+import { channelProjects } from '../src/works/channels';
 import type { WallEntry, WallMap } from '../src/lib/wall-files';
 import { CHAPTERS, chapterFilms, scanHover, scanWalls } from '../src/lib/wall-scan';
 import { mp4Facts, mp4Size } from './mp4-facts';
@@ -15,7 +17,7 @@ const films = chapterFilms(root);
 
 describe('the shipped wall videos', () => {
   for (const chapter of CHAPTERS) {
-    const mine = films.filter((f) => f.chapter === chapter).map((f) => f.slug);
+    const mine = films.filter((f) => f.walls.includes(chapter)).map((f) => f.slug);
     if (mine.length === 0) continue;
     const map = (): WallMap => JSON.parse(readFileSync(`${root}walls/${chapter}.json`, 'utf8')) as WallMap;
 
@@ -50,6 +52,14 @@ describe('the shipped wall videos', () => {
     });
   }
 
+  // (the four categories, owner, 2026-12-23: EDITOR and FILMMAKER have no wall of their own)
+  it('every film of EDITOR and FILMMAKER has its tile in the human wall they borrow', () => {
+    const rows = parseProjects(parseJson(readFileSync(`${root}projects.json`, 'utf8'), 'projects.json'));
+    const tiles = Object.keys(scanWalls(root).human?.tiles ?? {});
+    for (const key of ['editor', 'filmmaker'] as const)
+      expect(channelProjects(rows, key).map((p) => p.slug).filter((slug) => !tiles.includes(slug)), `${key}: ${REBUILD}`).toEqual([]);
+  });
+
   it('the manifest lists a hover clip for exactly the films that have one', () => {
     const have = films.map((f) => f.slug).filter((slug) => existsSync(`${root}projects/${slug}/hover.mp4`)).sort();
     expect(scanHover(root)).toEqual(have);
@@ -78,6 +88,8 @@ describe('the page reads walls and hover clips from the manifest, and never prob
   it('a listed wall and a listed hover clip are found; nothing else is', async () => {
     const c = await loaded({ projects: {}, home: [], stills: {}, walls: { human: entry }, hover: ['katara'] });
     expect(c.wallFor('human')).toEqual(entry);
+    expect(c.wallFor('editor'), 'EDITOR borrows the human wall').toEqual(entry);
+    expect(c.wallFor('filmmaker'), 'FILMMAKER borrows it too').toEqual(entry);
     expect(c.wallFor('machine')).toBeNull();
     expect(c.hasHoverClip('katara')).toBe(true);
     expect(c.hasHoverClip('halide')).toBe(false);
