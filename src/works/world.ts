@@ -547,6 +547,7 @@ export class WorksWorld {
   resume(): void {
     if (!this.paused) return;
     this.paused = false;
+    this.measureTabs(); // (under THE LIST the tabs are hidden and cannot be measured: the screen may have turned)
     this.app.start();
     quality.floorBuilt();
     this.takeMode(this.modeNow());
