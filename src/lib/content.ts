@@ -515,9 +515,9 @@ export function manifestStills(slug: string): string[] | null {
 export async function loadLoopManifest(): Promise<void> {
   if (loopManifest !== undefined) return;
   try {
-    // default cache mode on purpose: the <link rel=preload> in each page's
-    // head has usually fetched this already — no-store would refetch it
-    const res = await fetch('/content/media-manifest.json');
+    // default cache mode on purpose: the old homepage's head preloads this very address (vite.config.ts gives its link
+    // the version too), and no-store would refetch it
+    const res = await fetch(versioned(MEDIA_FILE, headVersions()[MEDIA_KEY]));
     if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) {
       loopManifest = null;
       homeManifest = null;
@@ -558,8 +558,14 @@ export function wallFor(chapter: string): WallEntry | null {
   return wallsManifest[chapter === 'editor' || chapter === 'filmmaker' ? 'human' : chapter] ?? null;
 }
 
+/** A wall video's address, with a version made from its layout as the manifest lists it: the files keep fixed names, so
+ *  after a publish a browser could lay the new layout over a video it had kept from before (GitHub Pages: ten minutes).
+ *  A wall built anew with the same layout keeps its address: each pane still shows its own film. */
 export function wallAssetUrl(file: string): string {
-  return `${CONTENT_BASE}/walls/${encodeURIComponent(file)}`;
+  const e = Object.values(wallsManifest).find((w) => w.file === file || w.small === file);
+  let h = 0x811c9dc5; // (FNV-1a: a short name for a layout, nothing more)
+  for (const c of e ? JSON.stringify([e.width, e.height, e.frames, e.tiles]) : '') h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
+  return versioned(`walls/${encodeURIComponent(file)}`, e && (h >>> 0).toString(16).padStart(8, '0'));
 }
 
 /** Whether a film has a hover clip (`hover.mp4`), as the manifest lists it. Without a manifest none is listed, and a
@@ -592,7 +598,11 @@ export function getSlugFromSearch(search: string): string | null {
 export const DATA_META = 'rvl-data';
 /** The content files the pages fetch by name, by the key the meta uses: one list for the build and the page. */
 export const DATA_FILES = { site: 'site.json', projects: 'projects.json', about: 'about/about.json' } as const;
-export type DataKey = keyof typeof DATA_FILES;
+/** The media manifest rides in the same meta (`media:…`): the build writes that file itself, so its version is taken from
+ *  what the build lists (vite.config.ts mediaVersion), not from a file on disk. */
+export const MEDIA_KEY = 'media';
+export const MEDIA_FILE = 'media-manifest.json';
+export type DataKey = keyof typeof DATA_FILES | typeof MEDIA_KEY;
 
 /** The meta's `key:version` pairs: only the files listed above, only 8 lower-case hex; anything else is left out
  *  (that file is then asked for by its plain name, never refused). */
@@ -600,17 +610,20 @@ export function readDataVersions(meta: string | null | undefined): Partial<Recor
   const out: Partial<Record<DataKey, string>> = {};
   for (const pair of (meta ?? '').split(',')) {
     const [key, version] = pair.trim().split(':');
-    if (Object.keys(DATA_FILES).includes(key) && /^[0-9a-f]{8}$/.test(version ?? '')) out[key as DataKey] = version;
+    if ((key === MEDIA_KEY || Object.keys(DATA_FILES).includes(key)) && /^[0-9a-f]{8}$/.test(version ?? '')) out[key as DataKey] = version;
   }
   return out;
 }
 
+/** The versions this page's head names. */
+const headVersions = () =>
+  readDataVersions(typeof document === 'undefined' ? null : document.querySelector?.(`meta[name="${DATA_META}"]`)?.getAttribute('content'));
+
+/** A file under /content at a version (none: its plain name). */
+const versioned = (file: string, version: string | undefined): string => `${CONTENT_BASE}/${file}${version ? `?v=${version}` : ''}`;
+
 /** A content file's address, with the version this page's head names for it. */
-function dataUrl(key: DataKey): string {
-  const meta = typeof document === 'undefined' ? null : document.querySelector?.(`meta[name="${DATA_META}"]`)?.getAttribute('content');
-  const version = readDataVersions(meta)[key];
-  return `${CONTENT_BASE}/${DATA_FILES[key]}${version ? `?v=${version}` : ''}`;
-}
+const dataUrl = (key: keyof typeof DATA_FILES): string => versioned(DATA_FILES[key], headVersions()[key]);
 
 async function fetchParsed(path: string, file: string): Promise<unknown> {
   const res = await fetch(path);

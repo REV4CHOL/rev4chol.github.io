@@ -4,7 +4,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { PHOTO_EXTS } from './src/about/operator';
-import { DATA_FILES, DATA_META, parseFloor, parseJson } from './src/lib/content';
+import { DATA_FILES, DATA_META, MEDIA_FILE, MEDIA_KEY, parseFloor, parseJson } from './src/lib/content';
 import { jpegSize } from './src/lib/jpeg-size';
 import { UNTOUCHED_PAGES, withCsp } from './src/lib/csp';
 import { pickLoopFiles } from './src/lib/loop-files';
@@ -154,6 +154,20 @@ export function scanMedia() {
   return { ...scanLoops(), stillSizes: scanStillSizes(), walls: scanWalls(root), hover: scanHover(root), threads: scanThreads(), about: scanAbout() };
 }
 
+/** The manifest's text and its version, worked out once for a build: what the pages' heads name is what is written. */
+let mediaBuilt: { text: string; version: string } | null = null;
+function builtMedia(): { text: string; version: string } {
+  if (mediaBuilt) return mediaBuilt;
+  const media = scanMedia();
+  // (folders are listed in another order on another system: the version is taken with every object's keys sorted, so
+  // Windows and the deploy agree)
+  const sorted = JSON.stringify(media, (_k, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
+  return (mediaBuilt = { text: JSON.stringify(media), version: createHash('sha256').update(sorted).digest('hex').slice(0, 8) });
+}
+/** The media manifest's version, as the pages' heads name it (src/lib/content.ts MEDIA_KEY). */
+export const mediaVersion = (): string => builtMedia().version;
+
 function mediaManifest(): Plugin {
   // the build's real output folder: `vite build --outDir <elsewhere>` gets its manifest too
   let outDir = p('dist/');
@@ -161,6 +175,9 @@ function mediaManifest(): Plugin {
     name: 'revachol-media-manifest',
     configResolved(config) {
       outDir = resolve(config.root, config.build.outDir);
+    },
+    buildStart() {
+      mediaBuilt = null; // (a second build in one process lists the folders anew)
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
@@ -172,7 +189,7 @@ function mediaManifest(): Plugin {
     },
     closeBundle() {
       const dir = join(outDir, 'content');
-      if (existsSync(dir)) writeFileSync(join(dir, 'media-manifest.json'), JSON.stringify(scanMedia()));
+      if (existsSync(dir)) writeFileSync(join(dir, MEDIA_FILE), builtMedia().text);
     },
   };
 }
@@ -209,7 +226,8 @@ export function dataVersions(root = p('public/content/')): string {
  *  and the page asks for each file at its version: GitHub Pages serves the JSON for ten minutes under its own name, and
  *  Chrome's normal reload refreshed the page but not the JSON, so new code ran on old content until a hard reload. The
  *  version rides in the HTML, never in the JS: a content-only publish renames no chunk. Build only: the dev server
- *  reads the files fresh, and its pages ask for the plain names. */
+ *  reads the files fresh, and its pages ask for the plain names. The media manifest's version rides with them, and a
+ *  page that preloads the manifest is given the address its script asks for. */
 export function contentVersion(): Plugin {
   return {
     name: 'revachol-content-version',
@@ -217,7 +235,10 @@ export function contentVersion(): Plugin {
     transformIndexHtml: (html, ctx) =>
       UNTOUCHED_PAGES.includes(basename(ctx.filename))
         ? html
-        : { html, tags: [{ tag: 'meta', attrs: { name: DATA_META, content: dataVersions() }, injectTo: 'head' }] },
+        : {
+            html: html.replace(`href="/content/${MEDIA_FILE}"`, `href="/content/${MEDIA_FILE}?v=${mediaVersion()}"`),
+            tags: [{ tag: 'meta', attrs: { name: DATA_META, content: `${dataVersions()},${MEDIA_KEY}:${mediaVersion()}` }, injectTo: 'head' }],
+          },
   };
 }
 

@@ -93,7 +93,16 @@ describe('the page reads walls and hover clips from the manifest, and never prob
     expect(c.wallFor('machine')).toBeNull();
     expect(c.hasHoverClip('katara')).toBe(true);
     expect(c.hasHoverClip('halide')).toBe(false);
-    expect(c.wallAssetUrl('human-s.mp4')).toBe('/content/walls/human-s.mp4');
+    // (at a version of its layout: a new layout is never laid over a video the browser kept from before)
+    const at = (name: string, m: typeof c) => m.wallAssetUrl(name).replace(`/content/walls/${name}?v=`, '');
+    expect(at('human-s.mp4', c)).toMatch(/^[0-9a-f]{8}$/);
+    expect(at('human.mp4', c)).toBe(at('human-s.mp4', c));
+    expect(c.wallAssetUrl('machine.mp4'), 'a file no wall lists').toBe('/content/walls/machine.mp4');
+    const moved = { ...entry, tiles: { halide: { ...entry.tiles.halide, x: 634 } } };
+    const next = await loaded({ walls: { human: moved } });
+    expect(at('human.mp4', next)).not.toBe(at('human.mp4', c));
+    const again = await loaded({ walls: { human: entry } });
+    expect(at('human.mp4', again)).toBe(at('human.mp4', c));
   });
 
   it('an older manifest, a broken entry or no manifest at all: no wall, and no hover clip is asked for', async () => {
