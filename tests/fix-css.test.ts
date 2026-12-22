@@ -22,3 +22,9 @@ describe('the FILM LIST / FILM WALL button is 44 px tall to a finger on a touch 
     expect(b).toContain(".view-toggle::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 44px; }");
   });
 });
+
+describe('MOTION OFF stops the colour-split flick under a pointer', () => {
+  it('on the menu, the buttons, the wordmark and the homepage\'s door', () => {
+    expect(css).toContain('.rvl-calm .nav-links a:hover, .rvl-calm .btn:hover, .rvl-calm .brand:hover, .rvl-calm .home-door:hover { animation: none; }');
+  });
+});
