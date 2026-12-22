@@ -1,6 +1,6 @@
 // PixiJS without eval, before any renderer starts: the site's Content-Security-Policy allows none (src/lib/csp.ts)
 import 'pixi.js/unsafe-eval';
-import { Application, ColorMatrixFilter, Container } from 'pixi.js';
+import { Application, ColorMatrixFilter, Container, Texture } from 'pixi.js';
 import gsap from 'gsap';
 import { GlitchFilter, RGBSplitFilter } from 'pixi-filters';
 import type { FloorItem, Project } from '../lib/content';
@@ -40,7 +40,8 @@ import { CAST_LIGHT, FEW, USUAL } from './life-cast';
 import { paneBox, type Senses } from './life-plan';
 import { LoopHealth, type HealthReading, type LoopSample } from './loop-health';
 import { PlaybackManager, releaseAfterMs } from './playback';
-import { loadPosterCanvas } from './poster';
+import { inTime } from './in-time';
+import { loadPosterCanvas, type PosterResult } from './poster';
 import type { TileRect, ViewRect } from './priority';
 import { nearestPane, strayed } from './stray';
 import { ProjectTile } from './tile';
@@ -48,6 +49,23 @@ import { WallVideo } from './wall';
 import { readWallMemory, sessionStore, writeWallMemory, type WallMemory } from './wall-watch';
 
 export interface WorldHooks { onCoords(x: number, y: number): void }
+
+/** How long the floor waits for its chapter's posters before it stands with the ones it has, ms. */
+const POSTER_WAIT = 2500;
+
+const WAITING_W = 16;
+
+/** What a pane rests on while its poster is still on its way: the floor's dark, inside the pane's own frame and name.
+ *  Marked degraded, so the pane also asks again when it wakes (tile.ts healMedia). */
+function waitingPoster(): PosterResult {
+  const canvas = document.createElement('canvas');
+  canvas.width = WAITING_W;
+  canvas.height = 9;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#0A0A12';
+  ctx.fillRect(0, 0, WAITING_W, 9);
+  return { canvas, degraded: true };
+}
 
 export class WorksWorld {
   tiles = new Map<string, ProjectTile>();
@@ -168,6 +186,19 @@ export class WorksWorld {
     };
   }
 
+  /** A poster that came after the floor stood: the pane's resting picture alone changes, under whatever plays over it.
+   *  (A file that failed brings the generated fallback, which at least carries the film's colour: only onto a pane still
+   *  waiting, never over a poster the pane has fetched for itself since.) */
+  takePoster(tile: ProjectTile, r: PosterResult): void {
+    if (tile.destroyed) return; // (its floor has gone at a chapter flip)
+    const s = tile.posterSprite, old = s.texture;
+    if (r.degraded && old.width !== WAITING_W) return;
+    s.texture = Texture.from(r.canvas);
+    s.width = tile.cw;
+    s.height = tile.ch;
+    old.destroy(true);
+  }
+
   /** every pane on the floor, lit or not — what the flights and the bounds move over */
   protected panes(): Array<Container & { placed: Placed; extentX(): number; extentY(): number }> {
     return [...this.tiles.values(), ...this.blanks];
@@ -194,7 +225,10 @@ export class WorksWorld {
 
     // the layout runs on the whole stream (held places and open gaps keep their spots); only films get posters
     const projects = stream.filter((it): it is Project => !isBlank(it));
-    const posters = await Promise.all(projects.map((p) => loadPosterCanvas(p)));
+    // ONE POSTER THAT NEVER ANSWERS KEEPS NOTHING BACK (it kept the whole floor black, after the loading screen had
+    // closed): past POSTER_WAIT the floor stands, and a late poster goes onto its pane the moment it comes
+    const loads = projects.map((p) => loadPosterCanvas(p));
+    const posters = await Promise.all(loads.map((l) => inTime(l, POSTER_WAIT)));
     const placed = floorLayout(stream, chapter);
     const placedBySlug = new Map(placed.map((pl) => [pl.slug, pl]));
     // the lego pass: pack each row by the panes' REAL widths, so a 4:3 card
@@ -208,7 +242,8 @@ export class WorksWorld {
     w.tilesLayer.sortableChildren = true;
     projects.forEach((p, i) => {
       const pl = placedBySlug.get(p.slug)!;
-      const tile = new ProjectTile(p, pl, posters[i]);
+      const tile = new ProjectTile(p, pl, posters[i] ?? waitingPoster());
+      if (!posters[i]) void loads[i].then((r) => w.takePoster(tile, r));
       const pos = at(pl);
       tile.position.set(pos.x, pos.y);
       w.tiles.set(p.slug, tile);
