@@ -1,17 +1,14 @@
 import { reducedMotion } from '../lib/env';
 import { escapeHtml } from '../lib/escape';
-import { mulberry32 } from '../lib/rng';
 import { scrambleEl } from '../lib/scramble';
 import { sound } from '../lib/sound';
 import { armPosterLock } from '../lib/poster-lock';
 import { armStamps } from '../lib/stamps';
 import { armGlideNav, navNeighbors, scrollEdge } from '../lib/swipe-nav';
 import { FREQ_KEY, type ContactArt } from '../contact/art-contract';
-import { hashSlug } from '../project/dossier';
+import { METER_BARS, METER_FPS, METER_SEED, meterLevels, meterScale, restLevels } from '../contact/meter';
 import { startPage } from '../shell/page';
 import '../styles/contact.css';
-
-const BARS = 24;
 
 startPage('contact', ({ site }) => {
   // the console is a fixed 1440px plate — zoom and window width scale it as
@@ -123,8 +120,6 @@ startPage('contact', ({ site }) => {
     .join('');
 
   // -- plus-glyphs (contact.css places them) ------------------------------
-  const rand = mulberry32(hashSlug('uplink-revachol'));
-  for (let i = 0; i < 4; i++) rand(); // (they were scattered by these four draws: the meter keeps its skyline)
   for (const tone of ['sig', 'alr'] as const) {
     const s = document.createElement('span');
     s.className = `c-plus c-plus-${tone}`;
@@ -133,32 +128,43 @@ startPage('contact', ({ site }) => {
     document.getElementById('c-callouts')!.append(s);
   }
 
-  // -- the live signal meter --------------------------------------------
-  // Real instrument: the bars ride the site's actual audio analyser. The
-  // room hum makes them breathe; every blip spikes them. Silent or locked
-  // audio (and calm mode) holds a seeded static skyline instead.
+  // -- the signal meter --------------------------------------------------
+  // A stepped instrument (contact/meter.ts): a carrier wave walks along its bars twelve times a second and the page's
+  // own sounds push it up. It runs only in view, on a page that is shown, with MOTION on (the switch is followed live);
+  // with MOTION OFF it stands on its seeded skyline.
   const meter = document.getElementById('c-meter')!;
-  const weights: number[] = [];
-  for (let i = 0; i < BARS; i++) {
-    const b = document.createElement('i');
-    const idle = 0.12 + rand() * 0.5;
-    weights.push(0.5 + rand());
-    b.style.transform = `scaleY(${idle.toFixed(3)})`;
-    meter.append(b);
-  }
-  if (!reducedMotion()) {
-    const bars = [...meter.children] as HTMLElement[];
-    const heights = bars.map(() => 0.1);
-    const tick = () => {
-      const lv = Math.min(1, sound.level() * 14);
-      for (let i = 0; i < bars.length; i++) {
-        const target = lv > 0.02 ? Math.min(1, lv * weights[i] * (0.6 + Math.abs(Math.sin(performance.now() / 260 + i)))) : 0.08 + 0.06 * Math.sin(performance.now() / 900 + i * 1.7);
-        heights[i] += (target - heights[i]) * (target > heights[i] ? 0.5 : 0.12);
-        bars[i].style.transform = `scaleY(${Math.max(0.04, heights[i]).toFixed(3)})`;
-      }
-      requestAnimationFrame(tick);
+  const levels = restLevels(METER_BARS);
+  const shown: number[] = [];
+  const bars: HTMLElement[] = [];
+  for (let i = 0; i < METER_BARS; i++) bars.push(document.createElement('i'));
+  meter.append(...bars);
+  const drawMeter = () => {
+    for (let i = 0; i < METER_BARS; i++) {
+      if (shown[i] === levels[i]) continue;
+      shown[i] = levels[i];
+      bars[i].style.transform = `scaleY(${meterScale(levels[i])})`;
+    }
+  };
+  drawMeter();
+  if (typeof IntersectionObserver !== 'undefined') {
+    let meterSeen = false, raf = 0, lastStep = -1;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const step = Math.floor((now / 1000) * METER_FPS);
+      if (step === lastStep) return;
+      lastStep = step;
+      meterLevels(step, METER_SEED, METER_BARS, sound.level() * 14, levels);
+      drawMeter();
     };
-    requestAnimationFrame(tick);
+    const syncMeter = () => {
+      if (meterSeen && !document.hidden && !reducedMotion()) { if (!raf) raf = requestAnimationFrame(tick); return; }
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      if (reducedMotion()) { levels.set(restLevels(METER_BARS)); drawMeter(); }
+    };
+    new IntersectionObserver((es) => { meterSeen = es[es.length - 1].isIntersecting; syncMeter(); }).observe(meter);
+    document.addEventListener('visibilitychange', syncMeter);
+    new MutationObserver(syncMeter).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   }
 
   armStamps();
