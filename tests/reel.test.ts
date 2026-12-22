@@ -7,7 +7,7 @@ import {
   capKeyframes, capOpacity, coast, COAST_TAU, lapProgress, loopsAllowed, MAX_THROW, offsetFromLap, paneKeyframes, offsetForRail, ONE_LINE_MIN, oneLineSize, paneInView, panePlay, paneTop, railProgress,
   REEL_QUERY, REEL_WORDS, reelMode, releaseSpeed, roleLine, ROLL_SECONDS, shownSize, stripOrder, TITLE_MAX, TITLE_MIN, TITLE_SCALE, wrapStart,
   lapSeconds, lapUnits, offsetForPane, offsetForPlace, PANE_UNITS, places, railTicks, rollPace, screenUnits, SIDE_QUERY, stripPlace,
-  arrivalOffset, lanesToRetime, arrivalFilms, firstPosters, stripFilms,
+  arrivalOffset, lanesToRetime, arrivalFilms, firstPosters, restPosters, stripFilms,
 } from '../src/works/reel';
 import { channelProjects } from '../src/works/channels';
 
@@ -559,6 +559,13 @@ describe('the posters the boot warms are the ones seen first', () => {
     expect(slugs(firstPosters(fs, 'machine', true))).toEqual(['m1', 'm2']);
     expect(slugs(firstPosters(fs, 'human', false))).toEqual(['h1', 'h2', 'h3', 'h4']);
     expect(slugs(firstPosters(fs, 'machine', false))).toEqual(['m1', 'm2']);
+  });
+
+  it('and the rest of the floor\'s chapter after them, each poster once (restPosters); a phone\'s strip loads its own as they near', () => {
+    for (const key of ['human', 'editor', 'filmmaker', 'machine'] as const) {
+      expect([...firstPosters(films, key, false), ...restPosters(films, key, false)]).toEqual(channelProjects(films, key));
+      expect(restPosters(films, key, true)).toEqual([]);
+    }
   });
 
   it("on the real films: never another category's, and a phone's are its strip's first screen", () => {

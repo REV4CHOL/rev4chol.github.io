@@ -219,11 +219,17 @@ export function arrivalFilms<T>(films: readonly T[]): T[] {
 
 /** The films whose posters the page's boot warms while the loading screen stands (pages/works.ts): the ones the
  *  visitor sees first, never another category's. A phone: its strip's arrival, in the strip's own order (phoneOrder).
- *  The floor: its chapter's first four in the file's order (a PC opens as far out as the wheel goes, a tablet at
- *  w / 1920; the floor waits for every poster of its chapter as it is built, and these four are in before it starts). */
+ *  The floor: its chapter's first four in the file's order; the rest come after them (restPosters). */
 export function firstPosters<T extends { role?: string; category: 'human' | 'machine'; phoneOrder: number | null }>(films: T[], key: ChannelKey, phone: boolean): T[] {
   const chapter = channelProjects(films, key);
   return phone ? arrivalFilms(stripFilms(chapter, key)) : chapter.slice(0, 4);
+}
+
+/** The rest of the chapter's posters, which the page's preload fetches once the first are in (pages/works.ts): the floor
+ *  places no pane before every poster of its chapter has answered, so four alone left it empty after the loading screen.
+ *  None on a phone: its strip loads a pane's poster as the pane comes near. */
+export function restPosters<T extends { role?: string; category: 'human' | 'machine'; phoneOrder: number | null }>(films: T[], key: ChannelKey, phone: boolean): T[] {
+  return phone ? [] : channelProjects(films, key).slice(4);
 }
 
 /** A pane's top on the screen, px: the pane at `place` (the units before it), `u` units tall, in a strip of `total`

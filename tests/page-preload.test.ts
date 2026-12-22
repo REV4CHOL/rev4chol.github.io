@@ -34,13 +34,15 @@ describe('each page preloads its own first screen (owner, 2026-12-09)', () => {
       const close = rest.search(/\n\s*\]/);
       return (close < 0 ? rest : rest.slice(0, close)).match(/\{\s*label:/g) ?? [];
     };
-    for (const f of ['src/pages/project.ts', 'src/pages/about.ts', 'src/pages/index.ts', 'src/pages/story.ts']) expect(after(src(f)), f).toEqual([]);
+    for (const f of ['src/pages/project.ts', 'src/pages/about.ts', 'src/pages/index.ts', 'src/pages/story.ts', 'src/pages/works.ts']) expect(after(src(f)), f).toEqual([]);
     // (the check itself catches a task placed after the preload, and ignores what stands after the list)
     expect(after(`[\n  { label: 'A', run },\n  ${mark}, () => []),\n  { label: 'LATE', run },\n]);\nconst x = { label: 'not a task' };`)).toHaveLength(1);
     expect(after(`[\n  { label: 'A', run },\n  ${mark}, () => []),\n]);\nconst x = { label: 'not a task' };`)).toEqual([]);
   });
-  it('WORK and CONTACT have no preload task (WORK keeps CACHE FLOOR POSTERS)', () => {
-    expect(src('src/pages/works.ts')).not.toContain('preloadTask(');
+  it("WORK: the rest of the shown chapter's posters, after CACHE FLOOR POSTERS has the first; CONTACT has none", () => {
+    const s = src('src/pages/works.ts');
+    expect(s.indexOf("label: 'CACHE FLOOR POSTERS'")).toBeGreaterThan(0);
+    expect(s.indexOf("preloadTask('PRELOAD PAGE MEDIA'")).toBeGreaterThan(s.indexOf("label: 'CACHE FLOOR POSTERS'"));
     expect(src('src/pages/contact.ts')).not.toContain('preloadTask(');
   });
 });

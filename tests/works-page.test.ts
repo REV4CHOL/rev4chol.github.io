@@ -251,15 +251,20 @@ async function visit(search: string, phone = false, opts: { create?: Promise<voi
 
 /** The page's boot tasks, run as the loading screen runs them, on a PC (or a phone) at the address given, over these
  *  films: the posters they ask for, by film, in the order asked. */
-async function boot(search: string, phone = false, films: Project[] = FILMS): Promise<string[]> {
+async function boot(search: string, phone = false, films: Project[] = FILMS, opts: { stuck?: string; start?: number } = {}): Promise<string[]> {
   h.projects = films;
   const asked: string[] = [];
   class Img {
     onload: (() => void) | null = null;
     onerror: (() => void) | null = null;
-    set src(url: string) { asked.push(url); setTimeout(() => this.onload?.(), 0); }
+    /** (the preload listens; the first posters set onload) */
+    addEventListener(type: string, f: () => void): void { if (type === 'load') this.onload = f; }
+    set src(url: string) {
+      asked.push(url);
+      if (!opts.stuck || !url.includes(`/${opts.stuck}/`)) setTimeout(() => this.onload?.(), 0);
+    }
   }
-  vi.stubGlobal('window', { matchMedia: () => ({ matches: phone }) });
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: phone }), rvlBoot: { start: opts.start ?? performance.now() } });
   vi.stubGlobal('location', { search });
   vi.stubGlobal('Image', Img);
   for (const t of h.tasks) await t.run();
@@ -484,6 +489,18 @@ describe('the boot warms the posters the visitor sees first (CACHE FLOOR POSTERS
   it("a PC: its chapter's first four, never the other chapter's", async () => {
     expect(await boot('')).toEqual(['a-one', 'c-three', 'e-five']);
     expect(await boot('?ch=machine')).toEqual(['b-two', 'd-four']);
+  });
+
+  it("a PC: then the rest of that chapter, never another's: the floor places no pane before every poster is in", async () => {
+    const six = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((s) => proj(s, 'human'));
+    expect(h.tasks[h.tasks.length - 1].label).toBe('PRELOAD PAGE MEDIA');
+    expect(await boot('', false, [proj('m1', 'machine'), ...six])).toEqual(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+  });
+
+  it('a first poster that never answers lets the screen go in time to be gone by 10 s', async () => {
+    const t = performance.now();
+    await boot('', false, FILMS, { stuck: 'c-three', start: t - 8800 }); // (50 ms before the finale's room)
+    expect(performance.now() - t).toBeLessThan(2000);
   });
 
   it("a phone: the strip's arrival, in the strip's own order (film 1, the next to come in, the last above film 1)", async () => {

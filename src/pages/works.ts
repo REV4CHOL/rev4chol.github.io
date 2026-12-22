@@ -7,7 +7,9 @@ import { settleAll, titleSpan } from '../lib/title';
 import { armPosterLock, NARROW_EVENT, posterZoom } from '../lib/poster-lock';
 import { scrambleEl } from '../lib/scramble';
 import { sound } from '../lib/sound';
+import { CAP_MS, FINALE_MS } from '../shell/boot-plan';
 import { startPage } from '../shell/page';
+import { preloadTask } from '../shell/preload';
 import { CHANNELS, ChannelKey, channelFromSearch, channelProjects, searchForChannel } from '../works/channels';
 import { entryOf, listStartTop, restoredTop, returning, rowLeft, viewOnLoad, wallByBack } from '../works/back-state';
 import { floorKey } from '../works/floor-keys';
@@ -15,7 +17,7 @@ import { chapterTabLabel, listGroups, searchForView, toggleText, type WorkView }
 import { floorOpened, legendText } from '../works/legend';
 import { listPointer, listTight } from '../works/list-art';
 import { mountWorksOverlay } from '../works/overlay';
-import { firstPosters, REEL_QUERY } from '../works/reel';
+import { firstPosters, REEL_QUERY, restPosters } from '../works/reel';
 import { mountReel, type Reel } from '../works/reel-view';
 import type { WorksWorld } from '../works/world';
 
@@ -41,6 +43,13 @@ const floorEngine = () => (engine ??= import('../works/world').then((m) => {
  *  page mounts its floor, strip and list the moment the screen closes instead of a round trip later. */
 let listing: Promise<void> | null = null;
 const mediaList = () => (listing ??= loadLoopManifest());
+
+/** The time left before the loading screen must open the page to be gone by 10 s (shell/boot-plan.ts; the screen's own
+ *  start is on its handle, window.rvlBoot). */
+const timeLeft = (): number => {
+  const start = (window as unknown as { rvlBoot?: { start: number } }).rvlBoot?.start ?? performance.now();
+  return Math.max(0, CAP_MS - FINALE_MS - (performance.now() - start));
+};
 
 startPage(
   'work',
@@ -393,12 +402,14 @@ startPage(
       // the posters the visitor sees first (works/reel.ts firstPosters): the chapter the address names, on a phone the
       // strip's arrival. Beside them, where a floor will be built, the floor's own module, so the loading screen closes
       // on a floor ready to stand as before (a phone asks for none). The screen and the address are read here, when the
-      // boot runs, never as the module loads
+      // boot runs, never as the module loads. A poster that never answers holds the screen no longer than lets it be
+      // gone by 10 s; the page asks for whatever is still out
       run: async () => {
         const phone = window.matchMedia(REEL_QUERY).matches;
         const floorIn = phone ? null : floorEngine().catch(() => undefined); // (a failure is the mount's to meet)
         const ps = await loadProjects();
-        await Promise.allSettled([
+        let limit: ReturnType<typeof setTimeout> | undefined;
+        const all = Promise.allSettled([
           mediaList(),
           ...(floorIn ? [floorIn] : []),
           ...firstPosters(ps, channelFromSearch(location.search), phone).map(
@@ -410,8 +421,16 @@ startPage(
               }),
           ),
         ]);
+        await Promise.race([all, new Promise((r) => { limit = setTimeout(r, timeLeft()); })]);
+        clearTimeout(limit);
       },
     },
+    // THE REST OF THE SHOWN CHAPTER'S POSTERS (works/reel.ts restPosters): the floor places no pane before every one has
+    // answered. The page's own preload, so it stands last, a poster may fail or run late, the screen lets the page open
+    // at its ceiling with some still out, and Back runs none of it (shell/preload.ts)
+    preloadTask('PRELOAD PAGE MEDIA', async () =>
+      restPosters(await loadProjects(), channelFromSearch(location.search), window.matchMedia(REEL_QUERY).matches)
+        .map((p) => ({ kind: 'image' as const, url: projectAssetUrl(p.slug, 'poster.jpg') }))),
   ],
 );
 
