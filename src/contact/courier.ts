@@ -11,8 +11,8 @@ import type { Stage } from '../shell/loader/layout';
 export const HOME = 6, CROUCH = 3;
 /** where it comes back in, and the px of a walking step */
 const OUT = -34, WALK = 3;
-/** the art px its lane must be high: the sheep, and a hop */
-const TALL = 28;
+/** the art px its lane must be high: the sheep with the bob its own frames carry (a hop is added where there is room) */
+const TALL = 24;
 const HOP = [0, -2, -3, -3, -2, 0];
 
 export type Phase = 'idle' | 'crouch' | 'run' | 'back';
@@ -56,7 +56,7 @@ export function mountCourier(host: HTMLElement): Courier {
     }
     courierAt(start < 0 ? -1 : s - start, from, L.aw, at);
     if (at.phase === 'idle') start = -1;
-    const { phase, x } = at, moving = phase === 'run' || phase === 'back', hop = moving ? HOP[s % 6] : 0;
+    const { phase, x } = at, moving = phase === 'run' || phase === 'back', hop = moving ? Math.max(HOP[s % 6], TALL - L.ah) : 0;
     if (phase === 'run') {
       for (let i = 0; i < 12; i++) { // the blocks it leaves behind
         const far = 4 + i * 6;

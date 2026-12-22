@@ -170,9 +170,9 @@ export function mountRadar(host: HTMLElement, labelHost: HTMLElement | null, cha
     askLabel();
     return { w: a, h: a };
   };
-  // the still picture: the arm just past the address, the runner on the rim's far side
+  // the still picture: the arm just past the address, the runner on the free rim between it and north (its place four turns in)
   const pass = freq < 0 ? 0 : Math.ceil(blips[freq].deg / (360 / TURN)) + 1;
-  const stage = mountPixelStage(host, { spec, draw, cast: true, stillAt: (pass + TURN) / 12 });
+  const stage = mountPixelStage(host, { spec, draw, cast: true, stillAt: (pass + 4 * TURN) / 12 });
   document.fonts?.ready.then(askLabel).catch(() => {});
 
   return {
