@@ -21,16 +21,46 @@ export function cardSize(ratio: number, tall: boolean): { cw: number; ch: number
 }
 
 /** The hover's scale on HOVER_M for a card `ch` units high at the floor's `zoom`: upright and lifted, it stands at most
-    84% of the screen's height, so a tall pane's whole frame shows; never more than the plain lift. */
-export function hoverFit(ch: number, sizeMul: number, zoom: number, screenH: number): number {
-  return Math.min(1, (screenH * 0.84) / (ch * sizeMul * HOVER_M.d * zoom));
+    84% of the screen's height, so a tall pane's whole frame shows; never more than the lift asked for (`most`). */
+export function hoverFit(ch: number, sizeMul: number, zoom: number, screenH: number, most = 1): number {
+  return Math.min(most, (screenH * 0.84) / (ch * sizeMul * HOVER_M.d * zoom));
 }
 
 /** The hover's scale on HOVER_M that fits the upright card into a box `boxW` × `boxH` screen px at the floor's
-    `zoom`; never more than the plain lift (the review's walkthroughs, 2026-09-30: pinched in, a phone's preview stood wider than
+    `zoom`; never more than the lift asked for (`most`; the review's walkthroughs, 2026-09-30: pinched in, a phone's preview stood wider than
     its screen). */
-export function hoverFitIn(cw: number, ch: number, sizeMul: number, zoom: number, boxW: number, boxH: number): number {
-  return Math.min(1, boxW / (cw * sizeMul * HOVER_M.a * zoom), boxH / (ch * sizeMul * HOVER_M.d * zoom));
+export function hoverFitIn(cw: number, ch: number, sizeMul: number, zoom: number, boxW: number, boxH: number, most = 1): number {
+  return Math.min(most, boxW / (cw * sizeMul * HOVER_M.a * zoom), boxH / (ch * sizeMul * HOVER_M.d * zoom));
+}
+
+/** A mouse's preview never stands smaller than it does at this zoom: 378 px wide for a 16:9 film. */
+export const PREVIEW_ZOOM = 0.4;
+
+/** The lift a preview asks for on HOVER_M: the plain one (1), and for a mouse more where the wall opened further out than
+    PREVIEW_ZOOM (2026-12-23: COLORIST's twenty films stand at 0.16 on a small laptop, where "HOVER A FILM TO PREVIEW IT"
+    lifted a picture 149 px wide). */
+export function previewLift(zoom: number, coarse: boolean): number {
+  return coarse ? 1 : Math.max(1, PREVIEW_ZOOM / zoom);
+}
+
+/** How far, in screen px, a card `w` x `h` centred on (`cx`, `cy`) moves to stand inside `room`; along a side it does not
+    fit, inside `box`; along a side it does not fit there either, to the box's middle. */
+export function previewNudge(
+  cx: number, cy: number, w: number, h: number,
+  room: { x: number; y: number; w: number; h: number }, box: { x: number; y: number; w: number; h: number },
+): { x: number; y: number } {
+  const to = (c: number, size: number, spans: [number, number][]) => {
+    for (const [at, len] of spans) if (size <= len) return Math.min(Math.max(c, at + size / 2), at + len - size / 2) - c;
+    const [at, len] = spans[spans.length - 1]!;
+    return at + len / 2 - c;
+  };
+  return { x: to(cx, w, [[room.x, room.w], [box.x, box.w]]), y: to(cy, h, [[room.y, room.h], [box.y, box.h]]) };
+}
+
+/** Whether a point (`dx`, `dy`) from a pane's middle, in world units, lies on the pane as it rests: a card `w` x `h`
+    sheared by ISO. */
+export function onRestingPane(dx: number, dy: number, w: number, h: number): boolean {
+  return Math.abs(dx / 2 + dy) <= w * ISO.a / 2 && Math.abs(dx / 2 - dy) <= h * ISO.a / 2;
 }
 
 /** A touch screen's preview stands under the header and the switches… */

@@ -60,6 +60,7 @@ afterEach(() => {
 function liveFloor() {
   const tile = {
     x: 400, y: 200, cw: 320, ch: 180, sizeMul: 1, zIndex: 0, placed: { col: 0, row: 0 },
+    pivot: { x: 0, y: 0, set(x: number, y: number) { this.x = x; this.y = y; } }, hitArea: null, // (as Pixi's own)
     m: { a: 1, b: 0, c: 0, d: 1 },
     applyMatrix: vi.fn(), killTweens: vi.fn(), releaseVideo: vi.fn(), destroyPoster: vi.fn(), setWall: vi.fn(),
     restorePreview: vi.fn(), exitHover: vi.fn(),

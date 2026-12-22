@@ -26,7 +26,7 @@ import { captionSpot } from './caption';
 import { captionMeta, markFloorOpened } from './legend';
 import { openingFor, reopens, type Box } from './opening';
 import {
-  CARD_H, CARD_W, HOVER_LIFT, HOVER_M, ISO, SEAM, STEP_W, WORLD_PAD, cardSize, hoverFit, hoverFitIn, previewBox, rowAxisWorld, tabsOver,
+  CARD_H, CARD_W, HOVER_LIFT, HOVER_M, ISO, SEAM, STEP_W, WORLD_PAD, cardSize, hoverFit, hoverFitIn, onRestingPane, previewBox, previewLift, previewNudge, rowAxisWorld, tabsOver,
 } from './constants';
 import { buildDebris } from './debris';
 import { buildFields } from './fields';
@@ -128,6 +128,10 @@ export class WorksWorld {
   private healthClock = 0;
   /** the awake pane's lift: the scale its preview stands at (hoverFit, hoverFitIn) */
   private lift = 1;
+  /** how far the awake pane's card stands from where its pane lies, screen px (nudgeAt) */
+  private nudge = { x: 0, y: 0 };
+  /** the keyboard's focus woke the awake pane */
+  private wokenByKey = false;
   /** where the awake pane's caption stands from its card's centre (plate px), and the zoom it was placed at */
   private caption: { dx: number; dy: number; zs: number; left: number; top: number } | null = null;
   /** ms before the floor may be judged strayed (a chapter's panes are still flying in) */
@@ -724,7 +728,8 @@ export class WorksWorld {
     this.pan.panBy(dx, dy);
   }
 
-  hover(slug: string): void {
+  /** `byKey`: the keyboard's focus woke it, not the pointer */
+  hover(slug: string, byKey = false): void {
     if (this.entering || this.exiting || this.paused) return; // panes flying out under a still pointer must not wake
     if (this.hoveredSlug === slug) return;
     this.unhover();
@@ -755,6 +760,11 @@ export class WorksWorld {
     // where the lifted card's centre will stand on the screen: where the pane lies…
     let cx = sw / 2 + this.pan.pos.x + tile.x * zs;
     let cy = sh / 2 + this.pan.pos.y + (tile.y - HOVER_LIFT) * zs;
+    this.nudge = this.nudgeAt(tile, zs, cx, cy);
+    this.wokenByKey = byKey;
+    this.standOff(tile, zs);
+    cx += this.nudge.x;
+    cy += this.nudge.y;
     if (coarse) {
       // …but a touch screen has no pointer to follow, and a tapped pane stood up where it lay: half off the screen, or
       // a sliver at its edge (the review's walkthroughs). The first tap now brings the pane to the middle of its box.
@@ -774,10 +784,40 @@ export class WorksWorld {
 
   /** The scale a pane's preview stands at, at the floor's zoom `zs`, inside its box. */
   private liftAt(tile: ProjectTile, zs: number, box: { w: number; h: number }): number {
+    const most = previewLift(zs, !finePointer());
     return Math.min(
-      tile.placed.tall ? hoverFit(tile.ch, tile.sizeMul, zs, this.app.screen.height) : 1,
-      hoverFitIn(tile.cw, tile.ch, tile.sizeMul, zs, box.w, box.h),
+      tile.placed.tall ? hoverFit(tile.ch, tile.sizeMul, zs, this.app.screen.height, most) : most,
+      hoverFitIn(tile.cw, tile.ch, tile.sizeMul, zs, box.w, box.h, most),
     );
+  }
+
+  /** How far a card lifted past the plain lift moves to stand whole on the screen, clear of the header and the tabs while
+   *  there is room (`cx`, `cy`: its centre where its pane lies). A plain lift stands where its pane lies, as ever. */
+  private nudgeAt(tile: ProjectTile, zs: number, cx: number, cy: number): { x: number; y: number } {
+    if (this.lift <= 1) return { x: 0, y: 0 };
+    const k = tile.sizeMul * this.lift * zs, z = posterZoom(), v = this.captionRoom(false);
+    const box = previewBox(this.app.screen.width, this.app.screen.height, false);
+    return previewNudge(cx, cy, tile.cw * HOVER_M.a * k, tile.ch * HOVER_M.d * k, { x: box.x, y: v.y * z, w: box.w, h: v.h * z }, box);
+  }
+
+  /** Move the awake card by its nudge (the pane's pivot: its place on the floor stays its own); null: back home.
+   *  A preview lifted past the plain lift lies over several neighbours, and as the pointer's target it would hide them
+   *  from the mouse: until it is home again it answers where its pane RESTS, so the pane under the pointer is always the
+   *  one awake. (One the keyboard woke keeps its whole card: a press on it, the mouse lying still, opens that film.) */
+  private standOff(tile: ProjectTile, zs: number | null): void {
+    const { pivot } = tile;
+    const x = zs === null ? 0 : 0 - this.nudge.x / zs, y = zs === null ? 0 : 0 - this.nudge.y / zs;
+    gsap.killTweensOf(pivot);
+    if (zs !== null) {
+      const w = tile.cw * tile.sizeMul, h = tile.ch * tile.sizeMul;
+      tile.hitArea = this.lift > 1 && !this.wokenByKey
+        ? { contains: (px: number, py: number) => onRestingPane(px - pivot.x, py - pivot.y, w, h) } : null;
+    }
+    if (pivot.x === x && pivot.y === y && !tile.hitArea) return;
+    gsap.to(pivot, {
+      x, y, duration: reducedMotion() ? 0.05 : zs === null ? 0.4 : 0.5, ease: 'expo.out',
+      onComplete: () => { if (zs === null) tile.hitArea = null; },
+    });
   }
 
   unhover(): void {
@@ -798,6 +838,7 @@ export class WorksWorld {
     if (tile) {
       tile.restorePreview();
       tile.exitHover();
+      this.standOff(tile, null);
       this.tilesLayer.addChild(tile);
     }
     this.playback.update(this.viewRect(), null);
@@ -858,6 +899,8 @@ export class WorksWorld {
     // restores on Back must come back as it was left, not on the burst's close-up (resetBurst)
     const stood = { x: this.pan.pos.x, y: this.pan.pos.y };
     gsap.to(this.pan.pos, { x: -tile.x * zs, y: -tile.y * zs, duration: 0.42, ease: 'power2.in' });
+    gsap.killTweensOf(tile.pivot);
+    gsap.to(tile.pivot, { x: 0, y: 0, duration: 0.42, ease: 'power2.in' }); // (a preview that stood off its pane)
     gsap.to(tile.m, {
       a: cover, b: 0, c: 0, d: cover,
       duration: 0.46, ease: 'power3.in',
@@ -886,6 +929,8 @@ export class WorksWorld {
     gsap.killTweensOf(this.pan.pos);
     this.pan.panTo(stood.x, stood.y); // (the wall as the visitor left it: whole, if it stood fully zoomed out)
     gsap.killTweensOf(tile.m);
+    gsap.killTweensOf(tile.pivot);
+    tile.pivot.set(0, 0);
     gsap.killTweensOf(this.tilesLayer);
     // force the erupted tile home even if it was entered without a preceding hover
     Object.assign(tile.m, ISO);
@@ -911,7 +956,7 @@ export class WorksWorld {
       // (a glide whose focus has gone wakes nothing; a pane awake already, the pointer's, stays the pointer's)
       onComplete: () => {
         if (this.entering || this.focusSlug !== mySlug || this.hoveredSlug === mySlug) return;
-        this.hover(mySlug);
+        this.hover(mySlug, true);
         if (this.hoveredSlug === mySlug) this.keySlug = mySlug;
       },
     });
@@ -1056,6 +1101,7 @@ export class WorksWorld {
     gsap.killTweensOf([this.tilesLayer, this.fieldsC, this.debrisC, ...this.blanks, ...(this.life ? [this.life.layer] : [])]);
     this.dropWall();
     for (const tile of this.tiles.values()) {
+      gsap.killTweensOf(tile.pivot);
       tile.killTweens(); // no tween may outlive the scene graph it writes into
       tile.releaseVideo();
       tile.destroyPoster(); // (the app's teardown below leaves textures: works/tile.ts)
@@ -1116,6 +1162,12 @@ export class WorksWorld {
     void scrambleEl(title.querySelector<HTMLElement>('.tt-alt')!, title.querySelector('.tt-alt')!.textContent ?? '', 420);
   }
 
+  /** The room captions may use, plate px: under the header, the legend and the list button; over the chapter tabs */
+  private captionRoom(coarse: boolean): Box {
+    const z = posterZoom(), head = coarse ? 132 : 172;
+    return { x: 16, y: head, w: window.innerWidth / z - 32, h: window.innerHeight / z - head - (coarse ? 104 : 96) - this.over / z };
+  }
+
   /** The caption stands by the lifted card, never on the picture while there is room, never off the screen
    *  (caption.ts). Canvas coords are viewport px (the floor is lock-exempt); the label is plate chrome: the card's box
    *  and the screen are converted into plate px. */
@@ -1127,11 +1179,7 @@ export class WorksWorld {
     const coarse = !finePointer();
     const w = (tile.cw * tile.sizeMul * HOVER_M.a * this.lift * zs) / z;
     const h = (tile.ch * tile.sizeMul * HOVER_M.d * this.lift * zs) / z;
-    const pw = window.innerWidth / z;
-    const ph = window.innerHeight / z;
-    // the room captions may use: under the header, the legend and the list button; over the chapter tabs
-    const head = coarse ? 132 : 172;
-    const view = { x: 16, y: head, w: pw - 32, h: ph - head - (coarse ? 104 : 96) - this.over / z };
+    const view = this.captionRoom(coarse);
     const spot = captionSpot({ x: cx / z - w / 2, y: cy / z - h / 2, w, h }, view, (max) => {
       el.style.maxWidth = `${max}px`;
       return { w: el.offsetWidth, h: el.offsetHeight };
@@ -1153,8 +1201,8 @@ export class WorksWorld {
     const tile = this.tiles.get(this.hoveredSlug);
     if (!tile) return;
     const zs = this.worldC.scale.x || 1;
-    const cx = this.app.screen.width / 2 + this.pan.pos.x + tile.x * zs;
-    const cy = this.app.screen.height / 2 + this.pan.pos.y + (tile.y - HOVER_LIFT) * zs;
+    let cx = this.app.screen.width / 2 + this.pan.pos.x + tile.x * zs;
+    let cy = this.app.screen.height / 2 + this.pan.pos.y + (tile.y - HOVER_LIFT) * zs;
     if (zs !== c.zs) {
       // the zoom changed under the awake pane: its preview is fitted afresh (it grew with the zoom, past the screen),
       // then its caption
@@ -1163,9 +1211,13 @@ export class WorksWorld {
         this.lift = lift;
         tile.enterHover(lift);
       }
-      this.placeCaption(tile, cx, cy);
+      this.nudge = this.nudgeAt(tile, zs, cx, cy);
+      this.standOff(tile, zs);
+      this.placeCaption(tile, cx + this.nudge.x, cy + this.nudge.y);
       return;
     }
+    cx += this.nudge.x;
+    cy += this.nudge.y;
     const z = posterZoom();
     const left = Math.round(cx / z + c.dx);
     const top = Math.round(cy / z + c.dy);

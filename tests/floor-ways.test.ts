@@ -261,7 +261,7 @@ describe('the floor is wired (pins)', () => {
   const css = readFileSync('src/styles/components.css', 'utf8').replace(/\r\n/g, '\n'); // line ends normalised: the pins hold on any checkout
 
   it("a touch screen's first tap brings the pane to the middle of its box, fitted", () => {
-    expect(world).toContain('hoverFitIn(tile.cw, tile.ch, tile.sizeMul, zs, box.w, box.h)');
+    expect(world).toContain('hoverFitIn(tile.cw, tile.ch, tile.sizeMul, zs, box.w, box.h, most)');
     expect(world).toContain('const box = previewBox(sw, sh, coarse, this.measureTabs());');
     expect(world).toContain('if (coarse) {');
   });
