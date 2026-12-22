@@ -775,6 +775,14 @@
   .fl-row--two { min-height: 88px; }
   .fl-row--two .fl-dir, .fl-meta > .fl-house:first-child { margin-top: 0; }
 }
+/* a tablet held upright, under 1000 px (at 800 the details' column is about 225 px): the gold line and the facts both
+   wrap, and the line riding above them left its row and crossed the divider. There it stands in the flow, as on a
+   phone, and the row grows with its words */
+/* narrow: layout */
+@media (min-width: 641px) and (max-width: 999px) and (pointer: coarse) {
+  .fl-dir, .fl-row--two .fl-dir, .fl-meta > .fl-house:first-child { margin-top: 0; }
+  .fl-row--two { min-height: 88px; }
+}
 
 /* WORK ON A PHONE: THE REEL (works/reel.ts, works/reel-view.ts; owner, 2026-10-20: "on Phone, its completely
    overwhelming and disorienting … a complete redesign of the interface of the Work section, still keeping the
