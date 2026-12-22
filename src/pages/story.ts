@@ -72,14 +72,11 @@ function backToStill(): void {
 /** THE FILM LAYERS OFF THE CITY (owner: "the whole city is having this window glitch" — the site's grain, a 1:1 noise
  *  tile re-dealt every frame and composited overlay, lands hardest on mid-grey, and the city's dark glass is mid-grey:
  *  every unlit pane crawled with static; the scanlines banded the panes over it). The city fills the viewport, so the
- *  layers' punched hole (the one the film player uses) is the whole layer here: raw glass, the chrome keeps nothing it
- *  would miss. */
+ *  layers are taken off the page whole (display: none): raw glass, and nothing masked out is still composited and
+ *  re-dealt over the canvas; the chrome keeps nothing it would miss. */
 function filmLayersOff(): void {
   for (const el of [document.getElementById('grain'), document.querySelector<HTMLElement>('.scan-layer')]) {
-    if (!el) continue;
-    el.classList.add('has-hole');
-    el.style.setProperty('--hole-x', '0px'); el.style.setProperty('--hole-y', '0px');
-    el.style.setProperty('--hole-w', '100%'); el.style.setProperty('--hole-h', '100%');
+    if (el) el.style.display = 'none';
   }
 }
 

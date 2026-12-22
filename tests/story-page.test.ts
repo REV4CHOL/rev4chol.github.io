@@ -205,6 +205,16 @@ describe("the browser's own shortcuts in FREE flight", () => {
   });
 });
 
+describe('the film layers over the city', () => {
+  it('are taken off the page whole, not left masked out: nothing is composited or re-dealt over the canvas', async () => {
+    const layers = { grain: new h.El(), scan: new h.El() };
+    const { run } = await story(LIVE, ride, layers);
+    await run;
+    expect(layers.grain.style.display).toBe('none');
+    expect(layers.scan.style.display).toBe('none');
+  });
+});
+
 describe('a city that cannot mount leaves the still, never a black page', () => {
   it('on a load the gate let through: the still takes the seat with no line, the lock refits, and the boot still hears the failure', async () => {
     const broke = new Error('THREE.WebGLRenderer: Error creating WebGL context.');
