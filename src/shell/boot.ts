@@ -97,11 +97,13 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
   const nameEl = el.querySelector('.boot-name') as HTMLElement;
   const col = el.querySelector('.boot-col') as HTMLElement;
   const countEl = el.querySelector('.boot-count') as HTMLElement;
+  let placeError: (() => void) | null = null; // (set where the load failed)
   const place = () => {
     const L = stageFor(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1), n = nameBox(L), lb = logBox(L);
     Object.assign(nameEl.style, { left: `${n.x}px`, top: `${n.y}px`, width: `${n.w}px`, height: `${n.h}px` });
     Object.assign(col.style, { left: `${lb.x}px`, top: `${lb.y}px` });
     logEl.style.width = `${lb.w}px`;
+    placeError?.();
   };
   place();
   window.addEventListener('resize', place);
@@ -227,11 +229,24 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
       el.classList.add('error');
       const box = document.createElement('div');
       box.className = 'boot-error';
+      box.setAttribute('role', 'alert'); // (it stands outside the log's live region)
       box.innerHTML =
         e instanceof ContentError
           ? `<strong>CONTENT ERROR — ${escapeHtml(e.file)}</strong><br>${escapeHtml(e.detail)}<br><br>FIX THE FILE AND REFRESH.`
           : `<strong>SYSTEM ERROR</strong><br>${escapeHtml(String(e))}`;
       logEl.after(box);
+      // a way on: the page's menu never mounted. The homepage, not WORK: it needs no film list, the likeliest file to
+      // have failed. Words the site already uses (this box's own, 404.html's)
+      const ways = document.createElement('p');
+      ways.className = 'boot-ways';
+      ways.innerHTML = '<button class="btn" type="button">REFRESH</button><a class="btn" href="/index.html">BACK TO THE HOMEPAGE ▸</a>';
+      ways.querySelector('button')?.addEventListener('click', () => location.reload());
+      box.after(ways);
+      placeError = () => { // (the log stands low: the box and its ways are lifted until they fit; a taller one scrolls)
+        const top = Math.max(16, Math.min(parseFloat(col.style.top), window.innerHeight - col.offsetHeight - 24));
+        col.style.top = `${top}px`;
+      };
+      placeError();
       throw e;
     });
 }

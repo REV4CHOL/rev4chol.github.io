@@ -173,5 +173,8 @@ dd .rvl-x { filter: drop-shadow(0 0 0.4em rgba(255, 46, 99, 0.5)); }
 .boot-error {
   color: var(--alert); border: 1px solid var(--alert); padding: 12px 16px; background: var(--void);
   font-family: var(--f-mono); font-size: var(--t-sm); max-width: min(60ch, calc(100vw - 64px)); box-sizing: border-box; margin-top: 8px;
-  white-space: normal;
+  white-space: normal; overflow-wrap: anywhere;
 }
+.boot-ways { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
+.boot-ways .btn { min-height: 44px; box-sizing: border-box; display: inline-flex; align-items: center; cursor: pointer; background-color: var(--void); }
+#boot.error { overflow-y: auto; }
