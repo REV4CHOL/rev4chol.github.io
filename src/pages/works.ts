@@ -163,6 +163,8 @@ startPage(
     /** `keep` false: a view the page fell back on, not one the visitor chose, so this visit does not remember it */
     const setView = (v: WorkView, byHand = false, keep = true) => {
       view = v;
+      // (leaving THE LIST hides whatever held the focus in it, and on a phone the button pressed too: noted first)
+      const held = v === 'floor' && (document.activeElement === toggle || listEl.contains(document.activeElement));
       main.classList.toggle('is-list', v === 'list');
       listEl.hidden = v !== 'list';
       if (v === 'list') settleAll(listEl); // (a two-language name's lockup measures itself once it shows: lib/title.ts)
@@ -177,6 +179,8 @@ startPage(
       if (keep) { try { sessionStorage.setItem(VIEW_KEY, v); } catch { /* no storage */ } }
       // (the wall asked for again after its floor failed: another try, never an empty box)
       if (v === 'floor' && broken) void flip(active);
+      // the focus goes to the control that opens THE LIST again, never to nowhere; only when it was there to lose
+      if (held) (reelOn ? main.querySelector<HTMLElement>('.rl-allbtn') : toggle)?.focus({ preventScroll: true });
       if (!byHand) return;
       const url = searchForView(location.search, v) || location.pathname;
       if (v === 'list') {

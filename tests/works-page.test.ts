@@ -76,7 +76,9 @@ const h = vi.hoisted(() => {
       return false;
     }
     closest(): El | null { return null; }
-    focus(): void { /* (focus is the test's to say, by events) */ }
+    /** (events are the test's to say; the page's own calls are remembered) */
+    focus(): void { h.focused = this; }
+    click(): void { this.dispatch('click'); }
   }
   /** The floor: built running, as WorksWorld.create builds it. */
   class World {
@@ -120,6 +122,8 @@ const h = vi.hoisted(() => {
     worlds: [] as World[],
     exitHeld: null as Promise<void> | null,
     createHeld: null as Promise<void> | null,
+    /** document.activeElement: what the page last gave the focus, or what the test says holds it */
+    focused: null as unknown,
     /** how many times the media manifest was asked for, and what holds it back */
     manifestAsked: 0,
     manifestHeld: null as Promise<void> | null,
@@ -192,6 +196,7 @@ async function visit(search: string, phone = false, opts: { create?: Promise<voi
   h.exitHeld = null;
   h.createHeld = opts.create ?? null;
   h.strip = null;
+  h.focused = null;
   h.projects = FILMS;
   const ids = new Map<string, El>();
   for (const id of ['floor-hint', 'floor', 'app', 'film-list', 'sr-projects', 'ch-switch', 'ch-static', 'ch-ident-name', 'ch-ident-idx']) ids.set(id, new h.El());
@@ -223,6 +228,7 @@ async function visit(search: string, phone = false, opts: { create?: Promise<voi
     createElement: (tag: string) => new h.El(tag),
     documentElement: new h.El('html'),
     body: new h.El('body'),
+    get activeElement() { return h.focused; },
     fonts: { ready: Promise.resolve() },
   });
   vi.stubGlobal('history', hist);
@@ -491,6 +497,37 @@ describe("a history entry names the category on show", () => {
     await settle(20);
     expect(v.loc.search).toBe('?stats=1&ch=machine');
     expect(v.world().chapter).toBe('machine');
+  });
+});
+
+// THE FOCUS FELL TO THE PAGE'S TOP when THE LIST closed: its rows hide, and a phone's button hides with it.
+describe('leaving THE LIST hands the focus to the control that opens it', () => {
+  it('on a computer: from a row, by the browser\'s Back, to the list button', async () => {
+    const v = await visit('');
+    v.toggle.dispatch('click');
+    expect(h.focused).toBe(v.list); // (opened by hand: the list has it, as before)
+    v.hist.back();
+    await settle(20);
+    expect(h.focused).toBe(v.toggle);
+  });
+  it('on a phone: from the button that hides, to the foot\'s LIST', async () => {
+    const v = await visit('', true);
+    h.strip!.onAll();
+    h.focused = v.toggle;
+    v.toggle.dispatch('click');
+    await settle(20);
+    expect(v.main.classList.contains('is-list')).toBe(false);
+    expect(h.focused).toBe(v.main.querySelector('.rl-allbtn'));
+  });
+  it('a focus held elsewhere is left alone, and a page that opens on the wall takes none', async () => {
+    const v = await visit('');
+    expect(h.focused).toBeNull();
+    v.toggle.dispatch('click');
+    const elsewhere = new h.El('a');
+    h.focused = elsewhere;
+    v.hist.back();
+    await settle(20);
+    expect(h.focused).toBe(elsewhere);
   });
 });
 
