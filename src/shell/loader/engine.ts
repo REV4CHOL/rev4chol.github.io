@@ -47,17 +47,16 @@ function dimmed(img: CanvasImageSource, w: number, h: number, k: number): HTMLCa
   const g = c.getContext('2d')!; g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(0,0,0,${1 - k})`; g.fillRect(0, 0, w, h);
   return c;
 }
-/** Raised by releaseAssets: a picture that decodes after its loader has gone is dropped, not kept. */
+/** Raised by releaseName: a picture of the name that decodes after its loader has gone is dropped, not kept. */
 let gen = 0;
 let BASE = '/content/loader/';
 export function loadAssets(base: string): void {
   BASE = base;
-  const mine = gen;
   const img = new Image(); img.src = `${base}${MAP.file}?v=${MAP.v}`;
-  decode(img).then(() => { if (mine !== gen) return; sheet = { lit: img, dim: dimmed(img, img.naturalWidth, img.naturalHeight, 0.6) }; onAsset(); }).catch(() => {});
+  decode(img).then(() => { sheet = { lit: img, dim: dimmed(img, img.naturalWidth, img.naturalHeight, 0.6) }; onAsset(); }).catch(() => {});
   for (const name of ['moon', 'plus']) {
     const im = new Image(); im.src = `${base}${name}.png`;
-    decode(im).then(() => { if (mine !== gen) return; extra[name] = { img: im, dim: dimmed(im, im.naturalWidth, im.naturalHeight, 0.6) }; onAsset(); }).catch(() => {});
+    decode(im).then(() => { extra[name] = { img: im, dim: dimmed(im, im.naturalWidth, im.naturalHeight, 0.6) }; onAsset(); }).catch(() => {});
   }
   readMask();
 }
@@ -216,14 +215,13 @@ export function orbit(o: Orbit, gap = 3.5): OPt[] {
   }
   orbitCache.set(key, pts); return pts;
 }
-/** The loader has closed (stage.ts destroy): it plays once a page, so nothing it drew from stays in memory for the
- *  page's life. A canvas is emptied by its size: a phone gives its memory back at once. loadAssets starts afresh. */
-export function releaseAssets(): void {
+/** The loader has closed (stage.ts destroy): the name's pictures and its mask are the loader's alone, and it plays once
+ *  a page, so they do not stay in memory for the page's life. The sheet and the small pictures STAY, and a load of them
+ *  still on its way is kept: the pages' own pixel art (src/lib/pixel-stage.ts) draws from them and asks for them once. */
+export function releaseName(): void {
   gen += 1;
-  for (const c of [sheet?.dim, ...Object.values(extra).map((e) => e?.dim)]) if (c) { c.width = 0; c.height = 0; }
-  sheet = null; limeAlpha = null;
-  for (const o of [extra, IMG]) for (const key of Object.keys(o)) delete o[key];
-  orbitCache.clear();
+  limeAlpha = null;
+  for (const key of Object.keys(IMG)) delete IMG[key];
 }
 /** A point on an orbit at fraction u (0..1) of its turn. */
 export function onOrbit(o: Orbit, u: number): { x: number; y: number; far: boolean } {

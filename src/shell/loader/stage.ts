@@ -1,7 +1,7 @@
 /** THE LOADER'S PICTURE (a lazy chunk: src/shell/boot.ts imports it when it can, and never waits for it). It draws
  *  A or C on one canvas under the boot's words, the frame for the time it is handed: the boot's shell owns the clock,
  *  the tasks and the beats. The inlined name stays standing until the picture has drawn the name itself. */
-import { loadAssets, nameReady, releaseAssets, sheetReady, setOnAsset, setPicT, step, wantNames, C, type Sched, type St } from './engine';
+import { loadAssets, nameReady, releaseName, sheetReady, setOnAsset, setPicT, step, wantNames, C, type Sched, type St } from './engine';
 import { drawA } from './scene-a';
 import { drawC } from './scene-c';
 import { stageFor, type Stage } from './layout';
@@ -50,6 +50,6 @@ export function mountStage(root: HTMLElement, scene: SceneKey, nameImg: HTMLElem
       // the picture draws the name itself once the inlined one can be read: the standing picture steps aside
       if (!shown && nameReady()) { shown = true; canvas.classList.add('is-on'); if (nameImg) nameImg.style.visibility = 'hidden'; }
     },
-    destroy() { setOnAsset(() => {}); canvas.remove(); canvas.width = 0; canvas.height = 0; releaseAssets(); },
+    destroy() { setOnAsset(() => {}); canvas.remove(); canvas.width = 0; canvas.height = 0; releaseName(); },
   };
 }

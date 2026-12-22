@@ -532,31 +532,65 @@ describe('a failed picture never reloads the page; another failed chunk still re
   });
 });
 
-describe('the picture leaves nothing in memory when the loader closes (the audit, 2026-12-23)', () => {
-  it('its canvases are emptied, a late decode is dropped, and a second picture starts afresh', async () => {
+describe('the loader gives back its own pictures when it closes, never the ones a page still draws from', () => {
+  /** the real loader's stage and a real cast stage (src/lib/pixel-stage.ts), on stand-in canvases */
+  const both = async () => {
     vi.resetModules();
-    const canvases: { width: number; height: number }[] = [], waiting: (() => void)[] = [];
-    vi.stubGlobal('document', { createElement: () => {
-      const c = { width: 0, height: 0, getContext: () => ({ drawImage() {}, fillRect() {}, getImageData: () => ({ data: new Uint8Array(16) }) }) };
-      canvases.push(c); return c;
-    } });
+    const waiting: (() => void)[] = [], frames: FrameRequestCallback[] = [], seen: ((e: unknown[]) => void)[] = [];
+    const el = () => ({ width: 0, height: 0, className: '', style: {} as Record<string, string>, classList: { add() {}, contains: () => false }, setAttribute() {}, remove() {}, append() {}, prepend() {},
+      getBoundingClientRect: () => ({ width: 100, height: 100 }),
+      getContext: () => ({ drawImage() {}, fillRect() {}, clearRect() {}, setTransform() {}, getImageData: () => ({ data: new Uint8Array(16) }) }) });
+    vi.stubGlobal('document', { hidden: false, documentElement: el(), body: el(), createElement: el, addEventListener() {}, removeEventListener() {} });
+    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, addEventListener() {}, removeEventListener() {} });
     vi.stubGlobal('Image', class { src = ''; naturalWidth = 2; naturalHeight = 2; decode() { return new Promise<void>((r) => waiting.push(r)); } });
-    const flush = async () => { waiting.splice(0).forEach((r) => r()); for (let i = 0; i < 5; i++) await Promise.resolve(); };
+    class Watch { observe() {} disconnect() {} }
+    vi.stubGlobal('ResizeObserver', Watch); vi.stubGlobal('MutationObserver', Watch);
+    vi.stubGlobal('IntersectionObserver', class extends Watch { constructor(cb: (e: unknown[]) => void) { super(); seen.push(cb); } });
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f)); vi.stubGlobal('cancelAnimationFrame', () => {});
+    vi.doMock('../src/lib/env', async (orig) => ({ ...(await orig<object>()), reducedMotion: () => false }));
+    vi.doMock('../src/lib/poster-lock', () => ({ posterZoom: () => 1 }));
+    vi.doMock('../src/lib/quality', () => ({ quality: { tier: () => 2, on: () => () => {} } }));
     const E = await import('../src/shell/loader/engine');
-    E.loadAssets('/x/');
-    await flush();
-    expect([E.sheetReady(), E.nameReady(), E.figReady('moon')]).toEqual([true, true, true]);
-    const dims = canvases.filter((c) => c.width === 2).length;
-    E.releaseAssets();
-    expect([E.sheetReady(), E.nameReady(), E.figReady('moon')]).toEqual([false, false, false]);
-    expect(dims - canvases.filter((c) => c.width === 2).length).toBe(3); // (the sheet's, the moon's and the spark's dimmed copies)
-    E.loadAssets('/x/');
-    E.releaseAssets(); // (closed before anything had decoded)
-    await flush();
-    expect([E.sheetReady(), E.nameReady(), E.figReady('moon')]).toEqual([false, false, false]);
-    E.loadAssets('/x/');
-    await flush();
-    expect([E.sheetReady(), E.nameReady(), E.figReady('moon')]).toEqual([true, true, true]);
+    const { mountStage } = await import('../src/shell/loader/stage');
+    const { mountPixelStage } = await import('../src/lib/pixel-stage');
+    let drawn = 0, now = 0;
+    return {
+      E,
+      loader: () => mountStage(el() as unknown as HTMLElement, 'A', null, '/x/'),
+      cast: () => { mountPixelStage(el() as unknown as HTMLElement, { cast: true, spec: () => ({ w: 10, h: 10 }), draw: () => { drawn += 1; } }); seen.forEach((f) => f([{ isIntersecting: true }])); },
+      arrive: async () => { waiting.splice(0).forEach((r) => r()); for (let i = 0; i < 5; i++) await Promise.resolve(); },
+      /** a second of frames: how many were drawn */
+      second: () => { const was = drawn; for (let i = 0; i < 10; i++) { now += 100; frames.splice(0).forEach((f) => f(now)); } return drawn - was; },
+    };
+  };
+  afterEach(() => { for (const m of ['env', 'poster-lock', 'quality']) vi.doUnmock(`../src/lib/${m}`); vi.resetModules(); });
+
+  it('the sheet already in: the page\'s art plays on after the loader has gone; the name is given back', async () => {
+    const o = await both(), loader = o.loader();
+    await o.arrive();
+    o.cast();
+    expect(o.second()).toBeGreaterThan(0);
+    expect(o.E.nameReady()).toBe(true);
+    loader.destroy();
+    expect(o.E.nameReady()).toBe(false);
+    expect([o.E.sheetReady(), o.E.figReady('moon'), o.E.figReady('plus')]).toEqual([true, true, true]);
+    expect(o.second()).toBeGreaterThan(0);
+  });
+  it('the sheet still decoding when the loader goes: it is kept and the art starts; the late name is dropped', async () => {
+    const o = await both(), loader = o.loader();
+    o.cast();
+    loader.destroy();
+    expect(o.second()).toBe(0);
+    await o.arrive();
+    expect(o.E.nameReady()).toBe(false);
+    expect(o.second()).toBeGreaterThan(0);
+  });
+  it('the art mounted after the loader has gone draws from the sheet it left', async () => {
+    const o = await both(), loader = o.loader();
+    await o.arrive();
+    loader.destroy();
+    o.cast();
+    expect(o.second()).toBeGreaterThan(0);
   });
 });
 
