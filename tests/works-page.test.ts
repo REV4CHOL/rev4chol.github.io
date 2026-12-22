@@ -184,10 +184,10 @@ const proj = (slug: string, category: 'human' | 'machine'): Project => ({
 const FILMS = [proj('a-one', 'human'), proj('b-two', 'machine'), proj('c-three', 'human'), proj('d-four', 'machine'), proj('e-five', 'human')];
 
 /** One visit to WORK, on a PC (or a phone: the strip), at the address given: the page run as its boot runs it. */
-async function visit(search: string, phone = false) {
+async function visit(search: string, phone = false, opts: { create?: Promise<void>; fails?: boolean } = {}) {
   h.worlds.length = 0;
   h.exitHeld = null;
-  h.createHeld = null;
+  h.createHeld = opts.create ?? null;
   h.strip = null;
   h.projects = FILMS;
   const ids = new Map<string, El>();
@@ -226,7 +226,9 @@ async function visit(search: string, phone = false) {
   vi.stubGlobal('sessionStorage', store());
   vi.stubGlobal('localStorage', store());
   const counts: number[] = [];
-  await h.page!({ hud: { setCount: (n: number) => counts.push(n), setCoords: () => undefined } });
+  const ran = h.page!({ hud: { setCount: (n: number) => counts.push(n), setCoords: () => undefined } });
+  if (opts.fails) await expect(ran).rejects.toThrow('Failed to fetch');
+  else await ran;
   for (const w of h.worlds) w.calls.length = 0; // (the load's own setView: what follows is the visitor's)
   const hint = ids.get('floor-hint')!;
   return {
@@ -235,6 +237,8 @@ async function visit(search: string, phone = false) {
     loc,
     counts,
     main: ids.get('app')!,
+    list: ids.get('film-list')!,
+    kept: () => sessionStorage.getItem('rvl-work-view'),
     toggle: hint.children[1],
     tab: (ch: 'human' | 'machine') => ids.get('ch-switch')!.children.find((b) => b.dataset.ch === ch)!,
     links: () => ids.get('sr-projects')!.children.map((li) => li.children[0]),
@@ -362,6 +366,46 @@ describe('a chapter flip that fails part-way', () => {
     await settle(150);
     expect(v.world().chapter).toBe('human');
     expect(running(v.world())).toBe(true);
+    quiet.mockRestore();
+  });
+});
+
+// THE FIRST FLOOR IS THE FIRST THING A VISITOR MEETS (WORK is the landing page). When it failed, nothing after it ran:
+// no films, a list button with no words, dead keys, and the lit tab refused a press.
+describe('a first floor that fails to build', () => {
+  const failing = () => {
+    const p = Promise.reject(new Error('Failed to fetch dynamically imported module'));
+    p.catch(() => undefined);
+    return p;
+  };
+  it('leaves THE LIST with its button named, remembers no choice, and still throws for the one reload', async () => {
+    const v = await visit('', false, { create: failing(), fails: true });
+    expect(h.worlds).toHaveLength(0);
+    expect(v.main.classList.contains('is-list')).toBe(true);
+    expect(v.list.hidden).toBe(false);
+    expect(v.toggle.textContent).toContain('WALL');
+    expect(v.counts[v.counts.length - 1]).toBe(5);
+    expect(v.kept()).toBeNull();
+  });
+  it('the wall asked for again builds it, once it can be built', async () => {
+    const v = await visit('', false, { create: failing(), fails: true });
+    h.createHeld = null;
+    v.toggle.dispatch('click');
+    await settle(150);
+    expect(v.main.classList.contains('is-list')).toBe(false);
+    expect(h.worlds).toHaveLength(1);
+    expect(running(v.world())).toBe(true);
+    expect(v.counts[v.counts.length - 1]).toBe(3);
+  });
+  it('failing again it ends: no loop, the list still a press away', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const v = await visit('', false, { create: failing(), fails: true });
+    v.toggle.dispatch('click');
+    await settle(150);
+    expect(quiet).toHaveBeenCalledTimes(1);
+    expect(h.worlds).toHaveLength(0);
+    v.toggle.dispatch('click');
+    expect(v.main.classList.contains('is-list')).toBe(true);
     quiet.mockRestore();
   });
 });

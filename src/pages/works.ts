@@ -109,7 +109,7 @@ startPage(
     let reel: Reel | null = null;
     let active: ChannelKey = channelFromSearch(location.search);
     let flipping = false;
-    let broken = false; // (a flip failed: no floor stands, and a press on its own tab may build it again)
+    let broken = false; // (a floor failed to build, at load or in a flip: none stands, and a press on its own tab may build it again)
 
     // THE TWO VIEWS: the floor, or the list. The address decides first, then what this history entry showed, then what
     // this visit chose (works/back-state.ts: the list has an entry of its own, so the browser's Back returns to the wall)
@@ -146,7 +146,8 @@ startPage(
         if (decoWanted) deco.start();
       }).catch(() => { /* the list stands on its own black */ });
     };
-    const setView = (v: WorkView, byHand = false) => {
+    /** `keep` false: a view the page fell back on, not one the visitor chose, so this visit does not remember it */
+    const setView = (v: WorkView, byHand = false, keep = true) => {
       view = v;
       main.classList.toggle('is-list', v === 'list');
       listEl.hidden = v !== 'list';
@@ -159,7 +160,9 @@ startPage(
       else world?.resume();
       reel?.park(v === 'list');
       hud.setCount(v === 'list' ? projects.length : channelProjects(projects, active).length);
-      try { sessionStorage.setItem(VIEW_KEY, v); } catch { /* no storage */ }
+      if (keep) { try { sessionStorage.setItem(VIEW_KEY, v); } catch { /* no storage */ } }
+      // (the wall asked for again after its floor failed: another try, never an empty box)
+      if (v === 'floor' && broken) void flip(active);
       if (!byHand) return;
       const url = searchForView(location.search, v) || location.pathname;
       if (v === 'list') {
@@ -347,11 +350,18 @@ startPage(
     // a Back to the strip: the place it was left on (works/back-state.ts); a fresh visit arrives at film 1 as designed
     const navType = (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type;
     const reelBack = returning(navType) ? entryOf(history.state).reel : null;
+    // THE FIRST FLOOR FAILED (its module refused, or the floor failing to start): the visitor gets every film as THE
+    // LIST, its button named, and the wall is tried again when they ask for it. The failure is still thrown once the
+    // page is wired, so the shell logs it and reloads once (shell/page.ts heal)
+    let failed: { error: unknown } | null = null;
     if (reelOn) {
       reel = mountReel(main, projects, { active, onTune: (key) => void flip(key), onAll: () => setView('list', true), start: reelBack, onOpen: (place) => stamp({ reel: place }) });
       hud.setCount(channelProjects(projects, active).length);
-    } else await mount(active);
-    setView(view);
+    } else {
+      try { await mount(active); } catch (error) { failed = { error }; broken = true; }
+    }
+    if (failed) setView('list', false, view === 'list');
+    else setView(view);
     // a Back (or Forward) to the list: the place it was left; set again once the faces have laid it out, unless the
     // visitor has moved it meanwhile. A fresh visit or a reload starts at the top.
     if (view === 'list' && returning(navType) && placeBack()) {
@@ -369,6 +379,7 @@ startPage(
       if (k === 'enter') { if ((e.target as Element | null)?.closest?.('a, button') == null) world.enterHovered(); }
       else if (k) { e.preventDefault(); world.panBy(k.dx, k.dy); }
     });
+    if (failed) throw failed.error;
   },
   [
     { label: 'LOAD PROJECT INDEX', run: () => loadProjects() },

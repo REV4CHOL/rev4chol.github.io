@@ -353,7 +353,7 @@ describe('a phone gets the reel, never the floor (pins)', () => {
     expect(page).toContain('const reelOn = window.matchMedia(REEL_QUERY).matches;');
     expect(page).toContain('const floor = reelOn ? [] : await loadFloor();');
     expect(page).toContain("main.classList.toggle('is-reel', reelOn);");
-    expect(page).toMatch(/if \(reelOn\) \{\s+reel = mountReel\(main, projects, \{[^\n]*\}\);[\s\S]*?\} else await mount\(active\);/);
+    expect(page).toMatch(/if \(reelOn\) \{\s+reel = mountReel\(main, projects, \{[^\n]*\}\);[\s\S]*?\} else \{[\s\S]{0,40}await mount\(active\);/);
     expect(page).toContain("reel?.park(v === 'list');");
   });
 
