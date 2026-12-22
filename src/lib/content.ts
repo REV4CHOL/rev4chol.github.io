@@ -373,13 +373,14 @@ export function parseFloor(raw: unknown): FloorItem[] {
     if (seen.has(it.slug)) fail(file, `duplicate slug "${it.slug}" — slugs must be unique`);
     seen.add(it.slug);
   }
-  // a place on a phone's strip is one film's, chapter by chapter (each chapter has its own strip)
+  // a place on a phone's strip is one film's among the films of its kind (`category`): a strip shows one kind's
+  // numbers first, then the other's (works/reel.ts stripFilms)
   const placed = new Map<string, string>();
   for (const it of out) {
     if (isBlank(it) || it.phoneOrder === null) continue;
     const key = `${it.category} ${it.phoneOrder}`, first = placed.get(key);
     if (first !== undefined)
-      fail(file, `phoneOrder ${it.phoneOrder} is given to both "${first}" and "${it.slug}" — in one chapter each place on the phone's strip is one film's`);
+      fail(file, `phoneOrder ${it.phoneOrder} is given to both "${first}" and "${it.slug}" — among the films of one category ("${it.category}") each number is one film's`);
     placed.set(key, it.slug);
   }
   return out;
