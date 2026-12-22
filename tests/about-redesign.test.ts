@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ABOUT_ART_HOSTS, ART_KEEP } from '../src/about/art-contract';
+import { ENTRANCE_MS, wordSpans, wordStep } from '../src/about/entrance';
 import { tickerLine, tickerSets } from '../src/about/ticker';
 import { crossedHtml } from '../src/lib/cross';
+import { escapeHtml } from '../src/lib/escape';
 
 // ABOUT, THE OPERATOR'S ROOM (owner, 2026-12-23: "re-design the ABOUT+ CONTACT PAGE. Make it more artsy, with more
 // animated motions and stuff, in line with our overall art direction."). The page owns the pictures' hosts and the
@@ -80,5 +82,53 @@ describe('ABOUT: the roles ticker', () => {
     expect(css).toContain('.rvl-calm .a-ticker-row { animation: none; }');
     expect(css).toContain('.a-ticker.is-off .a-ticker-row { animation-play-state: paused; }');
     expect(css).not.toMatch(/\.rvl-lite[^{]*a-ticker/);
+  });
+});
+
+describe('ABOUT: the entrance and the reveals', () => {
+  const motion = css.slice(css.indexOf('/* THE HERO COMES IN'), css.indexOf('-- phone -- */'));
+  /** each rule of the block as [selector, body], the comments and the keyframes' own steps left out */
+  const rules = [...motion.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/^([^@}\s][^{]*)\{([^}]*)\}/gm)].map((m) => [m[1].trim(), m[2]]);
+
+  it('what is held back is held back only with motion on: MOTION OFF shows the page in its final place', () => {
+    const held = rules.filter(([s]) => /\.is-wait|\.is-in|'wait'|:not\(\.in\)/.test(s));
+    expect(held.length).toBeGreaterThan(12);
+    for (const [s] of held) expect(s, s).toMatch(/^html:not\(\.rvl-calm\) /);
+    const entrance = read('src/about/entrance.ts');
+    expect(entrance).toContain("if (reducedMotion() || typeof IntersectionObserver === 'undefined') return;");
+    expect(entrance.slice(entrance.indexOf('export function playEntrance'))).toMatch(/^[^\n]*\n {2}if \(reducedMotion\(\)\) return;/);
+  });
+  it('nothing in it sizes a box: clip-path, opacity, translate and visibility only', () => {
+    for (const [s, body] of rules) {
+      const props = body.split(';').map((d) => d.split(':')[0].trim()).filter(Boolean);
+      for (const p of props) expect(['clip-path', 'opacity', 'translate', 'visibility', 'transition', 'animation'], `${s} ${p}`).toContain(p);
+    }
+  });
+  it('the photo is never named, and its frame takes no opacity, no translate and no clip', () => {
+    expect(motion.replace(/\/\*[\s\S]*?\*\//g, '')).not.toContain('a-photo');
+    const frame = rules.filter(([s]) => s.includes('.a-portrait')).map(([s]) => s);
+    for (const s of frame) expect(s, s).toMatch(/\.a-portrait(::after| figcaption)$/);
+  });
+  it('it runs at every tier: no rule of it asks for one', () => {
+    expect(motion).not.toMatch(/rvl-(lite|balanced|full)/);
+  });
+  it("the lead's words in their spans read as the line they were", () => {
+    const line = 'One <two>  three & four.\nFive';
+    const out = wordSpans(line);
+    expect(out.match(/class="a-lead-w"/g)).toHaveLength(6);
+    expect(out.replace(/<[^>]+>/g, '')).toBe(line.split(/(\s+)/).map(escapeHtml).join(''));
+  });
+  it('a long paragraph is lit within about 1.2 s, a short one 40 ms a word', () => {
+    expect(wordStep(26)).toBe(40);
+    expect(wordStep(120) * 120).toBeLessThanOrEqual(1260);
+    expect(wordStep(0)).toBe(40);
+  });
+  it('the entrance ends past its last step, and the page then reads its boxes once more', () => {
+    const ends = rules.filter(([s]) => s.includes('.is-in')).map(([, b]) => {
+      const [dur, , delay] = /animation: \S+ ([\d.]+)s steps\(\d+\)(?: calc\([^)]*\) \+ | )?(calc\(var\(--d, 0ms\) \+ )?([\d.]+)?/.exec(b)!.slice(1);
+      return (Number(dur) + Number(delay ?? 0) + (b.includes('--d') ? 0.18 : 0)) * 1000;
+    });
+    expect(Math.max(...ends)).toBeLessThanOrEqual(ENTRANCE_MS);
+    expect(page).toContain('playEntrance(main, () => { resyncHole(); art?.resync(); });');
   });
 });

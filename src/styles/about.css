@@ -217,6 +217,7 @@
 @keyframes a-ticker-run { to { translate: calc(-100% / var(--sets, 4)) 0; } }
 .a-ticker.is-off .a-ticker-row { animation-play-state: paused; }
 .rvl-calm .a-ticker-row { animation: none; }
+.rvl-calm .a-ticker-row + .a-ticker-row { translate: calc(-50% / var(--sets, 4)) 0; } /* (half a set along: the same words never stand in two columns) */
 
 /* -------------------------------------------------- calibration bars -- */
 
@@ -295,7 +296,7 @@
   padding: 9px var(--a-pad-l) 8px; letter-spacing: 0.16em; color: var(--signal);
   border-bottom: 1px solid rgba(200, 255, 0, 0.3); white-space: nowrap; overflow: hidden;
 }
-.a-scope-screen { position: relative; overflow: hidden; pointer-events: none; aspect-ratio: 3 / 1; max-height: 320px; }
+.a-scope-screen { position: relative; overflow: hidden; pointer-events: none; width: 100%; aspect-ratio: 3 / 1; max-height: 320px; }
 .a-scope::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background:
@@ -446,6 +447,55 @@
   display: grid; justify-items: center; gap: 14px; padding: 24px 28px 130px;
   color: rgba(237, 237, 230, 0.5); letter-spacing: 0.16em;
 }
+
+/* ------------------------------------------------------- the entrance -- */
+
+/* THE HERO COMES IN once the loading screen has faded (about/entrance.ts): `is-wait` holds the pieces back, `is-in`
+   plays them, and both leave <main> at the end, so the page rests on the rules above. Clip-path, opacity and translate
+   only, stepped at about 12 a second: no box changes its size. The photo stands from the first paint and nothing here
+   names it: the ticks draw outside its corners. It plays at every tier; with MOTION OFF nothing waits. */
+html:not(.rvl-calm) .is-wait :is(.a-orrery, .a-status, .a-name-stack, .a-name-plate, .a-statement, .a-subj-tag, .a-callout) { opacity: 0; }
+html:not(.rvl-calm) .is-wait .a-portrait figcaption { visibility: hidden; }
+html:not(.rvl-calm) .is-wait .a-portrait::after {
+  clip-path: polygon(0 0, 20px 0, 20px 20px, 0 20px, 0 calc(100% - 20px), 20px calc(100% - 20px), 20px 100%, calc(100% - 20px) 100%, calc(100% - 20px) calc(100% - 20px), 100% calc(100% - 20px), 100% 20px, calc(100% - 20px) 20px, calc(100% - 20px) 0);
+}
+html:not(.rvl-calm) .is-in .a-name-stack { animation: a-in-rise 0.5s steps(6) both; }
+html:not(.rvl-calm) .is-in .a-name-plate { animation: a-in-slide 0.4s steps(5) 0.3s both; }
+html:not(.rvl-calm) .is-in .a-statement { animation: a-in-fade 0.2s steps(2) 0.4s both; }
+html:not(.rvl-calm) .is-in .a-portrait::after { animation: a-in-ticks 0.5s steps(6) 0.5s both; }
+html:not(.rvl-calm) .is-in .a-portrait figcaption { animation: a-in-see 0.1s steps(1) 0.75s both; }
+html:not(.rvl-calm) .is-in .a-subj-tag { animation: a-in-fade 0.4s steps(4) 0.85s both; }
+html:not(.rvl-calm) .is-in .ac-line { animation: a-in-draw 0.3s steps(4) calc(var(--d, 0ms) + 0.75s) both; }
+html:not(.rvl-calm) .is-in .ac-line + span { animation: a-in-draw 0.3s steps(4) calc(var(--d, 0ms) + 1s) both; }
+html:not(.rvl-calm) .is-in .a-orrery { animation: a-in-fade 0.7s steps(8) 1.2s both; }
+@keyframes a-in-rise { from { clip-path: inset(100% -40px -40px -40px); } to { clip-path: inset(-40px); } }
+@keyframes a-in-slide { from { opacity: 0; translate: -24px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes a-in-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes a-in-see { from { visibility: hidden; } to { visibility: visible; } }
+@keyframes a-in-draw { from { clip-path: inset(-8px 100% -8px -8px); } to { clip-path: inset(-8px); } }
+/* (all of the box but a square at each corner, the squares closing: each tick's two legs run in to their corner) */
+@keyframes a-in-ticks {
+  from { clip-path: polygon(0 0, 20px 0, 20px 20px, 0 20px, 0 calc(100% - 20px), 20px calc(100% - 20px), 20px 100%, calc(100% - 20px) 100%, calc(100% - 20px) calc(100% - 20px), 100% calc(100% - 20px), 100% 20px, calc(100% - 20px) 20px, calc(100% - 20px) 0); }
+  to { clip-path: polygon(0 0, 0px 0, 0px 0px, 0 0px, 0 calc(100% - 0px), 0px calc(100% - 0px), 0px 100%, calc(100% - 0px) 100%, calc(100% - 0px) calc(100% - 0px), 100% calc(100% - 0px), 100% 0px, calc(100% - 0px) 0px, calc(100% - 0px) 0); }
+}
+
+/* --------------------------------------------------- reveals on scroll -- */
+
+/* once each, as they come into view (about/entrance.ts sets data-reveal, lib/stamps.ts sets .in); with MOTION OFF
+   nothing is held back */
+html:not(.rvl-calm) [data-reveal='wait'] .a-cal-bars i { clip-path: inset(0 100% 0 -1px); }
+[data-reveal='in'] .a-cal-bars i { clip-path: inset(0 -1px); transition: clip-path 0.34s steps(4) calc(var(--i, 0) * 70ms); }
+html:not(.rvl-calm) [data-reveal='wait'] .a-lead-w { opacity: 0.16; }
+[data-reveal='in'] .a-lead-w { transition: opacity 0.17s steps(2) calc(var(--i, 0) * var(--w, 40ms) + 0.15s); }
+html:not(.rvl-calm) dd[data-reveal='wait'] > span { clip-path: inset(-8px 100% -8px -8px); }
+dd[data-reveal='in'] > span { clip-path: inset(-8px); transition: clip-path 0.42s steps(5) calc(var(--d, 0ms) + 0.2s); }
+[data-reveal='in'].a-skill-head { animation: a-plate-flick 0.42s steps(1) calc(var(--d, 0ms) + 0.1s) 1; }
+.rvl-calm [data-reveal='in'].a-skill-head { animation: none; }
+@keyframes a-plate-flick { 0% { opacity: 0.3; } 20% { opacity: 1; } 50% { opacity: 0.5; } 70%, 100% { opacity: 1; } }
+/* the rack: a cartridge slides in from the left on its stamp, then its dotted meter fills */
+html:not(.rvl-calm) .a-bar[data-stamp]:not(.in) { translate: -24px 0; }
+html:not(.rvl-calm) .a-bar[data-stamp]:not(.in) .a-bar-rail { clip-path: inset(0 100% 0 0); }
+.a-bar[data-stamp].in .a-bar-rail { clip-path: inset(0); transition: clip-path 0.5s steps(6) calc(var(--d, 0ms) + 0.25s); }
 
 /* -------------------------------------------------------------- phone -- */
 

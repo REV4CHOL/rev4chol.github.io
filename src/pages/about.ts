@@ -1,9 +1,10 @@
 import { AboutContent, aboutPortrait, loadAbout, loadLoopManifest, SiteContent } from '../lib/content';
 import { crossedHtml } from '../lib/cross';
 import { escapeHtml } from '../lib/escape';
-import { scrambleEl } from '../lib/scramble';
+import { stopScramble } from '../lib/scramble';
 import { armStamps } from '../lib/stamps';
 import type { AboutArt } from '../about/art-contract';
+import { armReveals, playEntrance } from '../about/entrance';
 import { capabilitiesFromTagline } from '../about/operator';
 import { rackKeepsCaps } from '../about/rack';
 import { tickerLine, tickerSets } from '../about/ticker';
@@ -55,7 +56,8 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 
 function render(site: SiteContent, about: AboutContent): void {
   // -- hero -------------------------------------------------------------
-  void scrambleEl(document.getElementById('a-status-line')!, `PERSONNEL :: ${site.name.toUpperCase()} // CLEARED`, 900);
+  // (the words stand whole from here; the entrance scrambles them in: about/entrance.ts)
+  document.getElementById('a-status-line')!.textContent = `PERSONNEL :: ${site.name.toUpperCase()} // CLEARED`;
   const nameEl = document.getElementById('a-name')!;
   // the chromatic plate copies read attr(data-text): the full name from frame
   // one, while the visible layer is still scrambling in
@@ -76,7 +78,6 @@ function render(site: SiteContent, about: AboutContent): void {
   fitName();
   void document.fonts?.ready?.then(fitName);
   window.addEventListener('resize', fitName);
-  void scrambleEl(nameEl, fullName, 650);
   document.getElementById('a-statement')!.textContent = about.statement;
 
   const caps = about.capabilities.length ? about.capabilities : capabilitiesFromTagline(site.tagline);
@@ -171,7 +172,15 @@ function render(site: SiteContent, about: AboutContent): void {
     `<span>EOF ▪ P·OP/01 ▪ ${escapeHtml(site.name.toUpperCase())}</span>`;
 
   armStamps();
+  const main = document.getElementById('app')!;
+  armReveals(main);
+  // the entrance slid and drew boxes that no scroll or resize announces: the photo's hole, the readouts' yield and the
+  // orrery's clear places are read once more where everything came to rest
+  playEntrance(main, () => { resyncHole(); art?.resync(); });
 }
+
+/** The photo's hole and the readouts' yield, read again (armPhotoHole gives it). */
+let resyncHole: () => void = () => {};
 
 /** THE ROLES TICKER: the tagline's roles on two rows, one filled and one outlined, running opposite ways (about.css).
  *  Each row holds as many whole sets as the widest screen here can show, and one more: a lap moves it by one set. The
@@ -263,6 +272,7 @@ async function mountPortrait(site: SiteContent): Promise<void> {
   const cap = document.getElementById('a-portrait-cap')!;
   cap.dataset.artKeep = ''; // (it hangs under the frame: the orrery keeps clear of it too, about/art-contract.ts)
   const resync = armPhotoHole(fig);
+  resyncHole = resync;
   const awaiting = () => { cap.textContent = 'AWAITING SUBJECT // DROP PORTRAIT.JPG'; resync(); };
 
   await loadLoopManifest(); // (read by the boot's task already: this only makes sure)
@@ -285,6 +295,7 @@ async function mountPortrait(site: SiteContent): Promise<void> {
   }
   if (!shown) { awaiting(); return; }
   fig.prepend(img);
+  stopScramble(cap); // (a slow picture lands after the entrance reached the caption: its words are the last written)
   cap.textContent = `SUBJECT :: ${site.name.toUpperCase()} // VERIFIED`;
   resync(); // (the caption is words the readouts step aside for)
 }
