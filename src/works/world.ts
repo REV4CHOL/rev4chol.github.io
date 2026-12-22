@@ -357,6 +357,9 @@ export class WorksWorld {
         center: () => ({ x: app.screen.width / 2, y: app.screen.height / 2 }),
         min: zoomFloor,
       },
+      // the visitor's hand on the wall stops whatever glides it (the return from empty floor, a tapped pane coming to
+      // the middle, the keyboard's focus): never the move onto a film that is opening
+      () => { if (!w.entering) gsap.killTweensOf(w.pan.pos); },
     );
 
     // THE FIRST FRAME (works/opening.ts), decided as the floor is built, like the rest: a mouse opens FULLY ZOOMED

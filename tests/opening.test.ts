@@ -228,6 +228,13 @@ describe('a PC opens on the whole category, clear of the page\'s chrome', () => 
   });
 });
 
+describe("the visitor's hand on the wall stops the wall's own glide", () => {
+  it('world.ts tells the pan controller how, and leaves an opening film its move', () => {
+    expect(readFileSync('src/works/world.ts', 'utf8')).toMatch(
+      /min: zoomFloor,\s*\},[\s\S]{0,300}?\(\) => \{ if \(!w\.entering\) gsap\.killTweensOf\(w\.pan\.pos\); \},\s*\);/);
+  });
+});
+
 describe('Back from a film returns the wall as the visitor left it', () => {
   // The burst that opens a film moves the camera onto that film. A page the browser restores on Back kept the
   // burst's camera: with the wall opening fully zoomed out (owner, 2026-11-25) it came back shifted off its middle
