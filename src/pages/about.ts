@@ -273,7 +273,7 @@ async function mountPortrait(site: SiteContent): Promise<void> {
   cap.dataset.artKeep = ''; // (it hangs under the frame: the orrery keeps clear of it too, about/art-contract.ts)
   const resync = armPhotoHole(fig);
   resyncHole = resync;
-  const awaiting = () => { cap.textContent = 'AWAITING SUBJECT // DROP PORTRAIT.JPG'; resync(); };
+  const awaiting = () => { cap.textContent = 'AWAITING SUBJECT // DROP PORTRAIT.JPG'; resync(); art?.resync(); };
 
   await loadLoopManifest(); // (read by the boot's task already: this only makes sure)
   const url = aboutPortrait();
@@ -298,6 +298,7 @@ async function mountPortrait(site: SiteContent): Promise<void> {
   stopScramble(cap); // (a slow picture lands after the entrance reached the caption: its words are the last written)
   cap.textContent = `SUBJECT :: ${site.name.toUpperCase()} // VERIFIED`;
   resync(); // (the caption is words the readouts step aside for)
+  art?.resync(); // (and words the orrery keeps clear of: a photo that lands after the entrance's end is measured too)
 }
 
 /** Whether the picture has loaded and can be shown: its decode, or, where a browser refuses decode() for a picture it

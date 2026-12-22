@@ -135,3 +135,13 @@ describe('ABOUT: the entrance and the reveals', () => {
     expect(page).toContain('playEntrance(main, () => { resyncHole(); art?.resync(); });');
   });
 });
+
+describe('ABOUT: the pictures measure again when the portrait\'s caption is written', () => {
+  // (the orrery keeps clear of every worded box, and the caption under the photo is empty until the photo has decoded:
+  //  a photo that lands after the entrance's end left riders passing under the caption's words until a resize)
+  it('the caption\'s two writers ask the pictures to measure again', () => {
+    const body = page.slice(page.indexOf('async function mountPortrait('));
+    expect(body).toContain("cap.textContent = 'AWAITING SUBJECT // DROP PORTRAIT.JPG'; resync(); art?.resync(); };");
+    expect(/cap\.textContent = `SUBJECT :: [^\n]*\n\s*resync\(\);[^\n]*\n\s*art\?\.resync\(\);/.test(body)).toBe(true);
+  });
+});
