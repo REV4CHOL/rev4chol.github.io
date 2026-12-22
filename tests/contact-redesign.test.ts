@@ -22,7 +22,7 @@ describe("CONTACT's pictures", () => {
     expect(CSS).toMatch(/\.c-radar-screen \{[^}]*pointer-events: none/);
     expect(CSS).toMatch(/\.c-courier \{[^}]*pointer-events: none/);
     expect(TS).not.toMatch(/^import (?!type)[^;]*contact\/art'/m);
-    expect(TS).toMatch(/typeof IntersectionObserver !== 'undefined'[\s\S]*import\('\.\.\/contact\/art'\)[\s\S]*\.catch\(/);
+    expect(TS).toMatch(/typeof IntersectionObserver !== 'undefined'\) \{\s*try \{[\s\S]*import\('\.\.\/contact\/art'\)[\s\S]*\.catch\([\s\S]*\} catch \{/);
   });
 
   it('answer a copy that succeeded, never one that did not', () => {
