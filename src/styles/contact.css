@@ -151,9 +151,9 @@
 /* THE PAGE'S MOTION WITHOUT A CANVAS (owner, 2026-12-23: "more animated motions and stuff"). Everything is in steps, as
    the site's pixels move, and every rule here asks for MOTION ON: with it off nothing waits, moves or loops and the
    page stands as it ends. The entry (pages/contact.ts) marks a piece `is-wait` while the loading screen covers it and
-   `is-in` when it comes into view, once. */
-html:not(.rvl-calm) .c-freq[data-text]::before { animation: c-twin-in 0.42s steps(5) backwards; }
-html:not(.rvl-calm) .c-freq.is-jolt[data-text]::before { animation: c-twin-in 0.42s steps(5) backwards, c-twin-jolt 0.6s step-end; }
+   `is-in` when it comes into view, once, for as long as its steps last (contact/entrance.ts). */
+html:not(.rvl-calm) .c-freq.is-in[data-text]::before { animation: c-twin-in 0.42s steps(5) backwards; }
+html:not(.rvl-calm) .c-freq.is-jolt[data-text]::before { animation: c-twin-jolt 0.6s step-end; }
 @keyframes c-twin-in { from { opacity: 0; translate: -0.11em -0.1em; } }
 @keyframes c-twin-jolt {
   0% { translate: 0.12em 0.04em; } 15% { translate: -0.1em 0; } 30% { translate: 0.08em -0.05em; }

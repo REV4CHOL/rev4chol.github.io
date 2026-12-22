@@ -6,6 +6,7 @@ import { armPosterLock } from '../lib/poster-lock';
 import { armStamps } from '../lib/stamps';
 import { armGlideNav, navNeighbors, scrollEdge } from '../lib/swipe-nav';
 import { FREQ_KEY, type ContactArt } from '../contact/art-contract';
+import { ENTRY_MS, TWIN_MS, stepIn } from '../contact/entrance';
 import { METER_BARS, METER_FPS, METER_SEED, meterLevels, meterScale, restLevels } from '../contact/meter';
 import { startPage } from '../shell/page';
 import '../styles/contact.css';
@@ -30,7 +31,10 @@ startPage('contact', ({ site }) => {
   freq.href = `mailto:${email}?subject=${encodeURIComponent('TRANSMISSION :: REVACHOL')}`;
   freq.dataset.cursor = 'SEND ▸';
   // (its outlined twin, contact.css, is drawn from data-text: it steps out from behind the settled address)
-  void scrambleEl(freq, email.toUpperCase(), 800).then(() => { freq.dataset.text = email.toUpperCase(); });
+  void scrambleEl(freq, email.toUpperCase(), 800).then(() => {
+    freq.dataset.text = email.toUpperCase();
+    stepIn(freq, TWIN_MS);
+  });
 
   const copy = document.getElementById('c-copy') as HTMLButtonElement;
   // (what the button says is said aloud too: a screen reader hears nothing of a button's own words changing)
@@ -180,7 +184,7 @@ startPage('contact', ({ site }) => {
       for (const { isIntersecting, target } of entries) {
         if (!isIntersecting) continue;
         seen.unobserve(target);
-        target.classList.replace('is-wait', 'is-in');
+        stepIn(target, ENTRY_MS);
       }
     }, { threshold: 0.15 });
     for (const p of pieces) p.classList.add('is-wait');
