@@ -295,9 +295,29 @@ build step, no terminal.
   middle. Nothing to set up; a tablet and a computer keep the floor.
 - **Loops on an iPhone in Low Power Mode:** iOS refuses to start videos by
   themselves there. The site then shows the same loop files as moving images,
-  on the homepage and in WORK — nothing for you to make.
+  in WORK (and on the old homepage) — nothing for you to make.
+
+## The landing page is WORK
+
+Your site's address opens straight on WORK. Two files hold that page and must
+stay the same: `index.html` (the site's own address, titled `REVACHOL`) and
+`works.html` (every older link, and the way back from a film). A change to the
+page of one is made in the other too; `npm test` says so when one is missed.
+
+The old homepage is switched off, not deleted. It rests at `/home.html`: no
+menu, page or search listing leads to it, and it still works if you type the
+address. To put it back in the menu, add this as the first entry of `nav` in
+`site.json`:
+
+    { "label": "HOMEPAGE", "href": "/home.html" },
+
+Visitors still land on WORK then. To make the old homepage the landing page
+again, ask Claude: `index.html` and a few of the site's checks change with it.
 
 ## Homepage reel (the 5 loops)
+
+(This and the next section are about the old homepage, which rests unlinked at
+`/home.html`: see "The landing page is WORK" above.)
 
 Drop short clips named `loop-1`, `loop-2`, … up to `loop-8` into
 `content/home/` and the homepage becomes an endless full-bleed reel: each clip
@@ -369,9 +389,9 @@ is made again.
 
 Apps keep a copy of a link's picture for days. So after changing the card,
 save the new picture under a new name (`revachol-6.jpg`), and change the
-name in the `og:image` line of the eight pages (`index.html`, `works.html`,
-`project.html`, `about.html`, `story.html`, `contact.html`, `404.html`,
-`about-old.html`), in `scripts/make-og.mjs` and in
+name in the `og:image` line of the nine pages (`index.html`, `works.html`,
+`project.html`, `about.html`, `story.html`, `contact.html`, `home.html`,
+`404.html`, `about-old.html`), in `scripts/make-og.mjs` and in
 `tests/link-preview.test.ts`. In `scripts/make-og.mjs` also add the name
 you are leaving (`revachol-5.jpg`) to the `EARLIER` list.
 
@@ -399,7 +419,7 @@ The words an app shows beside the picture are each page's own: its
 file. Each has a twin a few lines below (`og:title`, `og:description`):
 change the two together, they must say the same. Every page's
 description reads `AI Generalist • Colorist • Editor • Filmmaker`. The
-homepage's title is `REVACHOL`; the other pages keep their own
+landing page's title is `REVACHOL`; the other pages keep their own
 (`WORK — REVACHOL` and so on). The dot between the roles is the bold
 raised one (•), not a full stop and not the thin dot (·). An app that
 already showed the link keeps its old words for a while, as it keeps the

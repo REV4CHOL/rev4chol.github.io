@@ -1,8 +1,8 @@
 // The heads' notes for browsers and search engines, and two words a screen reader was missing (2026-12-08, the
 // overnight round of quality-of-life fixes; the owner: "PROBE FOR QUALITY OF LIFE IMPROVEMENTS, AND BUG FIXES"):
-// - a canonical address on the five header pages (= its og:url), and on a film page by script (one file serves every
+// - a canonical address on every page with an address of its own (= its og:url), and on a film page by script (one file serves every
 //   film); a missing film's SIGNAL LOST page says noindex (the server answers 200 for any `?p=`);
-// - theme-color #060606 (the page's own black, inlined in every head) on the seven pages: a phone's browser bar
+// - theme-color #060606 (the page's own black, inlined in every head) on every page but one: a phone's browser bar
 //   takes the page's colour instead of its own light grey. The archived ABOUT is never touched;
 // - STORY had no heading at all (a canvas and two button rows): a hidden one, as WORK's;
 // - CONTACT's COPIED changed the button's words only, which a screen reader does not say: a status line says it.
@@ -10,13 +10,14 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const read = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
-const SEVEN = ['index.html', 'works.html', 'project.html', 'about.html', 'story.html', 'contact.html', '404.html'];
-const FIVE = ['index.html', 'works.html', 'about.html', 'story.html', 'contact.html'];
+// (home.html, the old homepage, is in both lists since 2026-12-23: disabled, but an address that still answers)
+const EIGHT = ['index.html', 'works.html', 'project.html', 'about.html', 'story.html', 'contact.html', 'home.html', '404.html'];
+const SIX = ['index.html', 'works.html', 'about.html', 'story.html', 'contact.html', 'home.html'];
 const tag = (html: string, re: RegExp) => (re.exec(html) ?? [])[1];
 
 describe('the heads', () => {
-  it('each header page names its own address as canonical, the same as its og:url', () => {
-    for (const f of FIVE) {
+  it('each page with an address of its own names it as canonical, the same as its og:url', () => {
+    for (const f of SIX) {
       const h = read(f);
       const canon = tag(h, /<link rel="canonical" href="([^"]+)" \/>/);
       expect(canon, f).toBe(tag(h, /<meta property="og:url" content="([^"]+)" \/>/));
@@ -29,8 +30,8 @@ describe('the heads', () => {
     expect(read('404.html')).not.toContain('rel="canonical"');
   });
 
-  it("seven pages tell the browser the page's own black, after the title (the shared lines before it stay shared)", () => {
-    for (const f of SEVEN) {
+  it("eight pages tell the browser the page's own black, after the title (the shared lines before it stay shared)", () => {
+    for (const f of EIGHT) {
       const h = read(f);
       expect(h, f).toContain('<meta name="theme-color" content="#060606" />');
       expect(h.indexOf('theme-color'), f).toBeGreaterThan(h.indexOf('<title>'));

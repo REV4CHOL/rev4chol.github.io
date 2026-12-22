@@ -98,7 +98,7 @@ describe('the build writes each file\'s version into every page but the archived
     const hook = plugin.transformIndexHtml as (html: string, ctx: { filename: string }) => unknown;
     const html = '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8" />\n  <title>x</title>\n</head>\n<body></body>\n</html>\n';
     const tags = [{ tag: 'meta', attrs: { name: 'rvl-data', content: dataVersions() }, injectTo: 'head' }];
-    for (const page of ['index.html', 'works.html', 'about.html', 'story.html', 'contact.html', 'project.html', '404.html']) {
+    for (const page of ['index.html', 'works.html', 'about.html', 'story.html', 'contact.html', 'project.html', 'home.html', '404.html']) {
       expect(hook(html, { filename: `/site/${page}` }), page).toEqual({ html, tags });
     }
     expect(hook(html, { filename: '/site/about-old.html' })).toBe(html);

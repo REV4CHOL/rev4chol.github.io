@@ -40,7 +40,8 @@ const SITE = 'https://rev4chol.github.io';
 const IMAGE = '/og/revachol-5.jpg';
 /** Every name the card had before this one: `revachol-1.jpg` up to the one before `IMAGE`. */
 const EARLIER = Array.from({ length: Number(/revachol-(\d+)\.jpg$/.exec(IMAGE)![1]) - 1 }, (_, i) => `revachol-${i + 1}.jpg`);
-const PAGES = ['index.html', 'works.html', 'project.html', 'about.html', 'story.html', 'contact.html'];
+/** The six pages, and the old homepage at home.html (disabled 2026-12-23, linked from nowhere, still an address). */
+const PAGES = ['index.html', 'works.html', 'project.html', 'about.html', 'story.html', 'contact.html', 'home.html'];
 const head = (f: string) => { const h = read(f); return h.slice(h.indexOf('<head>'), h.indexOf('</head>')); };
 /** Every value a head gives for one tag (a `property` for Open Graph, a `name` for the others). */
 const metas = (h: string, key: string): string[] =>
@@ -52,7 +53,7 @@ const one = (f: string, key: string): string => {
 };
 
 describe('every page says what a pasted link shows', () => {
-  it('the six pages name the card by its full address, with its size, its kind and words for it', () => {
+  it('the seven pages name the card by its full address, with its size, its kind and words for it', () => {
     for (const f of PAGES) {
       expect(one(f, 'og:image'), f).toBe(SITE + IMAGE);
       expect(one(f, 'og:image:width'), f).toBe('1200');
@@ -79,7 +80,8 @@ describe('every page says what a pasted link shows', () => {
   // "- Filmmaker"  Second line: Rewrite to AI Generalist - Colorist - Editor - Filmmaker'; then: 'for the second line,
   // i want to replace "-" with bold dots. The kind of dots that sit in the center elevated, not the grounded dots').
   // The bold raised dot is the bullet, U+2022: not the full stop on the line and not the thin middle dot U+00B7.
-  it("the homepage's link reads REVACHOL, then the four roles parted by bold raised dots", () => {
+  // (since 2026-12-23 the bare address is the WORK page itself: its link still reads as the owner wrote it here)
+  it("the landing page's link reads REVACHOL, then the four roles parted by bold raised dots", () => {
     expect(one('index.html', 'og:title')).toBe('REVACHOL');
     expect(one('index.html', 'og:description')).toBe('AI Generalist • Colorist • Editor • Filmmaker');
     const h = head('index.html');
@@ -90,10 +92,11 @@ describe('every page says what a pasted link shows', () => {
 
   // Asked whether the other pages' links should carry the roles line too, the owner: "Other pages: Keep the title
   // intact. Only change the description to be just like homepage".
-  it('the other five pages keep their titles and take the same second line as the homepage', () => {
+  it('the other pages keep their titles and take the same second line as the landing page', () => {
     const TITLES: Record<string, string> = {
       'works.html': 'WORK — REVACHOL', 'project.html': 'PROJECT — REVACHOL', 'about.html': 'ABOUT — REVACHOL',
       'story.html': 'STORY — REVACHOL', 'contact.html': 'CONTACT — REVACHOL',
+      'home.html': 'HOMEPAGE — REVACHOL',
     };
     for (const [f, title] of Object.entries(TITLES)) {
       expect(one(f, 'og:title'), f).toBe(title);
@@ -103,9 +106,9 @@ describe('every page says what a pasted link shows', () => {
     }
   });
 
-  it("five pages give their own address; a film's page gives none (one file serves every film)", () => {
+  it("six pages give their own address; a film's page gives none (one file serves every film)", () => {
     expect(one('index.html', 'og:url')).toBe(`${SITE}/`);
-    for (const f of ['works.html', 'about.html', 'story.html', 'contact.html']) expect(one(f, 'og:url'), f).toBe(`${SITE}/${f}`);
+    for (const f of ['works.html', 'about.html', 'story.html', 'contact.html', 'home.html']) expect(one(f, 'og:url'), f).toBe(`${SITE}/${f}`);
     expect(metas(head('project.html'), 'og:url')).toEqual([]);
   });
 
@@ -500,11 +503,11 @@ describe('the card itself', () => {
     expect(guide).toContain('revachol-5.jpg');
     expect(guide).toContain('revachol-6.jpg'); // (the next name, when the card changes again)
     expect(guide).not.toContain('revachol-4.jpg');
-    // an older picture is never deleted: the guide says so, names the list the maker keeps, and counts all eight pages
+    // an older picture is never deleted: the guide says so, names the list the maker keeps, and counts all nine pages
     expect(guide).toMatch(/Never delete an older picture/);
     expect(guide).not.toMatch(/delete the\s+old picture/);
     expect(guide).toContain('`EARLIER`');
-    expect(guide).toMatch(/eight pages \(`index\.html`, `works\.html`,\s+`project\.html`, `about\.html`, `story\.html`, `contact\.html`, `404\.html`,\s+`about-old\.html`\)/);
+    expect(guide).toMatch(/nine pages\s+\(`index\.html`,\s+`works\.html`,\s+`project\.html`,\s+`about\.html`,\s+`story\.html`,\s+`contact\.html`,\s+`home\.html`,\s+`404\.html`,\s+`about-old\.html`\)/);
     // and what round 6 found: Facebook keeps its own copy of a link and must be told to read it again
     expect(guide).toMatch(/Sharing Debugger/);
     expect(guide).toMatch(/Scrape Again/);
