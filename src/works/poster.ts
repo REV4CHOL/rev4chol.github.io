@@ -1,6 +1,7 @@
 import type { Project } from '../lib/content';
 import { aspectRatio, projectAssetUrl } from '../lib/content';
 import { ditherImageToCanvas } from '../lib/dither';
+import { finePointer } from '../lib/env';
 import { mulberry32 } from '../lib/rng';
 import { CARD_W, cardSize } from './constants';
 
@@ -30,14 +31,34 @@ export function posterWidthFor(p: Pick<Project, 'aspect'>): number {
   return ratio < 1 ? Math.round((640 * cardSize(ratio, true).cw) / CARD_W) : 640;
 }
 
+/** THE POSTERS ALREADY DITHERED, for as long as the page lives: a chapter flip builds its floor anew, and every build
+ *  dithered every film again on the main thread. A computer only: a poster is about 0.9 MB, and a touch screen's floor
+ *  gives its posters back at each flip (tile.ts destroyPoster) to keep its memory. */
+const dithered = new Map<string, HTMLCanvasElement>();
+
+/** A floor gets a copy, never the kept canvas: Pixi keeps ONE texture per canvas (tests/poster-texture.test.ts), so two
+ *  floors on the same canvas would share it, and the first one torn down would take the other's poster with it. */
+function copyOf(kept: HTMLCanvasElement): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = kept.width;
+  c.height = kept.height;
+  c.getContext('2d', { willReadFrequently: true })!.drawImage(kept, 0, 0); // (on the CPU, as the dither's own canvas)
+  return c;
+}
+
 export async function loadPosterCanvas(p: Project): Promise<PosterResult> {
   const url = projectAssetUrl(p.slug, 'poster.jpg');
+  const width = posterWidthFor(p);
+  const mix = posterMix(p);
+  const key = `${p.slug}|${width}|${p.accent}|${mix}`;
   try {
+    const kept = dithered.get(key);
+    if (kept) return { canvas: copyOf(kept), degraded: false };
     const img = await loadImage(url);
-    return {
-      canvas: ditherImageToCanvas(img, img.naturalWidth, img.naturalHeight, posterWidthFor(p), '#060606', p.accent, posterMix(p)),
-      degraded: false,
-    };
+    const canvas = ditherImageToCanvas(img, img.naturalWidth, img.naturalHeight, width, '#060606', p.accent, mix);
+    if (!finePointer()) return { canvas, degraded: false };
+    dithered.set(key, canvas);
+    return { canvas: copyOf(canvas), degraded: false };
   } catch {
     console.warn(`[revachol] missing media: ${url} — using generated fallback poster`);
     return { canvas: fallbackPoster(p), degraded: true };
