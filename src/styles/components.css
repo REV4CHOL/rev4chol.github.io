@@ -1237,6 +1237,9 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
   .nav-links a::after { top: calc((100% - 44px) / 2); }
   .hud-tr button { position: relative; }
   .hud-tr button::after { top: -10px; }
+  /* the FILM LIST / FILM WALL button, 36 px tall: its box grows downward only, since a switch's box ends under its top */
+  .view-toggle { position: relative; }
+  .view-toggle::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 44px; }
 }
 /* narrow: touch */
 @media (pointer: coarse) and (min-width: 1100px) {
