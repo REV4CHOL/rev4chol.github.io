@@ -522,6 +522,17 @@ describe('by hand, only the panes near the screen are re-timed', () => {
   });
 });
 
+// Fitting a name lays the page out once a size, and the strip did every name twice as it opened.
+describe('the strip fits its names once when every face is in', () => {
+  it('a second time only for faces still on their way when it opens, or arriving later', () => {
+    const view = readFileSync('src/works/reel-view.ts', 'utf8');
+    const armed = view.indexOf("void document.fonts?.ready.then(document.fonts.status === 'loaded' ? capFrames : refit);");
+    expect(armed).toBeGreaterThan(0);
+    expect(view.slice(armed)).toContain("document.fonts?.addEventListener('loadingdone', refit);");
+    expect(view.slice(armed)).toMatch(/\n  show\(active\);/); // (read before the strip shows and may ask for a face)
+  });
+});
+
 // THE BOOT'S POSTER WARM-UP (pages/works.ts, CACHE FLOOR POSTERS) took the file's first four films: on the floor two of
 // them were the other chapter's, and on a phone none was on the strip's first screen, whose posters were asked for only
 // after the loading screen had closed. It now takes the films the visitor sees first.

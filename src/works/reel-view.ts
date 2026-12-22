@@ -745,7 +745,8 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
   });
   window.addEventListener('pageshow', (e) => { if (e.persisted) { replan(); roll(); wake(); } });
   const refit = () => { fit(strip); capFrames(); };
-  void document.fonts?.ready.then(refit);
+  // (every face in already, as the loading screen leaves it: show() below fits the names in them, so none is fitted twice)
+  void document.fonts?.ready.then(document.fonts.status === 'loaded' ? capFrames : refit);
   document.fonts?.addEventListener('loadingdone', refit); // (a face that loads late, as the Vietnamese ones)
 
   show(active);
