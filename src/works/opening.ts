@@ -12,8 +12,14 @@ export interface FramePane {
   halfW: number;
   /** the pane's drawn half-height at scale 1 (`extentY()`); a pane without one counts as 16:9 */
   halfH?: number;
+  /** the pane's card at scale 1 (its size times `sizeMul`): with it a pane is measured as the slanted shape it is drawn
+   *  in; without it as its box */
+  card?: { w: number; h: number };
   featured: boolean;
 }
+
+/** A piece of the page's chrome standing over the floor, in screen px. */
+export interface Box { x: number; y: number; w: number; h: number }
 
 export interface OpeningFrame {
   /** the pan offset that centres the pane (−pane · scale) */
@@ -53,7 +59,8 @@ export const DESKTOP_VIEW_W = 1920;
  *  TOO CLOSE to the panes"). Every touch screen used to take the phone's frame above; on a tablet that is scale 1 (the
  *  fit is wider than the screen, so the cap holds it), centred on one pane: a featured pane 73% of an iPad's width, 98%
  *  of a portrait iPad's, wider than a portrait Android tablet. Now:
- *  - a fine pointer: fully zoomed out (`pcOpening`, below), in a wide window and a narrow one alike;
+ *  - a fine pointer: fully zoomed out (`pcOpening`, below), in a wide window and a narrow one alike, and further out
+ *    where the category does not stand whole and clear of `chrome` there (`wholeOpening`, since 2026-12-23);
  *  - a phone-shaped touch screen (the strip's own cut, `reelMode`): the phone's frame, one whole pane. The strip is
  *    decided once, as the page loads, so the floor reaches such a screen only when a tablet narrowed after loading
  *    (split view, multi-window) and builds its next chapter at that size;
@@ -64,8 +71,9 @@ export function openingFor(
   screen: { w: number; h: number },
   fine: boolean,
   minScale: number,
+  chrome: Box[] = [],
 ): OpeningFrame | null {
-  if (fine) return pcOpening(minScale);
+  if (fine) return wholeOpening(panes, screen, minScale, chrome);
   if (reelMode({ coarse: true, width: screen.w, height: screen.h })) return openingFrame(panes, screen.w, minScale);
   return tabletOpening(panes, screen, minScale);
 }
@@ -109,6 +117,72 @@ export function tabletOpening(
  *  tablet's until the same night, and never takes the phone's one-pane frame. */
 export function pcOpening(minScale: number): OpeningFrame {
   return { x: 0, y: 0, scale: minScale };
+}
+
+/** How far a pane's tip may reach under a line of the chrome before the PC's old opening gives way: on a full-HD
+ *  screen the AI floor's top corner crosses the legend's line (by 9 to 26 px, with the browser's bookmarks bar shown or
+ *  not), and that opening stays as it was. */
+const GRAZE = 28;
+/** The air kept round the chrome by an opening that is fitted. */
+const AIR = 10;
+
+/** Every pane whole on the screen, `margin` px inside its edges, and `air` px clear of every piece of the chrome
+ *  (a negative `air` lets a tip reach that far under it). A pane is the slanted shape it is drawn in (constants.ts ISO:
+ *  its sides run along x/2 + y and x/2 − y), so the empty corners of its box count for nothing. */
+export function standsClear(
+  panes: FramePane[], f: OpeningFrame, screen: { w: number; h: number }, chrome: Box[], margin: number, air: number,
+): boolean {
+  for (const p of panes) {
+    const x = screen.w / 2 + f.x + p.x * f.scale, y = screen.h / 2 + f.y + p.y * f.scale;
+    const hw = p.halfW * f.scale, hh = (p.halfH ?? p.halfW * 0.5625) * f.scale;
+    if (x - hw < margin - 1e-6 || x + hw > screen.w - margin + 1e-6 || y - hh < margin - 1e-6 || y + hh > screen.h - margin + 1e-6) return false;
+    for (const b of chrome) {
+      const bw = b.w / 2 + air, bh = b.h / 2 + air;
+      const dx = x - (b.x + b.w / 2), dy = y - (b.y + b.h / 2);
+      if (Math.abs(dx) >= hw + bw || Math.abs(dy) >= hh + bh) continue;
+      if (p.card) {
+        const r = bw / 2 + bh;
+        if (Math.abs(dx / 2 + dy) >= p.card.w * 0.4 * f.scale + r || Math.abs(dx / 2 - dy) >= p.card.h * 0.4 * f.scale + r) continue;
+      }
+      return false;
+    }
+  }
+  return true;
+}
+
+/** A PC OPENS ON THE WHOLE CATEGORY (2026-12-23: with four categories COLORIST holds twenty films, and at the wheel's
+ *  0.5 they ran under the header, the legend, the list button and the tabs, and off the screen). Where every pane
+ *  stands whole and clear at `pcOpening`, that is the opening, to the pixel. Else the panes are centred across the
+ *  screen and stand as large as they can, whole and clear of the chrome, as near the middle as that allows, never
+ *  under `TABLET_FLOOR`; world.ts lets the wheel back out to this scale. A window too small for even that shows the
+ *  category as a tablet does, the chrome over it. */
+export function wholeOpening(
+  panes: FramePane[], screen: { w: number; h: number }, minScale: number, chrome: Box[], margin = 18,
+): OpeningFrame {
+  const pc = pcOpening(minScale);
+  if (standsClear(panes, pc, screen, chrome, 0, -GRAZE)) return pc;
+  let L = Infinity, R = -Infinity, T = Infinity, B = -Infinity;
+  for (const p of panes) {
+    const hh = p.halfH ?? p.halfW * 0.5625;
+    L = Math.min(L, p.x - p.halfW);
+    R = Math.max(R, p.x + p.halfW);
+    T = Math.min(T, p.y - hh);
+    B = Math.max(B, p.y + hh);
+  }
+  const fit = Math.min(minScale, (screen.w - 2 * margin) / (R - L), (screen.h - 2 * margin) / (B - T));
+  for (let scale = fit; scale >= TABLET_FLOOR; scale *= 0.985) {
+    // the room the panes' box has to move up and down on the screen, tried from its middle outwards
+    const spare = Math.max(0, (screen.h - 2 * margin - (B - T) * scale) / 2);
+    const x = 0 - ((L + R) / 2) * scale, y = 0 - ((T + B) / 2) * scale;
+    for (let off = 0; off <= spare; off += 4) {
+      for (const at of off ? [y + off, y - off] : [y]) {
+        const f = { x, y: at, scale };
+        if (standsClear(panes, f, screen, chrome, margin, AIR)) return f;
+      }
+    }
+  }
+  const small = tabletOpening(panes, screen, minScale, margin);
+  return small.scale < minScale ? small : pc;
 }
 
 /** The desktop's cluster at the origin, scaled so a screen `screenW` wide shows the width of world a full-HD desktop

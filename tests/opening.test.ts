@@ -1,13 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { DESKTOP_VIEW_W, openingFor, openingFrame, pcOpening, TABLET_FLOOR, tabletOpening } from '../src/works/opening';
+import { DESKTOP_VIEW_W, openingFor, openingFrame, pcOpening, standsClear, TABLET_FLOOR, tabletOpening } from '../src/works/opening';
 import { reelMode } from '../src/works/reel';
 import { aspectRatio, isBlank, parseFloor, parseJson } from '../src/lib/content';
-import { CHANNELS, channelProjects } from '../src/works/channels';
+import { CHANNELS, channelProjects, type ChannelKey } from '../src/works/channels';
 import { CARD_W, cardSize, ISO, rowAxisWorld, SEAM, SIZE_MUL_LARGE, STEP_W } from '../src/works/constants';
 import { floorLayout, packRows, rowsOf } from '../src/works/layout';
 
 const pane = (x: number, y: number, featured = true, halfW = 460) => ({ x, y, halfW, featured });
+
+// THE FOUR FLOORS AS THEY SHIP (owner, 2026-12-23: "I should sort my work through categories"): COLORIST's twenty panes
+// are 4790 units wide, and an iPad mini upright (744 px) cut its outer two while the opening could go no further out
+// than 0.16. The panes stand here as world.ts stands them.
+const stream = parseFloor(parseJson(readFileSync('public/content/projects.json', 'utf8'), 'projects.json'));
+const floorOf = (key: (typeof CHANNELS)[number]['key']) => {
+  const items = channelProjects(stream, key);
+  const placed = floorLayout(items, key);
+  const size = new Map(items.map((it) => {
+    const pl = placed.find((p) => p.slug === it.slug)!;
+    return [it.slug, isBlank(it) ? cardSize(16 / 9, false) : cardSize(aspectRatio(it.aspect), pl.tall === true)];
+  }));
+  const u = packRows(placed, (pl) => size.get(pl.slug)?.cw ?? CARD_W, SEAM, STEP_W);
+  return placed.filter((pl) => !isBlank(items.find((it) => it.slug === pl.slug)!)).map((pl) => {
+    const { cw, ch } = size.get(pl.slug)!, mul = pl.span === 2 ? SIZE_MUL_LARGE : 1;
+    const { x, y } = rowAxisWorld(u.get(pl.slug)!, pl.row + (rowsOf(pl) - 1) / 2);
+    const halfW = ((Math.abs(ISO.a) * cw + Math.abs(ISO.c) * ch) / 2) * mul;
+    const halfH = ((Math.abs(ISO.b) * cw + Math.abs(ISO.d) * ch) / 2) * mul;
+    return { slug: pl.slug, x, y, halfW, halfH, card: { w: cw * mul, h: ch * mul }, featured: false };
+  });
+};
 
 describe("the phone's first frame (the floor used to open on the seam between two featured panes)", () => {
   it('centres the featured pane nearest the origin, whole, fitted to the width', () => {
@@ -96,27 +117,6 @@ describe('a tablet opens on what a desktop shows (owner, on an iPad: "it got zoo
     expect(openingFor(ai, { w: 1366, h: 939 }, false, 0.5)!.scale).toBeCloseTo((1366 - 36) / 3429, 9);
   });
 
-  // THE FOUR FLOORS AS THEY SHIP (owner, 2026-12-23: "I should sort my work through categories"): COLORIST's twenty panes
-  // are 4790 units wide, and an iPad mini upright (744 px) cut its outer two while the opening could go no further out
-  // than 0.16. The panes stand here as world.ts stands them.
-  const stream = parseFloor(parseJson(readFileSync('public/content/projects.json', 'utf8'), 'projects.json'));
-  const floorOf = (key: (typeof CHANNELS)[number]['key']) => {
-    const items = channelProjects(stream, key);
-    const placed = floorLayout(items, key);
-    const size = new Map(items.map((it) => {
-      const pl = placed.find((p) => p.slug === it.slug)!;
-      return [it.slug, isBlank(it) ? cardSize(16 / 9, false) : cardSize(aspectRatio(it.aspect), pl.tall === true)];
-    }));
-    const u = packRows(placed, (pl) => size.get(pl.slug)?.cw ?? CARD_W, SEAM, STEP_W);
-    return placed.filter((pl) => !isBlank(items.find((it) => it.slug === pl.slug)!)).map((pl) => {
-      const { cw, ch } = size.get(pl.slug)!, mul = pl.span === 2 ? SIZE_MUL_LARGE : 1;
-      const { x, y } = rowAxisWorld(u.get(pl.slug)!, pl.row + (rowsOf(pl) - 1) / 2);
-      const halfW = ((Math.abs(ISO.a) * cw + Math.abs(ISO.c) * ch) / 2) * mul;
-      const halfH = ((Math.abs(ISO.b) * cw + Math.abs(ISO.d) * ch) / 2) * mul;
-      return { slug: pl.slug, x, y, halfW, halfH, featured: false };
-    });
-  };
-
   it('each of the four floors stands whole on every tablet, from the narrowest that gets the floor (641 px) up', () => {
     // (the same floor in the browser, an iPad on its side: 0.27764)
     expect(openingFor(floorOf('human'), { w: 1366, h: 939 }, false, 0.5)!.scale).toBeCloseTo(0.27764, 3);
@@ -150,11 +150,11 @@ describe('a tablet opens on what a desktop shows (owner, on an iPad: "it got zoo
     expect(tabletOpening([{ x: 0, y: 0, halfW: 50000, featured: true }], { w: 1366, h: 939 }, 0.5).scale).toBe(TABLET_FLOOR);
   });
 
-  it('world.ts lets the pinch reach a tablet\'s opening again (it may lie below the 0.5 floor)', () => {
+  it('world.ts lets the pinch and the wheel reach the opening again (it may lie below the 0.5 floor)', () => {
     const world = readFileSync('src/works/world.ts', 'utf8');
     expect(world).toMatch(/const zoomFloor = \(\) => Math\.min\(minZoom\(\), openedAt\);/);
     expect(world).toMatch(/min: zoomFloor,/);
-    expect(world).toMatch(/if \(!finePointer\(\)\) openedAt = frame\.scale;/);
+    expect(world).toMatch(/if \(frame\) \{\s*openedAt = frame\.scale;/);
     expect(world).toMatch(/halfH: t\.extentY\(\)/);
   });
 
@@ -176,6 +176,55 @@ describe('a tablet opens on what a desktop shows (owner, on an iPad: "it got zoo
     const world = readFileSync('src/works/world.ts', 'utf8');
     expect(world).toContain('app.screen.width / 1920');
     expect(world).toContain('openingFor(');
+  });
+});
+
+// (2026-12-23: with four categories COLORIST holds twenty films. At 0.5 on a full-HD screen they ran under the header,
+// the legend, the list button and the tabs, and off the right and the bottom edge.)
+describe('a PC opens on the whole category, clear of the page\'s chrome', () => {
+  /** the chrome as measured on a 1920 x 945 window, on the plate of a window `k` times as wide */
+  const chrome = (w: number, h: number, k = w / 1920) => [
+    { x: 28, y: 28, w: 200, h: 32 }, { x: 1470, y: 40, w: 422, h: 20 }, { x: 1462, y: 76, w: 430, h: 16 }, // brand, links, switches
+    { x: 529, y: 104, w: 862, h: 18 }, { x: 837, y: 133, w: 245, h: 36 }, // the legend, the list button
+    { x: 547, y: 945 - 84, w: 826, h: 58 }, // the tabs
+  ].map((b) => ({ x: b.x * k, y: b.y > 800 ? h - (945 - b.y) * k : b.y * k, w: b.w * k, h: b.h * k }));
+
+  it('every category stands whole and clear on a full-HD, a laptop\'s and a 4K screen at 150 %', () => {
+    expect(floorOf('human').length).toBeGreaterThanOrEqual(20);
+    for (const [w, h] of [[1920, 945], [1920, 911], [1366, 768], [1366, 641], [2560, 1305]]) {
+      for (const key of ['human', 'editor', 'filmmaker', 'machine'] as ChannelKey[]) {
+        const panes = floorOf(key);
+        const f = openingFor(panes, { w, h }, true, 0.5, chrome(w, h))!;
+        const asBefore = f.scale === 0.5 && f.x === 0 && f.y === 0;
+        expect(standsClear(panes, f, { w, h }, chrome(w, h), asBefore ? 0 : 18, asBefore ? -28 : 10), `${key} ${w} x ${h}`).toBe(true);
+        expect(f.scale).toBeLessThanOrEqual(0.5);
+        expect(f.scale).toBeGreaterThanOrEqual(TABLET_FLOOR);
+      }
+    }
+  });
+
+  it('a category that stood whole at 0.5 opens exactly as before: the AI floor on a full-HD screen', () => {
+    for (const [w, h] of [[1920, 945], [1920, 911], [2560, 1305]]) {
+      expect(openingFor(floorOf('machine'), { w, h }, true, 0.5, chrome(w, h)), `${w} x ${h}`).toEqual({ x: 0, y: 0, scale: 0.5 });
+    }
+  });
+
+  it('COLORIST at 0.5 did not stand whole, and opens no smaller than it must', () => {
+    const panes = floorOf('human'), screen = { w: 1920, h: 945 };
+    expect(standsClear(panes, pcOpening(0.5), screen, [], 0, 0)).toBe(false);
+    const f = openingFor(panes, screen, true, 0.5, chrome(1920, 945))!;
+    expect(f.scale).toBeGreaterThan(0.3); // (fitted between two whole bands it would stand at 0.28)
+  });
+
+  it('a window too small to keep clear still shows the whole category, or all the zoom has', () => {
+    const f = openingFor(floorOf('human'), { w: 700, h: 400 }, true, 700 / 1920, [{ x: 0, y: 0, w: 700, h: 400 }])!;
+    expect(f).toEqual(tabletOpening(floorOf('human'), { w: 700, h: 400 }, 700 / 1920));
+  });
+
+  it('world.ts measures the chrome as it is drawn, for a mouse only (a tablet keeps its numbers)', () => {
+    const world = readFileSync('src/works/world.ts', 'utf8');
+    expect(world).toContain('finePointer() ? w.chrome() : [],');
+    for (const sel of ['.fh-text', '.view-toggle', '#ch-switch', '.nav-links', '.brand', '.hud-tr']) expect(world).toContain(sel);
   });
 });
 
