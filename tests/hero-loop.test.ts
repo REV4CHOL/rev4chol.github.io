@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { heroMode, imageNext, veilLifted } from '../src/project/hero-loop';
+import { heroMode, imageNext, playsAgain, veilLifted } from '../src/project/hero-loop';
 
 // THE PHONE'S TOP LOOP PLAYS AT ONCE, WITH NO PLAY BUTTON (owner, 2026-11-25, an iPhone in Safari with Low Power Mode on:
 // "I dont like the play button on the top previewer in the film's page. Remove it. I want the preview loop to
@@ -54,6 +54,32 @@ describe("an image that fails", () => {
   it('at the end of the names, or on a file the video has already loaded from, this browser shows no MP4 in an image', () => {
     expect(imageNext(3, 4, false)).toBeNull();
     expect(imageNext(0, 4, true)).toBeNull(); // (a real file: no need to ask for every other name)
+  });
+});
+
+// The overnight audit, 2026-12-23. perf-03: the loop went on decoding out of sight while the film played below it.
+// correctness-3: Chrome pauses a page's videos as it puts it in the back cache and plays none again, so after Back the top
+// picture stood still on one frame.
+describe('a loop held off the screen, or paused by the back cache, plays again', () => {
+  const back = { dead: false, onScreen: true, paused: true, parked: false, refused: false };
+  it('when the hero is on the screen and its video stands paused', () => {
+    expect(playsAgain(back)).toBe(true);
+    expect(playsAgain({ ...back, onScreen: false })).toBe(false);
+    expect(playsAgain({ ...back, paused: false })).toBe(false);
+    expect(playsAgain({ ...back, dead: true })).toBe(false);
+  });
+
+  it('where a play() was refused, only when the page itself held it: any other waits for a touch', () => {
+    expect(playsAgain({ ...back, refused: true })).toBe(false);
+    expect(playsAgain({ ...back, refused: true, parked: true })).toBe(true);
+  });
+
+  it('the page holds it off the screen, never starts it there, and asks again on return and on Back', () => {
+    expect(page).toContain('if (!onScreen) { parked = true; return; }');
+    expect(page).toContain('if (!onScreen && !hero.paused) park();');
+    expect(page).toContain("window.addEventListener('pageshow', (e) => { if (e.persisted) comeBack(); });");
+    // (`playing` is false before the pause is heard, so a start refused on return hands the loop to the image or poster)
+    expect(page).toMatch(/const park = \(\) => \{\s+parked = true;\s+playing = false;\s+hero\.pause\(\);\s+armRetry\(\);/);
   });
 });
 

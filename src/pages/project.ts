@@ -26,7 +26,7 @@ import { meets, playerRatio, watchKind } from '../project/watch';
 import { wayBack } from '../project/way-back';
 import { armStamps } from '../lib/stamps';
 import { autoplayRefused, imageLoopsWork, isRefusal, noteImageLoops, noteRefusal, onRefusal } from '../lib/autoplay';
-import { heroMode, imageNext, veilLifted } from '../project/hero-loop';
+import { heroMode, imageNext, playsAgain, veilLifted } from '../project/hero-loop';
 import { armScrollCue } from '../lib/swipe-nav';
 import { cueBottom } from '../project/cue-place';
 import { keepPlace } from '../lib/keep-place';
@@ -275,7 +275,23 @@ function mountHero(p: Project, stamp: string): void {
     veil.style.transition = up ? 'opacity 1.1s' : 'none';
     veil.style.opacity = up ? '0' : '1';
   };
+  // OFF THE SCREEN THE LOOP IS HELD (the overnight audit, 2026-12-23): it went on decoding out of sight, beside the film's
+  // own player, for the whole film. `parked`: the page held it, and starts it again as the hero returns. The hold leaves
+  // `playing` false, so a start refused on return hands the loop to the image or the poster, and a touch tries again.
+  let parked = false;
+  const park = () => {
+    parked = true;
+    playing = false;
+    hero.pause();
+    armRetry();
+  };
+  const comeBack = () => {
+    if (!playsAgain({ dead: heroDead, onScreen, paused: hero.paused, parked, refused: autoplayRefused() })) return;
+    parked = false;
+    tryPlay();
+  };
   const tryPlay = () => {
+    if (!onScreen) { parked = true; return; } // (it starts when the hero is on the screen)
     void hero.play().catch((e) => { if (isRefusal(e)) noteRefusal(); /* (else: a load cut short; canplay tries again) */ });
   };
   onRefusal(apply);
@@ -297,6 +313,7 @@ function mountHero(p: Project, stamp: string): void {
     apply();
     window.removeEventListener('pointerdown', retry);
     window.removeEventListener('touchend', retry);
+    if (!onScreen) park(); // (its own autoplay, or a start asked for just before the hero left)
   });
   // the video stopped after it took over (iOS pauses a muted video off the screen, and may refuse its resume): the image
   // or the poster carries the loop again, and a touch tries the video again (where nothing was refused, nothing changes)
@@ -304,8 +321,7 @@ function mountHero(p: Project, stamp: string): void {
     if (!playing || hero.ended) return;
     playing = false;
     apply();
-    window.addEventListener('pointerdown', retry, { passive: true });
-    window.addEventListener('touchend', retry, { passive: true });
+    armRetry();
   });
   hero.addEventListener('error', () => {
     chainIdx += 1;
@@ -327,16 +343,24 @@ function mountHero(p: Project, stamp: string): void {
     if (playing || heroDead || !autoplayRefused()) return;
     tryPlay();
   };
-  window.addEventListener('pointerdown', retry, { passive: true });
-  window.addEventListener('touchend', retry, { passive: true });
+  const armRetry = () => {
+    window.addEventListener('pointerdown', retry, { passive: true });
+    window.addEventListener('touchend', retry, { passive: true });
+  };
+  armRetry();
   // an animated picture is drawn by the page, not by the video chip: off the screen, the image is let go
   if (typeof IntersectionObserver !== 'undefined') {
     new IntersectionObserver((es) => {
       onScreen = es[es.length - 1].isIntersecting;
       if (!onScreen && img) { img.removeAttribute('src'); imgShown = false; }
+      if (!onScreen && !hero.paused) park();
+      else comeBack();
       apply();
     }).observe(heroBox);
   }
+  // Back to this page from the browser's back cache: Chrome pauses every video on the way in and plays none again
+  // (works/tile.ts, replay), so the top picture stood still on one frame until a reload
+  window.addEventListener('pageshow', (e) => { if (e.persisted) comeBack(); });
   if (!hero.paused) hero.dispatchEvent(new Event('playing')); // (its own autoplay may have started it after the preload let it go)
   tryPlay();
   apply(); // (a visit refused before starts on the image at once)

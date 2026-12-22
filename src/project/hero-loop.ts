@@ -46,6 +46,26 @@ export function veilLifted(f: VeilFacts): boolean {
   return false;
 }
 
+export interface ReturnFacts {
+  /** every loop name failed */
+  dead: boolean;
+  /** some of the hero is on the screen */
+  onScreen: boolean;
+  /** the video stands paused */
+  paused: boolean;
+  /** the page itself held the video, because the hero was off the screen */
+  parked: boolean;
+  /** a play() was refused on this page or earlier in the visit */
+  refused: boolean;
+}
+
+/** The hero is back (scrolled to, or the page shown again from the browser's back cache, which leaves every video
+ *  paused): does the page ask its video to play? Where a play() was refused, only a video the page itself held is asked
+ *  again: any other waits for the visitor's touch, and the image or the poster carries the loop until then. */
+export function playsAgain(f: ReturnFacts): boolean {
+  return !f.dead && f.onScreen && f.paused && (f.parked || !f.refused);
+}
+
 /** An image failed on loop name `at` of `length`: the next name to try, or null when this browser shows no MP4 in an
  *  image. A name the video has already loaded from is a real file, so its failure is the browser's answer at once. */
 export function imageNext(at: number, length: number, videoHasIt: boolean): number | null {
