@@ -9,6 +9,7 @@
  */
 import { finePointer, reducedMotion } from './env';
 import { music } from './music';
+import { pageOf } from './page-path';
 import { sound } from './sound';
 import { leaveTo } from './transitions';
 
@@ -35,14 +36,14 @@ export function glideCommit(dragPx: number, vh: number, vel: number): boolean {
   return dragPx >= 40 && vel >= 0.5;
 }
 
-/** The page before and after `path` in the nav — the chain IS the menu order. */
+/** The page before and after `path` in the nav — the chain IS the menu order. It starts at WORK, the landing page,
+ *  whichever of its addresses it was opened by (page-path.ts). */
 export function navNeighbors(
   nav: NavStop[],
   path: string,
 ): { prev: NavStop | null; next: NavStop | null } {
-  const norm = (p: string) => (p === '/' || p === '' ? '/index.html' : p);
-  const here = norm(path);
-  const i = nav.findIndex((n) => norm(n.href) === here);
+  const here = pageOf(path);
+  const i = nav.findIndex((n) => pageOf(n.href) === here);
   if (i < 0) return { prev: null, next: null };
   return { prev: nav[i - 1] ?? null, next: nav[i + 1] ?? null };
 }

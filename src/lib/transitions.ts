@@ -1,6 +1,7 @@
 import gsap from 'gsap';
 import { reducedMotion } from './env';
 import { music } from './music';
+import { samePage } from './page-path';
 import { sound } from './sound';
 
 const SLICES = 7;
@@ -67,6 +68,9 @@ export function initTransitions(): void {
     const href = a.getAttribute('href');
     if (!href) return;
     e.preventDefault();
+    // a link to the page already shown changes nothing: on WORK, the landing page, the wordmark and the header's WORK
+    // would load it again through the loading screen
+    if (samePage(href, location.pathname)) return;
     sound.click();
     leaveTo(href);
   });

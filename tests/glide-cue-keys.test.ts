@@ -99,9 +99,9 @@ describe('the cue is a Tab stop and is read only while it names the next page', 
     expect(named.defaultPrevented).toBe(false);
   });
 
-  it('the homepage, which fits its screen: the cue names WORK from the first and is a Tab stop', () => {
-    const page = stubPage('/index.html');
-    armGlideNav(navNeighbors(NAV, '/index.html'));
+  it('a page that fits its screen: the cue names the next page from the first and is a Tab stop', () => {
+    const page = stubPage('/about.html');
+    armGlideNav(navNeighbors(NAV, '/about.html'));
     expect(page.cue().dataset.state).toBe('next');
     expect(reachable(page)).toEqual({ tab: 0, hidden: null });
   });

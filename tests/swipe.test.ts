@@ -55,20 +55,21 @@ describe('glideCommit — release decision for the physical glide', () => {
 
 describe('navNeighbors — the page chain comes from nav order', () => {
   const nav = [
-    { label: 'HOMEPAGE', href: '/index.html' },
     { label: 'WORK', href: '/works.html' },
     { label: 'ABOUT', href: '/about.html' },
     { label: 'CONTACT', href: '/contact.html' },
+    { label: 'STORY', href: '/story.html' },
   ];
 
-  it('homepage: no back, onward to WORK', () => {
-    const n = navNeighbors(nav, '/index.html');
+  // WORK is the landing page since 2026-12-23: one stop, whichever of its addresses it was opened by
+  it.each(['/', '', '/index.html', '/works.html'])('WORK opened as "%s": the first stop, no back, onward to ABOUT', (path) => {
+    const n = navNeighbors(nav, path);
     expect(n.prev).toBeNull();
-    expect(n.next?.label).toBe('WORK');
+    expect(n.next?.label).toBe('ABOUT');
   });
 
-  it('treats the bare root path as the homepage', () => {
-    expect(navNeighbors(nav, '/')?.next?.href).toBe('/works.html');
+  it('the old homepage is no stop at all', () => {
+    expect(navNeighbors(nav, '/home.html')).toEqual({ prev: null, next: null });
   });
 
   it('about: back to WORK, onward to CONTACT', () => {
@@ -77,10 +78,11 @@ describe('navNeighbors — the page chain comes from nav order', () => {
     expect(n.next?.href).toBe('/contact.html');
   });
 
-  it('contact: back to ABOUT, no onward', () => {
+  it('contact: back to ABOUT, onward to STORY; STORY is the last stop', () => {
     const n = navNeighbors(nav, '/contact.html');
     expect(n.prev?.href).toBe('/about.html');
-    expect(n.next).toBeNull();
+    expect(n.next?.href).toBe('/story.html');
+    expect(navNeighbors(nav, '/story.html').next).toBeNull();
   });
 
   it('unknown pages get no neighbors at all', () => {

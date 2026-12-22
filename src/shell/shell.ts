@@ -13,7 +13,7 @@ export type PageKey = 'home' | 'work' | 'about' | 'contact' | 'story' | 'project
 export interface ShellRefs { hud: Hud }
 
 const HREF_FOR: Record<PageKey, string> = {
-  home: '/index.html',
+  home: '', // the old homepage (disabled 2026-12-23, owner) is in no menu: nothing is lit
   work: '/works.html',
   about: '/about.html',
   contact: '/contact.html',
@@ -36,7 +36,7 @@ export function mountShell(site: SiteContent, active: PageKey, opts: ShellOption
 
   const brand = document.createElement('a');
   brand.className = 'brand';
-  brand.href = '/index.html';
+  brand.href = '/'; // the site itself, which is WORK
   brand.dataset.internal = '';
   brand.innerHTML = `${escapeHtml(site.name)}<em>.</em>`;
 

@@ -43,23 +43,23 @@ function expectStays(page: GlidePage, path: string): void {
 }
 
 describe('a wheel with Ctrl held is a zoom, never a page turn', () => {
-  it('HOME: three Ctrl notches stay on the page (they went to WORK on the third)', () => {
-    const page = armed('/index.html');
+  it('a page that fits its screen: three Ctrl notches stay (they went on to the next page on the third)', () => {
+    const page = armed('/about.html');
     wheels(page, [120, 120, 120], true);
-    expectStays(page, '/index.html');
+    expectStays(page, '/about.html');
   });
 
-  it("HOME: zooming out notch by notch stays (Windows' notch at 100 %, 90 %, 80 % and 75 % zoom)", () => {
-    const page = armed('/index.html');
+  it("a page that fits its screen: zooming out notch by notch stays (Windows' notch at 100 %, 90 %, 80 % and 75 % zoom)", () => {
+    const page = armed('/about.html');
     wheels(page, [100, 111.1, 125, 133.3], true);
-    expectStays(page, '/index.html');
+    expectStays(page, '/about.html');
   });
 
-  it('HOME: a trackpad pinch out stays, three pinches running (Chrome: steps adding up to -100 ln(scale))', () => {
-    const page = armed('/index.html');
+  it('a page that fits its screen: a trackpad pinch out stays, three pinches running (Chrome: steps adding up to -100 ln(scale))', () => {
+    const page = armed('/about.html');
     const pinch = Array.from({ length: 20 }, () => (-100 * Math.log(0.25)) / 20); // one pinch to a quarter: 139 in all
     for (let i = 0; i < 3; i++) wheels(page, pinch, true, 16);
-    expectStays(page, '/index.html');
+    expectStays(page, '/about.html');
   });
 
   it('ABOUT at its top: zooming in stays (it went back to WORK)', () => {
@@ -71,22 +71,22 @@ describe('a wheel with Ctrl held is a zoom, never a page turn', () => {
   it('a zoom between notches ends the scroll counted before it: the plain notch after it starts a fresh count', () => {
     // (all four 100 ms apart, inside one gesture's 700 ms: two plain notches, a Ctrl notch, a plain notch. Were the
     // zoom only passed over, the last notch would finish the count begun before it and leave the page)
-    const page = armed('/index.html');
+    const page = armed('/about.html');
     for (const ctrl of [false, false, true, false]) {
       wheel(page, 120, ctrl);
       vi.advanceTimersByTime(100);
     }
     vi.advanceTimersByTime(300);
-    expectStays(page, '/index.html');
+    expectStays(page, '/about.html');
   });
 });
 
 describe("the owner's wheel is as it was", () => {
-  it('HOME: three plain notches go on to WORK', () => {
-    const page = armed('/index.html');
+  it('a page that fits its screen: three plain notches go on to the next page', () => {
+    const page = armed('/about.html');
     wheels(page, [120, 120, 120], false);
     expect(page.glide().committed()).toBe(true);
-    expect(page.location.href).toBe('/works.html');
+    expect(page.location.href).toBe('/contact.html');
   });
 
   it('ABOUT at its top: three plain notches up go back to WORK', () => {

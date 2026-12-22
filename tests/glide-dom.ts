@@ -8,9 +8,8 @@ import type { NavStop } from '../src/lib/swipe-nav';
 
 type Handler = (e: unknown) => void;
 
-/** The menu's order, which is the glide's chain (navNeighbors): the site's own five pages. */
+/** The menu's order, which is the glide's chain (navNeighbors): the site's own four pages (HOMEPAGE left it on 2026-12-23). */
 export const NAV: NavStop[] = [
-  { label: 'HOMEPAGE', href: '/index.html' },
   { label: 'WORK', href: '/works.html' },
   { label: 'ABOUT', href: '/about.html' },
   { label: 'CONTACT', href: '/contact.html' },

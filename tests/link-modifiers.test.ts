@@ -26,7 +26,7 @@ vi.mock('../src/lib/sound', () => ({ sound: { click: () => { h.clicks++; }, whoo
 type Listener = (e: unknown) => void;
 let listeners: Record<string, Listener[]>;
 let made = 0; // (elements the page made: the wipe's, when one starts)
-const here = { href: '/contact.html' };
+const here = { href: '/contact.html', pathname: '/contact.html' };
 
 beforeEach(() => {
   h.clicks = 0;
@@ -35,6 +35,7 @@ beforeEach(() => {
   listeners = {};
   made = 0;
   here.href = '/contact.html';
+  here.pathname = '/contact.html';
   vi.stubGlobal('document', {
     hidden: false,
     body: { append: () => {} },
@@ -51,11 +52,11 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 interface Press { button?: number; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean; defaultPrevented?: boolean }
 
-/** One click on an internal link to WORK, handed to the page's own listener as the browser would hand it over. */
-async function press(init: Press = {}): Promise<{ cancels: number; prevented: boolean }> {
+/** One click on an internal link (to WORK unless told), handed to the page's own listener as the browser would hand it over. */
+async function press(init: Press = {}, href = '/works.html'): Promise<{ cancels: number; prevented: boolean }> {
   const { initTransitions } = await import('../src/lib/transitions');
   initTransitions();
-  const link = { getAttribute: (name: string) => (name === 'href' ? '/works.html' : null) };
+  const link = { getAttribute: (name: string) => (name === 'href' ? href : null) };
   let cancels = 0;
   const e = {
     type: 'click',
@@ -112,6 +113,31 @@ describe('an internal link: the house wipe takes only a plain press', () => {
     expect(h.whooshes).toBe(0);
     expect(made).toBe(0);
     expect(here.href).toBe('/contact.html');
+  });
+
+  // THE PAGE ALREADY SHOWN (owner, 2026-12-23: WORK is the landing page): the wordmark leads to `/` and the header's
+  // WORK to `/works.html`, the same page. Pressed there they reloaded it through the loading screen.
+  it.each([['/', '/works.html'], ['/index.html', '/works.html'], ['/works.html', '/'], ['/', '/'], ['/about.html', '/about.html']])(
+    'on %s a press on a link to %s stays: the click is taken, no reload, no wipe, no sound', async (pathname, href) => {
+      here.href = here.pathname = pathname;
+      const r = await press({}, href);
+      expect(r.cancels).toBe(1);
+      expect(h.clicks).toBe(0);
+      expect(h.whooshes).toBe(0);
+      expect(h.leaves).toBe(0);
+      expect(made).toBe(0);
+      expect(here.href).toBe(pathname);
+    });
+
+  it('and Ctrl on it still opens the page in a new tab (left to the browser)', async () => {
+    here.href = here.pathname = '/';
+    expect((await press({ ctrlKey: true })).cancels).toBe(0);
+  });
+
+  it('on WORK a film link goes, and on a film page the next film does', async () => {
+    here.href = here.pathname = '/';
+    await press({}, '/project.html?p=katara');
+    expect(here.href).toBe('/project.html?p=katara');
   });
 
   it('a click that is not on an internal link is never the house\'s', async () => {

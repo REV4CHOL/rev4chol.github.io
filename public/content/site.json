@@ -4,10 +4,6 @@
   "email": "rev4chol@gmail.com",
   "nav": [
     {
-      "label": "HOMEPAGE",
-      "href": "/index.html"
-    },
-    {
       "label": "WORK",
       "href": "/works.html"
     },

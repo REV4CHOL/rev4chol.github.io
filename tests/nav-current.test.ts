@@ -3,8 +3,8 @@ import type { SiteContent } from '../src/lib/content';
 import { mountShell, type PageKey } from '../src/shell/shell';
 
 // THE HEADER SAID WHICH PAGE WAS OPEN ONLY TO THE EYE (the quality-of-life round's keyboard check, headless): the
-// current page's link was lit and marked by its class alone, so a screen reader in the 'Main' navigation heard five
-// plain links. The lit link now says it is the current page. A film page lights WORK, which is not the page itself
+// current page's link was lit and marked by its class alone, so a screen reader in the 'Main' navigation heard plain
+// links. The lit link now says it is the current page. A film page lights WORK, which is not the page itself
 // but the part of the site it belongs to, so WORK says it is current without claiming to be the page.
 
 vi.mock('../src/lib/quality', () => ({ quality: { start: () => {} } }));
@@ -41,7 +41,6 @@ class El {
 }
 
 const NAV = [
-  { label: 'HOMEPAGE', href: '/index.html' },
   { label: 'WORK', href: '/works.html' },
   { label: 'ABOUT', href: '/about.html' },
   { label: 'CONTACT', href: '/contact.html' },
@@ -67,7 +66,7 @@ function menuOn(page: PageKey): { label: string; current: string | null; lit: bo
 }
 
 describe("the header's menu says which page is open, to a screen reader too", () => {
-  for (const [page, label] of [['home', 'HOMEPAGE'], ['work', 'WORK'], ['about', 'ABOUT'], ['contact', 'CONTACT'], ['story', 'STORY']] as const) {
+  for (const [page, label] of [['work', 'WORK'], ['about', 'ABOUT'], ['contact', 'CONTACT'], ['story', 'STORY']] as const) {
     it(`${label}: its own link is the current page, and no other link says so`, () => {
       const menu = menuOn(page);
       expect(menu.filter((m) => m.current !== null)).toEqual([{ label, current: 'page', lit: true }]);
@@ -79,9 +78,17 @@ describe("the header's menu says which page is open, to a screen reader too", ()
     expect(menu.filter((m) => m.current !== null)).toEqual([{ label: 'WORK', current: 'true', lit: true }]);
   });
 
-  it('the site\'s "not found" page: nothing is lit and no link says it is current', () => {
-    const menu = menuOn('lost');
-    expect(menu).toHaveLength(5);
-    expect(menu.every((m) => m.current === null && !m.lit)).toBe(true);
+  // (the old homepage rests at an address of its own, in no menu, since 2026-12-23)
+  for (const page of ['lost', 'home'] as const) {
+    it(`${page === 'lost' ? 'the site\'s "not found" page' : 'the old homepage'}: nothing is lit and no link says it is current`, () => {
+      const menu = menuOn(page);
+      expect(menu).toHaveLength(4);
+      expect(menu.every((m) => m.current === null && !m.lit)).toBe(true);
+    });
+  }
+
+  it('the wordmark leads to the site itself, which is WORK', () => {
+    mountShell(site, 'about');
+    expect(body.all().find((e) => e.className === 'brand')!.href).toBe('/');
   });
 });

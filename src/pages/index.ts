@@ -31,7 +31,8 @@ startPage('home', async ({ site }) => {
   if (data) data.textContent = rolesLine(site.tagline);
 
   // touch visitors physically glide the page with their thumb — up = onward
-  // to the page after HOMEPAGE in the nav. Armed BEFORE the type reveal below:
+  // to the page after HOMEPAGE in the nav (out of the menu since 2026-12-23: no neighbour, so nothing is armed until
+  // it is put back in site.json). Armed BEFORE the type reveal below:
   // navigation must never wait on decoration.
   armGlideNav({
     ...navNeighbors(site.nav, location.pathname),

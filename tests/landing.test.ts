@@ -46,6 +46,11 @@ describe('the old homepage is disabled, not deleted', () => {
     expect(read('vite.config.ts')).toContain("home: p('home.html')");
   });
 
+  it('the menu opens with WORK: HOMEPAGE has left it', () => {
+    const nav = (JSON.parse(read('public/content/site.json')) as { nav: { label: string }[] }).nav;
+    expect(nav.map((n) => n.label)).toEqual(['WORK', 'ABOUT', 'CONTACT', 'STORY']);
+  });
+
   it('no page, no script and no content file leads to it', () => {
     const files = [
       ...readdirSync('.').filter((f) => f.endsWith('.html') && f !== 'home.html'),

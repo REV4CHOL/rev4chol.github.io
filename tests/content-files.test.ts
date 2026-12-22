@@ -89,12 +89,12 @@ describe('shipped content files', () => {
     const site = parseSite(parseJson(read('site.json'), 'site.json'));
     expect(site.name).toBe('REVACHOL');
     expect(site.nav.map((n) => [n.label, n.href])).toEqual([
-      ['HOMEPAGE', '/index.html'],
       ['WORK', '/works.html'],
       ['ABOUT', '/about.html'],
       ['CONTACT', '/contact.html'],
       ['STORY', '/story.html'],
-    ]); // the chain IS the menu order (owner 2026-09-26: "Homepage => WORK => ABOUT => CONTACT"; STORY stays at the far right)
+    ]); // the chain IS the menu order (owner 2026-09-26: "Homepage => WORK => ABOUT => CONTACT"; STORY stays at the far right;
+    // HOMEPAGE left it on 2026-12-23: "we should disable the HOMEPAGE, and let our viewers land straight on the WORK page")
   });
 
   it('the homepage roles open with the AI generalist, the colorist next (owner 2026-09-26)', () => {
