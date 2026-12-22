@@ -6,6 +6,7 @@ import { sound } from '../lib/sound';
 import { armPosterLock } from '../lib/poster-lock';
 import { armStamps } from '../lib/stamps';
 import { armGlideNav, navNeighbors, scrollEdge } from '../lib/swipe-nav';
+import { FREQ_KEY, type ContactArt } from '../contact/art-contract';
 import { hashSlug } from '../project/dossier';
 import { startPage } from '../shell/page';
 import '../styles/contact.css';
@@ -48,9 +49,12 @@ startPage('contact', ({ site }) => {
       if (said) said.textContent = '';
     }, 1600);
   };
+  let art: ContactArt | null = null; // (the radar and the courier: loaded below, when the page stands)
   const confirmCopied = () => {
     sound.click();
     answer('COPIED ▸', 'Email address copied');
+    art?.ping();
+    art?.dash();
   };
   // Neither way could write to the clipboard: the address on the page is selected for the visitor to copy by hand,
   // and the button says so (it said nothing before: a press seemed to do nothing).
@@ -155,4 +159,23 @@ startPage('contact', ({ site }) => {
   }
 
   armStamps();
+
+  // -- the pictures ------------------------------------------------------
+  // The radar and the courier (src/contact/art.ts) are decoration: fetched once the page stands, and the page is whole
+  // without them. A blip lights while its own link is pointed at or focused.
+  if (typeof IntersectionObserver !== 'undefined') {
+    const channels = site.socials.map((s) => ({ key: s.label.toLowerCase(), label: s.label.toUpperCase() }));
+    const lights = (el: Element, key: string) => {
+      for (const on of ['pointerenter', 'focus']) el.addEventListener(on, () => art?.hot(key));
+      for (const off of ['pointerleave', 'blur']) el.addEventListener(off, () => art?.hot(null));
+    };
+    lights(freq, FREQ_KEY);
+    document.querySelectorAll('#c-socials .c-social').forEach((a, i) => { if (channels[i]) lights(a, channels[i].key); });
+    import('../contact/art')
+      .then(({ mountContactArt }) => {
+        art = mountContactArt([{ key: FREQ_KEY, label: 'FREQ' }, ...channels]);
+        void document.fonts.ready.then(() => art?.resync());
+      })
+      .catch(() => { /* (no pictures: the frames stand empty) */ });
+  }
 });
