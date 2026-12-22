@@ -1,0 +1,34 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { TABS, wayBack } from '../src/project/way-back';
+
+// The overnight audit, 2026-12-23 (audit-desk-02, audit-phone-02): ALL FILMS and BACK TO ALL FILMS on an AI film led to
+// the COLORIST wall. They lead to the tab the visitor came from, when the address they came from names it.
+const HERE = 'https://site.test';
+
+describe('the way back from a film', () => {
+  it('leads to the tab the visitor came from, whatever the film, from each address WORK may stand at', () => {
+    for (const path of ['/', '/index.html', '/works.html'])
+      for (const tab of TABS)
+        for (const category of ['human', 'machine'] as const)
+          expect(wayBack(`${HERE}${path}?view=list&ch=${tab}&stats=1`, HERE, category), `${path} ${tab} ${category}`)
+            .toBe(tab === 'human' ? '/works.html' : `/works.html?ch=${tab}`);
+  });
+
+  it('leads an AI film to AI, and any other to the first tab, when the visitor came from anywhere else', () => {
+    for (const from of [
+      '', 'not an address', `${HERE}/works.html`, `${HERE}/works.html?ch=nothing`, `${HERE}/about.html?ch=editor`,
+      `${HERE}/project.html?p=x&ch=editor`, 'https://elsewhere.test/works.html?ch=editor', 'http://site.test/works.html?ch=editor',
+    ]) {
+      expect(wayBack(from, HERE, 'machine'), from).toBe('/works.html?ch=machine');
+      expect(wayBack(from, HERE, 'human'), from).toBe('/works.html');
+    }
+  });
+
+  it('both links of a film page take it', () => {
+    const page = readFileSync('src/pages/project.ts', 'utf8');
+    expect(page).toContain("const back = wayBack(document.referrer, location.origin, p.category);");
+    expect(page).toContain("document.querySelector('.p-up')?.setAttribute('href', back);");
+    expect(page).toContain('<a class="p-back" href="${back}" data-internal');
+  });
+});

@@ -23,6 +23,7 @@ import { mountThread } from '../project/thread';
 import { stillCode } from '../lib/thread-files';
 import { inView, Size, turned, turnScroll } from '../project/turn';
 import { meets, playerRatio, watchKind } from '../project/watch';
+import { wayBack } from '../project/way-back';
 import { armStamps } from '../lib/stamps';
 import { autoplayRefused, imageLoopsWork, isRefusal, noteImageLoops, noteRefusal, onRefusal } from '../lib/autoplay';
 import { heroMode, imageNext, veilLifted } from '../project/hero-loop';
@@ -128,7 +129,10 @@ function render(p: Project, all: Project[], idx: number): void {
   mountFilmSection(p, stamp);
   mountTicker(p, stamp);
   void mountWall(p);
-  mountEndNav(all, idx);
+  // the site's own way back leads to the tab the visitor came from (project/way-back.ts)
+  const back = wayBack(document.referrer, location.origin, p.category);
+  document.querySelector('.p-up')?.setAttribute('href', back);
+  mountEndNav(all, idx, back);
   // THE FIRST SCREEN SAYS THERE IS MORE BELOW (owner, 2026-11-25: "SCROLL DOWN cue: show the same small SCROLL DOWN cue
   // that ABOUT already has at the foot of the screen. No new words."): first-time visitors waited on the picture and the
   // title for the film to play (the review's walkthroughs). ABOUT's cue in its hint state; never NEXT PAGE
@@ -1064,12 +1068,12 @@ async function mountWall(p: Project): Promise<void> {
 
 /* ------------------------------------------------------------ end nav -- */
 
-function mountEndNav(all: Project[], idx: number): void {
+function mountEndNav(all: Project[], idx: number, back: string): void {
   const next = all[(idx + 1) % all.length];
   const solo = all.length < 2;
   document.getElementById('p-confirm')!.innerHTML = `
     <div class="p-endnav" data-stamp>
-      <a class="p-back" href="/works.html" data-internal data-cursor="BACK ◂">◂ BACK TO ALL FILMS</a>
+      <a class="p-back" href="${back}" data-internal data-cursor="BACK ◂">◂ BACK TO ALL FILMS</a>
       ${solo ? '' : `<a class="p-nextlink" href="/project.html?p=${next.slug}" data-internal data-cursor="NEXT ▸" style="--tt-acc: ${escapeHtml(next.accent)}">NEXT FILM ▸ ${lockupHtml(next.title.toUpperCase(), softBreaks)}</a>`}
     </div>`;
   // (a two-language name stands as its lockup, lib/title.ts: settled now and once the display face is in)
