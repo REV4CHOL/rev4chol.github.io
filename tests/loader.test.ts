@@ -403,7 +403,7 @@ describe('runBoot: the contract kept', () => {
     // it is announced, and it is no dead end: try again, or leave (the audit, 2026-12-23)
     expect(log.after_[0].attrs.get('role')).toBe('alert');
     const ways = log.after_[0].after_[0], reload = vi.fn();
-    expect(ways.innerHTML).toContain('href="/index.html"');
+    expect(ways.innerHTML).toContain('href="/works.html">BACK TO ALL FILMS');
     vi.stubGlobal('location', { reload });
     ways.querySelector('button').fire('click');
     expect(reload).toHaveBeenCalledOnce();

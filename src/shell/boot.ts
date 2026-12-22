@@ -235,11 +235,10 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
           ? `<strong>CONTENT ERROR — ${escapeHtml(e.file)}</strong><br>${escapeHtml(e.detail)}<br><br>FIX THE FILE AND REFRESH.`
           : `<strong>SYSTEM ERROR</strong><br>${escapeHtml(String(e))}`;
       logEl.after(box);
-      // a way on: the page's menu never mounted. The homepage, not WORK: it needs no film list, the likeliest file to
-      // have failed. Words the site already uses (this box's own, 404.html's)
+      // a way on: the page's menu never mounted. Words the site already uses (this box's own, 404.html's)
       const ways = document.createElement('p');
       ways.className = 'boot-ways';
-      ways.innerHTML = '<button class="btn" type="button">REFRESH</button><a class="btn" href="/index.html">BACK TO THE HOMEPAGE ▸</a>';
+      ways.innerHTML = '<button class="btn" type="button">REFRESH</button><a class="btn" href="/works.html">BACK TO ALL FILMS ▸</a>';
       ways.querySelector('button')?.addEventListener('click', () => location.reload());
       box.after(ways);
       placeError = () => { // (the log stands low: the box and its ways are lifted until they fit; a taller one scrolls)
