@@ -21,6 +21,7 @@ function makeController(
   inertia = true,
   setPointerCapture: (pointerId: number) => void = () => {},
   zoom?: ZoomHost,
+  onGrab?: () => void,
 ) {
   const listeners: Record<string, Listener> = {};
   const el = {
@@ -29,7 +30,7 @@ function makeController(
     },
     setPointerCapture,
   } as unknown as HTMLElement;
-  const pan = new PanController(el, bounds, inertia, zoom);
+  const pan = new PanController(el, bounds, inertia, zoom, onGrab);
   return { pan, listeners };
 }
 
@@ -645,5 +646,60 @@ describe("the desktop's zoom (owner, on a Mac Studio: 'I cannot zoom out or in i
     g('gesturestart', 1);
     g('gesturechange', 0.8);
     expect(state.s).toBeCloseTo(1.2, 6);
+  });
+});
+
+// THE FLOOR'S OWN GLIDE GIVES WAY TO THE HAND (the audit of 2026-12-23, correctness-4). The floor glides `pan.pos` with
+// GSAP (the return from empty floor, a tapped pane brought to the middle, the keyboard's focus). A glide still running
+// under a drag rewrote the place every frame, and the wall jumped by the whole drag once it ended.
+describe('a glide under the hand', () => {
+  /** A glide as GSAP runs one: until stopped, each frame writes its own place, whatever the hand did. */
+  function gliding(zoom?: ZoomHost) {
+    let running = true;
+    const grab = vi.fn(() => { running = false; });
+    const { pan, listeners } = makeController(WIDE, false, () => {}, zoom, grab);
+    let x = 0;
+    const frame = () => { if (running) { x += 10; pan.pos.x = x; pan.pos.y = 0; } };
+    const wheel = (e: Record<string, unknown>) =>
+      listeners.wheel({ deltaMode: 0, deltaX: 0, deltaY: 0, clientX: 100, clientY: 100, preventDefault: () => {}, ...e } as unknown as FakeEvent);
+    return { pan, listeners, grab, frame, wheel };
+  }
+
+  it('a drag takes the wall from where the glide had brought it, and the wall follows the finger with no jump', () => {
+    const { pan, listeners, frame } = gliding();
+    frame(); frame(); // (x: 20)
+    fireDown(listeners, 0, 0);
+    for (let i = 1; i <= 5; i++) {
+      fireMove(listeners, -30 * i, 0);
+      frame();
+      expect(pan.pos.x, `move ${i}`).toBeCloseTo(20 - 30 * i, 9);
+    }
+  });
+
+  it("a wheel's zoom, a trackpad's pinch and an arrow key stop it too", () => {
+    const wheeled = gliding(makeZoom().host);
+    wheeled.wheel({ deltaY: -100 });
+    expect(wheeled.grab).toHaveBeenCalledTimes(1);
+
+    const pinched = gliding(makeZoom().host);
+    pinched.listeners.gesturestart({ scale: 1, preventDefault: () => {} } as unknown as FakeEvent);
+    expect(pinched.grab).toHaveBeenCalledTimes(1);
+
+    const keyed = gliding();
+    keyed.frame();
+    keyed.pan.panBy(-60, 0);
+    keyed.frame();
+    expect(keyed.pan.pos.x).toBe(-50);
+  });
+
+  it('what does not move the wall leaves the glide alone: another button, a sideways wheel; a drag under way is told once', () => {
+    const { listeners, grab, wheel } = gliding(makeZoom().host);
+    listeners.pointerdown({ clientX: 0, clientY: 0, pointerId: 1, button: 2 });
+    wheel({ deltaX: 80 });
+    expect(grab).not.toHaveBeenCalled();
+    fireDown(listeners, 0, 0, 1);
+    fireDown(listeners, 50, 0, 2); // (a second finger: a pinch, no new grab)
+    wheel({ deltaY: -100 });
+    expect(grab).toHaveBeenCalledTimes(1);
   });
 });

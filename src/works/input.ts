@@ -50,6 +50,10 @@ export class PanController {
     private bounds: Bounds,
     private inertia = true,
     private zoomHost?: ZoomHost,
+    /** The visitor's hand takes the wall (the main press, a wheel, a trackpad's pinch, an arrow key), told before the
+     *  wall's place is read: whoever is gliding `pos` stops it here. A glide left running rewrote `pos` under the
+     *  finger, and the wall jumped by the whole drag when the glide ended. */
+    private onGrab?: () => void,
   ) {
     el.addEventListener('pointerdown', this.onDown);
     el.addEventListener('pointermove', this.onMove);
@@ -84,7 +88,12 @@ export class PanController {
   }
 
   /** A wheel or a gesture starts no drag: pick up from where the floor IS (a coast, a panTo) as a pointer's down does. */
-  private settleRaw(): void { if (!this.dragging) { this.raw = { ...this.pos }; this.vel = { x: 0, y: 0 }; } }
+  private settleRaw(): void {
+    if (this.dragging) return;
+    this.onGrab?.();
+    this.raw = { ...this.pos };
+    this.vel = { x: 0, y: 0 };
+  }
   /** THE WHEEL ZOOMS, ALWAYS (owner, 2026-11-25, on a PC: "for work section, it's should have been only mouse scrolling
    *  to zoom in and out. Instead it just move around. I have to press Ctrl+ scrolling for the zoom to work"; the wall's
    *  own line says SCROLL TO ZOOM). It used to zoom only when the step looked like a classic mouse notch (a whole number
@@ -170,6 +179,7 @@ export class PanController {
     this.dragging = true;
     this.lastGestureDist = 0;
     this.vel = { x: 0, y: 0 };
+    this.onGrab?.();
     this.raw = { ...this.pos };
     this.last = { x: e.clientX, y: e.clientY };
     this.lastStamp = this.stamp(e);
@@ -271,6 +281,7 @@ export class PanController {
   }
 
   panBy(dx: number, dy: number): void {
+    this.onGrab?.();
     this.pos.x += dx;
     this.pos.y += dy;
     this.raw.x += dx;
