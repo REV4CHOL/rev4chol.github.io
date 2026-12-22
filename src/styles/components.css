@@ -1216,6 +1216,9 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
   .hud-bl, .hud-br { display: none; }
   #hud-count { display: none; }
   .hud-tr button { padding: 10px 4px 14px; margin: -10px 0 -14px; }
+  /* (that is 40 px: the invisible box ends it at 44, downward only, for the menu's links end where a switch begins) */
+  .hud-tr button { position: relative; }
+  .hud-tr button::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 44px; }
   .nav::before { height: 184px; background: linear-gradient(180deg, var(--void) 0%, var(--void) 70%, transparent 100%); }
   .home-data { font-size: 11px; }
 }

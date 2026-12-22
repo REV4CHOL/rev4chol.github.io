@@ -28,3 +28,11 @@ describe('MOTION OFF stops the colour-split flick under a pointer', () => {
     expect(css).toContain('.rvl-calm .nav-links a:hover, .rvl-calm .btn:hover, .rvl-calm .brand:hover, .rvl-calm .home-door:hover { animation: none; }');
   });
 });
+
+describe("the phone's three switches are 44 px tall to a finger", () => {
+  it('by an invisible box that starts at the switch\'s own top and reaches under it, never over the menu\'s links', () => {
+    const phone = css.slice(css.indexOf("/* A PHONE'S CHROME"), css.indexOf('/* A PHONE HELD ON ITS SIDE'));
+    expect(phone).toContain('.hud-tr button { position: relative; }');
+    expect(phone).toContain(".hud-tr button::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 44px; }");
+  });
+});
