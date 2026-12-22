@@ -548,6 +548,19 @@ describe("the floor's keys on the page", () => {
     expect(v.world().calls.filter((c) => c[0] === 'panBy')).toEqual([]);
   });
 
+  it('Escape leaves THE LIST as its button does, history and all, and does nothing on the wall', async () => {
+    const v = await visit('');
+    press(v, 'Escape');
+    expect(v.main.classList.contains('is-list')).toBe(false);
+    v.toggle.dispatch('click');
+    press(v, 'Escape');
+    press(v, 'Escape'); // (a second one before the first lands leaves WORK no more than a second press does)
+    await settle(20);
+    expect(v.main.classList.contains('is-list')).toBe(false);
+    expect(v.hist.state).toMatchObject({ view: 'floor' });
+    expect(h.focused).toBe(v.toggle);
+  });
+
   it('pans on a bare or shifted arrow and opens the pointed pane on Enter, Ctrl+Enter too, as before', async () => {
     const v = await visit('');
     expect(press(v, 'ArrowLeft')).toBe(true);

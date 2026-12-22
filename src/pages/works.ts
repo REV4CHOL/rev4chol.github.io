@@ -401,6 +401,8 @@ startPage(
     }
 
     window.addEventListener('keydown', (e) => {
+      // Escape leaves THE LIST by its own button (which knows whether to go back in history)
+      if (view === 'list' && e.key === 'Escape' && !e.defaultPrevented) { toggle.click(); return; }
       if (!world || view === 'list') return; // (in the list the keys scroll the list)
       // an arrow held with Alt, Ctrl or Cmd is the browser's Back or Forward, so it is neither panned nor cancelled
       // (works/floor-keys.ts)
