@@ -59,6 +59,7 @@ export function startPage(
     { label: 'LOAD SITE MANIFEST', run: () => loadSite() },
     {
       label: 'MOUNT TYPEFACES',
+      optional: true, // (a typeface that never answers must not hold the screen past 10 s: shell/boot.ts)
       run: () =>
         Promise.allSettled([
           document.fonts.load('700 1rem "Clash Display"'),

@@ -300,6 +300,39 @@ describe('runBoot: the contract kept', () => {
     const r = await settleTime(run([quick('LOAD PROJECT INDEX', 12000)], neverStage), 20000);
     expect(r.at).toBeGreaterThanOrEqual(12000 + 1150);
   });
+  it('a typeface that never answers: the screen is gone by 10 s, the content and the preload behind it included', async () => {
+    const run = await boot();
+    const stuck = { label: 'MOUNT TYPEFACES', optional: true, run: () => new Promise<never>(() => {}) };
+    const content = quick('LOAD PROJECT INDEX', 700); // (a slow answer: asked for beside the typefaces, not after them)
+    const r = await settleTime(run([quick('LOAD SITE MANIFEST', 200), stuck, content, preload(3000)], neverStage), 20000);
+    expect(r.error).toBeNull();
+    expect(r.at).toBeGreaterThanOrEqual(9900);
+    expect(r.at).toBeLessThanOrEqual(10060);
+  });
+  it('the ceiling holds on Back and with MOTION OFF too, and quick typefaces are still waited for there', async () => {
+    const run = await boot();
+    const stuck = { label: 'MOUNT TYPEFACES', optional: true, run: () => new Promise<never>(() => {}) };
+    nav = 'back_forward';
+    expect((await settleTime(run([quick('A'), stuck, quick('B')], neverStage), 20000)).at).toBeLessThanOrEqual(10060);
+    const back = await settleTime(run([quick('A'), { ...quick('MOUNT TYPEFACES', 900), optional: true }, quick('B')], neverStage));
+    expect(back.at).toBeGreaterThanOrEqual(920);
+    expect(back.at).toBeLessThan(1000);
+    nav = 'navigate';
+    html.classList.add('rvl-calm');
+    expect((await settleTime(run([quick('A'), stuck, quick('B')], neverStage), 20000)).at).toBeLessThanOrEqual(10060);
+  });
+  it('typefaces that come late, or fail late, change nothing: each task runs once, a content failure is still shown', async () => {
+    const run = await boot();
+    const content = { label: 'LOAD PROJECT INDEX', run: vi.fn(() => Promise.reject(new Error('down'))) };
+    const r = await settleTime(run([quick('A'), { ...quick('MOUNT TYPEFACES', 500), optional: true }, content], neverStage));
+    expect(String(r.error)).toContain('down');
+    expect(content.run).toHaveBeenCalledOnce();
+  });
+  it('the typefaces are marked so in page.ts, the site manifest is not', () => {
+    const page = readFileSync('src/shell/page.ts', 'utf8');
+    expect(page).toMatch(/label: 'MOUNT TYPEFACES',\s+optional: true/);
+    expect(page.match(/optional: true/g)).toHaveLength(1);
+  });
   it('no skip: a press or a key on the screen changes nothing', async () => {
     const run = await boot();
     const p = run([quick('A'), quick('B')], neverStage);

@@ -24,7 +24,8 @@ export const MIN_NEW_MS = 4000;
 export const MIN_QUICK_MS = 250;
 /** The room the picture's finale has once the page is ready: what the 4 s leave after the last beat (2.85 s). */
 export const FINALE_MS = 1150;
-/** The screen is gone by this time at the latest, whatever the preload still waits for (the required tasks excepted). */
+/** The screen is gone by this time at the latest, whatever the preload or a task marked `optional` (the typefaces) still
+ *  waits for. Only the content the page is built from may hold it longer. */
 export const CAP_MS = 10000;
 
 /** How this load's screen behaves. */

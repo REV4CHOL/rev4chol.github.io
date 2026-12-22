@@ -1,7 +1,7 @@
 import { ContentError } from '../lib/content';
 import { reducedMotion } from '../lib/env';
 import { escapeHtml } from '../lib/escape';
-import { bootMode, closeWait, countWords, pickScene, quickPin, shownAt, type PreloadCount, type SceneKey, type TaskRun } from './boot-plan';
+import { CAP_MS, bootMode, closeWait, countWords, pickScene, quickPin, shownAt, type PreloadCount, type SceneKey, type TaskRun } from './boot-plan';
 import { FLAT_URL } from './loader/name';
 import { logBox, nameBox, stageFor } from './loader/layout';
 
@@ -11,6 +11,9 @@ export interface BootTask {
   /** A PRELOAD task only (shell/preload.ts): lets the page open with files still out (the cap, boot-plan.ts). Such a
    *  task never rejects, and it is not run at all on Back, Forward or ?boot=quick. */
   release?: () => void;
+  /** A task the page can open without (the typefaces): the screen waits for it no longer than lets it be gone by 10 s
+   *  (CAP_MS). The task itself goes on under the open page. Never on a task whose content the page is built from. */
+  optional?: boolean;
   /** A PRELOAD task only: its count, for the line under the log. */
   count?: () => PreloadCount;
 }
@@ -160,13 +163,33 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
     }).catch(() => { /* the page never waits for the picture */ });
   }
 
+  // THE CEILING (the audit of 2026-12-23: one typeface request that never answered held the screen for as long as the
+  // browser waited). What the page can open without is waited for until the finale's room before 10 s, on Back and
+  // ?boot=quick too; the task after it, if the page needs it, is asked for beside it and not after it, so a stall never
+  // spends its time as well. The log and the beats keep the tasks' order.
+  const left = () => Math.max(0, CAP_MS - mode.finale - (performance.now() - t0));
+  const asked = new Map<number, Promise<unknown>>();
+  const ask = (i: number): Promise<unknown> => {
+    let p = asked.get(i);
+    if (!p) asked.set(i, (p = run[i].run()));
+    return p;
+  };
+  const askUpTo = async (i: number): Promise<void> => {
+    let limit: ReturnType<typeof setTimeout> | undefined;
+    const p = ask(i), next = run[i + 1];
+    if (next && !next.release && !next.optional) ask(i + 1).catch(() => undefined); // (its failure is met at its own turn)
+    try {
+      await Promise.race([p, new Promise<void>((r) => { limit = setTimeout(r, left()); })]);
+    } finally { clearTimeout(limit); }
+  };
+
   const runAll = (async () => {
     for (const [i, t] of run.entries()) {
       runs[i].start = now();
       // the preload is released at the cap, whatever it still waits for (it never rejects)
       const cap = t.release ? setTimeout(() => t.release?.(), Math.max(0, mode.release - (performance.now() - t0))) : null;
       try {
-        await t.run();
+        await (t.optional ? askUpTo(i) : ask(i));
         runs[i].ok = now();
       } catch (e) {
         runs[i].fail = now();
@@ -176,7 +199,7 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
         if (cap != null) clearTimeout(cap);
         tick();
       }
-      if (mode.log && i < run.length - 1) await wait(90);
+      if (mode.log && i < run.length - 1) await wait(Math.min(90, left())); // (no pause past the ceiling)
     }
   })();
 
