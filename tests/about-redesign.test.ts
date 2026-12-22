@@ -104,6 +104,9 @@ describe('ABOUT: the entrance and the reveals', () => {
       for (const p of props) expect(['clip-path', 'opacity', 'translate', 'visibility', 'transition', 'animation'], `${s} ${p}`).toContain(p);
     }
   });
+  it('the status line stays one line while it scrambles, whatever a phone draws its glyphs with', () => {
+    expect(rule('.is-in .a-status {')).toContain('white-space: nowrap; overflow-x: clip;');
+  });
   it('the photo is never named, and its frame takes no opacity, no translate and no clip', () => {
     expect(motion.replace(/\/\*[\s\S]*?\*\//g, '')).not.toContain('a-photo');
     const frame = rules.filter(([s]) => s.includes('.a-portrait')).map(([s]) => s);

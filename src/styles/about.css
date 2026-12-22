@@ -30,6 +30,9 @@
   position: absolute; left: 28px; top: 96px;
   color: var(--signal); letter-spacing: 0.14em;
 }
+/* (while it scrambles in, about/entrance.ts: at 320 px it has about 2 px to spare, and a phone's stand-in for a glyph
+   the face lacks could be wider than a letter: it never breaks onto a second line over the name) */
+.is-in .a-status { white-space: nowrap; overflow-x: clip; }
 .a-index {
   position: absolute; right: 44px; top: 96px;
   display: grid; gap: 6px; justify-items: end; color: var(--bone);
