@@ -12,7 +12,7 @@ export const MIDDLE = 0.76;
 /** the least angle between two blips (while the dial has room for it) */
 export const APART = 50;
 /** a blip's glow between two passes, and the steps it takes to fall back to it */
-export const REST = 0.4;
+export const REST = 0.5;
 export const FADE = 6;
 /** the address stands up and to the left, clear of the graticule's cross */
 const HOME = 300;
