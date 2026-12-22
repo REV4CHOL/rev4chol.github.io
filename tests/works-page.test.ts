@@ -120,6 +120,9 @@ const h = vi.hoisted(() => {
     worlds: [] as World[],
     exitHeld: null as Promise<void> | null,
     createHeld: null as Promise<void> | null,
+    /** how many times the media manifest was asked for, and what holds it back */
+    manifestAsked: 0,
+    manifestHeld: null as Promise<void> | null,
     projects: [] as Project[],
     page: null as null | ((ctx: { hud: unknown }) => Promise<void>),
     /** the page's own boot tasks, which the loading screen runs before the page */
@@ -142,7 +145,7 @@ vi.mock('../src/lib/content', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/lib/content')>()),
   loadProjects: async () => h.projects,
   loadFloor: async () => h.projects,
-  loadLoopManifest: async () => undefined,
+  loadLoopManifest: () => { h.manifestAsked++; return h.manifestHeld ?? Promise.resolve(); },
   projectAssetUrl: (slug: string, file: string) => `/content/${slug}/${file}`,
 }));
 vi.mock('../src/lib/env', () => ({ finePointer: () => true, touchLayout: () => false, reducedMotion: () => true }));
@@ -492,6 +495,29 @@ describe('the boot warms the posters the visitor sees first (CACHE FLOOR POSTERS
     expect(await boot('', true, STRIP)).toEqual(['h5', 'h3', 'h6']);
     expect(await boot('?ch=machine', true, STRIP)).toEqual(['m1']);
   });
+});
+
+// THE MEDIA MANIFEST was asked for by the page itself, after the loading screen had closed: a round trip on a bare page.
+describe('the media manifest comes in under the loading screen', () => {
+  for (const phone of [false, true]) {
+    it(`${phone ? 'a phone' : 'a PC'}: asked for once, beside the project index, and waited for; the page asks no second time`, async () => {
+      vi.resetModules();
+      await import('../src/pages/works');
+      const gate = held();
+      h.manifestHeld = gate.p;
+      h.manifestAsked = 0;
+      let done = false;
+      const run = boot('', phone).then(() => { done = true; });
+      await settle(30);
+      expect(h.manifestAsked).toBe(1);
+      expect(done).toBe(false);
+      gate.open();
+      await run;
+      h.manifestHeld = null;
+      await visit('', phone);
+      expect(h.manifestAsked).toBe(1);
+    });
+  }
 });
 
 // A PHONE NEVER BUILDS THE FLOOR, yet the page imported it statically: a phone opening WORK cold downloaded and evaluated

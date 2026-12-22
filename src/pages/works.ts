@@ -37,6 +37,11 @@ const floorEngine = () => (engine ??= import('../works/world').then((m) => {
   throw e;
 }));
 
+/** The media manifest (lib/content.ts), asked for once: beside the project index while the loading screen stands, so the
+ *  page mounts its floor, strip and list the moment the screen closes instead of a round trip later. */
+let listing: Promise<void> | null = null;
+const mediaList = () => (listing ??= loadLoopManifest());
+
 startPage(
   'work',
   async ({ hud }) => {
@@ -66,7 +71,7 @@ startPage(
     window.addEventListener('resize', tight);
     const projects = await loadProjects();
     const floor = reelOn ? [] : await loadFloor(); // the films AND the held places, in json order
-    await loadLoopManifest(); // tiles build their loop chains synchronously
+    await mediaList(); // tiles build their loop chains synchronously
     mountWorksOverlay();
     // THE LEGEND (owner's testers, 2026-09-27: "not knowing what to do … what to click on"): the floor's controls in
     // one line, lit until the visitor has opened a pane once (world.enter dims it), then a quiet reminder
@@ -382,7 +387,7 @@ startPage(
     if (failed) throw failed.error;
   },
   [
-    { label: 'LOAD PROJECT INDEX', run: () => loadProjects() },
+    { label: 'LOAD PROJECT INDEX', run: () => { void mediaList(); return loadProjects(); } }, // (the manifest is waited for below; it never rejects)
     {
       label: 'CACHE FLOOR POSTERS',
       // the posters the visitor sees first (works/reel.ts firstPosters): the chapter the address names, on a phone the
@@ -394,6 +399,7 @@ startPage(
         const floorIn = phone ? null : floorEngine().catch(() => undefined); // (a failure is the mount's to meet)
         const ps = await loadProjects();
         await Promise.allSettled([
+          mediaList(),
           ...(floorIn ? [floorIn] : []),
           ...firstPosters(ps, channelFromSearch(location.search), phone).map(
             (p) =>
