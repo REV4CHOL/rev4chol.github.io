@@ -2,7 +2,7 @@ import { music } from '../lib/music';
 import { armPosterLock } from '../lib/poster-lock';
 import { cityGate, Gate, LIVE_ANYWAY, LOADING_LINE, NO_3D_LINE, probeGpu, STILL_LINE, STILL_SRC } from '../about/city-gate';
 import { LOOKS, nextTime, parseTime, TimeOfDay, TIMES } from '../about/city-sky';
-import { keyFocusWatch, spacePresses } from '../about/flight-keys';
+import { browserKey, keyFocusWatch, spacePresses } from '../about/flight-keys';
 import { sound } from '../lib/sound';
 import { preloadTask } from '../shell/preload';
 import { armGlideNav, navNeighbors } from '../lib/swipe-nav';
@@ -237,6 +237,7 @@ async function armFlight(): Promise<void> {
     }
   }
   window.addEventListener('keydown', (e) => {
+    if (browserKey(e)) return; // (Back, Forward and the browser's shortcuts: never cancelled, never flown by)
     // Space on a button the keyboard focused presses it, as on any page; a mouse visitor's Space still rises
     if (spacePresses(e.key.toLowerCase(), mode, !!(e.target as Element).closest?.('button'), keyFocus())) return;
     ride.keys.add(e.key.toLowerCase());
@@ -246,6 +247,10 @@ async function armFlight(): Promise<void> {
       e.preventDefault();
     }
   });
-  window.addEventListener('keyup', (e) => ride.keys.delete(e.key.toLowerCase()));
+  // (a Mac sends no keyup for a letter let go while Cmd is held: Cmd's own release lets go of everything)
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'Meta') ride.keys.clear();
+    else ride.keys.delete(e.key.toLowerCase());
+  });
   window.addEventListener('blur', () => ride.keys.clear());
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyFocusWatch, spacePresses } from '../src/about/flight-keys';
+import { browserKey, keyFocusWatch, spacePresses } from '../src/about/flight-keys';
 
 // SPACE ON A BUTTON IN FREE FLIGHT (the review of 2026-12-09: in FREE the page took every Space for the flight, so a
 // keyboard visitor who Tabbed to AUTO, an hour or a HUD switch and pressed Space got no press; the camera rose). Space
@@ -49,5 +49,17 @@ describe('who moved the focus', () => {
     expect(keyFocus()).toBe(false);
     for (const key of ['w', ' ', 'e', 'Shift']) press(win, 'keydown', key);
     expect(keyFocus()).toBe(false);
+  });
+});
+
+// A KEY THE BROWSER OWNS (the audit of 2026-12-23: in FREE the page cancelled Alt+Left, so Back did not go back).
+describe('a key held with Alt, Ctrl or Cmd', () => {
+  const none = { altKey: false, ctrlKey: false, metaKey: false };
+  it("is the browser's, whichever of the three", () => {
+    for (const k of ['altKey', 'ctrlKey', 'metaKey']) expect(browserKey({ ...none, [k]: true }), k).toBe(true);
+  });
+  it('is the flight\'s when bare, Shift (the boost) included', () => {
+    expect(browserKey(none)).toBe(false);
+    expect(browserKey({ ...none, shiftKey: true } as never)).toBe(false);
   });
 });

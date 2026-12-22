@@ -34,7 +34,7 @@ const h = vi.hoisted(() => {
         return v;
       },
     };
-    style = { setProperty: () => undefined, removeProperty: () => undefined };
+    style = { display: '', setProperty: () => undefined, removeProperty: () => undefined };
     /** Buttons written as markup become buttons the page can find (the only markup the page writes here). */
     set innerHTML(v: string) {
       this.html = v;
@@ -82,11 +82,12 @@ const ride = () => ({ keys: new Set<string>(), setMode() {}, setStick() {}, setT
 let win: { on: Map<string, ((e: Ev) => void)[]>; sent: string[] };
 
 /** The page booted afresh (a fresh module, as a load gives), with the gate and the city's mount the test hands in. */
-async function story(probe: GpuProbe, mount: () => unknown): Promise<{ run: Promise<void>; el: (id: string) => InstanceType<typeof h.El> }> {
+async function story(probe: GpuProbe, mount: () => unknown, layers?: { grain: InstanceType<typeof h.El>; scan: InstanceType<typeof h.El> }): Promise<{ run: Promise<void>; el: (id: string) => InstanceType<typeof h.El> }> {
   vi.resetModules();
   h.probe = probe; h.mount = mount; h.dom.still = null; h.dom.ids.clear();
   const el = (id: string) => { if (!h.dom.ids.has(id)) h.dom.ids.set(id, new h.El(id === 'a3c' ? 'canvas' : 'div')); return h.dom.ids.get(id)!; };
   for (const id of ['a3c', 'a3-fly', 'a3-tod', 'a3-hint']) el(id);
+  if (layers) h.dom.ids.set('grain', layers.grain);
   el('a3-hint').hidden = true;
   el('a3-hint').textContent = 'DRAG TO LOOK AROUND ▪ W A S D TO MOVE';
   win = { on: new Map(), sent: [] };
@@ -99,7 +100,7 @@ async function story(probe: GpuProbe, mount: () => unknown): Promise<{ run: Prom
   vi.stubGlobal('location', { search: '', pathname: '/story.html' });
   vi.stubGlobal('document', {
     getElementById: (id: string) => h.dom.ids.get(id) ?? null,
-    querySelector: (sel: string) => (sel === '.a3-still' ? h.dom.still : null),
+    querySelector: (sel: string) => (sel === '.a3-still' ? h.dom.still : sel === '.scan-layer' ? layers?.scan ?? null : null),
     createElement: (tag: string) => new h.El(tag),
     body: new h.El('body'),
   });
@@ -176,6 +177,31 @@ describe('Space in FREE flight', () => {
     send('keydown', fly.kids[0], 'w');
     expect(send('keydown', fly.kids[0], 'ArrowUp').defaultPrevented).toBe(true);
     expect([...r.keys]).toEqual(expect.arrayContaining(['w', 'arrowup']));
+  });
+});
+
+describe("the browser's own shortcuts in FREE flight", () => {
+  it('Alt, Ctrl and Cmd keys are neither cancelled, flown by nor turn the hour; Cmd released lets go of every key', async () => {
+    const r = ride();
+    const { run, el } = await story(LIVE, () => r);
+    await run;
+    const fly = el('a3-fly'), tod = el('a3-tod'), body = new h.El('body');
+    fly.fire('click', { target: fly.kids[1] }); // FREE
+    for (const mod of ['altKey', 'ctrlKey', 'metaKey']) {
+      for (const key of ['ArrowLeft', 's', 't']) {
+        const e: Ev = { type: 'keydown', key, target: body, repeat: false, [mod]: true, defaultPrevented: false, preventDefault() { e.defaultPrevented = true; } };
+        for (const f of win.on.get('keydown') ?? []) f(e);
+        expect(e.defaultPrevented, mod + key).toBe(false);
+      }
+    }
+    expect(r.keys.size).toBe(0);
+    expect(pressed(tod).NIGHT).toBe('true');
+    send('keydown', body, 'w'); // held, then a Cmd shortcut: a Mac sends no keyup for it
+    send('keyup', body, 'Meta');
+    expect(r.keys.size).toBe(0);
+    send('keydown', body, 'w');
+    send('keyup', body, 'Control'); // (the other two send their keyups: a held key stays held)
+    expect(r.keys.has('w')).toBe(true);
   });
 });
 

@@ -19,3 +19,9 @@ export function keyFocusWatch(target: EventTarget): () => boolean {
   target.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Tab') keyboard = true; }, true);
   return () => keyboard;
 }
+
+/** A KEY HELD WITH ALT, CTRL OR CMD IS THE BROWSER'S, not the flight's (as on WORK's floor, works/floor-keys.ts):
+ *  Alt+Left is Back, and a key the page cancels never reaches the browser's shortcut. Shift stays: it is the boost. */
+export function browserKey(e: { altKey: boolean; ctrlKey: boolean; metaKey: boolean }): boolean {
+  return e.altKey || e.ctrlKey || e.metaKey;
+}
