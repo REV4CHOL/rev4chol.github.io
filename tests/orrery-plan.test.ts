@@ -7,7 +7,7 @@ const px = (k: number, bs: [number, number, number, number][]): Box[] => bs.map(
 const HEROES: Record<string, { W: number; H: number; p: Box; keep: Box[] }> = {
   pc: { W: 640, H: 364, p: px(3, [[1316, 168, 560, 700]])[0], keep: px(3, [[28, 97, 285, 15], [25, 735, 955, 115], [28, 880, 385, 27], [28, 935, 470, 45], [1316, 877, 255, 14], [1663, 888, 214, 14], [1316, 918, 560, 30], [1875, 180, 14, 275], [1470, 40, 420, 20]]) },
   short: { W: 480, H: 364, p: px(3, [[836, 168, 560, 700]])[0], keep: px(3, [[28, 97, 285, 15], [25, 168, 720, 95], [28, 281, 385, 27], [28, 334, 470, 45], [836, 877, 255, 14], [836, 918, 560, 30], [1395, 180, 14, 275]]) },
-  phone: { W: 215, H: 521, p: px(2, [[18, 350, 394, 492]])[0], keep: px(2, [[16, 130, 398, 15], [18, 155, 394, 46], [18, 222, 385, 27], [18, 275, 394, 32], [18, 851, 255, 14], [18, 880, 214, 14], [18, 907, 380, 30], [18, 950, 180, 14], [413, 366, 14, 275]]) },
+  phone: { W: 215, H: 514, p: px(2, [[18, 350, 394, 492]])[0], keep: px(2, [[0, 0, 430, 122], [16, 130, 398, 15], [18, 155, 394, 46], [18, 222, 385, 27], [18, 275, 394, 32], [18, 851, 255, 14], [18, 880, 214, 14], [18, 903, 394, 30], [18, 948, 225, 14], [413, 366, 14, 275]]) },
 };
 const plan = (k: string): Plan => { const h = HEROES[k]; return planOrrery(h.W, h.H, h.p, h.keep); };
 
@@ -28,9 +28,9 @@ describe.each(Object.keys(HEROES))("ABOUT's orrery, planned: %s", (k) => {
     for (const d of [...P.dots, ...P.beams]) for (let i = 0; i < d.n; i++) expect(meets({ x: d.x[i], y: d.y[i], w: 2, h: 2 }, p)).toBe(false);
     for (let i = 0; i < P.stars.n; i++) expect(meets({ x: P.stars.x[i], y: P.stars.y[i], w: 1, h: 1 }, p)).toBe(false);
   });
-  it('the three riders are there, each seen for most of its way', () => {
+  it('the three riders are there, each seen for a good part of its way', () => {
     expect(P.rides.map((r) => r.ride.name).sort()).toEqual(['set-blue', 'set-white', 'sheep']);
-    for (const { ride: r } of P.rides) expect(r.lvl.filter((l) => l > 0).length / r.n, r.name).toBeGreaterThan(0.5);
+    for (const { ride: r } of P.rides) expect(r.lvl.filter((l) => l > 0).length / r.n, r.name).toBeGreaterThan(k === 'phone' ? 0.4 : 0.6);
   });
   it('a rider moves by small steps while it is seen', () => {
     for (const { ride: r } of P.rides) for (let i = 1; i < r.n; i++) {
@@ -43,6 +43,14 @@ describe.each(Object.keys(HEROES))("ABOUT's orrery, planned: %s", (k) => {
       expect(a.x >= 0 && a.y >= 0 && a.x + a.w <= W && a.y + a.h <= H).toBe(true);
       P.stands.slice(i + 1).forEach((b) => expect(meets(a, b)).toBe(false));
     });
+  });
+  it('no figure shows as a mere strip in a margin beside the photo', () => {
+    for (const { ride: r } of P.rides) for (let i = 0; i < r.n; i++) {
+      const { w, h } = INK[r.name], mid = r.y[i] + h / 2;
+      if (!r.lvl[i] || mid < p.y || mid > p.y + p.h) continue;
+      if (r.x[i] < p.x) expect(p.x).toBeGreaterThanOrEqual(w);
+      if (r.x[i] + w > p.x + p.w) expect(W - p.x - p.w).toBeGreaterThanOrEqual(w);
+    }
   });
   it('gives the same plan for the same hero', () => expect(plan(k)).toEqual(P));
 });

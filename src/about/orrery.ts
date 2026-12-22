@@ -86,7 +86,10 @@ export function measure(host: HTMLElement, L: Stage): { portrait: Box; keep: Box
   const keep = [...hero.querySelectorAll<HTMLElement>(`[${ART_KEEP}]`)].map((el) => box(el.getBoundingClientRect()));
   // the header's words and the switches stand over the hero while the page is at its top (they are fixed there)
   const top = at.top + window.scrollY;
-  for (const el of document.querySelectorAll<HTMLElement>('.nav a, .hud-tr')) keep.push(box(el.getBoundingClientRect(), at.top - top));
+  const head = [...document.querySelectorAll<HTMLElement>('.nav a, .hud-tr')].map((el) => box(el.getBoundingClientRect(), at.top - top)).filter((b) => b.w > 0);
+  keep.push(...head);
+  // (on a phone the header is a crowded band with its own veil: nothing stands between its rows)
+  if (L.ah > L.aw && head.length) keep.push({ x: 0, y: 0, w: L.aw, h: Math.max(...head.map((b) => b.y + b.h)) });
   return { portrait: box(portrait.getBoundingClientRect()), keep: keep.filter((b) => b.w > 0 && b.h > 0) };
 }
 
@@ -97,6 +100,7 @@ export function mountOrrery(host: HTMLElement): { resync(): void; destroy(): voi
   const stage = mountPixelStage(host, {
     cast: true,
     fit: 'cover',
+    stillAt: 5.34, // (the step at which both small sets show their faces)
     spec(w, h) { later(); return gridFor(w, h, deviceScale(), h > w ? 2 : 3, 'cover'); }, // (a new size: planned anew in the next frame)
     draw(f) { if (plan && same(forL, f.L)) drawOrrery(f, plan); },
   });

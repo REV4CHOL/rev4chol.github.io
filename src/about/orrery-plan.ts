@@ -76,18 +76,34 @@ export interface Ride { name: FigName; n: number; x: Int16Array; y: Int16Array; 
 const AWAY = 16, SHORT = 14;
 /** room over a rider for its hop */
 export const HOP = 3;
+/** On an upright stage the words end close over the photo: how far a rider comes down at the top of its orbit, so it runs
+ *  along behind the frame's upper edge, its head and back in sight. 0: there is room, or too little to show it in. */
+function dropFor(o: Orbit, top: number, keep: readonly Box[], p: Box): number {
+  let words = 0;
+  for (const b of keep) if (b.y + b.h <= p.y + 1 && b.x < p.x + p.w && b.x + b.w > p.x) words = Math.max(words, b.y + b.h);
+  const line = words + PAD + HOP + 1; // (the highest a rider may stand)
+  return p.y - line >= 8 ? Math.max(0, line - (o.cy - o.ry * (1 - (o.w ?? 0) * 1.5) + top)) : 0;
+}
+/** A strip of a figure showing in a margin too narrow for it, beside the frame: not worth showing. */
+const sliver = (b: Box, p: Box, W: number): boolean => {
+  const mid = b.y + b.h / 2;
+  if (mid < p.y || mid > p.y + p.h) return false;
+  return (b.x < p.x && p.x < b.w) || (b.x + b.w > p.x + p.w && W - p.x - p.w < b.w);
+};
 export function rideFor(name: FigName, o: Orbit, dir: 1 | -1, keep: readonly Box[], p: Box, W: number, H: number): Ride | null {
-  const ink = INK[name], foot = name === 'sheep' ? 2 : -Math.floor(ink.h / 2);
+  const ink = INK[name], foot = name === 'sheep' ? 2 : Math.ceil(ink.h / 2);
+  const drop = H > W ? dropFor(o, foot - ink.h, keep, p) : 0;
   let len = 0, a = onOrbit(o, 0);
   for (let k = 1; k <= 200; k++) { const b = onOrbit(o, k / 200); len += Math.hypot(b.x - a.x, b.y - a.y); a = b; }
   const N = Math.max(60, Math.min(4000, Math.round(len)));
   const X = new Int16Array(N), Y = new Int16Array(N), S = new Uint8Array(N), F = new Uint8Array(N); // (S: 0 a kept box, 1 out of sight, 2 seen)
   for (let k = 0; k < N; k++) {
     const q = onOrbit(o, (((dir * k) / N) % 1 + 1) % 1);
-    const b: Box = { x: Math.round(q.x - ink.w / 2), y: Math.round(q.y + foot - (name === 'sheep' ? ink.h : 0)), w: ink.w, h: ink.h };
+    const up = Math.max(0, Math.min(1, (o.cy - q.y) / o.ry)); // (0 beside the frame, 1 over its middle)
+    const b: Box = { x: Math.round(q.x - ink.w / 2), y: Math.round(q.y + foot - ink.h + drop * up), w: ink.w, h: ink.h };
     X[k] = b.x; Y[k] = b.y; F[k] = q.far ? 1 : 0;
     const hop: Box = { x: b.x, y: b.y - HOP, w: b.w, h: b.h + HOP };
-    S[k] = meetsAny(hop, keep, PAD) ? 0 : seen(b, p, W, H) > 0.2 ? 2 : 1;
+    S[k] = meetsAny(hop, keep, PAD) || sliver(b, p, W) ? 0 : seen(b, p, W, H) > 0.1 ? 2 : 1;
   }
   const at = (k: number): number => ((k % N) + N) % N;
   const first = S.findIndex((s, k) => s === 2 && S[at(k - 1)] !== 2);
@@ -105,7 +121,7 @@ export function rideFor(name: FigName, o: Orbit, dir: 1 | -1, keep: readonly Box
         const near = Math.min(S[at(k - 1)] === 0 ? j - k : 99, S[at(e)] === 0 ? e - 1 - j : 99);
         push(j, near < 4 ? 1 : near < 8 ? 2 : 3);
       }
-      for (let j = 0; j < Math.min(AWAY, r - e); j++) push(e, 0);
+      for (let j = 0; j < Math.min(H > W ? AWAY / 2 : AWAY, r - e); j++) push(e, 0);
     }
     k = Math.max(r, k + 1);
   }
@@ -162,15 +178,16 @@ export function planOrrery(W: number, H: number, portrait: Box, keep: readonly B
   let prism: Stand | null, eye: Stand | null;
   if (upright) {
     const under = portrait.y + portrait.h;
-    eye = stand('set-eye', W * 0.8, under + 30, 0.55);
     prism = stand('prism', W * 0.3, H);
-    stand('moon', W * 0.82, portrait.y - 10, 0.5);
+    eye = stand('set-eye', W * 0.8, under + 30);
+    stand('moon', W * 0.84, eye ? portrait.y : under + 30, 0.4);
+    eye ??= stand('set-eye', W * 0.76, portrait.y, 0.3); // (no room under the photo: it looks over the frame's edge)
   } else {
     prism = stand('prism', fx(0.17), H * 0.42);
     eye = stand('set-eye', fx(0.74), H * 0.36);
     stand('moon', fx(0.46), H * 0.24);
   }
-  const sparks: [number, number][] = upright ? [[W * 0.08, portrait.y - 8], [W * 0.9, H * 0.97], [W * 0.55, portrait.y + portrait.h + 14]]
+  const sparks: [number, number][] = upright ? [[W * 0.08, portrait.y - 8], [W * 0.55, H * 0.98], [W * 0.92, portrait.y + portrait.h + 9]]
     : [[fx(0.31), H * 0.27], [fx(0.6), H * 0.56], [fx(0.9), H * 0.2], [fx(0.04), H * 0.6], [fx(0.93), H * 0.78]];
   for (const [x, y] of sparks) stand('plus', x, y);
 
@@ -202,7 +219,7 @@ export function planOrrery(W: number, H: number, portrait: Box, keep: readonly B
     dots: orbits.map((o, i) => dotsFor(o, i, keep, portrait, W, H)),
     rides: RIDERS.flatMap(({ name, orbit, dir, speed, from }) => {
       const ride = rideFor(name, orbits[orbit], dir, keep, portrait, W, H);
-      return ride ? [{ ride, speed, from }] : [];
+      return ride ? [{ ride, speed: upright ? speed * 0.7 : speed, from }] : []; // (an upright stage shows a short stretch at a time)
     }),
     stars: { n: sx.length, x: Int16Array.from(sx), y: Int16Array.from(sy), b: Uint8Array.from(sb) },
   };
