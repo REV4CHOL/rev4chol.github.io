@@ -182,13 +182,6 @@
   html:has(> body.page-home) { overflow-y: clip; }
 }
 
-/* ---- page scaffolds ---- */
-.stub-main {
-  min-height: 100vh; display: grid; place-content: center; justify-items: start;
-  gap: 18px; padding: 96px 28px;
-}
-.stub-cta { margin-top: 14px; }
-
 /* ---- home: the terminal poster ----
    The hero image is the material — near full strength, datamoshed live
    (src/home/hero.ts). The type is machine chrome laid over it: indexed Clash
@@ -1135,10 +1128,6 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap;
 }
-.lightbox { border: 1px solid var(--signal); background: var(--void); padding: 12px; }
-.lightbox::backdrop { background: rgba(6, 6, 6, 0.92); }
-.lightbox img { max-width: 86vw; max-height: 80vh; }
-.lightbox button { margin-top: 10px; }
 
 /* ---- entry stamps (shared by project + about via lib/stamps.ts) ---- */
 [data-stamp] {
