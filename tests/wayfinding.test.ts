@@ -179,6 +179,7 @@ describe('the signposts are wired (pins)', () => {
     expect(hint).toContain('color-mix(in srgb, var(--bone) 70%, transparent)');
     const a3 = rule(readFileSync('src/styles/story.css', 'utf8'), '.a3-hint');
     expect(a3).toContain('font-size: var(--t-xs)');
+    expect(a3).toContain('width: max-content; max-width: calc(100% - 56px); text-wrap: balance;'); // (not half the screen)
   });
 
   // (its phone override once stood above the rule it overrides, so it never applied: from 81d985e to 2026-09-28 the
