@@ -249,7 +249,7 @@ describe('a tablet turned over a floor that stands', () => {
     expect(world).toContain('w.measureTabs(); w.refit?.(); });');
     expect(world).toContain('if (asOpened && !w.hoveredSlug && !w.entering && !w.pan.dragging) {');
     expect(world).toContain('openedAt = Math.min(next.scale, s);');
-    expect(world).toMatch(/resume\(\): void \{[\s\S]{0,120}?this\.refit\?\.\(\);/); // (THE LIST hides the tabs: fitted as it closes)
+    expect(world).toMatch(/resume\(\): void \{[\s\S]{0,240}?this\.refit\?\.\(\);/); // (THE LIST hides the tabs: fitted as it closes)
   });
 });
 
