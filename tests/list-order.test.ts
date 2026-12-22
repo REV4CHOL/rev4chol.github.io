@@ -41,12 +41,15 @@ describe('THE LIST stands A to Z inside each chapter', () => {
 
   it('each chapter is sorted on its own; the chapters keep their order, their names and their counts', () => {
     const groups = listGroups([
-      film('KATARA', { category: 'machine' }), film('PHILIA'), film('DEATHMAN', { category: 'machine' }), film('FAR EAST'),
-      film('The Father', { category: 'machine' }), film('HALIDE'), film('FOREST ONSEN', { category: 'machine' }),
+      film('KATARA', { category: 'machine', role: 'Director / Editor / Colorist' }), film('PHILIA'), film('DEATHMAN', { category: 'machine', role: 'Editor' }),
+      film('FAR EAST', { role: 'Director / Colorist' }), film('The Father', { category: 'machine', role: 'AI Lead' }), film('HALIDE'),
     ]);
-    expect(groups.map((g) => g.heading)).toEqual(['CH·01 ▪ COLORIST ▪ 3 FILMS', 'CH·02 ▪ AI ▪ 4 FILMS']);
-    expect(titles(groups[0].rows)).toEqual(['FAR EAST', 'HALIDE', 'PHILIA']);
-    expect(titles(groups[1].rows)).toEqual(['DEATHMAN', 'FOREST ONSEN', 'KATARA', 'The Father']);
+    // (a film stands under each category it belongs to: owner, 2026-12-23)
+    expect(groups.map((g) => g.heading)).toEqual(['CH·01 ▪ COLORIST ▪ 4 FILMS', 'CH·02 ▪ EDITOR ▪ 2 FILMS', 'CH·03 ▪ FILMMAKER ▪ 2 FILMS', 'CH·04 ▪ AI ▪ 3 FILMS']);
+    expect(titles(groups[0].rows)).toEqual(['FAR EAST', 'HALIDE', 'KATARA', 'PHILIA']);
+    expect(titles(groups[1].rows)).toEqual(['DEATHMAN', 'KATARA']);
+    expect(titles(groups[2].rows)).toEqual(['FAR EAST', 'KATARA']);
+    expect(titles(groups[3].rows)).toEqual(['DEATHMAN', 'KATARA', 'The Father']);
   });
 
   it('the list handed in is left as it was (the floor places its panes by the file\'s order, the strip reads it too)', () => {

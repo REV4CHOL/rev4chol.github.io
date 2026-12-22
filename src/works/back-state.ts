@@ -1,4 +1,4 @@
-import type { ChannelKey } from './channels';
+import { CHANNELS, type ChannelKey } from './channels';
 import { viewFromSearch, type WorkView } from './index-list';
 
 /** THE BROWSER'S BACK ON WORK (the review's walkthroughs, 2026-11-25). Each history entry of WORK carries, in its own
@@ -37,8 +37,9 @@ export function entryOf(state: unknown): WorkEntry {
   if (typeof s.row === 'string') e.row = s.row;
   if (typeof s.rowAt === 'number' && Number.isFinite(s.rowAt)) e.rowAt = s.rowAt;
   const r = s.reel as Record<string, unknown> | null | undefined;
-  if (r && typeof r === 'object' && (r.ch === 'human' || r.ch === 'machine') && Number.isInteger(r.pane) && (r.pane as number) >= 0
-    && typeof r.part === 'number' && r.part >= 0 && r.part < 1) e.reel = { ch: r.ch, pane: r.pane as number, part: r.part };
+  const ch = CHANNELS.find((c) => c.key === r?.ch)?.key;
+  if (r && typeof r === 'object' && ch && Number.isInteger(r.pane) && (r.pane as number) >= 0
+    && typeof r.part === 'number' && r.part >= 0 && r.part < 1) e.reel = { ch, pane: r.pane as number, part: r.part };
   return e;
 }
 

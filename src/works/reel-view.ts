@@ -131,7 +131,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
 
   // a chapter's films as the strip shows them: the owner's own first films, then the rest (works/reel.ts stripFilms).
   // The panes and the rail's ticks read this one list; the foot's count, the floor and THE LIST keep the file's order
-  const filmsOf = (key: ChannelKey) => stripFilms(channelProjects(projects, key));
+  const filmsOf = (key: ChannelKey) => stripFilms(channelProjects(projects, key), key);
   const strips = new Map<ChannelKey, Strip>();
   for (const ch of CHANNELS) {
     const films = filmsOf(ch.key);

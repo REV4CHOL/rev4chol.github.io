@@ -124,7 +124,7 @@ describe('PRODUCTION HOUSE on the panes', () => {
   it("THE LIST: a row carries its house line, or none, beside its directed line", () => {
     const rows = listGroups([
       film({ slug: 'a', title: 'A', role: 'Colorist', director: 'Khadarec [XPOKIT]', productionHouse: 'XPOKIT' }),
-      film({ slug: 'b', title: 'B', role: 'AI Generalist', productionHouse: 'Táo Hậu Kỳ' }),
+      film({ slug: 'b', title: 'B', role: 'AI Lead / Colorist', productionHouse: 'Táo Hậu Kỳ' }),
       film({ slug: 'c', title: 'C', role: 'Director / Colorist' }),
     ])[0].rows;
     expect(rows.map((r) => [r.directed, r.house])).toEqual([

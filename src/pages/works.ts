@@ -287,7 +287,7 @@ startPage(
       active = key;
       paint();
       // (the entry keeps what it shows: works/back-state.ts; the address keeps its other parameters: works/channels.ts)
-      history.replaceState(history.state, '', searchForChannel(location.search, key));
+      history.replaceState(history.state, '', searchForChannel(location.search, key) || location.pathname);
       // the channel ident stamps over the static while the floor swaps —
       // the words scramble in while the plate copies (data-text) show the
       // tuned-in name underneath; scrambleEl self-gates on calm mode

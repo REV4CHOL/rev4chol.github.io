@@ -34,15 +34,28 @@ const proj = (slug: string, category: 'human' | 'machine'): Project => ({
   focus: '50% 50%',
 });
 
-describe('the two channels', () => {
-  it('broadcasts exactly CH·01 human and CH·02 machine', () => {
-    expect(CHANNELS.map((c) => c.key)).toEqual(['human', 'machine']);
-    expect(CHANNELS[0].name).toBe('COLORIST'); // (owner 2026-09-26: chapter 1 is COLORIST, chapter 2 is AI)
-    expect(CHANNELS[1].name).toBe('AI');
-    expect(CHANNELS.map((c) => c.index)).toEqual(['CH·01', 'CH·02']);
+describe('the four categories', () => {
+  // (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.). Please no 1st AD and Sound
+  //  Designer tho, cuz those are not my mains."; two chapters, COLORIST and AI, until then)
+  it('broadcasts exactly COLORIST, EDITOR, FILMMAKER and AI, CH·01 to CH·04', () => {
+    expect(CHANNELS.map((c) => c.key)).toEqual(['human', 'editor', 'filmmaker', 'machine']);
+    expect(CHANNELS.map((c) => c.name)).toEqual(['COLORIST', 'EDITOR', 'FILMMAKER', 'AI']);
+    expect(CHANNELS.map((c) => c.index)).toEqual(['CH·01', 'CH·02', 'CH·03', 'CH·04']);
   });
 
-  it('filters the floor by category, preserving json order', () => {
+  it('a film stands in every category its role line and its kind give it, in json order', () => {
+    const all = [
+      { ...proj('a', 'human'), role: 'Colorist' }, { ...proj('b', 'machine'), role: 'Director / Editor / Colorist' },
+      { ...proj('c', 'human'), role: 'Editor / 1st AD' }, { ...proj('d', 'machine'), role: 'AI Generalist' },
+    ];
+    const at = (key: Parameters<typeof channelProjects>[1]) => channelProjects(all, key).map((p) => p.slug);
+    expect(at('human')).toEqual(['a', 'b']);
+    expect(at('editor')).toEqual(['b', 'c']);
+    expect(at('filmmaker')).toEqual(['b']);
+    expect(at('machine')).toEqual(['b', 'd']);
+  });
+
+  it('an entry with no role line stands in its own category, preserving json order', () => {
     const all = [proj('a', 'human'), proj('b', 'machine'), proj('c', 'human'), proj('d', 'machine')];
     expect(channelProjects(all, 'human').map((p) => p.slug)).toEqual(['a', 'c']);
     expect(channelProjects(all, 'machine').map((p) => p.slug)).toEqual(['b', 'd']);
@@ -59,6 +72,11 @@ describe('the two channels', () => {
   it('tunes from the url, defaulting to CH·01 on anything unknown', () => {
     expect(channelFromSearch('?ch=machine')).toBe('machine');
     expect(channelFromSearch('?ch=human')).toBe('human');
+    expect(channelFromSearch('?ch=editor')).toBe('editor');
+    expect(channelFromSearch('?ch=filmmaker')).toBe('filmmaker');
+    // (the plain words, for an address typed by hand; the page writes the four keys only)
+    expect(['colorist', 'ai', 'director'].map((w) => channelFromSearch(`?ch=${w}`))).toEqual(['human', 'machine', 'filmmaker']);
+    expect(channelFromSearch('?ch=toString')).toBe('human');
     expect(channelFromSearch('?ch=MACHINE')).toBe('human'); // exact key only
     expect(channelFromSearch('?ch=junk')).toBe('human');
     expect(channelFromSearch('')).toBe('human');
@@ -69,9 +87,12 @@ describe('the two channels', () => {
 // ?hold= were gone after the next reload, and the wall stopped counting its pictures at once (the readout's wish is
 // read from the address at every wall build). Only `ch` changes now, as searchForView changes only `view`.
 describe('the address after a chapter flip', () => {
-  it('a plain address reads as before', () => {
+  it('a plain address carries the category; CH·01, the page\'s own, carries none', () => {
     expect(searchForChannel('', 'machine')).toBe('?ch=machine');
-    expect(searchForChannel('?ch=machine', 'human')).toBe('?ch=human');
+    expect(searchForChannel('', 'editor')).toBe('?ch=editor');
+    expect(searchForChannel('?ch=editor', 'filmmaker')).toBe('?ch=filmmaker');
+    expect(searchForChannel('?ch=machine', 'human')).toBe('');
+    expect(searchForChannel('?ch=colorist&stats=1', 'human')).toBe('?stats=1');
     expect(searchForChannel('?ch=junk', 'machine')).toBe('?ch=machine');
   });
 
@@ -81,7 +102,7 @@ describe('the address after a chapter flip', () => {
     expect(there).toBe(`${pins}&ch=machine`);
     expect(searchForChannel('?ch=human&stats=1&loops=one', 'machine')).toBe('?ch=machine&stats=1&loops=one');
     const back = searchForChannel(there, 'human');
-    expect(back).toBe(`${pins}&ch=human`);
+    expect(back).toBe(pins);
     for (const [s, ch] of [[there, 'machine'], [back, 'human']] as const) {
       expect(channelFromSearch(s)).toBe(ch);
       expect(statsWanted(s)).toBe(true);
@@ -97,7 +118,7 @@ describe('the address after a chapter flip', () => {
 
   it('the page flips with it, the entry\'s state passed through (pin)', () => {
     const page = readFileSync('src/pages/works.ts', 'utf8');
-    expect(page).toContain("history.replaceState(history.state, '', searchForChannel(location.search, key));");
+    expect(page).toContain("history.replaceState(history.state, '', searchForChannel(location.search, key) || location.pathname);"); // ('' as an address would keep the old query)
     expect(page).not.toContain('`?ch=${key}`');
   });
 });

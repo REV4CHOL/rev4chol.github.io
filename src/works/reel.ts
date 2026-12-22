@@ -182,13 +182,17 @@ export function arrivalOffset(units: readonly number[], unit: number, view: numb
   return units.length ? Math.min(0, units[0] * unit - view) : 0;
 }
 
-/** A chapter's films in the strip's own order (owner, 2026-11-25, on their phone: "When first open work section and
+/** A category's films in the strip's own order (owner, 2026-11-25, on their phone: "When first open work section and
  *  scroll down, I want the first films for the viewers that they will see are: 1. Temptation 2. Philia ... then the
  *  rest"): the films with a `phoneOrder` first, lowest first, then the others as they stand in the list given
- *  (projects.json's order). Only the strip reads it (and the boot's poster warm-up, which follows the strip on a phone:
+ *  (projects.json's order). The owner numbered the human films and the machine ones apart, 1 up in each, and a
+ *  category now holds both kinds: the numbers of its home kind come first (`machine` in AI, `human` in the other
+ *  three), then the other kind's, so the owner's first eight and first four stand unbroken. Only the strip reads it (and the boot's poster warm-up, which follows the strip on a phone:
  *  firstPosters): the floor, THE LIST and the counts keep the file's order. */
-export function stripFilms<T extends { phoneOrder: number | null }>(films: readonly T[]): T[] {
-  const placed = films.filter((p) => p.phoneOrder !== null).sort((a, b) => a.phoneOrder! - b.phoneOrder!);
+export function stripFilms<T extends { category: 'human' | 'machine'; phoneOrder: number | null }>(films: readonly T[], key: ChannelKey): T[] {
+  const home = key === 'machine' ? 'machine' : 'human';
+  const away = (p: T): number => (p.category === home ? 0 : 1);
+  const placed = films.filter((p) => p.phoneOrder !== null).sort((a, b) => away(a) - away(b) || a.phoneOrder! - b.phoneOrder!);
   return [...placed, ...films.filter((p) => p.phoneOrder === null)];
 }
 
@@ -214,12 +218,12 @@ export function arrivalFilms<T>(films: readonly T[]): T[] {
 }
 
 /** The films whose posters the page's boot warms while the loading screen stands (pages/works.ts): the ones the
- *  visitor sees first, never the other chapter's. A phone: its strip's arrival, in the strip's own order (phoneOrder).
+ *  visitor sees first, never another category's. A phone: its strip's arrival, in the strip's own order (phoneOrder).
  *  The floor: its chapter's first four in the file's order (a PC opens as far out as the wheel goes, a tablet at
  *  w / 1920; the floor waits for every poster of its chapter as it is built, and these four are in before it starts). */
-export function firstPosters<T extends { category: ChannelKey; phoneOrder: number | null }>(films: T[], key: ChannelKey, phone: boolean): T[] {
+export function firstPosters<T extends { role?: string; category: 'human' | 'machine'; phoneOrder: number | null }>(films: T[], key: ChannelKey, phone: boolean): T[] {
   const chapter = channelProjects(films, key);
-  return phone ? arrivalFilms(stripFilms(chapter)) : chapter.slice(0, 4);
+  return phone ? arrivalFilms(stripFilms(chapter, key)) : chapter.slice(0, 4);
 }
 
 /** A pane's top on the screen, px: the pane at `place` (the units before it), `u` units tall, in a strip of `total`

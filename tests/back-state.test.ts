@@ -70,6 +70,7 @@ describe('where the list opens by hand', () => {
 describe('the strip comes back to the place it was left on', () => {
   it('reads a place of the right kinds only', () => {
     expect(entryOf({ reel: { ch: 'machine', pane: 2, part: 0.25 } })).toEqual({ reel: { ch: 'machine', pane: 2, part: 0.25 } });
+    for (const ch of ['human', 'editor', 'filmmaker'] as const) expect(entryOf({ reel: { ch, pane: 0, part: 0 } })).toEqual({ reel: { ch, pane: 0, part: 0 } });
     expect(entryOf({ reel: { ch: 'nope', pane: 2, part: 0.25 } })).toEqual({});
     expect(entryOf({ reel: { ch: 'human', pane: -1, part: 0.25 } })).toEqual({});
     expect(entryOf({ reel: { ch: 'human', pane: 1.5, part: 0.25 } })).toEqual({});

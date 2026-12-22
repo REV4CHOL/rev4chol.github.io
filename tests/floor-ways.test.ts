@@ -29,17 +29,18 @@ const project = (over: Partial<Project> = {}): Project => ({
 describe('a plain list of every film', () => {
   const all = [
     project(),
-    project({ slug: 'katara', title: 'KATARA', category: 'machine', role: 'Director / Editor', runtime: '1:20' }),
+    project({ slug: 'katara', title: 'KATARA', category: 'machine', role: 'AI Lead / Editor', runtime: '1:20' }),
     project({ slug: 'mien-vien', title: 'MIEN VIEN', aspect: '4:3', film: null, filmPrivate: true, runtime: '' }),
-    project({ slug: 'galaxy', title: 'GALAXY', category: 'machine', aspect: '9:16' }),
+    project({ slug: 'galaxy', title: 'GALAXY', category: 'machine', role: 'AI Generalist', aspect: '9:16' }),
   ];
 
-  it('both chapters, in the chapters\' order, each under its name and its count, its films A to Z', () => {
+  it('every category that holds a film, in the tabs\' order, each under its name and its count, its films A to Z; a film stands in each of its own', () => {
     const groups = listGroups(all);
-    expect(groups.map((g) => g.heading)).toEqual(['CH·01 ▪ COLORIST ▪ 2 FILMS', 'CH·02 ▪ AI ▪ 2 FILMS']);
+    expect(groups.map((g) => g.heading)).toEqual(['CH·01 ▪ COLORIST ▪ 2 FILMS', 'CH·02 ▪ EDITOR ▪ 1 FILM', 'CH·04 ▪ AI ▪ 2 FILMS']);
     // (owner, 2026-11-25: "The film list must follow the alphabetic order"; tests/list-order.test.ts has the rule)
     expect(groups[0].rows.map((r) => r.slug)).toEqual(['mien-vien', 'philia']);
-    expect(groups[1].rows.map((r) => r.slug)).toEqual(['galaxy', 'katara']);
+    expect(groups[1].rows.map((r) => r.slug)).toEqual(['katara']);
+    expect(groups[2].rows.map((r) => r.slug)).toEqual(['galaxy', 'katara']);
   });
 
   it('a row carries its title, its facts and its link; no number (the films\' own numbers skip inside a chapter)', () => {

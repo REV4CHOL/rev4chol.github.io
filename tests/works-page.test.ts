@@ -175,12 +175,12 @@ type El = InstanceType<typeof h.El>;
 type World = InstanceType<typeof h.World>;
 
 const proj = (slug: string, category: 'human' | 'machine'): Project => ({
-  slug, title: slug.toUpperCase(), year: 2026, role: 'COLORIST', runtime: '', client: '', artist: '', productionHouse: '',
+  slug, title: slug.toUpperCase(), year: 2026, role: category === 'machine' ? 'AI GENERALIST' : 'COLORIST', runtime: '', client: '', artist: '', productionHouse: '',
   director: '', short: '', tags: [], accent: '#C8FF00', tileSize: 'normal', aspect: '16:9', filmPending: false,
   filmPrivate: false, category, credits: [], film: null, films: [], stills: [], bigStills: [], phoneOrder: null,
   position: null, focus: '50% 50%',
 });
-// three films in CH·01, two in CH·02: five in THE LIST
+// three films in COLORIST, two in AI: five in THE LIST
 const FILMS = [proj('a-one', 'human'), proj('b-two', 'machine'), proj('c-three', 'human'), proj('d-four', 'machine'), proj('e-five', 'human')];
 
 /** One visit to WORK, on a PC (or a phone: the strip), at the address given: the page run as its boot runs it. */
@@ -376,7 +376,16 @@ describe("a chapter flip keeps the address's other parameters", () => {
     expect(v.hist.state).toEqual(before);
     v.tab('human').dispatch('click');
     await settle(150);
-    expect(v.loc.search).toBe('?stats=1&gfx=lite&ch=human');
+    expect(v.loc.search).toBe('?stats=1&gfx=lite');
+  });
+
+  it("back to CH·01 from an address that carries nothing else: the plain address, not the old query", async () => {
+    const v = await visit('?ch=machine');
+    v.tab('human').dispatch('click');
+    await settle(150);
+    expect(v.loc.search).toBe('');
+    expect(v.loc.pathname).toBe('/works.html');
+    expect(v.world().chapter).toBe('human');
   });
 });
 

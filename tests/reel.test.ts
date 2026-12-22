@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { aspectRatio, parseJson, parseProjects } from '../src/lib/content';
 import { softBreaks } from '../src/lib/escape';
+import { channelsOf } from '../src/lib/roles';
 import {
   capKeyframes, capOpacity, coast, COAST_TAU, lapProgress, loopsAllowed, MAX_THROW, offsetFromLap, paneKeyframes, offsetForRail, ONE_LINE_MIN, oneLineSize, paneInView, panePlay, paneTop, railProgress,
   REEL_QUERY, REEL_WORDS, reelMode, releaseSpeed, roleLine, ROLL_SECONDS, shownSize, stripOrder, TITLE_MAX, TITLE_MIN, TITLE_SCALE, wrapStart,
@@ -555,17 +556,17 @@ describe('the posters the boot warms are the ones seen first', () => {
     expect(slugs(firstPosters(fs, 'machine', false))).toEqual(['m1', 'm2']);
   });
 
-  it("on the real films: never the other chapter's, and a phone's are its strip's first screen", () => {
-    for (const key of ['human', 'machine'] as const) {
+  it("on the real films: never another category's, and a phone's are its strip's first screen", () => {
+    for (const key of ['human', 'editor', 'filmmaker', 'machine'] as const) {
       const chapter = channelProjects(films, key);
       for (const phone of [false, true]) {
         const got = firstPosters(films, key, phone);
         expect(got.length, `${key} ${phone ? 'phone' : 'floor'}`).toBeGreaterThan(0);
         expect(got.length).toBeLessThanOrEqual(4);
-        for (const f of got) expect(f.category, `${key} ${phone ? 'phone' : 'floor'}: ${f.slug}`).toBe(key);
+        for (const f of got) expect(channelsOf(f), `${key} ${phone ? 'phone' : 'floor'}: ${f.slug}`).toContain(key);
       }
       expect(firstPosters(films, key, false)).toEqual(chapter.slice(0, 4));
-      const strip = stripFilms(chapter);
+      const strip = stripFilms(chapter, key);
       expect(firstPosters(films, key, true)).toEqual([...new Set([strip[0], strip[1], strip[strip.length - 1]])].filter(Boolean)); // (a chapter of one or two films has fewer)
     }
     expect(slugs(firstPosters(films, 'human', true)).slice(0, 2)).toEqual(['xieu-long', 'philia']); // (the owner's 1 and 2)
