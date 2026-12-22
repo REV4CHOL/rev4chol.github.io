@@ -39,7 +39,10 @@ export function mountHud(): Hud {
   const sep = '<span class="hud-sep" aria-hidden="true">▪</span>';
   tr.innerHTML = `<span id="hud-count"></span> <button id="hud-snd" aria-pressed="${sound.enabled}" title="Sound effects: on / off">${switchLabel('SFX', sound.enabled)}</button>${sep}<button id="hud-mus" aria-pressed="${music.enabled}" title="Music: on / off">${switchLabel('MUSIC', music.enabled)}</button>${sep}<button id="hud-mtn" aria-pressed="${!calmActive()}" title="Motion: full / calm (the page reloads)">${switchLabel('MOTION', !calmActive())}</button>`;
 
-  document.body.append(bl, br, tr);
+  document.body.append(bl, br);
+  // the switches stand right under the menu, so Tab reaches them right after it, not after the whole page
+  const nav = document.querySelector('header.nav');
+  if (nav) nav.after(tr); else document.body.append(tr);
 
   const tc = br.querySelector('#hud-tc') as HTMLElement;
   const t0 = performance.now();

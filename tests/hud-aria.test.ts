@@ -34,6 +34,7 @@ class El {
   get textContent(): string { return this.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join(''); }
   set textContent(v: string) { this.children = [String(v)]; }
   get parentElement(): El | null { return this.parent; }
+  after(e: El): void { const p = this.parent!; e.parent = p; p.children.splice(p.children.indexOf(this) + 1, 0, e); }
   append(...els: El[]): void { for (const e of els) { e.parent = this; this.children.push(e); } }
   addEventListener(type: string, cb: (e: unknown) => void): void { this.ls.set(type, [...(this.ls.get(type) ?? []), cb]); }
   fire(type: string): void { for (const cb of this.ls.get(type) ?? []) cb({}); }
@@ -74,7 +75,7 @@ beforeEach(() => {
   body = new El('body');
   winLs.clear();
   vi.stubGlobal('window', { addEventListener: (t: string, cb: (e: unknown) => void) => { winLs.set(t, [...(winLs.get(t) ?? []), cb]); }, matchMedia: () => ({ matches: true }) });
-  vi.stubGlobal('document', { createElement: (t: string) => new El(t), body, documentElement: new El('html'), addEventListener: () => undefined, getElementsByTagName: () => [] });
+  vi.stubGlobal('document', { createElement: (t: string) => new El(t), body, documentElement: new El('html'), querySelector: (s: string) => body.querySelector(s === 'header.nav' ? 'header' : s), addEventListener: () => undefined, getElementsByTagName: () => [] });
   const m = new Map<string, string>();
   vi.stubGlobal('sessionStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } });
 });
@@ -98,6 +99,17 @@ describe("a screen reader is not read the HUD's foot readouts, and keeps the swi
     expect(read).toMatch(/MUSIC (ON|OFF)/);
     expect(read).toContain('MOTION ON');
     for (const e of body.all()) if (hidden(e)) expect(pressable(e), `${e.tag}#${e.id}`).toBe(false); // (nothing pressable is hidden)
+  });
+});
+
+// The audit of 2026-12-23, walked with Tab: the switches stand right under the menu and came last, after the whole page.
+describe('Tab reaches the switches right after the menu', () => {
+  it('the switch row follows the header, before the page', () => {
+    body.append(new El('header'), new El('main'));
+    mountHud();
+    const at = (f: (e: El) => boolean) => body.children.findIndex((e) => typeof e !== 'string' && f(e));
+    expect(at((e) => e.classList.contains('hud-tr'))).toBe(at((e) => e.tag === 'header') + 1);
+    expect(at((e) => e.classList.contains('hud-tr'))).toBeLessThan(at((e) => e.tag === 'main'));
   });
 });
 
