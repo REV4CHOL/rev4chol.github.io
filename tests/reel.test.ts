@@ -540,7 +540,8 @@ describe('the posters the boot warms are the ones seen first', () => {
   it("are the films whose posters the strip itself loads at once (works/reel-view.ts: its eager panes)", () => {
     const view = readFileSync('src/works/reel-view.ts', 'utf8');
     expect(view).toContain('const order = stripOrder(films.map(() => PANE_UNITS), screenUnits(false));');
-    expect(view).toContain('const li = frameOf(films[f], i < 2 || i === order.length - 1);');
+    expect(view).toContain('i < 2 || i === panes - 1;');
+    expect(view).toContain('const li = frameOf(films[f], ch.key === o.active && arrives(i, order.length));');
     for (let n = 0; n <= 16; n++) {
       const films = Array.from({ length: n }, (_, i) => `f${i}`);
       const order = stripOrder(films.map(() => PANE_UNITS), screenUnits(false));

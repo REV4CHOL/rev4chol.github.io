@@ -370,6 +370,17 @@ describe('a phone gets the reel, never the floor (pins)', () => {
     expect(Number(/\.rl-chap-name \{ font-size: (\d+)px; \}/.exec(side)?.[1])).toBeGreaterThan(idx);
   });
 
+  // (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.)")
+  it('the foot holds four categories in two rows of two and LIST beside them, each press area 44 px or more', () => {
+    expect(css).toMatch(/\n\.rl-foot \{[^}]*grid-template-columns: auto auto 1fr; grid-auto-rows: 46px;/);
+    expect(css).toMatch(/\n\.rl-chap \{[^}]*min-width: 44px; min-height: 46px;/);
+    expect(css).toMatch(/\n\.rl-allbtn \{\s+min-height: 44px;/);
+    expect(css).toContain('.works-main.is-reel { --reel-foot: 98px; }'); // (the words, the rail and the dark follow it)
+    const side = css.slice(css.indexOf('/* a phone on its side'));
+    expect(side).toContain('.rl-foot { grid-template-columns: repeat(4, auto) 1fr; grid-auto-rows: 44px; }');
+    expect(side).toContain('.rl-chap { min-height: 44px;');
+  });
+
   it('the foot stands inside the small viewport, above the home indicator, the words above it', () => {
     expect(css).toMatch(/\n\.rl-foot \{[^}]*position: fixed;[^}]*bottom: 0;[^}]*padding: 0 10px env\(safe-area-inset-bottom\);/);
     expect(css).toMatch(/\n\.rl-cap \{[^}]*bottom: calc\(var\(--reel-foot\) \+ env\(safe-area-inset-bottom\) \+ 26px\);/);
@@ -391,7 +402,11 @@ describe('a phone gets the reel, never the floor (pins)', () => {
     expect(css).not.toContain(':nth-child(-n+2) .rl-pane');
     expect(view).toContain("li.classList.toggle('is-gate', panePlay(paneTop(strip.at[i], strip.units[i], offset, unit, strip.total), strip.units[i] * unit, view, unit) === 'play'));");
     expect(view).toContain("img.loading = eager ? 'eager' : 'lazy';");
-    expect(view).toContain('const li = frameOf(films[f], i < 2 || i === order.length - 1);'); // (film 1, the next to come in, and the last film above film 1)
+    // (film 1, the next to come in, and the last film above film 1; four strips are built since 2026-12-23, and only the
+    //  one showing asks for its three at once: a hidden one asks as it shows)
+    expect(view).toContain('const arrives = (i: number, panes: number): boolean => i < 2 || i === panes - 1;');
+    expect(view).toContain('const li = frameOf(films[f], ch.key === o.active && arrives(i, order.length));');
+    expect(view).toContain("li.querySelector<HTMLImageElement>('.rl-poster')!.loading = 'eager'; });");
   });
 
   // (owner, 2026-11-24: "the panes are too long in length and should be shorten. we should be able to see two panes on

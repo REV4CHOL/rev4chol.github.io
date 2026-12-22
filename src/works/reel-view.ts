@@ -16,7 +16,7 @@
  *    viewfinder: owner, 2026-11-25, "Remove the camera frame viewfinder in the WORK section scroll"). The words fade as they pass under the header and the foot. A vertical film on a phone held on its
  *    side stands whole in the middle.
  *  - Down the right, the scrub rail: a tick per film, the lime playhead travelling with the strip; a touch along it moves
- *    the strip there. At the foot, the chapters and LIST.
+ *    the strip there. At the foot, the four categories, two rows of two, and LIST.
  *  - Every pane on the screen plays its loop. The panes within one unit of the screen rest, loaded and paused, so the
  *    next to come in starts the moment it enters (owner, 2026-11-24: three loops decode at most); further off they give
  *    their video back. A refused play() (iOS Low Power Mode) turns the loops into MP4 images (lib/autoplay.ts).
@@ -88,7 +88,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
   const rail = el('div', 'rl-rail');
   rail.setAttribute('aria-hidden', 'true');
   const foot = el('nav', 'rl-foot');
-  foot.setAttribute('aria-label', 'Chapters');
+  foot.setAttribute('aria-label', 'Films by role');
   main.append(root, rail, foot);
 
   /* ------------------------------------------------------------ the strips -- */
@@ -132,6 +132,8 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
   // a chapter's films as the strip shows them: the owner's own first films, then the rest (works/reel.ts stripFilms).
   // The panes and the rail's ticks read this one list; the foot's count, the floor and THE LIST keep the file's order
   const filmsOf = (key: ChannelKey) => stripFilms(channelProjects(projects, key), key);
+  /** the panes on the screen as a strip arrives, and the next to come in (works/reel.ts: arrivalFilms) */
+  const arrives = (i: number, panes: number): boolean => i < 2 || i === panes - 1;
   const strips = new Map<ChannelKey, Strip>();
   for (const ch of CHANNELS) {
     const films = filmsOf(ch.key);
@@ -142,7 +144,9 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     // laid for the upright screen, the longer need of the two: a turn of the phone never rebuilds a strip
     const order = stripOrder(films.map(() => PANE_UNITS), screenUnits(false));
     const panes = order.map((f, i) => {
-      const li = frameOf(films[f], i < 2 || i === order.length - 1); // (film 1, the next to come in, and the last film above film 1)
+      // (film 1, the next to come in, and the last film above film 1; of the category showing only: the other strips stand
+      // hidden and ask for theirs when they show)
+      const li = frameOf(films[f], ch.key === o.active && arrives(i, order.length));
       if (i >= films.length) { // (a short chapter laid again: the repeats are for the eye only)
         li.setAttribute('aria-hidden', 'true');
         li.querySelector('a')!.tabIndex = -1;
@@ -703,6 +707,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     for (const li of [...loops.keys()]) release(li);
     active = key;
     strip = strips.get(key)!;
+    strip.panes.forEach((li, i, all) => { if (arrives(i, all.length)) li.querySelector<HTMLImageElement>('.rl-poster')!.loading = 'eager'; });
     for (const [k, s] of strips) s.ol.hidden = k !== key;
     paintFoot();
     measureTop();
