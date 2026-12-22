@@ -34,6 +34,9 @@ describe("a film page's preload (owner, 2026-12-09)", () => {
     expect(page).toContain('if (hero.readyState >= 3) onCanPlay();');
     expect(page).toContain("if (hero.error) hero.dispatchEvent(new Event('error'));");
     expect(page).toContain("preloadTask('PRELOAD PAGE MEDIA'");
+    // (the hero takes the film's shape under the screen, not as it fades; render does it again where no preload runs)
+    expect(page).toMatch(/if \(!p\) return \[\];\s+dressHero\(p\);/);
+    expect(page).toMatch(/\n  dressHero\(p\);\s+\/\/ The page chrome/);
     expect(page).toContain("if (!hero.paused) hero.dispatchEvent(new Event('playing'));");
     // (after the touch retry is declared: the playing handler removes its listeners, and a const read before its line throws)
     expect(page.indexOf("if (!hero.paused) hero.dispatchEvent(new Event('playing'));")).toBeGreaterThan(page.indexOf('const retry = () =>'));

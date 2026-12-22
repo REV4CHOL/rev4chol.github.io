@@ -65,6 +65,7 @@ startPage(
       const slug = getSlugFromSearch(location.search);
       const p = (await loadProjects()).find((x) => x.slug === slug);
       if (!p) return [];
+      dressHero(p); // (under the loading screen, so an odd-ratio picture is never seen jumping to its shape)
       await loadLoopManifest();
       const players = p.films
         .map((f) => embedSrc(f))
@@ -103,22 +104,26 @@ function renderNotFound(): void {
     </div>`;
 }
 
+/** The whole dossier presents in the film's own ratio: the hero fits the picture as a centered band/column, the stills
+ *  wall matches. --pratio is the one number everything derives from. Run twice on a new page: by the preload, under the
+ *  loading screen (the overnight audit, 2026-12-23: the hero took its shape while the screen was fading, and jumped),
+ *  and by render, for Back, Forward and ?boot=quick, which run no preload. */
+function dressHero(p: Project): void {
+  if (p.aspect === '16:9') return;
+  const ratio = aspectRatio(p.aspect);
+  const heroSec = document.getElementById('p-hero')!;
+  heroSec.classList.add('p-hero--fit');
+  heroSec.style.setProperty('--pratio', String(ratio));
+  // side rack panels + ring; a 3:2 picture is pillarboxed too, only narrower (owner 2026-11-24: "Keep 3:2, add that
+  // pane"), so its ring is the right panel's instrument the same way rather than the 16:9 hero's, across the picture
+  if (p.aspect === '4:3' || p.aspect === '3:2') heroSec.classList.add('p-hero--43');
+  (document.querySelector('.project-main') as HTMLElement).style.setProperty('--pratio', String(ratio));
+}
+
 function render(p: Project, all: Project[], idx: number): void {
   document.title = `${runningTitle(p.title).toUpperCase()} — REVACHOL`; // (a two-language name with its dot: lib/title.ts)
   headNote('link', { rel: 'canonical', href: filmAddress(p.slug) });
-  if (p.aspect !== '16:9') {
-    // the whole dossier presents in the film's own ratio: the hero fits the
-    // picture as a centered band/column, the stills wall matches. --pratio
-    // is the one number everything derives from.
-    const ratio = aspectRatio(p.aspect);
-    const heroSec = document.getElementById('p-hero')!;
-    heroSec.classList.add('p-hero--fit');
-    heroSec.style.setProperty('--pratio', String(ratio));
-    // side rack panels + ring; a 3:2 picture is pillarboxed too, only narrower (owner 2026-11-24: "Keep 3:2, add that
-    // pane"), so its ring is the right panel's instrument the same way rather than the 16:9 hero's, across the picture
-    if (p.aspect === '4:3' || p.aspect === '3:2') heroSec.classList.add('p-hero--43');
-    (document.querySelector('.project-main') as HTMLElement).style.setProperty('--pratio', String(ratio));
-  }
+  dressHero(p);
   // The page chrome commits to the fixed acid quartet (--signal/--alert/
   // --field/--flourish). The project's own accent survives as a recorded
   // property of the specimen: the dither veils.
