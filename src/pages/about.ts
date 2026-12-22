@@ -3,8 +3,10 @@ import { crossedHtml } from '../lib/cross';
 import { escapeHtml } from '../lib/escape';
 import { scrambleEl } from '../lib/scramble';
 import { armStamps } from '../lib/stamps';
+import type { AboutArt } from '../about/art-contract';
 import { capabilitiesFromTagline } from '../about/operator';
 import { rackKeepsCaps } from '../about/rack';
+import { tickerLine, tickerSets } from '../about/ticker';
 import { armPosterLock, posterZoom } from '../lib/poster-lock';
 import { armGlideNav, navNeighbors } from '../lib/swipe-nav';
 import { holePad, holeProps, holeRect } from '../project/holes';
@@ -35,6 +37,7 @@ startPage(
     });
     const about = await loadAbout();
     render(site, about);
+    loadArt();
   },
   // (the media manifest names the portrait: read under the loader, the picture's request starts as the page is drawn)
   [
@@ -85,9 +88,12 @@ function render(site: SiteContent, about: AboutContent): void {
   document.getElementById('a-callouts')!.innerHTML = callouts
     .map(
       ([k, v], i) =>
-        `<div class="a-callout" style="--d:${i * 90}ms"><span class="ac-line"></span><span>${k} :: ${crossedHtml(v)}${k === 'STATUS' ? '<span class="a-caret" aria-hidden="true">▮</span>' : ''}</span></div>`,
+        `<div class="a-callout" data-art-keep style="--d:${i * 90}ms"><span class="ac-line"></span><span>${k} :: ${crossedHtml(v)}${k === 'STATUS' ? '<span class="a-caret" aria-hidden="true">▮</span>' : ''}</span></div>`,
     )
     .join('');
+
+  fillTicker(capabilitiesFromTagline(site.tagline));
+  document.getElementById('a-roles')!.textContent = site.tagline;
 
   // -- the portrait: the owner's photograph, shown as it is --------------
   void mountPortrait(site);
@@ -167,6 +173,39 @@ function render(site: SiteContent, about: AboutContent): void {
   armStamps();
 }
 
+/** THE ROLES TICKER: the tagline's roles on two rows, one filled and one outlined, running opposite ways (about.css).
+ *  Each row holds as many whole sets as the widest screen here can show, and one more: a lap moves it by one set. The
+ *  rows are drawn, never read (`aria-hidden`): the hidden line under them says the roles once. */
+function fillTicker(roles: string[]): void {
+  const band = document.getElementById('a-ticker')!;
+  if (!roles.length) { band.remove(); return; }
+  const set = `<span class="a-ticker-set">${crossedHtml(tickerLine(roles))}</span>`;
+  for (const row of band.querySelectorAll<HTMLElement>('.a-ticker-row')) {
+    row.innerHTML = set;
+    // (both in plate px: the set as it is laid out, and the widest the page can be, a turned phone's other side too)
+    const cover = Math.max(window.innerWidth / posterZoom(), window.screen?.width || 0, window.screen?.height || 0);
+    const n = tickerSets(cover, row.querySelector<HTMLElement>('.a-ticker-set')!.offsetWidth);
+    row.innerHTML = set.repeat(n);
+    row.style.setProperty('--sets', String(n));
+  }
+  // off the screen the rows stand still
+  if (typeof IntersectionObserver === 'undefined') return;
+  new IntersectionObserver(([e]) => band.classList.toggle('is-off', !e.isIntersecting), { rootMargin: '80px 0px' }).observe(band);
+}
+
+/** THE PICTURES (the orrery, the scope, the courier: about/art.ts), once the page's own content is up. The page is
+ *  whole without them: one that does not load or cannot draw leaves its host as the page made it. */
+let art: AboutArt | null = null;
+function loadArt(): void {
+  if (typeof IntersectionObserver === 'undefined') return;
+  try {
+    void import('../about/art')
+      .then((m) => { art = m.mountAboutArt(); return document.fonts?.ready; })
+      .then(() => art?.resync()) // (the faces are in: the words stand where they will stay)
+      .catch(() => {});
+  } catch { /* decoration: the page stands as it is */ }
+}
+
 /** ABOUT's words and controls that a foot readout must not lie on (the review's walkthroughs, 2026-11-25: the timecode
  *  over the CLASS callout, the coordinates on the tagline and on the OP: heading). Running words are read as their own
  *  ink (a range over the text: a paragraph's box is wider than its lines); hardware that carries words (a skill bar, a
@@ -175,7 +214,7 @@ const WORD_TEXT = [
   '.a-status', '.a-name', '.a-statement', '.a-portrait figcaption', '.a-subj-tag', '.a-callout', '.a-cal-label',
   '.a-rail-tag', '.a-bio p', '.a-spec dt', '.a-spec dd', '.a-transmit-q', '.a-mail', '.a-eof span',
 ].join(', ');
-const WORD_BOXES = '.a-name-plate, .a-skill-head, .a-bar, .a-chip, .a-yes, .a-social';
+const WORD_BOXES = '.a-name-plate, .a-ticker, .a-scope, .a-skill-head, .a-bar, .a-chip, .a-courier, .a-yes, .a-social';
 function pageWords(): DOMRect[] {
   const range = document.createRange();
   const text = [...document.querySelectorAll<HTMLElement>(WORD_TEXT)].map((el) => {
@@ -222,6 +261,7 @@ function armRackCaps(rack: HTMLElement): void {
 async function mountPortrait(site: SiteContent): Promise<void> {
   const fig = document.getElementById('a-portrait')!;
   const cap = document.getElementById('a-portrait-cap')!;
+  cap.dataset.artKeep = ''; // (it hangs under the frame: the orrery keeps clear of it too, about/art-contract.ts)
   const resync = armPhotoHole(fig);
   const awaiting = () => { cap.textContent = 'AWAITING SUBJECT // DROP PORTRAIT.JPG'; resync(); };
 

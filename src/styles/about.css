@@ -22,6 +22,10 @@
 /* -------------------------------------------------------------- hero -- */
 
 .a-hero { position: relative; padding: 168px 44px 84px 28px; }
+/* the orrery's host (about/art-contract.ts): as large as the hero and under all of its content */
+.a-orrery { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.a-hero > :not(.a-orrery) { z-index: 1; }
+.a-hero > div:not(.a-orrery) { position: relative; }
 .a-status {
   position: absolute; left: 28px; top: 96px;
   color: var(--signal); letter-spacing: 0.14em;
@@ -186,6 +190,34 @@
   width: 4px; height: 4px; border-radius: 50%; background: var(--signal);
 }
 
+/* ------------------------------------------------- the roles ticker -- */
+
+/* the tagline's roles on two rows running opposite ways (pages/about.ts, fillTicker): the first filled, the second an
+   outline and dimmer. Each row is a run of whole sets and a lap moves it by one, so the loop has no seam. It runs at
+   every tier; it stands still with MOTION OFF and while it is off the screen. */
+.a-ticker {
+  position: relative; overflow: hidden; padding: 20px 0 18px; display: grid; gap: 12px;
+  border-top: 1px solid rgba(200, 255, 0, 0.3); background: rgba(10, 10, 18, 0.7);
+  user-select: none; -webkit-user-select: none;
+}
+.a-ticker-row {
+  display: flex; width: max-content; white-space: nowrap;
+  font-family: var(--f-display); font-weight: 700; font-size: var(--t-xl); line-height: 1; text-transform: uppercase;
+  color: var(--bone); animation: a-ticker-run 40s linear infinite;
+}
+.a-ticker-row + .a-ticker-row {
+  color: transparent; -webkit-text-stroke: 1.5px var(--signal); opacity: 0.55;
+  animation-duration: 56s; animation-direction: reverse;
+}
+.a-ticker-set { flex: none; }
+.a-ticker .rvl-x { -webkit-text-stroke: 0; } /* (the slash under a cross stays unseen on the outlined row) */
+@supports not (-webkit-text-stroke: 1px #000) {
+  .a-ticker-row + .a-ticker-row { color: var(--signal); opacity: 0.35; }
+}
+@keyframes a-ticker-run { to { translate: calc(-100% / var(--sets, 4)) 0; } }
+.a-ticker.is-off .a-ticker-row { animation-play-state: paused; }
+.rvl-calm .a-ticker-row { animation: none; }
+
 /* -------------------------------------------------- calibration bars -- */
 
 .a-cal { border-block: 1px solid rgba(200, 255, 0, 0.3); }
@@ -245,6 +277,37 @@
   margin: 0; font-family: var(--f-mono); font-size: var(--t-md); color: var(--bone);
   padding: 13px 0; border-bottom: 1px dotted rgba(237, 237, 230, 0.22);
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+
+/* ------------------------------------------------------- OP: the scope -- */
+
+/* the scope's panel (its screen is a host: about/art-contract.ts). Empty, it is a finished dark panel: a hairline
+   frame, a header, corner ticks. As written here it is a band across the screen, first in OP, under the calibration
+   bars: a touch screen's and a narrow window's. A computer stands it in the free field right of the bio (the poster
+   lock's block at the end of this sheet). */
+.a-sec.a-op-sec { padding-top: 0; }
+.a-scope {
+  position: relative; order: -1; grid-column: 1 / -1; min-width: 0;
+  margin: 0 calc(-1 * var(--a-pad-r)) 60px calc(-1 * var(--a-pad-l));
+  border: solid rgba(200, 255, 0, 0.3); border-width: 0 0 1px; background: var(--surface);
+}
+.a-scope-head {
+  padding: 9px var(--a-pad-l) 8px; letter-spacing: 0.16em; color: var(--signal);
+  border-bottom: 1px solid rgba(200, 255, 0, 0.3); white-space: nowrap; overflow: hidden;
+}
+.a-scope-screen { position: relative; overflow: hidden; pointer-events: none; aspect-ratio: 3 / 1; max-height: 320px; }
+.a-scope::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(var(--signal), var(--signal)) 0 0 / 18px 1.5px,
+    linear-gradient(var(--signal), var(--signal)) 0 0 / 1.5px 18px,
+    linear-gradient(var(--signal), var(--signal)) 100% 0 / 18px 1.5px,
+    linear-gradient(var(--signal), var(--signal)) 100% 0 / 1.5px 18px,
+    linear-gradient(var(--signal), var(--signal)) 0 100% / 18px 1.5px,
+    linear-gradient(var(--signal), var(--signal)) 0 100% / 1.5px 18px,
+    linear-gradient(var(--signal), var(--signal)) 100% 100% / 18px 1.5px,
+    linear-gradient(var(--signal), var(--signal)) 100% 100% / 1.5px 18px;
+  background-repeat: no-repeat; opacity: 0.7;
 }
 
 /* -------------------------------------------------------- CAP: chips -- */
@@ -332,6 +395,7 @@
 
 /* --------------------------------------------------------- transmit -- */
 
+
 .a-transmit { position: relative; padding: 120px 44px 90px; margin-top: 64px; }
 .a-transmit::before {
   content: ''; position: absolute; top: 0; left: 0; right: 0; height: 10px;
@@ -370,6 +434,11 @@
   letter-spacing: 0.14em; text-decoration: none;
 }
 @media (hover: hover) { .a-social:hover { background: var(--flourish); color: var(--void); } }
+
+/* the courier's lane (a host: about/art-contract.ts), its foot on the finale's top rule: it stands in the 64 px that
+   part the rack from the finale, so nothing on the page moves for it */
+.a-courier { position: relative; overflow: hidden; pointer-events: none; height: 44px; margin-top: 20px; }
+.a-courier + .a-transmit { margin-top: 0; }
 
 /* --------------------------------------------------------------- eof -- */
 
@@ -428,6 +497,12 @@
     --t-2xl: 6rem;     /* clamp(3rem, 8vw, 6rem) @1440 → cap */
     --t-3xl: 8.5rem;   /* clamp(4rem, 11vw, 8.5rem) @1440 → cap */
   }
+  /* the scope stands right of the bio, its right edge on the portrait's, and stays in view while OP is read */
+  .a-sec.a-op-sec { grid-template-columns: var(--a-rail) minmax(0, 1fr) min(28%, 520px); padding-top: 92px; }
+  .a-scope { position: sticky; top: 136px; order: 0; grid-column: auto; align-self: start; margin: 0; border-width: 1px; }
+  .a-scope::after { inset: -7px; }
+  .a-scope-head { padding-inline: 14px; }
+  .a-scope-screen { aspect-ratio: 4 / 3; max-height: none; }
   .a-hero-grid { gap: 56px; }        /* clamp(24px, 4vw, 56px) @1440 */
   .a-bar-name { font-size: 27.5px; } /* clamp(17px, 11px + 1.15vw, 28px) @1440 */
 }
