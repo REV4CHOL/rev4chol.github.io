@@ -660,6 +660,14 @@
 /* narrow: touch */
 @media (pointer: coarse) {
   .works-main.is-awake .floor-hint { opacity: 0; visibility: hidden; }
+  /* the floor's white checker strip passes behind the legend and the list button on a tablet: a fade of the page's black
+     lies behind their words, as behind the header's switches (the art itself stays as it is; no veil on a PC) */
+  .floor-hint .fh-text { position: relative; isolation: isolate; }
+  .floor-hint .fh-text::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: 999px;
+    background: rgba(6, 6, 6, 0.75); box-shadow: 0 0 14px 8px rgba(6, 6, 6, 0.75);
+  }
+  .view-toggle { background: rgba(6, 6, 6, 0.75); }
 }
 
 /* THE WAY TO THE LIST (works/index-list.ts): under the legend's words, a button in the site's button shape (the pill:
