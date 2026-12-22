@@ -547,6 +547,9 @@ describe('the boot path stays small, and keeps its words', () => {
     // the inlined name is a palette picture, a few KB
     expect(readFileSync('src/shell/loader/name.ts', 'utf8').length).toBeLessThan(12000);
   });
+  it("the count can be read: .micro's own ink, never dimmed again (it stood at about 2:1)", () => {
+    expect(readFileSync('src/styles/base.css', 'utf8')).toMatch(/\n\.boot-count \{ margin: 0; \}/);
+  });
   it('the picture is canvas 2D: no WebGL, no ctx.filter, no three.js', () => {
     for (const f of ['engine', 'scene-a', 'scene-c', 'stage']) {
       const s = readFileSync(`src/shell/loader/${f}.ts`, 'utf8');
