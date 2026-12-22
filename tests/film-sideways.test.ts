@@ -23,6 +23,11 @@ describe('a film page on a phone held on its side', () => {
     const rule = /\.p-player:not\(\.p-player--tall\):has\(> \.p-film--android\) \{([^}]*)\}/.exec(block)?.[1] ?? '';
     expect(rule).toContain('width: min(100%, calc((100svh - 112px) * var(--player-ratio, 1.7778)));');
     expect(rule).toContain('scroll-margin-top: 66px;');
+    // over 760 px wide the player's column starts at 192 px and the switches' row can reach under its right end: it ends
+    // left of them, and never so narrow (300 px) that its bar takes two rows
+    const wide = block.slice(block.indexOf('    @media (min-width: 761px) {'));
+    expect(wide).toContain('.p-player:not(.p-player--tall):has(> .p-film--android) {');
+    expect(wide).toContain('width: min(100%, calc((100svh - 112px) * var(--player-ratio, 1.7778)), max(301px, calc(100vw - 490px)));');
     expect(readFileSync('src/pages/project.ts', 'utf8')).toContain("player.classList.toggle('p-player--tall', aspectRatio(p.aspect) < 1);");
   });
 });

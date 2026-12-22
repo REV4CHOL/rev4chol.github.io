@@ -611,6 +611,14 @@
       width: min(100%, calc((100svh - 112px) * var(--player-ratio, 1.7778)));
       scroll-margin-top: 66px;
     }
+    /* over 760 px wide the player starts at 192 px, and on a phone about 850 px wide its right end stood under the
+       SFX / MUSIC / MOTION row, 100 px down (project.ts, armTurn, then puts it under that row and its bar is cut): it
+       ends left of the row, which is at most 290 px from the screen's edge; under 301 px its bar would take two rows */
+    @media (min-width: 761px) {
+      .p-player:not(.p-player--tall):has(> .p-film--android) {
+        width: min(100%, calc((100svh - 112px) * var(--player-ratio, 1.7778)), max(301px, calc(100vw - 490px)));
+      }
+    }
   }
 }
 /* ANDROID (owner, 2026-11-25: "also why can't our custom Player go to Phone? Like the other platforms?"; told the
