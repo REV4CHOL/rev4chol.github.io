@@ -1226,6 +1226,20 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
 /* narrow: touch */
 @media (pointer: coarse) and (max-height: 500px) {
   .hud-bl, .hud-br { display: none; }
+  /* THE LIST there had 191 px to scroll in, not two rows: the phone's small thumbnail, lower rows, the gold line in the
+     flow (never riding over a low row's edge), and a shorter fade to match the smaller top gap. Not the narrow phone's
+     own two-line rows (640 px and under) */
+  @media (min-width: 641px) {
+    .film-list {
+      padding-top: 16px;
+      -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 14px); mask-image: linear-gradient(180deg, transparent 0, #000 14px);
+    }
+    .fl-row { grid-template-columns: 96px minmax(0, 1.1fr) minmax(0, 1fr) auto; }
+    .fl-row, .fl-row--two { min-height: 70px; }
+    .fl-thumb { width: 96px; height: 54px; }
+    .fl-thumb img { max-width: 96px; max-height: 54px; }
+    .fl-dir, .fl-row--two .fl-dir, .fl-meta > .fl-house:first-child { margin-top: 0; }
+  }
 }
 
 /* A TABLET'S FINGER (touch, wider than a phone; the phone's own rules stand above): the menu's links were 30 px tall and

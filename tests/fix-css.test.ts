@@ -46,3 +46,13 @@ describe('THE LIST on a tablet held upright: the gold line stays inside its row'
     expect(css.indexOf(head)).toBeGreaterThan(css.indexOf('.fl-row--two .fl-dir { margin-top: -3.2em; }'));
   });
 });
+
+describe('THE LIST on a phone held on its side: rows low enough for two to stand', () => {
+  it('a 54 px thumbnail and a 70 px row, wider than the narrow phone\'s rows only, the gold line in the flow', () => {
+    const b = block('@media (pointer: coarse) and (max-height: 500px) {');
+    expect(b).toContain('@media (min-width: 641px) {');
+    expect(b).toContain('.fl-row, .fl-row--two { min-height: 70px; }');
+    expect(b).toContain('.fl-thumb img { max-width: 96px; max-height: 54px; }');
+    expect(b).toContain('.fl-dir, .fl-row--two .fl-dir, .fl-meta > .fl-house:first-child { margin-top: 0; }');
+  });
+});
