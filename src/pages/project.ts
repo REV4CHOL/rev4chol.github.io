@@ -538,6 +538,7 @@ function mountFilmSection(p: Project, stamp: string): void {
   // allows, in its own shape (vertical footage stands vertical: the review's walkthroughs, 2026-09-30, had it open
   // 245 x 138 px), its place kept from the first paint by that shape; the frame itself loads lazily, after the hero.
   player.style.setProperty('--player-ratio', String(playerRatio(aspectRatio(p.aspect))));
+  player.classList.toggle('p-player--tall', aspectRatio(p.aspect) < 1); // (vertical footage: its own size on a phone on its side)
   player.hidden = false;
   const multi = p.films.length > 1;
   const { frames, talking, videos, bigs } = multi ? mountParts(p, player) : mountFilm(p, player);

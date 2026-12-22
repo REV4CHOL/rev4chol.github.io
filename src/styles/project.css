@@ -599,6 +599,19 @@
   .p-bar { height: 46px; } /* (44 px inside its two 1 px borders) */
   .p-bar-btn { min-width: 44px; }
   .p-bar-seek { min-width: 64px; }
+  /* A PHONE ON ITS SIDE (the overnight audit, 2026-12-23) */
+  @media (orientation: landscape) and (max-height: 480px) {
+    /* the readouts ran into the film's title, which stands high on so short a hero; the sheet below repeats every value
+       (as on an upright phone) */
+    .p-callouts { display: none; }
+    /* the site's own bar stood under the screen's edge: the picture is as tall as the room between the header (65 px) and
+       the bar (46), and a press on the hero brings the whole player into that room. Vertical footage and a film in
+       parts keep their sizes: their bars take two rows and their pictures are small already. */
+    .p-player:not(.p-player--tall):has(> .p-film--android) {
+      width: min(100%, calc((100svh - 112px) * var(--player-ratio, 1.7778)));
+      scroll-margin-top: 66px;
+    }
+  }
 }
 /* ANDROID (owner, 2026-11-25: "also why can't our custom Player go to Phone? Like the other platforms?"; told the
    reasons, they chose "Android only"; project/player-bar.ts, frame-size.ts frameTarget): the same bar under a frame
