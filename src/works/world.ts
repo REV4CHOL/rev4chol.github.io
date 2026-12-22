@@ -7,6 +7,7 @@ import type { FloorItem, Project } from '../lib/content';
 import { aspectRatio, isBlank, wallFor } from '../lib/content';
 import { dprCap, finePointer, isMobile, reducedMotion } from '../lib/env';
 import { textureBytes } from '../lib/meter';
+import { dropPixiTouchHook } from '../lib/pixi-touch-hook';
 import { posterZoom } from '../lib/poster-lock';
 import {
   floorMode, maxFpsFor, modeAfterTierChange, ownLoopCap, quality, type FloorFacts, type FloorMode,
@@ -222,6 +223,7 @@ export class WorksWorld {
       autoDensity: true,
       resizeTo: host,
     });
+    dropPixiTouchHook(app);
     host.append(app.canvas);
     w.app = app;
     app.ticker.maxFPS = maxFpsFor(quality.tier()); // (lib/quality.ts: the display's rate at FULL, 60 at BALANCED, 30 at LITE)
