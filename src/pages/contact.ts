@@ -32,7 +32,8 @@ startPage('contact', ({ site }) => {
   const freq = document.getElementById('c-freq') as HTMLAnchorElement;
   freq.href = `mailto:${email}?subject=${encodeURIComponent('TRANSMISSION :: REVACHOL')}`;
   freq.dataset.cursor = 'SEND ▸';
-  void scrambleEl(freq, email.toUpperCase(), 800);
+  // (its outlined twin, contact.css, is drawn from data-text: it steps out from behind the settled address)
+  void scrambleEl(freq, email.toUpperCase(), 800).then(() => { freq.dataset.text = email.toUpperCase(); });
 
   const copy = document.getElementById('c-copy') as HTMLButtonElement;
   // (what the button says is said aloud too: a screen reader hears nothing of a button's own words changing)
@@ -117,17 +118,15 @@ startPage('contact', ({ site }) => {
     .map((s) => `<span class="c-social-cell"><a class="c-social" href="${escapeHtml(s.href)}" target="_blank" rel="noopener">${escapeHtml(s.label.toUpperCase())}</a></span>`)
     .join('');
 
-  // -- seeded plus-glyphs ------------------------------------------------
+  // -- plus-glyphs (contact.css places them) ------------------------------
   const rand = mulberry32(hashSlug('uplink-revachol'));
-  const console_ = document.querySelector('.c-console')!;
+  for (let i = 0; i < 4; i++) rand(); // (they were scattered by these four draws: the meter keeps its skyline)
   for (const tone of ['sig', 'alr'] as const) {
     const s = document.createElement('span');
     s.className = `c-plus c-plus-${tone}`;
     s.textContent = '✚';
     s.setAttribute('aria-hidden', 'true');
-    s.style.left = `${58 + Math.floor(rand() * 34)}%`;
-    s.style.top = `${12 + Math.floor(rand() * 60)}%`;
-    console_.append(s);
+    document.getElementById('c-callouts')!.append(s);
   }
 
   // -- the live signal meter --------------------------------------------

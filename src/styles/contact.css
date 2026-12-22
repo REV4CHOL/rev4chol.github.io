@@ -26,21 +26,35 @@
   position: absolute; left: 28px; top: 96px;
   color: var(--signal); letter-spacing: 0.14em;
 }
-.c-index { position: absolute; right: 44px; top: 96px; color: var(--bone); }
-.c-plus { position: absolute; font-family: var(--f-display); font-size: 26px; pointer-events: none; }
-.c-plus-sig { color: rgba(200, 255, 0, 0.8); }
-.c-plus-alr { color: rgba(255, 46, 99, 0.8); }
+/* (in the callouts' free right end, clear of every word on every screen: scattered over the console by chance they lay
+   on the status line and on the vow on a phone, and in the radar on a computer) */
+.c-plus { position: absolute; right: 0; font-family: var(--f-display); font-size: 26px; line-height: 1; pointer-events: none; }
+.c-plus-sig { top: -4px; right: 6%; color: rgba(200, 255, 0, 0.8); }
+.c-plus-alr { bottom: -4px; right: 28%; color: rgba(255, 46, 99, 0.8); }
 
 .c-body { max-width: 1200px; margin: 0 auto; padding-top: 56px; }
 
 /* the frequency — the page's one loud thing */
 .c-freq {
+  position: relative; isolation: isolate; /* (its twin stands behind it, over nothing else) */
   display: block; font-family: var(--f-display); font-weight: 700;
   font-size: clamp(1.6rem, calc(4.6 * var(--zw)), 4.4rem); line-height: 1; letter-spacing: 0.01em;
   color: var(--signal); text-decoration: none; text-transform: uppercase;
   word-break: keep-all; white-space: nowrap; width: fit-content; max-width: 100%;
 }
-@media (hover: hover) { .c-freq:hover { background: var(--signal); color: var(--void); } }
+/* its outlined twin, a little down and to the right (the link picture's pair). The words come from data-text, written
+   once the address has settled; said once: the empty text after the slash is what a screen reader gets (the first line
+   is for a browser that does not know the slash). */
+.c-freq[data-text]::before {
+  content: attr(data-text); content: attr(data-text) / '';
+  position: absolute; z-index: -1; left: 0.11em; top: 0.1em; pointer-events: none;
+  color: transparent; -webkit-text-stroke: 1px var(--alert);
+}
+@supports not (-webkit-text-stroke: 1px #000) { .c-freq[data-text]::before { content: none; } }
+@media (hover: hover) {
+  .c-freq:hover { background: var(--signal); color: var(--void); }
+  .c-freq:hover::before { visibility: hidden; }
+}
 
 .c-actions { display: flex; align-items: baseline; gap: 30px; flex-wrap: wrap; margin-top: 30px; }
 .c-copy {
@@ -69,7 +83,7 @@
 .c-meter i:nth-child(7n) { background: var(--flourish); }
 
 .c-callouts {
-  margin-top: 48px; display: grid; gap: 14px; justify-items: start;
+  position: relative; margin-top: 48px; display: grid; gap: 14px; justify-items: start;
   color: var(--bone); letter-spacing: 0.1em;
 }
 .c-callout { display: flex; flex-direction: row-reverse; align-items: center; gap: 12px; }
@@ -134,15 +148,16 @@
    desktop viewport crosses 760px too; only actual touch devices reflow) */
 /* narrow: layout */
 @media (max-width: 760px) and (pointer: coarse) {
-  /* the first line stands under the switches' row (top 108), not on it */
-  .c-console { padding: 164px 18px 60px; }
+  /* the first line stands under the switches' row (top 108), not on it; under 390 px it takes two lines (136 to 168),
+     and the address stands clear of the second (it met it at 164) */
+  .c-console { padding: 184px 18px 60px; }
   .c-status { left: 16px; right: 16px; top: 136px; }
-  .c-index { display: none; }
   .c-body { padding-top: 0; }
   /* the unbroken address must fit the column */
   .c-freq { font-size: clamp(1.05rem, calc(6.6 * var(--zw)), 2.2rem); }
   .c-meter { height: 64px; gap: 4px; margin-top: 40px; }
   .c-callouts { margin-top: 36px; }
+  .c-plus-sig, .c-plus-alr { right: 0; }
   .c-callout { flex-direction: row; }
   .cc-line::before { right: auto; left: -2px; }
   /* AUX CHANNELS (the overnight sweep, 2026-12-08: the three pills were one unbreakable run, 364 px wide on every
@@ -158,12 +173,13 @@
 /* A FINGER'S TARGETS (the review's walkthroughs, 2026-11-25: on touch screens the address was 23 to 27 px tall and the
    three AUX pills 30 px): each gets a 44 px tall press area, an invisible box with no layout of its own, as the menu and
    the switches have (components.css), so not one visible pixel moves. Each box stands centred on its own words: the
-   address's ends 20 px or more above COPY EMAIL's border, a pill's 7 px into the 18 px between rows. */
+   address's ends 20 px or more above COPY EMAIL's border, a pill's 7 px into the 18 px between rows. COPY EMAIL itself
+   is 43 px tall: a hair under, so it has the box too (2026-12-23). */
 /* narrow: touch */
 @media (pointer: coarse) {
-  .c-freq, .c-social { position: relative; }
+  .c-freq, .c-copy, .c-social { position: relative; }
   .c-social { white-space: nowrap; } /* (the box's empty content must not open a line break inside a pill: YOUTUBE wrapped) */
-  .c-freq::after, .c-social::after {
+  .c-freq::after, .c-copy::after, .c-social::after {
     content: ''; position: absolute; left: 0; right: 0; top: calc(50% - 22px); height: 44px;
   }
 }

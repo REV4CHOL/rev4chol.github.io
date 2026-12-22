@@ -39,3 +39,39 @@ describe('what the redesign keeps', () => {
     expect(TS).toContain('allow: (dir) => scrollEdge(dir, ');
   });
 });
+
+describe("the address's twin and the fixes round it", () => {
+  /** the block that opens at `head`, its own braces matched */
+  const block = (head: string): string => {
+    const at = CSS.indexOf(head);
+    let depth = 0;
+    for (let i = at + head.length - 1; i < CSS.length; i++) {
+      if (CSS[i] === '{') depth++;
+      else if (CSS[i] === '}' && --depth === 0) return CSS.slice(at, i);
+    }
+    return '';
+  };
+
+  it('is drawn behind the address from data-text, in outline, and is not read out twice', () => {
+    const twin = /\.c-freq\[data-text\]::before \{([^}]*)\}/.exec(CSS)![1];
+    expect(twin).toContain("content: attr(data-text) / '';");
+    expect(twin).toContain('z-index: -1;');
+    expect(twin).toContain('color: transparent;');
+    expect(TS).toMatch(/scrambleEl\(freq, email\.toUpperCase\(\), 800\)\.then\(/);
+  });
+
+  it('COPY EMAIL has a 44 px press area on touch', () => {
+    const touch = block('@media (pointer: coarse) {');
+    expect(touch).toMatch(/\.c-freq::after, \.c-copy::after, \.c-social::after \{[^}]*height: 44px/);
+  });
+
+  it('on a phone the address starts under both lines of the status line, and the marks stand at the right edge', () => {
+    const phone = block('@media (max-width: 760px) and (pointer: coarse) {');
+    expect(Number(/\.c-console \{ padding: (\d+)px/.exec(phone)![1])).toBeGreaterThanOrEqual(136 + 2 * 16 + 10);
+    expect(phone).toContain('.c-plus-sig, .c-plus-alr { right: 0; }');
+  });
+
+  it('the dead index rule is gone', () => {
+    expect(CSS).not.toContain('.c-index');
+  });
+});
