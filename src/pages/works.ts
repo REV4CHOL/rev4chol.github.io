@@ -253,7 +253,7 @@ startPage(
 
     const mount = async (key: ChannelKey) => {
       const list = channelProjects(projects, key);
-      hud.setCount(list.length); // films only — a held place is not a project
+      if (view !== 'list') hud.setCount(list.length); // films only — a held place is not a project (THE LIST counts every film)
       const { WorksWorld } = await floorEngine(); // (in already, as a rule: the boot asked for it under the loading screen)
       world = await WorksWorld.create(host, channelProjects(floor, key), {
         onCoords: (x, y) => hud.setCoords(x, y),
@@ -368,21 +368,27 @@ startPage(
     // LIST, its button named, and the wall is tried again when they ask for it. The failure is still thrown once the
     // page is wired, so the shell logs it and reloads once (shell/page.ts heal)
     let failed: { error: unknown } | null = null;
-    if (reelOn) {
-      reel = mountReel(main, projects, { active, onTune: (key) => void flip(key), onAll: () => setView('list', true), start: reelBack, onOpen: (place) => stamp({ reel: place }) });
-      hud.setCount(channelProjects(projects, active).length);
-    } else {
-      try { await mount(active); } catch (error) { failed = { error }; broken = true; }
-    }
-    if (failed) setView('list', false, view === 'list');
-    else setView(view);
     // a Back (or Forward) to the list: the place it was left; set again once the faces have laid it out, unless the
     // visitor has moved it meanwhile. A fresh visit or a reload starts at the top.
-    if (view === 'list' && returning(navType) && placeBack()) {
+    const openList = () => {
+      setView('list');
+      if (!returning(navType) || !placeBack()) return;
       let set = listEl.scrollTop;
       const again = () => { if (listEl.scrollTop === set && placeBack()) set = listEl.scrollTop; };
       requestAnimationFrame(() => requestAnimationFrame(again));
       void document.fonts?.ready.then(again);
+    };
+    if (reelOn) {
+      reel = mountReel(main, projects, { active, onTune: (key) => void flip(key), onAll: () => setView('list', true), start: reelBack, onOpen: (place) => stamp({ reel: place }) });
+      hud.setCount(channelProjects(projects, active).length);
+      if (view === 'list') openList();
+      else setView(view);
+    } else {
+      // (THE LIST needs no floor: a page that opens on it shows it first, and the floor is built behind it)
+      if (view === 'list') openList();
+      try { await mount(active); } catch (error) { failed = { error }; broken = true; }
+      if (failed) setView('list', false, view === 'list');
+      else setView(view); // (the view as it is now: the visitor may have changed it while the floor was built)
     }
 
     window.addEventListener('keydown', (e) => {

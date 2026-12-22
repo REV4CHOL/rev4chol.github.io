@@ -418,6 +418,38 @@ describe('a first floor that fails to build', () => {
   });
 });
 
+// THE LIST NEEDS NO FLOOR, yet a page that opened on it showed nothing of it until Pixi, every poster and the dither
+// were done.
+describe('a page that opens on THE LIST', () => {
+  it('shows it at once, counting every film, while the floor is still being built; the floor then stands still under it', async () => {
+    const gate = held();
+    let up = false;
+    const coming = visit('?view=list', false, { create: gate.p }).then((v) => { up = true; return v; });
+    await settle(30);
+    const at = (id: string) => document.getElementById(id) as unknown as El;
+    expect(up).toBe(false);
+    expect(at('app').classList.contains('is-list')).toBe(true);
+    expect(at('film-list').hidden).toBe(false);
+    expect(at('floor-hint').children[1].textContent).toContain('WALL');
+    gate.open();
+    const v = await coming;
+    expect(new Set(v.counts)).toEqual(new Set([5]));
+    expect(running(v.world())).toBe(false);
+  });
+
+  it('the wall asked for while it is being built: the floor arrives running', async () => {
+    const gate = held();
+    const coming = visit('?view=list', false, { create: gate.p });
+    await settle(30);
+    (document.getElementById('floor-hint') as unknown as El).children[1].dispatch('click');
+    gate.open();
+    const v = await coming;
+    expect(v.main.classList.contains('is-list')).toBe(false);
+    expect(running(v.world())).toBe(true);
+    expect(v.counts[v.counts.length - 1]).toBe(3);
+  });
+});
+
 describe("a chapter flip keeps the address's other parameters", () => {
   it("only ch changes, and the entry's state is passed through", async () => {
     const v = await visit('?stats=1&gfx=lite');
