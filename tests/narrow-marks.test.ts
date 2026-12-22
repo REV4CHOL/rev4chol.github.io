@@ -41,7 +41,7 @@ const LAYOUT = [
   'components.css layout @media (min-width: 641px) and (max-width: 1279px) and (pointer: coarse)', // WORK's foot readouts make room for the tabs
   'components.css layout @media (max-width: 640px) and (pointer: coarse)', // the chapter switch
   'components.css layout @media (max-width: 640px) and (pointer: coarse)', // the phone's chrome
-  'contact.css layout @media (pointer: fine), (pointer: coarse) and (min-width: 1000px) and (orientation: landscape)', // the radar beside the address
+  'contact.css layout @media (pointer: fine), (pointer: coarse) and (min-width: 1120px) and (orientation: landscape)', // the radar beside the address
   'contact.css layout @media (max-width: 760px) and (pointer: coarse)',
   'project.css layout @media (max-width: 760px) and (pointer: coarse)',
   'project.css layout @media (pointer: coarse) and (min-width: 761px) and (orientation: portrait)',

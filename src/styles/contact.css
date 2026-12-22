@@ -139,9 +139,10 @@
 .c-courier { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; overflow: hidden; pointer-events: none; }
 
 /* A COMPUTER, and a tablet held sideways: two columns, the radar in the empty right third, level with the address. Its
-   side follows the plate as the address does (4.6 zw), so the two never meet: 403 px on a 1440 px plate, 440 from 1572. */
+   side follows the plate as the address does (4.6 zw), so the two never meet: 403 px on a 1440 px plate, 440 from 1572.
+   Under 1120 px the line would no longer fit beside COPY EMAIL: there the radar stands between the line and the meter. */
 /* narrow: layout */
-@media (pointer: fine), (pointer: coarse) and (min-width: 1000px) and (orientation: landscape) {
+@media (pointer: fine), (pointer: coarse) and (min-width: 1120px) and (orientation: landscape) {
   .c-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 40px; max-width: 1440px; }
   .c-body > * { grid-column: 1; }
   .c-body > .c-radar { grid-column: 2; grid-row: 1 / span 5; align-self: start; width: min(440px, calc(28 * var(--zw))); margin: 0; }
@@ -194,6 +195,7 @@ html:not(.rvl-calm) .c-eof::before { animation: c-march 2.4s steps(8) infinite; 
   .c-body { padding-top: 0; }
   /* the unbroken address must fit the column */
   .c-freq { font-size: clamp(1.05rem, calc(6.6 * var(--zw)), 2.2rem); }
+  .c-freq[data-text]::before { -webkit-text-stroke-width: 0.6px; } /* (a finer line for the smaller letters) */
   .c-meter { height: 64px; gap: 4px; margin-top: 40px; }
   .c-callouts { margin-top: 36px; }
   .c-plus-sig, .c-plus-alr { right: 0; }
