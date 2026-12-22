@@ -159,7 +159,7 @@ describe('the stage: the inlined name stands where the picture draws it', () => 
 /* ---------- runBoot itself, on a small stand-in for the page (the tests run in node) */
 class FakeEl {
   children: FakeEl[] = []; style: Record<string, string> = {}; dataset: Record<string, string> = {}; hidden = false; id = ''; className = '';
-  isConnected = true; parent: FakeEl | null = null; listeners: Record<string, (() => void)[]> = {}; html = ''; after_: FakeEl[] = [];
+  isConnected = true; inert = false; attrs = new Map<string, string>(); parent: FakeEl | null = null; listeners: Record<string, (() => void)[]> = {}; html = ''; after_: FakeEl[] = [];
   private q = new Map<string, FakeEl>();
   classList = { set: new Set<string>(), add: (c: string) => this.classList.set.add(c), remove: (c: string) => this.classList.set.delete(c), contains: (c: string) => this.classList.set.has(c), toggle: () => false };
   set innerHTML(v: string) { this.html = v; } get innerHTML() { return this.html; }
@@ -170,6 +170,7 @@ class FakeEl {
   prepend(c: FakeEl) { this.children.unshift(c); }
   after(c: FakeEl) { this.after_.push(c); }
   remove() { this.isConnected = false; }
+  setAttribute(k: string, v: string) { this.attrs.set(k, v); }
   addEventListener(type: string, f: () => void) { (this.listeners[type] ??= []).push(f); }
   fire(type: string) { for (const f of this.listeners[type] ?? []) f(); }
 }
@@ -375,6 +376,17 @@ describe('runBoot: the contract kept', () => {
     const r3 = await settleTime(run([quick('A'), quick('B')], broken));
     expect(r3.error).toBeNull();
     expect(r3.at).toBeLessThan(4100);
+  });
+  it('the page under the screen cannot be reached until the screen closes, and not at all where the load failed', async () => {
+    const run = await boot();
+    const body = document.body as unknown as FakeEl;
+    const p = run([quick('A')], neverStage);
+    await vi.advanceTimersByTimeAsync(3900);
+    expect(body.inert).toBe(true);
+    expect((await settleTime(p)).error).toBeNull();
+    expect(body.inert).toBe(false); // (before the page mounts: its own focus calls work)
+    expect((await settleTime(run([{ label: 'A', run: () => Promise.reject(new Error('down')) }], neverStage))).error).toBeTruthy();
+    expect(body.inert).toBe(true);
   });
   it('a ContentError still shows its readable FAIL state, and the promise rejects', async () => {
     const { ContentError } = await import('../src/lib/content');

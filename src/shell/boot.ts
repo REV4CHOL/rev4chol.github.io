@@ -89,6 +89,10 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
   el.dataset.scene = scene;
   el.innerHTML = `<img class="boot-name" alt="REVACHOL" src="${FLAT_URL}"><div class="boot-col"><div class="boot-log" aria-live="polite"></div><p class="boot-count micro" aria-hidden="true"></p></div>`;
   document.documentElement.append(el);
+  // the page under the screen cannot be seen, so it cannot be reached either (Tab then Enter followed a film page's
+  // unseen link; a screen reader read the unfilled page). The screen hangs on <html>, so its own log is still read.
+  // Given back as the screen closes; never where the load failed
+  document.body.inert = true;
   const logEl = el.querySelector('.boot-log') as HTMLElement;
   const nameEl = el.querySelector('.boot-name') as HTMLElement;
   const col = el.querySelector('.boot-col') as HTMLElement;
@@ -212,6 +216,7 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
       if (rushAt == null) rushAt = now(); // whatever beat is still due lands as the screen fades
       tick();
       handle.closedAt = performance.now();
+      document.body.inert = false;
       el.classList.add('hidden');
       setTimeout(() => { stop(); el.remove(); }, 450);
     })
