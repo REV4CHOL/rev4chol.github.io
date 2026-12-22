@@ -20,6 +20,8 @@ export interface WorkEntry {
    *  view (px from the scroller's top edge) */
   row?: string;
   rowAt?: number;
+  /** the category whose group that row stands in: a film has a row under each category it belongs to */
+  rowCh?: ChannelKey;
   /** the phone's strip: the place under the screen's middle when a film was opened (works/reel.ts stripPlace) */
   reel?: ReelPlace;
 }
@@ -36,6 +38,8 @@ export function entryOf(state: unknown): WorkEntry {
   if (s.pushed === true) e.pushed = true;
   if (typeof s.row === 'string') e.row = s.row;
   if (typeof s.rowAt === 'number' && Number.isFinite(s.rowAt)) e.rowAt = s.rowAt;
+  const rowCh = CHANNELS.find((c) => c.key === s.rowCh)?.key;
+  if (rowCh) e.rowCh = rowCh;
   const r = s.reel as Record<string, unknown> | null | undefined;
   const ch = CHANNELS.find((c) => c.key === r?.ch)?.key;
   if (r && typeof r === 'object' && ch && Number.isInteger(r.pane) && (r.pane as number) >= 0
@@ -53,6 +57,14 @@ export const returning = (navType: string | undefined): boolean => navType === '
 export function restoredTop(rowTop: number, rowAt: number, maxTop: number): number {
   const t = rowTop - rowAt;
   return Number.isFinite(t) ? Math.min(Math.max(0, maxTop), Math.max(0, Math.round(t))) : 0;
+}
+
+/** The row a return stands the list on: the one the visitor left, in the group they left it in; the film's first row when
+ *  the entry names no group (an older entry) or the group no longer holds the film; -1 when no row is its. `rows`: each
+ *  row's link and group, in the list's order. */
+export function rowLeft(entry: WorkEntry, rows: readonly { href: string | null; ch: string | undefined }[]): number {
+  const own = rows.findIndex((r) => r.href === entry.row && r.ch === entry.rowCh);
+  return own >= 0 ? own : rows.findIndex((r) => r.href === entry.row);
 }
 
 /** The view an entry shows: the address first (`?view=`), then the entry's own, then what this visit chose, then the

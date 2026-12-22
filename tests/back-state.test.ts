@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entryOf, listStartTop, reelReturn, restoredTop, returning, viewOnLoad, wallByBack } from '../src/works/back-state';
+import { entryOf, listStartTop, reelReturn, restoredTop, returning, rowLeft, viewOnLoad, wallByBack } from '../src/works/back-state';
 
 // THE BROWSER'S BACK ON WORK (the review's walkthroughs, 2026-11-25): THE LIST had no history entry of its own, so Back
 // from it left WORK altogether; a Back from a film opened from the list found the list at its top. Each history entry
@@ -29,6 +29,26 @@ describe('a return restores, a fresh visit starts as designed', () => {
     expect(restoredTop(300, 420, 5000)).toBe(0);
     expect(restoredTop(4900, 100, 4000)).toBe(4000);
     expect(restoredTop(Number.NaN, 100, 4000)).toBe(0);
+  });
+});
+
+// (the four categories, owner, 2026-12-23: a film has a row under each category it belongs to)
+describe('the row a return stands on, in the group it was left in', () => {
+  const far = '/project.html?p=far-east', kat = '/project.html?p=katara';
+  const rows = [{ href: far, ch: 'human' }, { href: kat, ch: 'human' }, { href: far, ch: 'editor' }, { href: kat, ch: 'editor' }, { href: kat, ch: 'machine' }];
+  it('a film opened under EDITOR comes back to its EDITOR row, not to COLORIST\'s', () => {
+    expect(rowLeft({ row: kat, rowCh: 'editor' }, rows)).toBe(3);
+    expect(rowLeft({ row: kat, rowCh: 'machine' }, rows)).toBe(4);
+    expect(rowLeft({ row: far, rowCh: 'human' }, rows)).toBe(0);
+  });
+  it('an entry without a group, or whose group no longer holds the film: the film\'s first row; a film gone: none', () => {
+    expect(rowLeft({ row: kat }, rows)).toBe(1);
+    expect(rowLeft({ row: far, rowCh: 'machine' }, rows)).toBe(0);
+    expect(rowLeft({ row: '/project.html?p=gone', rowCh: 'human' }, rows)).toBe(-1);
+  });
+  it('the entry keeps the group, of the right kind only', () => {
+    expect(entryOf({ row: kat, rowAt: 3, rowCh: 'editor' })).toEqual({ row: kat, rowAt: 3, rowCh: 'editor' });
+    expect(entryOf({ row: kat, rowCh: 'nope' })).toEqual({ row: kat });
   });
 });
 

@@ -9,7 +9,7 @@ import { REEL_WORDS } from './reel';
  *  never seen a website like this before"). The floor is the site's own idea, and a first-time visitor had no plain
  *  way around it: no way to see every film at once, none to find one by its name, and five of the seventeen stood
  *  behind a tab that read as a caption. The WORK page now has a second view, one press from the floor: every film of
- *  both chapters as a page of links. This module is its words and its order; the page (pages/works.ts) builds it. */
+ *  every category as a page of links. This module is its words and its order; the page (pages/works.ts) builds it. */
 export type WorkView = 'floor' | 'list';
 
 /** The address decides first (`?view=list`, `?view=floor`), then what this visit chose, then the floor. */
@@ -86,7 +86,8 @@ export function titleOrder(a: string, b: string): number {
   return AZ.compare(x.main, y.main) || AZ.compare(x.alt ?? '', y.alt ?? '');
 }
 
-/** Every film, chapter by chapter in the chapters' order, each chapter A to Z by name (titleOrder), on every screen.
+/** Every film, category by category in the tabs' order, each A to Z by name (titleOrder), on every screen; a film stands
+ *  under each category it belongs to (owner, 2026-12-23: "I should sort my work through categories").
  *  The list handed in is left as it was: the floor places its panes by the file's order, and the phone's strip reads
  *  the same list. */
 export function listGroups(projects: Project[]): ListGroup[] {

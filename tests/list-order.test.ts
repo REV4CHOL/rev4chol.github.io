@@ -97,6 +97,11 @@ describe('where the order lives', () => {
     expect(file('src/pages/works.ts')).toContain('for (const g of listGroups(projects))');
     expect(file('src/pages/works.ts')).not.toMatch(/titleOrder|\.sort\(/);
   });
+  it('the list\'s art is given each film once, though a film has a row in each of its categories', () => {
+    const page = file('src/pages/works.ts');
+    expect(page).toContain("const slugs = new Set([...listEl.querySelectorAll('.fl-row')]");
+    expect(page).toContain('stamp({ row: href, rowAt: rowTopIn(r) - top, rowCh: groupOf(r) });'); // (and a row's place carries its group)
+  });
   it('the phone\'s strip and the floor do not read it', () => {
     for (const f of ['src/works/reel.ts', 'src/works/reel-view.ts', 'src/works/world.ts', 'src/works/layout.ts', 'src/works/channels.ts'])
       expect(file(f), f).not.toMatch(/titleOrder/);

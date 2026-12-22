@@ -9,7 +9,7 @@ import { scrambleEl } from '../lib/scramble';
 import { sound } from '../lib/sound';
 import { startPage } from '../shell/page';
 import { CHANNELS, ChannelKey, channelFromSearch, channelProjects, searchForChannel } from '../works/channels';
-import { entryOf, listStartTop, restoredTop, returning, viewOnLoad, wallByBack } from '../works/back-state';
+import { entryOf, listStartTop, restoredTop, returning, rowLeft, viewOnLoad, wallByBack } from '../works/back-state';
 import { floorKey } from '../works/floor-keys';
 import { chapterTabLabel, listGroups, searchForView, toggleText, type WorkView } from '../works/index-list';
 import { floorOpened, legendText } from '../works/legend';
@@ -136,8 +136,10 @@ startPage(
       if (!on || decoLoading) return;
       decoLoading = true;
       import('../works/list-deco').then(({ mountListDeco }) => {
-        const films = [...listEl.querySelectorAll('.fl-row')]
-          .map((a) => projects.find((p) => p.slug === a.getAttribute('href')?.match(/[?&]p=([a-z0-9-]+)/)?.[1]))
+        // (each film once, in the list's order: a film has a row under each category it belongs to)
+        const slugs = new Set([...listEl.querySelectorAll('.fl-row')].map((a) => a.getAttribute('href')?.match(/[?&]p=([a-z0-9-]+)/)?.[1]));
+        const films = [...slugs]
+          .map((slug) => projects.find((p) => p.slug === slug))
           .filter((p): p is Project => !!p)
           .map((p) => ({ slug: p.slug, title: p.title, accent: p.accent, aspect: p.aspect }));
         deco = mountListDeco(listEl, films);
@@ -182,6 +184,7 @@ startPage(
       return e === listEl ? y : Number.NaN;
     };
     const rows = () => [...listEl.querySelectorAll<HTMLElement>('.fl-row')];
+    const groupOf = (row: HTMLElement) => row.closest<HTMLElement>('.fl-group')?.dataset.ch;
     let placeT = 0;
     const keepPlace = (row?: HTMLElement) => {
       clearTimeout(placeT);
@@ -189,7 +192,7 @@ startPage(
       const top = listEl.scrollTop;
       const r = row ?? rows().find((a) => rowTopIn(a) + a.offsetHeight > top);
       const href = r?.getAttribute('href');
-      if (r && href) stamp({ row: href, rowAt: rowTopIn(r) - top });
+      if (r && href) stamp({ row: href, rowAt: rowTopIn(r) - top, rowCh: groupOf(r) });
     };
     listEl.addEventListener('click', (e) => {
       const row = (e.target as Element).closest?.<HTMLElement>('.fl-row');
@@ -203,7 +206,8 @@ startPage(
     const placeBack = (): boolean => {
       const e = entryOf(history.state);
       if (!e.row || e.rowAt === undefined) return false;
-      const row = rows().find((a) => a.getAttribute('href') === e.row);
+      const all = rows();
+      const row = all[rowLeft(e, all.map((a) => ({ href: a.getAttribute('href'), ch: groupOf(a) })))];
       if (!row) return false;
       listEl.scrollTop = restoredTop(rowTopIn(row), e.rowAt, listEl.scrollHeight - listEl.clientHeight);
       return true;
@@ -394,7 +398,7 @@ startPage(
   ],
 );
 
-/** The list view: every film of both chapters as a page of links (works/index-list.ts has its words and its order).
+/** The list view: every film, under each category it belongs to, as a page of links (works/index-list.ts has its words and its order).
  *  Built once, hidden until asked for; its thumbnails load only when it shows. */
 function buildFilmList(host: HTMLElement, projects: Project[]): void {
   const span = (cls: string, text: string) => {
