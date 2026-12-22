@@ -66,7 +66,8 @@ describe("STORY's switches: a 44 px touch area, the look unchanged (owner, 2026-
   it('the phone block (its buttons are already 44 px tall) is not edited, and a fine pointer sees none of it', () => {
     expect(story).toContain('.a3-fly button, .a3-tod button { min-height: 44px; display: inline-flex; align-items: center; }');
     expect(story).toContain('cursor: pointer; padding: 3px 2px;');
-    expect(story.indexOf('@media (pointer: coarse) {\n  .a3-fly button')).toBeGreaterThan(story.indexOf('@media (max-width: 720px) {'));
+    expect(story.indexOf('@media (max-width: 720px) and (pointer: coarse) {\n  .a3-fly')).toBeGreaterThan(-1);
+    expect(story.indexOf('@media (pointer: coarse) {\n  .a3-fly button')).toBeGreaterThan(story.indexOf('@media (max-width: 720px) and (pointer: coarse) {\n  .a3-fly'));
   });
 });
 

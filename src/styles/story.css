@@ -92,8 +92,10 @@ body.a3-touch-free .a3-lift { display: flex; }
 
 /* A PHONE (after the rules it overrides: the hint's override once stood above its rule and never applied, so the
    line sat on the switches' row). The bottom edge: the dial, the clock above it, one row each, every word a thumb's
-   target (the corner readouts left the phone). The hint: under the switches, wrapped. */
-@media (max-width: 720px) {
+   target (the corner readouts left the phone). The hint: under the switches, wrapped. Touch screens only: a laptop
+   zoomed to 720 px is still the poster (a narrow PC window reads this block through its mirror). */
+/* narrow: layout */
+@media (max-width: 720px) and (pointer: coarse) {
   .a3-fly { bottom: 14px; gap: 22px; }
   .a3-tod { right: 50%; translate: 50% 0; bottom: 60px; gap: 12px; }
   .a3-fly button, .a3-tod button { min-height: 44px; display: inline-flex; align-items: center; }
