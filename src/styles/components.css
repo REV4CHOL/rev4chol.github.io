@@ -508,7 +508,9 @@
 .rvl-calm .hk-spine, .rvl-calm .hk-ticks, .rvl-calm .home-vignette,
 .rvl-calm .page-home .hud-bl, .rvl-calm .page-home .hud-br, .rvl-calm .page-home .hud-tr { animation: none; }
 /* (and the colour-split flick under a pointer: the hover's colours stay) */
-.rvl-calm .nav-links a:hover, .rvl-calm .btn:hover, .rvl-calm .brand:hover, .rvl-calm .home-door:hover { animation: none; }
+@media (hover: hover) {
+  .rvl-calm .nav-links a:hover, .rvl-calm .btn:hover, .rvl-calm .brand:hover, .rvl-calm .home-door:hover { animation: none; }
+}
 
 /* LITE tier (html.rvl-lite, stamped by lib/quality.ts on a weak machine or after a slow verdict — owner 2026-09-28:
    "weaker PCs and laptops and phones"): the two film layers and the idle decor stand down; the reel, the loops, the
