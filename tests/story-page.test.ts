@@ -63,19 +63,21 @@ const h = vi.hoisted(() => {
   }
   const dom = { still: null as El | null, ids: new Map<string, El>() };
   return {
-    El, dom,
+    El, dom, probes: 0,
+    preload: [] as (() => unknown)[],
     main: null as null | ((ctx: unknown) => Promise<void>),
     probe: { webgl: true, renderer: 'Apple GPU', caveat: false } as GpuProbe,
     mount: (() => { throw new Error('no city in this test'); }) as () => unknown,
   };
 });
 vi.mock('../src/shell/page', () => ({ startPage: (_key: string, main: (ctx: unknown) => Promise<void>) => { h.main = main; } }));
+vi.mock('../src/shell/preload', () => ({ preloadTask: (_label: string, list: () => unknown) => { h.preload.push(list); return {}; } }));
 vi.mock('../src/lib/music', () => ({ music: { ready: () => Promise.resolve() } }));
 vi.mock('../src/lib/sound', () => ({ sound: { click: () => undefined } }));
 vi.mock('../src/lib/poster-lock', () => ({ armPosterLock: () => undefined }));
 vi.mock('../src/lib/swipe-nav', () => ({ armGlideNav: () => undefined, navNeighbors: () => ({}) }));
 vi.mock('../src/about/city3d', () => ({ mountCity3D: () => h.mount() }));
-vi.mock('../src/about/city-gate', async (real) => ({ ...(await real<object>()), probeGpu: () => h.probe }));
+vi.mock('../src/about/city-gate', async (real) => ({ ...(await real<object>()), probeGpu: () => { h.probes++; return h.probe; } }));
 
 type Ev = Record<string, unknown> & { defaultPrevented: boolean };
 const ride = () => ({ keys: new Set<string>(), setMode() {}, setStick() {}, setTime() {}, look() {} });
@@ -84,7 +86,7 @@ let win: { on: Map<string, ((e: Ev) => void)[]>; sent: string[] };
 /** The page booted afresh (a fresh module, as a load gives), with the gate and the city's mount the test hands in. */
 async function story(probe: GpuProbe, mount: () => unknown, layers?: { grain: InstanceType<typeof h.El>; scan: InstanceType<typeof h.El> }): Promise<{ run: Promise<void>; el: (id: string) => InstanceType<typeof h.El> }> {
   vi.resetModules();
-  h.probe = probe; h.mount = mount; h.dom.still = null; h.dom.ids.clear();
+  h.probe = probe; h.mount = mount; h.dom.still = null; h.dom.ids.clear(); h.preload = [];
   const el = (id: string) => { if (!h.dom.ids.has(id)) h.dom.ids.set(id, new h.El(id === 'a3c' ? 'canvas' : 'div')); return h.dom.ids.get(id)!; };
   for (const id of ['a3c', 'a3-fly', 'a3-tod', 'a3-hint']) el(id);
   if (layers) h.dom.ids.set('grain', layers.grain);
@@ -212,6 +214,16 @@ describe('the film layers over the city', () => {
     await run;
     expect(layers.grain.style.display).toBe('none');
     expect(layers.scan.style.display).toBe('none');
+  });
+});
+
+describe('the graphics probe', () => {
+  it('is asked once, however often the page wants the answer', async () => {
+    h.probes = 0;
+    const { run } = await story(LIVE, ride);
+    await run;
+    for (const list of h.preload) list();
+    expect(h.probes).toBe(1);
   });
 });
 

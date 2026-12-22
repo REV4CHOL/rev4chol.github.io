@@ -17,11 +17,15 @@ let mode: Mode = 'auto';
 // Who last moved the focus (about/flight-keys.ts): watched from the first moment, so a Tab pressed while the city
 // loads counts too
 const keyFocus = keyFocusWatch(window);
+// The browser's graphics answer, asked once a visit (the page and its preload both want it): each probe makes throwaway
+// WebGL contexts
+let gateAnswer: Gate | null = null;
+const gateNow = (): Gate => (gateAnswer ??= cityGate(probeGpu()));
 
 startPage('story', async ({ site }) => {
   // A BROWSER WITHOUT GRAPHICS ACCELERATION gets the city's still (about/city-gate.ts) — in place before the lock, so
   // the lock counter-zooms it with the canvas
-  const gate = cityGate(probeGpu());
+  const gate = gateNow();
   if (gate !== 'live') mountStill();
   // the page rides the plate; the CITY keeps true viewport pixels
   armPosterLock({ exempt: '#a3c, .a3-still', narrow: true });
@@ -40,7 +44,7 @@ startPage('story', async ({ site }) => {
 }, [
   // THE PRELOAD (owner, 2026-12-09): the city's module where the city will be live, its still where it will not. The
   // city's build (three.js linking its programs, about 3 s here) still comes after the close: not preloadable
-  preloadTask('PRELOAD PAGE MEDIA', () => (cityGate(probeGpu()) === 'live'
+  preloadTask('PRELOAD PAGE MEDIA', () => (gateNow() === 'live'
     ? [{ kind: 'module', load: () => import('../about/city3d') }]
     : [{ kind: 'image', url: STILL_SRC, decode: true }])),
 ], { govern: false }); // the city governs its own quality (about/city-governor.ts); the site's sampler stays off here

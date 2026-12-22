@@ -20,7 +20,8 @@ describe('each page preloads its own first screen (owner, 2026-12-09)', () => {
   it("STORY: the city's module where the city will be live, its still where it will not; never the city's build", () => {
     const s = src('src/pages/story.ts');
     expect(s).toContain("preloadTask('PRELOAD PAGE MEDIA'");
-    expect(s).toContain("cityGate(probeGpu()) === 'live'");
+    expect(s).toContain("gateNow() === 'live'");
+    expect(s).toContain('gateAnswer ??= cityGate(probeGpu())'); // (asked once: each probe makes WebGL contexts)
   });
   it('the preload task stands LAST in each page\'s task list: the cap counts from the screen\'s start, and a task after it would wait for it', () => {
     const mark = "preloadTask('PRELOAD PAGE MEDIA'";
