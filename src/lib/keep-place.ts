@@ -13,8 +13,11 @@ const KEY = 'rvlPlace';
 /** Once there, the place is held this long: anything late that moves the page (a face landing, the browser's own late
  *  try) is put right. */
 export const HOLD_MS = 900;
-/** The whole wait for the page to grow tall enough, from the arming. */
+/** The whole wait for the page to grow tall enough, from the arming, or from the loading screen's close where one
+ *  stands (bootStands). */
 export const WAIT_MS = 8000;
+/** How long after the arming a loading screen is still waited out. Its own cap is 10 s (shell/boot-plan.ts CAP_MS). */
+export const BOOT_MAX_MS = 30_000;
 const TICK_MS = 80;
 const SAVE_MS = 250;
 
@@ -43,6 +46,14 @@ export function shouldRestore(navType: string | undefined, hash: string, place: 
 /** The screen px to scroll to for a plate place at the page's zoom now. */
 export function targetY(place: Place, zoom: number): number {
   return Math.round(place.y * (zoom || 1));
+}
+
+/** Is the loading screen still up? The page is inert under it (shell/boot.ts) and is built only once it closes, so
+ *  until then the wait has not begun and a press on the screen is not a visitor moving the page (the review's scan,
+ *  2026-12-23: a reload on a slow line stands up to 10 s and the place was lost). Bounded, because a load that fails
+ *  leaves the page inert for good: its box says `error`, and past BOOT_MAX_MS nothing is waited out. */
+export function bootStands(o: { inert: boolean; failed: boolean; elapsed: number }): boolean {
+  return o.inert && !o.failed && o.elapsed < BOOT_MAX_MS;
 }
 
 /** One step of putting the place back: `max` is how far the page can scroll now, `y` where it stands. Waits while the
@@ -84,17 +95,25 @@ export function keepPlace(): void {
   try { history.scrollRestoration = 'manual'; } catch { /* the page's own try is enough */ }
   const t0 = performance.now();
   let reachedAt: number | null = null;
+  let deadline = t0 + WAIT_MS;
   let timer = 0;
+  const underScreen = () => bootStands({
+    inert: document.body?.inert === true,
+    failed: document.getElementById('boot')?.classList.contains('error') === true,
+    elapsed: performance.now() - t0,
+  });
+  // the visitor moves the page first: theirs at once (under the loading screen there is no page to move yet)
+  const GIVE_WAY = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+  const giveWay = () => { if (!underScreen()) stop(); };
   const stop = () => {
     restoring = false;
     clearInterval(timer);
-    for (const ev of GIVE_WAY) window.removeEventListener(ev, stop, true);
+    for (const ev of GIVE_WAY) window.removeEventListener(ev, giveWay, true);
   };
-  // the visitor moves the page first: theirs at once
-  const GIVE_WAY = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
-  for (const ev of GIVE_WAY) window.addEventListener(ev, stop, { capture: true, passive: true });
+  for (const ev of GIVE_WAY) window.addEventListener(ev, giveWay, { capture: true, passive: true });
   const step = () => {
     if (!restoring) return;
+    if (underScreen()) { deadline = performance.now() + WAIT_MS; return; }
     const se = document.scrollingElement ?? document.documentElement;
     const s = restoreStep({
       target: targetY(place, zoomNow()),
@@ -102,7 +121,7 @@ export function keepPlace(): void {
       y: window.scrollY,
       reachedAt,
       now: performance.now(),
-      deadline: t0 + WAIT_MS,
+      deadline,
     });
     reachedAt = s.reachedAt;
     if (s.to !== null) window.scrollTo({ top: s.to, behavior: 'instant' });
