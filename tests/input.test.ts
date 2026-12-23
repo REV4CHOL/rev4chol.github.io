@@ -13,6 +13,9 @@ type FakeEvent = {
   target?: unknown;
   timeStamp?: number;
   button?: number;
+  isPrimary?: boolean;
+  pointerType?: string;
+  type?: string;
 };
 type Listener = (e: FakeEvent) => void;
 
@@ -646,6 +649,108 @@ describe("the desktop's zoom (owner, on a Mac Studio: 'I cannot zoom out or in i
     g('gesturestart', 1);
     g('gesturechange', 0.8);
     expect(state.s).toBeCloseTo(1.2, 6);
+  });
+});
+
+// THE PAGE'S OWN ZOOM WINS UNTIL IT IS BACK AT 1 (owner, 2026-12-23, on an iPhone: "Cant zoom out. Stuck"). A tablet's
+// wall cancelled every pinch, Safari's gesture events with it, so a page zoomed from the header had no way back.
+describe('while the page itself is zoomed (lib/page-zoom.ts), the wall stands down', () => {
+  const view = { scale: 1 };
+  const zoomPage = (scale: number) => { view.scale = scale; vi.stubGlobal('window', { visualViewport: view }); };
+  afterEach(() => { vi.unstubAllGlobals(); });
+  function safari() {
+    const { host, state } = makeZoom({ x: 100, y: 100 }, 1);
+    const { pan, listeners } = makeController(WIDE, true, () => {}, host);
+    const prevented: string[] = [];
+    const g = (type: string, scale: number) => listeners[type]({ scale, clientX: 100, clientY: 100, preventDefault: () => prevented.push(type) } as unknown as FakeEvent);
+    return { pan, listeners, state, prevented, g };
+  }
+
+  it("Safari's pinch is left to the browser, and the wall's scale stays", () => {
+    zoomPage(3);
+    const { state, prevented, g } = safari();
+    g('gesturestart', 1); g('gesturechange', 0.8); g('gesturechange', 0.5); g('gestureend', 0.5);
+    expect(prevented).toEqual([]);
+    expect(state.s).toBe(1);
+  });
+
+  it('a pinch that brings the page back to 1 stays the browser\'s to its end; the next one zooms the wall', () => {
+    zoomPage(2);
+    const { state, prevented, g } = safari();
+    g('gesturestart', 1); g('gesturechange', 0.7);
+    zoomPage(1); // (the page is back, the fingers still down)
+    g('gesturechange', 0.4); g('gestureend', 0.4);
+    expect(prevented).toEqual([]);
+    expect(state.s).toBe(1);
+    g('gesturestart', 1); g('gesturechange', 1.5); g('gestureend', 1.5);
+    expect(prevented).toEqual(['gesturestart', 'gesturechange', 'gestureend']);
+    expect(state.s).toBeCloseTo(1.5, 6);
+  });
+
+  it('two fingers on the wall do not zoom it before the browser takes them, and are still no tap', () => {
+    zoomPage(3);
+    const { pan, listeners, state } = safari();
+    fireDown(listeners, 80, 100, 1);
+    fireDown(listeners, 120, 100, 2);
+    fireMove(listeners, 90, 100, 1, 16);
+    fireMove(listeners, 110, 100, 2, 16);
+    expect(state.s).toBe(1);
+    expect(pan.lastGestureDist).toBeGreaterThan(8);
+  });
+
+  it('a finger the browser takes (pointercancel) throws nothing', () => {
+    const clock = stubClock(0);
+    const { pan, listeners } = makeController(WIDE, true);
+    fireDown(listeners, 0, 0);
+    clock.advance(16);
+    fireMove(listeners, 60, 0);
+    listeners.pointercancel({ pointerId: 1, type: 'pointercancel' });
+    const at = pan.pos.x;
+    pan.tick(16.667);
+    expect(pan.dragging).toBe(false);
+    expect(pan.pos.x).toBe(at);
+  });
+});
+
+// A LIFT THE WALL NEVER HEARD (2026-12-23, beside the phone strip's "Dead: no roll, no drag") left its finger on record,
+// and the next finger was taken for a pinch's second.
+describe('a finger whose lift never came', () => {
+  const touch = (x: number, y: number, pointerId: number, isPrimary: boolean): FakeEvent => ({ clientX: x, clientY: y, pointerId, isPrimary, pointerType: 'touch' });
+
+  it('gives way to the next first finger, which drags the wall from where it stands', () => {
+    stubClock(0);
+    const { host, state } = makeZoom();
+    const { pan, listeners } = makeController(WIDE, false, () => {}, host);
+    listeners.pointerdown(touch(0, 0, 1, true));
+    listeners.pointermove(touch(30, 0, 1, true)); // (and its lift is lost)
+    listeners.pointerdown(touch(300, 300, 2, true));
+    expect(pan.lastGestureDist).toBe(0); // (a fresh gesture: it can still be a tap)
+    listeners.pointermove(touch(320, 300, 2, true));
+    expect(pan.pos.x).toBeCloseTo(50, 6);
+    expect(state.s).toBe(1);
+    listeners.pointerup(touch(320, 300, 2, true));
+    expect(pan.dragging).toBe(false);
+  });
+
+  it('a lost pinch leaves no pinch behind', () => {
+    stubClock(0);
+    const { host, state } = makeZoom();
+    const { listeners } = makeController(WIDE, false, () => {}, host);
+    listeners.pointerdown(touch(80, 100, 1, true));
+    listeners.pointerdown(touch(120, 100, 2, false));
+    listeners.pointerdown(touch(100, 100, 3, true));
+    listeners.pointermove(touch(180, 100, 3, true));
+    expect(state.s).toBe(1);
+  });
+
+  it('a real second finger still begins a pinch', () => {
+    stubClock(0);
+    const { host, state } = makeZoom();
+    const { listeners } = makeController(WIDE, false, () => {}, host);
+    listeners.pointerdown(touch(80, 100, 1, true));
+    listeners.pointerdown(touch(120, 100, 2, false));
+    listeners.pointermove(touch(160, 100, 2, false));
+    expect(state.s).toBeCloseTo(2, 6);
   });
 });
 

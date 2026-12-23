@@ -1,3 +1,5 @@
+import { pageZoomed } from '../lib/page-zoom';
+
 export interface Bounds { minX: number; maxX: number; minY: number; maxY: number }
 
 /**
@@ -113,14 +115,27 @@ export class PanController {
   };
   /** Safari's pinch: GestureEvent.scale is cumulative from the gesture's start. */
   private gestureScale = 1;
-  private onGestureStart = (e: Event & { scale?: number }) => { e.preventDefault(); this.settleRaw(); this.gestureScale = e.scale ?? 1; };
+  /** This pinch is the browser's, to its end: it began, or was met, while the page itself was zoomed (lib/page-zoom.ts;
+   *  owner, 2026-12-23, on an iPhone: "Cant zoom out. Stuck"). Cancelled, the page could never be brought back; and a
+   *  pinch that brings it back to 1 does not turn into the wall's half-way. */
+  private pagesPinch = false;
+  private onGestureStart = (e: Event & { scale?: number }) => {
+    this.pagesPinch = pageZoomed();
+    if (this.pagesPinch) return;
+    e.preventDefault(); this.settleRaw(); this.gestureScale = e.scale ?? 1;
+  };
   private onGestureChange = (e: Event & { scale?: number; clientX?: number; clientY?: number }) => {
+    if (this.pagesPinch ||= pageZoomed()) return;
     e.preventDefault();
     const s = e.scale ?? 1;
     if (this.gestureScale > 0 && this.zoomAbout(e.clientX ?? 0, e.clientY ?? 0, s / this.gestureScale)) this.applyDelta(0, 0, 0);
     this.gestureScale = s;
   };
-  private onGestureEnd = (e: Event) => { e.preventDefault(); this.gestureScale = 1; };
+  private onGestureEnd = (e: Event) => {
+    if (!this.pagesPinch) e.preventDefault();
+    this.pagesPinch = false;
+    this.gestureScale = 1;
+  };
 
   /** Camera bounds in screen px scale with the zoom (world extents shrink when zoomed out). */
   private b(): Bounds {
@@ -150,6 +165,14 @@ export class PanController {
     // (A press that names no button counts as the main one.)
     if (e.button > 0) return;
     const id = e.pointerId ?? 0;
+    // A first finger lands only when no other is down: whatever still stands on record is a finger whose lift never came
+    // here (the browser took it, the app was left), and this one would be taken for its pinch's second.
+    if (e.isPrimary === true && e.pointerType === 'touch' && this.touches.size) {
+      this.touches.clear();
+      this.activeId = null;
+      this.dragging = false;
+      this.pinchDist = null;
+    }
     this.touches.set(id, { x: e.clientX, y: e.clientY });
     // capture on the actual down-target (the Pixi canvas), not this.el: capturing on the
     // parent retargets pointerup away from the canvas, which makes Pixi treat every up as
@@ -166,10 +189,12 @@ export class PanController {
     // fingers begin a pinch: zoom + pan by the midpoint from here on
     if (this.dragging && this.activeId !== null && id !== this.activeId) {
       if (this.zoomHost && this.touches.size === 2) {
-        const [p1, p2] = [...this.touches.values()];
-        this.pinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-        this.last = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
-        this.lastStamp = this.stamp(e);
+        if (!pageZoomed()) { // (zoomed, two fingers are the browser's; the moves before it takes them zoom no wall)
+          const [p1, p2] = [...this.touches.values()];
+          this.pinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+          this.last = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+          this.lastStamp = this.stamp(e);
+        }
         this.vel = { x: 0, y: 0 };
         this.lastGestureDist += 10; // a pinch is never a tap
       }
@@ -257,7 +282,8 @@ export class PanController {
     this.dragging = false;
     // A pointer that sat still before release leaves a stale, possibly-seconds-old
     // velocity in this.vel (it's only ever written on move) — don't fling from it.
-    if (this.stamp(e) - this.lastStamp > 80) {
+    // Nor from a finger the browser took for its own (pointercancel: it is moving the zoomed page, not throwing the wall).
+    if (e.type === 'pointercancel' || this.stamp(e) - this.lastStamp > 80) {
       this.vel = { x: 0, y: 0 };
     }
   };
