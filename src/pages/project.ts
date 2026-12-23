@@ -135,7 +135,7 @@ function render(p: Project, all: Project[], idx: number): void {
   mountTicker(p, stamp);
   void mountWall(p);
   // the site's own way back leads to the tab the visitor came from (project/way-back.ts)
-  const back = wayBack(document.referrer, location.origin, p.category);
+  const back = wayBack(document.referrer, location.origin, p);
   document.querySelector('.p-up')?.setAttribute('href', back);
   mountEndNav(all, idx, back);
   // THE FIRST SCREEN SAYS THERE IS MORE BELOW (owner, 2026-11-25: "SCROLL DOWN cue: show the same small SCROLL DOWN cue
