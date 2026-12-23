@@ -467,7 +467,7 @@ describe('shipped content files', () => {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (!taken.has(`${c},${r}`)) out.push([c, r]);
     return out;
   };
-  it('CH·01 COLORIST lies cell by cell: 20 films on a 5 × 4 band, no slot open', () => {
+  it('CH·02 COLORIST lies cell by cell: 20 films on a 5 × 4 band, no slot open', () => {
     expect(cells('human')).toEqual({
       'remnants-of-a-dream': [0, 0], 'mien-vien': [1, 0], katara: [2, 0], 'the-father': [3, 0], mistchild: [4, 0],
       'forest-onsen': [0, 1], 'an-hoi': [1, 1], 'lien-quan': [2, 1], 'jaecoo-j5': [3, 1], 'soda-coast': [4, 1],
@@ -476,7 +476,7 @@ describe('shipped content files', () => {
     });
     expect(open('human', 5, 4)).toEqual([]);
   });
-  it('CH·02 EDITOR: 12 films on a 4 × 3 band, no slot open', () => {
+  it('CH·01 EDITOR: 12 films on a 4 × 3 band, no slot open', () => {
     expect(cells('editor')).toEqual({
       'mien-vien': [0, 0], katara: [1, 0], 'an-hoi': [2, 0], mistchild: [3, 0],
       'jaecoo-j5': [0, 1], 'electric-fish': [1, 1], 'soda-coast': [2, 1], 'soft-hours-lonely-lands': [3, 1],
@@ -484,7 +484,7 @@ describe('shipped content files', () => {
     });
     expect(open('editor', 4, 3)).toEqual([]);
   });
-  it('CH·03 FILMMAKER: 11 films on a 4 × 3 band, the last corner open', () => {
+  it('FILMMAKER (archived: no tab; its floor still lays): 11 films on a 4 × 3 band, the last corner open', () => {
     expect(cells('filmmaker')).toEqual({
       mistchild: [0, 0], katara: [1, 0], 'an-hoi': [2, 0], 'soda-coast': [3, 0],
       'soft-hours-lonely-lands': [0, 1], 'jaecoo-j5': [1, 1], 'electric-fish': [2, 1], halide: [3, 1],
@@ -505,7 +505,7 @@ describe('shipped content files', () => {
   //  height of the top two rows, so the cluster's top is one even edge and the seven keep their cells and their place
   //  in the world. The band grows to four columns, so the slots are counted from a new middle: DEATHMAN's and
   //  ANESSA's pins move one column on (`col 0` and `col -1`, row 1) to name the same two slots as before)
-  it('CH·04 AI (CH·02 until 2026-12-23): the four landscape films 2 × 2, GALAXY and HANOI PREMIUM standing the height of both rows at their right, DEATHMAN under JAECOO J5, ANESSA beside it', () => {
+  it('CH·03 AI GENERALIST (CH·02 until 2026-12-23): the four landscape films 2 × 2, GALAXY and HANOI PREMIUM standing the height of both rows at their right, DEATHMAN under JAECOO J5, ANESSA beside it', () => {
     expect(cells('machine')).toEqual({
       katara: [0, 0], 'the-father': [1, 0], 'galaxy-z-fold-8-ultra': [2, 0], 'hanoi-premium': [3, 0],
       'forest-onsen': [0, 1], 'jaecoo-j5': [1, 1],
@@ -532,10 +532,10 @@ describe('shipped content files', () => {
     expect([...taken].every((k) => { const [c, r] = k.split(',').map(Number); return c >= 0 && c < 4 && r >= 0 && r < 3; })).toBe(true); // (nothing outside the block)
   });
 
-  it('projects.json is valid: COLORIST holds 20 films (10 featured), EDITOR 12 (5), FILMMAKER 11 (4), AI 8 (5); 23 in all', () => {
+  it('projects.json is valid: EDITOR holds 12 films (5 featured), COLORIST 20 (10), AI GENERALIST 8 (5); 23 in all', () => {
     const at = CHANNELS.map((c) => channelProjects(parseProjects(rawProjects()), c.key));
-    expect(at.map((list) => list.length)).toEqual([20, 12, 11, 8]);
-    expect(at.map((list) => list.filter((p) => p.tileSize === 'large').length)).toEqual([10, 5, 4, 5]);
+    expect(at.map((list) => list.length)).toEqual([12, 20, 8]);
+    expect(at.map((list) => list.filter((p) => p.tileSize === 'large').length)).toEqual([5, 10, 5]);
   });
   it('by kind the file holds 15 human films (6 featured) and 8 machine ones (5 featured)', () => {
     const films = parseProjects(rawProjects());

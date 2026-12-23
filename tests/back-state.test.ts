@@ -90,7 +90,7 @@ describe('where the list opens by hand', () => {
 describe('the strip comes back to the place it was left on', () => {
   it('reads a place of the right kinds only', () => {
     expect(entryOf({ reel: { ch: 'machine', pane: 2, part: 0.25 } })).toEqual({ reel: { ch: 'machine', pane: 2, part: 0.25 } });
-    for (const ch of ['human', 'editor', 'filmmaker'] as const) expect(entryOf({ reel: { ch, pane: 0, part: 0 } })).toEqual({ reel: { ch, pane: 0, part: 0 } });
+    for (const ch of ['human', 'editor', 'machine'] as const) expect(entryOf({ reel: { ch, pane: 0, part: 0 } })).toEqual({ reel: { ch, pane: 0, part: 0 } });
     expect(entryOf({ reel: { ch: 'nope', pane: 2, part: 0.25 } })).toEqual({});
     expect(entryOf({ reel: { ch: 'human', pane: -1, part: 0.25 } })).toEqual({});
     expect(entryOf({ reel: { ch: 'human', pane: 1.5, part: 0.25 } })).toEqual({});
@@ -101,5 +101,18 @@ describe('the strip comes back to the place it was left on', () => {
     expect(reelReturn({ reel: { ch: 'human', pane: 3, part: 0.4 } }, 'machine', 28)).toBeNull();
     expect(reelReturn({ reel: { ch: 'human', pane: 30, part: 0.4 } }, 'human', 28)).toBeNull();
     expect(reelReturn({}, 'human', 28)).toBeNull();
+  });
+});
+
+// (owner, 2026-12-23: "Also I prefer archiving \"filmmaker\" instead.") an entry written while FILMMAKER had its tab
+describe('an entry that carries an archived tab', () => {
+  it('keeps its other facts and drops the tab: the list finds the film by its row, the strip arrives as designed', () => {
+    expect(entryOf({ view: 'list', row: '/project.html?p=x', rowAt: 4, rowCh: 'filmmaker' })).toEqual({ view: 'list', row: '/project.html?p=x', rowAt: 4 });
+    const e = entryOf({ reel: { ch: 'filmmaker', pane: 2, part: 0.5 } });
+    expect(e).toEqual({});
+    expect(reelReturn(e, 'editor', 12)).toBeNull();
+  });
+  it('a strip left on COLORIST (no `ch` then, EDITOR now) is not stood on the EDITOR strip', () => {
+    expect(reelReturn(entryOf({ reel: { ch: 'human', pane: 3, part: 0.4 } }), 'editor', 12)).toBeNull();
   });
 });

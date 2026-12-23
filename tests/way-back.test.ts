@@ -1,24 +1,25 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { TABS, wayBack } from '../src/project/way-back';
+import { wayBack } from '../src/project/way-back';
+import { CHANNELS } from '../src/works/channels';
 
 // The overnight audit, 2026-12-23 (audit-desk-02, audit-phone-02): ALL FILMS and BACK TO ALL FILMS on an AI film led to
-// the COLORIST wall. They lead to the tab the visitor came from. COLORIST, the first tab, writes no `ch`, and an AI film can
-// stand in it too: a WORK address without a `ch` is COLORIST, whatever the film.
+// the first wall. They lead to the tab the visitor came from. EDITOR, the first tab (owner, 2026-12-23: "EDITOR first"),
+// writes no `ch`, and an AI film can stand there too: a WORK address without a `ch` is EDITOR, whatever the film.
 const HERE = 'https://site.test';
 
 describe('the way back from a film', () => {
   it('leads to the tab the visitor came from, whatever the film, from each address WORK may stand at', () => {
     for (const path of ['/', '/index.html', '/works.html'])
-      for (const tab of TABS)
+      for (const tab of CHANNELS.map((c) => c.key))
         for (const category of ['human', 'machine'] as const)
           expect(wayBack(`${HERE}${path}?view=list&ch=${tab}&stats=1`, HERE, category), `${path} ${tab} ${category}`)
-            .toBe(tab === 'human' ? '/works.html' : `/works.html?ch=${tab}`);
+            .toBe(tab === 'editor' ? '/works.html' : `/works.html?ch=${tab}`);
   });
 
   it('leads back to the first tab from a WORK address that names no other, an AI film too', () => {
     for (const path of ['/', '/index.html', '/works.html'])
-      for (const query of ['', '?view=list', '?ch=', '?ch=human', '?ch=colorist', '?ch=nothing', '?ch=toString'])
+      for (const query of ['', '?view=list', '?ch=', '?ch=editor', '?ch=nothing', '?ch=toString', '?ch=filmmaker', '?ch=director'])
         for (const category of ['human', 'machine'] as const)
           expect(wayBack(`${HERE}${path}${query}`, HERE, category), `${path}${query} ${category}`).toBe('/works.html');
   });
@@ -26,7 +27,7 @@ describe('the way back from a film', () => {
   it('reads the older names of a tab as WORK does', () => {
     for (const category of ['human', 'machine'] as const) {
       expect(wayBack(`${HERE}/works.html?ch=ai`, HERE, category)).toBe('/works.html?ch=machine');
-      expect(wayBack(`${HERE}/?ch=director`, HERE, category)).toBe('/works.html?ch=filmmaker');
+      expect(wayBack(`${HERE}/?ch=colorist`, HERE, category)).toBe('/works.html?ch=human');
     }
   });
 

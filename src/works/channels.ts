@@ -1,9 +1,11 @@
 import { channelsOf, type ChannelKey } from '../lib/roles';
 
-/** WORK'S FOUR CATEGORIES (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.). Please
- *  no 1st AD and Sound Designer tho, cuz those are not my mains."). Same floor, different films; a film stands in every
- *  category it belongs to (lib/roles.ts channelsOf). `human` is COLORIST and `machine` is AI: the two chapters' old
- *  keys, kept so every link shared before still opens where it did. */
+/** WORK'S CATEGORIES (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.). Please
+ *  no 1st AD and Sound Designer tho, cuz those are not my mains."; the morning after, of the four tabs: "Also I prefer
+ *  archiving \"filmmaker\" instead." / "Go for Editor - Colorist - AI Generalist", with EDITOR first and the site
+ *  opening on it). Same floor, different films; a film stands in every category it belongs to (lib/roles.ts
+ *  channelsOf). `human` is COLORIST and `machine` is AI GENERALIST: the two chapters' old keys, kept so every link
+ *  shared before still opens the tab it did. */
 export type { ChannelKey };
 
 export interface Channel {
@@ -12,12 +14,21 @@ export interface Channel {
   name: string;
 }
 
-export const CHANNELS: Channel[] = [
-  { key: 'human', index: 'CH·01', name: 'COLORIST' },
-  { key: 'editor', index: 'CH·02', name: 'EDITOR' },
-  { key: 'filmmaker', index: 'CH·03', name: 'FILMMAKER' },
-  { key: 'machine', index: 'CH·04', name: 'AI' },
+/** Every category in the tabs' order. THE ONE PLACE A TAB IS ARCHIVED OR BROUGHT BACK: `archived` takes a tab off
+ *  every screen without deleting it (its films, its floor and its wall code stay). To relight FILMMAKER, delete
+ *  `archived: true`; its tab returns between COLORIST and AI GENERALIST, the CH·NN codes follow the order by
+ *  themselves, and its old addresses open it again (HOW-TO-EDIT.md, "The categories"). The first tab that is not
+ *  archived is the one the site opens on. */
+const CATEGORIES: { key: ChannelKey; name: string; archived?: boolean }[] = [
+  { key: 'editor', name: 'EDITOR' },
+  { key: 'human', name: 'COLORIST' },
+  { key: 'filmmaker', name: 'FILMMAKER', archived: true },
+  { key: 'machine', name: 'AI GENERALIST' },
 ];
+
+/** The tabs on show, coded in their order. */
+export const CHANNELS: Channel[] = CATEGORIES.filter((c) => !c.archived)
+  .map(({ key, name }, i) => ({ key, name, index: `CH·0${i + 1}` }));
 
 /** One category's slice of any list that knows its films — the films, or the
  *  floor's stream with its held places — in json order. */
@@ -28,10 +39,16 @@ export function channelProjects<T extends { role?: string; category: 'human' | '
 /** the plain words an address may carry for a category whose key is another word */
 const ALIASES: Record<string, ChannelKey> = { colorist: 'human', ai: 'machine', director: 'filmmaker' };
 
-/** ?ch=editor, ?ch=filmmaker, ?ch=machine (or their plain words); anything else, or nothing, is CH·01. */
+/** The tab on show that a name (a key or its plain word) stands for. Anything else, nothing, and an ARCHIVED category
+ *  is the first tab: an old `?ch=filmmaker` never opens an empty wall. */
+export function channelNamed(name: string): ChannelKey {
+  const key = Object.hasOwn(ALIASES, name) ? ALIASES[name] : name;
+  return (CHANNELS.find((c) => c.key === key) ?? CHANNELS[0]).key;
+}
+
+/** `?ch=editor`, `?ch=human`, `?ch=machine` (or their plain words); anything else, or nothing, is the first tab. */
 export function channelFromSearch(search: string): ChannelKey {
-  const ch = new URLSearchParams(search).get('ch') ?? '';
-  return CHANNELS.find((c) => c.key === ch)?.key ?? (Object.hasOwn(ALIASES, ch) ? ALIASES[ch] : 'human');
+  return channelNamed(new URLSearchParams(search).get('ch') ?? '');
 }
 
 /** The address after a chapter flip: only `ch` changes, as searchForView changes only `view`. The view and the

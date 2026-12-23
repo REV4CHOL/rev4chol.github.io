@@ -35,18 +35,19 @@ export function directedLine(p: { role: string; director: string }): string {
   return who ? `${DIRECTED_BY} ${who.toUpperCase()}` : '';
 }
 
-/** THE FOUR CATEGORIES OF WORK (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.).
+/** THE CATEGORIES OF WORK (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.).
  *  Please no 1st AD and Sound Designer tho, cuz those are not my mains."). A film stands in every category it belongs
- *  to, and its role line says which: COLORIST for `Colorist`, EDITOR for `Editor`, FILMMAKER for `Director`. AI is the
- *  film's `category`. The keys `human` (COLORIST) and `machine` (AI) are the two chapters' old ones, so every shared
- *  link, history entry and wall file keeps working. */
+ *  to, and its role line says which: COLORIST for `Colorist`, EDITOR for `Editor`, FILMMAKER for `Director`. AI
+ *  GENERALIST is the film's `category`. FILMMAKER is archived since the morning after (no tab; works/channels.ts), and
+ *  is still answered for here so it can be relit. The keys `human` (COLORIST) and `machine` (AI) are the two chapters'
+ *  old ones, so every shared link, history entry and wall file keeps working. */
 export type ChannelKey = 'human' | 'editor' | 'filmmaker' | 'machine';
 
 const ROLE_OF: readonly (readonly [ChannelKey, RegExp])[] = [
   ['human', /^colorist$/i], ['editor', /^editor$/i], ['filmmaker', /^director$/i],
 ];
 
-/** The categories a film stands in, in the tabs' order. A role counts only as a whole one ("AI Lead", "1st AD", "Art
+/** The categories a film stands in (archived ones too). A role counts only as a whole one ("AI Lead", "1st AD", "Art
  *  Director" and "Sound Designer" are no category). An entry without a role line (a held place on the floor) stands in
  *  its own `category`. */
 export function channelsOf(p: { role?: string; category: 'human' | 'machine' }): ChannelKey[] {

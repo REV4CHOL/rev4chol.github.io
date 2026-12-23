@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../src/lib/content';
 import { readFileSync } from 'node:fs';
-import { CHANNELS, channelFromSearch, channelProjects, searchForChannel } from '../src/works/channels';
+import { CHANNELS, channelFromSearch, channelNamed, channelProjects, searchForChannel } from '../src/works/channels';
 import { pinnedTier } from '../src/lib/quality';
 import { fxOff, statsWanted } from '../src/lib/readout';
 import { winPin } from '../src/lib/window-fit';
@@ -34,13 +34,13 @@ const proj = (slug: string, category: 'human' | 'machine'): Project => ({
   focus: '50% 50%',
 });
 
-describe('the four categories', () => {
-  // (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.). Please no 1st AD and Sound
-  //  Designer tho, cuz those are not my mains."; two chapters, COLORIST and AI, until then)
-  it('broadcasts exactly COLORIST, EDITOR, FILMMAKER and AI, CH·01 to CH·04', () => {
-    expect(CHANNELS.map((c) => c.key)).toEqual(['human', 'editor', 'filmmaker', 'machine']);
-    expect(CHANNELS.map((c) => c.name)).toEqual(['COLORIST', 'EDITOR', 'FILMMAKER', 'AI']);
-    expect(CHANNELS.map((c) => c.index)).toEqual(['CH·01', 'CH·02', 'CH·03', 'CH·04']);
+describe('the categories', () => {
+  // (owner, 2026-12-23, the morning after four tabs went live: "Also I prefer archiving \"filmmaker\" instead." /
+  //  "Go for Editor - Colorist - AI Generalist"; asked, "EDITOR first, as written" and the AI tab "AI GENERALIST")
+  it('broadcasts exactly EDITOR, COLORIST and AI GENERALIST, CH·01 to CH·03', () => {
+    expect(CHANNELS.map((c) => c.key)).toEqual(['editor', 'human', 'machine']);
+    expect(CHANNELS.map((c) => c.name)).toEqual(['EDITOR', 'COLORIST', 'AI GENERALIST']);
+    expect(CHANNELS.map((c) => c.index)).toEqual(['CH·01', 'CH·02', 'CH·03']);
   });
 
   it('a film stands in every category its role line and its kind give it, in json order', () => {
@@ -69,17 +69,25 @@ describe('the four categories', () => {
     expect(channelProjects(floor, 'machine').map((p) => p.slug)).toEqual(['b', 'blank-3']);
   });
 
-  it('tunes from the url, defaulting to CH·01 on anything unknown', () => {
+  it('tunes from the url; the first tab is the default for anything unknown', () => {
     expect(channelFromSearch('?ch=machine')).toBe('machine');
     expect(channelFromSearch('?ch=human')).toBe('human');
     expect(channelFromSearch('?ch=editor')).toBe('editor');
-    expect(channelFromSearch('?ch=filmmaker')).toBe('filmmaker');
-    // (the plain words, for an address typed by hand; the page writes the four keys only)
-    expect(['colorist', 'ai', 'director'].map((w) => channelFromSearch(`?ch=${w}`))).toEqual(['human', 'machine', 'filmmaker']);
-    expect(channelFromSearch('?ch=toString')).toBe('human');
-    expect(channelFromSearch('?ch=MACHINE')).toBe('human'); // exact key only
-    expect(channelFromSearch('?ch=junk')).toBe('human');
-    expect(channelFromSearch('')).toBe('human');
+    // (the plain words, for an address typed by hand; the page writes the keys only)
+    expect(['colorist', 'ai'].map((w) => channelFromSearch(`?ch=${w}`))).toEqual(['human', 'machine']);
+    for (const q of ['?ch=toString', '?ch=MACHINE', '?ch=junk', '?ch=', '']) expect(channelFromSearch(q), q).toBe(CHANNELS[0].key);
+    expect(CHANNELS[0].key).toBe('editor');
+  });
+
+  // (FILMMAKER is archived, not deleted: an old address or entry that names it opens the first tab, never an empty one)
+  it('an address that names the archived FILMMAKER, by its key or by `director`, opens the first tab', () => {
+    for (const q of ['?ch=filmmaker', '?ch=director']) expect(channelFromSearch(q), q).toBe(CHANNELS[0].key);
+    expect(channelNamed('filmmaker')).toBe(CHANNELS[0].key);
+  });
+
+  it('the archived category still answers for its films, so it can be relit', () => {
+    const all = [{ ...proj('a', 'human'), role: 'Director' }, { ...proj('b', 'human'), role: 'Colorist' }];
+    expect(channelProjects(all, 'filmmaker').map((p) => p.slug)).toEqual(['a']);
   });
 });
 
@@ -89,10 +97,10 @@ describe('the four categories', () => {
 describe('the address after a chapter flip', () => {
   it('a plain address carries the category; CH·01, the page\'s own, carries none', () => {
     expect(searchForChannel('', 'machine')).toBe('?ch=machine');
-    expect(searchForChannel('', 'editor')).toBe('?ch=editor');
-    expect(searchForChannel('?ch=editor', 'filmmaker')).toBe('?ch=filmmaker');
-    expect(searchForChannel('?ch=machine', 'human')).toBe('');
-    expect(searchForChannel('?ch=colorist&stats=1', 'human')).toBe('?stats=1');
+    expect(searchForChannel('', 'human')).toBe('?ch=human');
+    expect(searchForChannel('?ch=human', 'machine')).toBe('?ch=machine');
+    expect(searchForChannel('?ch=machine', 'editor')).toBe('');
+    expect(searchForChannel('?ch=filmmaker&stats=1', 'editor')).toBe('?stats=1');
     expect(searchForChannel('?ch=junk', 'machine')).toBe('?ch=machine');
   });
 
@@ -101,9 +109,9 @@ describe('the address after a chapter flip', () => {
     const there = searchForChannel(pins, 'machine');
     expect(there).toBe(`${pins}&ch=machine`);
     expect(searchForChannel('?ch=human&stats=1&loops=one', 'machine')).toBe('?ch=machine&stats=1&loops=one');
-    const back = searchForChannel(there, 'human');
+    const back = searchForChannel(there, 'editor');
     expect(back).toBe(pins);
-    for (const [s, ch] of [[there, 'machine'], [back, 'human']] as const) {
+    for (const [s, ch] of [[there, 'machine'], [back, 'editor']] as const) {
       expect(channelFromSearch(s)).toBe(ch);
       expect(statsWanted(s)).toBe(true);
       expect(pinnedTier(s)).toBe(pinnedTier('?gfx=lite'));

@@ -136,7 +136,9 @@ startPage(
       try { history.replaceState({ ...s, ...patch }, '', url); } catch { /* (a browser that refuses: the address alone) */ }
     };
     let view: WorkView = viewOnLoad(location.search, entryOf(history.state), remembered);
-    stamp({ view });
+    // an address that names a tab takes the name of the tab it opened: a plain word becomes its key, and an archived
+    // tab (works/channels.ts) or an unknown one leaves it, so what the page writes next names what it shows
+    stamp({ view }, new URLSearchParams(location.search).has('ch') ? searchForChannel(location.search, active) || location.pathname : location.href);
     const main = document.getElementById('app')!;
     main.classList.toggle('is-reel', reelOn);
     document.documentElement.classList.toggle('rvl-reel', reelOn);

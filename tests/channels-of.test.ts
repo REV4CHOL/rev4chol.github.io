@@ -33,7 +33,7 @@ describe('the categories a film stands in', () => {
 
 describe('the site\'s own films', () => {
   const films = parseProjects(parseJson(readFileSync('public/content/projects.json', 'utf8'), 'projects.json'));
-  it('20 COLORIST, 12 EDITOR, 11 FILMMAKER, 8 AI', () => {
+  it('20 COLORIST, 12 EDITOR, 8 AI GENERALIST, and 11 for the archived FILMMAKER', () => {
     const count = (key: ChannelKey) => films.filter((p) => channelsOf(p).includes(key)).length;
     expect([count('human'), count('editor'), count('filmmaker'), count('machine')]).toEqual([20, 12, 11, 8]);
   });

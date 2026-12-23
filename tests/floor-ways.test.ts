@@ -36,15 +36,15 @@ describe('a plain list of every film', () => {
 
   it('every category that holds a film, in the tabs\' order, each under its name and its count, its films A to Z; a film stands in each of its own', () => {
     const groups = listGroups(all);
-    expect(groups.map((g) => g.heading)).toEqual(['CH·01 ▪ COLORIST ▪ 2 FILMS', 'CH·02 ▪ EDITOR ▪ 1 FILM', 'CH·04 ▪ AI ▪ 2 FILMS']);
+    expect(groups.map((g) => g.heading)).toEqual(['CH·01 ▪ EDITOR ▪ 1 FILM', 'CH·02 ▪ COLORIST ▪ 2 FILMS', 'CH·03 ▪ AI GENERALIST ▪ 2 FILMS']);
     // (owner, 2026-11-25: "The film list must follow the alphabetic order"; tests/list-order.test.ts has the rule)
-    expect(groups[0].rows.map((r) => r.slug)).toEqual(['mien-vien', 'philia']);
-    expect(groups[1].rows.map((r) => r.slug)).toEqual(['katara']);
+    expect(groups[0].rows.map((r) => r.slug)).toEqual(['katara']);
+    expect(groups[1].rows.map((r) => r.slug)).toEqual(['mien-vien', 'philia']);
     expect(groups[2].rows.map((r) => r.slug)).toEqual(['galaxy', 'katara']);
   });
 
   it('a row carries its title, its facts and its link; no number (the films\' own numbers skip inside a chapter)', () => {
-    const [human] = listGroups(all);
+    const human = listGroups(all).find((g) => g.key === 'human')!;
     expect(human.rows.find((r) => r.slug === 'philia')).toEqual({
       slug: 'philia', title: 'PHILIA', href: '/project.html?p=philia', meta: '2026 · COLORIST', directed: '', house: '', accent: '#c8ff00', thumb: { w: 128, h: 72 },
     });

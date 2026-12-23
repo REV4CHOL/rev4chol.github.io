@@ -182,7 +182,7 @@ type El = InstanceType<typeof h.El>;
 type World = InstanceType<typeof h.World>;
 
 const proj = (slug: string, category: 'human' | 'machine'): Project => ({
-  slug, title: slug.toUpperCase(), year: 2026, role: category === 'machine' ? 'AI GENERALIST' : 'COLORIST', runtime: '', client: '', artist: '', productionHouse: '',
+  slug, title: slug.toUpperCase(), year: 2026, role: category === 'machine' ? 'AI GENERALIST' : 'Colorist / Editor', runtime: '', client: '', artist: '', productionHouse: '',
   director: '', short: '', tags: [], accent: '#C8FF00', tileSize: 'normal', aspect: '16:9', filmPending: false,
   filmPrivate: false, category, credits: [], film: null, films: [], stills: [], bigStills: [], phoneOrder: null,
   position: null, focus: '50% 50%',
@@ -250,7 +250,7 @@ async function visit(search: string, phone = false, opts: { create?: Promise<voi
     list: ids.get('film-list')!,
     kept: () => sessionStorage.getItem('rvl-work-view'),
     toggle: hint.children[1],
-    tab: (ch: 'human' | 'machine') => ids.get('ch-switch')!.children.find((b) => b.dataset.ch === ch)!,
+    tab: (ch: 'human' | 'editor' | 'machine') => ids.get('ch-switch')!.children.find((b) => b.dataset.ch === ch)!,
     links: () => ids.get('sr-projects')!.children.map((li) => li.children[0]),
     world: () => h.worlds[h.worlds.length - 1],
   };
@@ -465,18 +465,37 @@ describe("a chapter flip keeps the address's other parameters", () => {
     await settle(150);
     expect(v.loc.search).toBe('?stats=1&gfx=lite&ch=machine');
     expect(v.hist.state).toEqual(before);
-    v.tab('human').dispatch('click');
+    v.tab('editor').dispatch('click');
     await settle(150);
     expect(v.loc.search).toBe('?stats=1&gfx=lite');
   });
 
   it("back to CH·01 from an address that carries nothing else: the plain address, not the old query", async () => {
     const v = await visit('?ch=machine');
-    v.tab('human').dispatch('click');
+    v.tab('editor').dispatch('click');
     await settle(150);
     expect(v.loc.search).toBe('');
     expect(v.loc.pathname).toBe('/works.html');
-    expect(v.world().chapter).toBe('human');
+    expect(v.world().chapter).toBe('editor');
+  });
+});
+
+// (owner, 2026-12-23: "Also I prefer archiving \"filmmaker\" instead.") an address shared while FILMMAKER had its tab
+describe('an address that names a tab by a name the page does not write', () => {
+  for (const name of ['filmmaker', 'director', 'junk']) {
+    it(`?ch=${name} opens the first tab, and what the page writes next no longer names it`, async () => {
+      const v = await visit(`?ch=${name}&stats=1`);
+      expect(v.world().chapter).toBe('editor');
+      expect(v.loc.search).toBe('?stats=1');
+      v.toggle.dispatch('click'); // (THE LIST by hand: it builds its address from the one on show)
+      expect(v.loc.search).toBe('?stats=1&view=list');
+    });
+  }
+
+  it('a plain word becomes its key', async () => {
+    const v = await visit('?ch=ai');
+    expect(v.world().chapter).toBe('machine');
+    expect(v.loc.search).toBe('?ch=machine');
   });
 });
 
@@ -666,7 +685,7 @@ describe("the floor's module (and Pixi with it) loads only where a floor is buil
     expect(h.worldLoads, "a PC's boot").toBe(1);
     await visit('');
     expect(h.worldLoads, 'loaded once').toBe(1);
-    expect(h.worlds.map((w) => w.chapter)).toEqual(['human']);
+    expect(h.worlds.map((w) => w.chapter)).toEqual(['editor']);
   });
 
   it("a PC's poster task waits for the floor's module: the loading screen closes on a floor ready to stand", async () => {
@@ -705,6 +724,6 @@ describe("the floor's module (and Pixi with it) loads only where a floor is buil
     expect(h.worldLoads).toBe(0);
     await visit('');
     expect(tries, 'the mount asked again').toBe(2);
-    expect(h.worlds.map((w) => w.chapter)).toEqual(['human']);
+    expect(h.worlds.map((w) => w.chapter)).toEqual(['editor']);
   });
 });
