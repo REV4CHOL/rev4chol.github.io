@@ -5,6 +5,7 @@ import { loadSite, SiteContent } from '../lib/content';
 import { BootTask, runBoot } from './boot';
 import { Hud } from './hud';
 import { music } from '../lib/music';
+import { armPageZoom } from '../lib/page-zoom';
 import { mountShell, PageKey, ShellOptions } from './shell';
 
 export interface PageCtx { site: SiteContent; hud: Hud }
@@ -55,6 +56,7 @@ export function startPage(
   extraTasks: BootTask[] = [],
   opts: ShellOptions = {},
 ): void {
+  armPageZoom(); // (first: the loading screen can be pinched, and what stands under it must know)
   const tasks: BootTask[] = [
     { label: 'LOAD SITE MANIFEST', run: () => loadSite() },
     {

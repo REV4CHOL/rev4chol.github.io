@@ -815,10 +815,13 @@
 .rvl-reel .hud button { color: var(--bone); text-shadow: 0 0 6px rgba(6, 6, 6, 0.95); }
 .rvl-reel .hud button[aria-pressed="false"] { color: color-mix(in srgb, var(--bone) 55%, transparent); }
 .reel { position: fixed; inset: 0; z-index: 900; }
-/* the strip: no scrolling — the finger and the roll move it (touch-action: none hands every touch to the script) */
+/* the strip: no scrolling — the finger and the roll move it (touch-action: pinch-zoom hands one finger to the script and
+   leaves two to the browser, so a page can be zoomed here and always zoomed back: owner, 2026-12-23, on an iPhone,
+   "Cant zoom out. Stuck"; it was `none`, and the strip swallowed every way out. While the page is zoomed the browser has
+   the one finger too: the block above the reveal) */
 .rl-strip {
   position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; overflow: hidden;
-  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .rl-strip[hidden] { display: none; }
 /* a pane: half the screen, one film, set along the strip by its transform; the cut between two a hairline of field blue.
@@ -895,7 +898,7 @@
 /* the scrub rail: an editor's timeline down the picture's right edge — a tick per film in its accent, the lime playhead
    on the film in the gate */
 .rl-rail {
-  position: fixed; right: 0; z-index: 905; width: 32px; touch-action: none;
+  position: fixed; right: 0; z-index: 905; width: 32px; touch-action: pinch-zoom;
   top: calc(var(--reel-top, 148px) + 14px); bottom: calc(var(--reel-foot) + env(safe-area-inset-bottom) + 14px);
 }
 .rl-rail::before {
@@ -1292,6 +1295,16 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
   /* (the clearance never under one pixel: at a list's 13 px, 0.07 em is less than one, and the mark met the baseline) */
   margin-top: calc(var(--tt-pull, 0em) + max(0px, 1px - var(--tt-clear) * 1em)); margin-left: var(--tt-shift, 0em);
 }
+
+/* A ZOOMED PAGE CAN ALWAYS BE ZOOMED BACK (owner, 2026-12-23, on an iPhone: "Cant zoom out. Stuck"; "I pinched"). A
+   layer may take every touch only while the page stands at its own size: zoomed, nearly the whole screen is one of
+   these, and a pinch on it went nowhere. `rvl-zoomed` is lib/page-zoom.ts's, on <html> while two fingers have the page
+   zoomed. A new layer with `touch-action: none` that can fill the screen joins this list; the small controls that take
+   their own touches (the film's seek rail, STORY's stick and buttons) stay out of it. */
+html.rvl-zoomed .rl-strip, html.rvl-zoomed .rl-rail, html.rvl-zoomed #floor,
+html.rvl-zoomed body.page-about { touch-action: auto; }
+/* (Pixi writes `touch-action: none` on the wall's canvas itself, inline: only !important reaches it) */
+html.rvl-zoomed #floor canvas { touch-action: auto !important; }
 
 /* ---- the reveal ----
    Every page inlines body{visibility:hidden} in <head>; this final rule fires

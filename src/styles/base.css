@@ -28,6 +28,10 @@ body {
 img, video, canvas { display: block; max-width: 100%; }
 a { color: inherit; }
 button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+/* two quick taps on a control never zoom the page (the scroll and the pinch stay): on a phone the foot's tabs are
+   tapped one after another, and a page zoomed by accident is a page to get out of (lib/page-zoom.ts). It weighs nothing
+   (:where), so a control that takes its own touches (`touch-action: none`) keeps them */
+:where(a, button, input, select, textarea, summary, label, [role="button"]) { touch-action: manipulation; }
 ::selection { background: var(--accent); color: var(--void); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .sr-only {

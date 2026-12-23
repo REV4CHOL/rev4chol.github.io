@@ -427,7 +427,7 @@ describe('a phone gets the reel, never the floor (pins)', () => {
   // (owner, 2026-10-20: "The moment we enter the work section, we can see the already continously scrolling down to the
   // next film in a continuous strips. And we can slide our finger up and down to scroll through the strip")
   it('the strip rolls on its own, endless, and a finger takes it; CALM never rolls it; a drag opens no film', () => {
-    expect(css).toMatch(/\n\.rl-strip \{[^}]*overflow: hidden;[^}]*touch-action: none;/);
+    expect(css).toMatch(/\n\.rl-strip \{[^}]*overflow: hidden;[^}]*touch-action: pinch-zoom;/); // (one finger is the strip's, two are the browser's: tests/page-zoom.test.ts)
     expect(css).not.toContain('scroll-snap');
     // (owner, 2026-10-20: "I want the auto scrolling to happen instantly, but slower and smoother") — on the compositor
     expect(view).toContain('pane: li.animate(paneKeyframes(strip.units[i], strip.total), lane),');
