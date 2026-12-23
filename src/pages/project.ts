@@ -6,6 +6,7 @@ import { crossedHtml } from '../lib/cross';
 import { DIRECTED_BY, directorOf, houseOf, PRODUCTION_HOUSE, rolesShown } from '../lib/roles';
 import { escapeHtml, softBreaks } from '../lib/escape';
 import { reducedMotion } from '../lib/env';
+import { within } from '../lib/list-wait';
 import { armPosterLock, posterZoom } from '../lib/poster-lock';
 import { scrambleEl } from '../lib/scramble';
 import { filmAddress } from '../lib/sitemap';
@@ -30,6 +31,7 @@ import { heroMode, imageNext, LOOP_AGAIN_MS, loopNext, playsAgain, veilLifted } 
 import { armScrollCue } from '../lib/swipe-nav';
 import { cueBottom } from '../project/cue-place';
 import { keepPlace } from '../lib/keep-place';
+import { CAP_MS, FINALE_MS } from '../shell/boot-plan';
 import { startPage } from '../shell/page';
 import { preloadTask } from '../shell/preload';
 import { filmPreload } from '../project/preload-list';
@@ -38,6 +40,16 @@ import '../styles/project.css';
 
 // the visitor's place after a reload or Back (lib/keep-place.ts): armed before the boot builds the page
 keepPlace();
+
+/** The media list (lib/content.ts), asked for once: by the preload, the page, its stills and its thread. */
+let listing: Promise<void> | null = null;
+const mediaList = () => (listing ??= loadLoopManifest());
+
+/** The time left before the loading screen's ceiling, as WORK counts it (pages/works.ts). */
+const timeLeft = (): number => {
+  const start = (window as unknown as { rvlBoot?: { start: number } }).rvlBoot?.start ?? performance.now();
+  return Math.max(0, CAP_MS - FINALE_MS - (performance.now() - start));
+};
 
 startPage(
   'project',
@@ -48,7 +60,10 @@ startPage(
     // and window width scale it as one document, they never reflow it
     armPosterLock({ narrow: true });
     const projects = await loadProjects();
-    await loadLoopManifest(); // the hero walks the manifest-led chain
+    // the hero walks the manifest-led chain; past the loading screen's ceiling the page opens without it (the review's
+    // scan, 2026-12-23: a list that never answered kept the page black), its loop by the accepted names. The stills and
+    // the thread go on waiting, each in its own place
+    await within(mediaList(), timeLeft());
     const slug = getSlugFromSearch(location.search);
     const idx = projects.findIndex((p) => p.slug === slug);
     if (idx < 0) {
@@ -66,7 +81,7 @@ startPage(
       const p = (await loadProjects()).find((x) => x.slug === slug);
       if (!p) return [];
       dressHero(p); // (under the loading screen, so an odd-ratio picture is never seen jumping to its shape)
-      await loadLoopManifest();
+      await mediaList();
       const players = p.films
         .map((f) => embedSrc(f))
         .filter((s): s is string => !!s)
@@ -634,7 +649,7 @@ function armThread(p: Project, stamp: string, stage: HTMLElement | null): void {
   const band = document.getElementById('p-thread')!;
   const body = document.querySelector<HTMLElement>('.p-film-sec .p-sec-body')!;
   const go = () =>
-    void loadLoopManifest().then(() =>
+    void mediaList().then(() =>
       mountThread({
         band, side: document.getElementById('p-thread-side')!, body, rail: document.querySelector<HTMLElement>('.p-film-sec .p-rail')!,
         stage, film: { name: p.title, year: p.year, place: stamp }, accent: p.accent, pics: threadFrames(p.slug),
@@ -1001,6 +1016,7 @@ async function resolveStills(p: Project): Promise<string[]> {
 async function mountWall(p: Project): Promise<void> {
   const sec = document.getElementById('p-rec-sec')!;
   sec.hidden = true; // no empty REC: rail while the reel is still resolving
+  await mediaList(); // (it may still be out: the stills are then laid when it comes, never guessed at name by name)
   const urls = await resolveStills(p);
   if (urls.length === 0) return;
   sec.hidden = false;

@@ -191,7 +191,7 @@ const proj = (slug: string, category: 'human' | 'machine'): Project => ({
 const FILMS = [proj('a-one', 'human'), proj('b-two', 'machine'), proj('c-three', 'human'), proj('d-four', 'machine'), proj('e-five', 'human')];
 
 /** One visit to WORK, on a PC (or a phone: the strip), at the address given: the page run as its boot runs it. */
-async function visit(search: string, phone = false, opts: { create?: Promise<void>; fails?: boolean } = {}) {
+async function visit(search: string, phone = false, opts: { create?: Promise<void>; fails?: boolean; start?: number } = {}) {
   h.worlds.length = 0;
   h.exitHeld = null;
   h.createHeld = opts.create ?? null;
@@ -204,6 +204,7 @@ async function visit(search: string, phone = false, opts: { create?: Promise<voi
     innerWidth: 1440,
     matchMedia: () => ({ matches: phone }),
     setTimeout: (f: () => void, ms?: number) => setTimeout(f, ms),
+    ...(opts.start === undefined ? {} : { rvlBoot: { start: opts.start } }),
   });
   // the history: a stack of entries whose state is copied as a browser copies it; a Back fires popstate
   const entries: { state: unknown; url: URL }[] = [{ state: null, url: new URL(`https://site.test/works.html${search}`) }];
@@ -664,6 +665,24 @@ describe('the media manifest comes in under the loading screen', () => {
       h.manifestHeld = null;
       await visit('', phone);
       expect(h.manifestAsked).toBe(1);
+    });
+
+    it(`${phone ? 'a phone' : 'a PC'}: a list that never answers does not keep the page empty past the loading screen's ceiling`, async () => {
+      vi.resetModules();
+      await import('../src/pages/works');
+      const gate = held();
+      h.manifestHeld = gate.p;
+      try {
+        const start = performance.now() - 60_000; // (the screen began a minute ago: no time is left)
+        await boot('', phone, FILMS, { start });
+        const v = await Promise.race([visit('', phone, { start }), settle(2000)]); // (the scan's, 2026-12-23: this never came)
+        expect(v, 'the page is up').toBeTruthy();
+        if (phone) expect(h.strip).not.toBeNull();
+        else expect(h.worlds.length).toBe(1);
+      } finally {
+        gate.open();
+        h.manifestHeld = null;
+      }
     });
   }
 });

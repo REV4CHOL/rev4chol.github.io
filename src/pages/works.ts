@@ -3,6 +3,7 @@ import { isPlaceholder, loadFloor, loadLoopManifest, loadProjects, projectAssetU
 import { finePointer, reducedMotion, touchLayout } from '../lib/env';
 import { fillCrossed } from '../lib/cross';
 import { softBreaks } from '../lib/escape';
+import { within } from '../lib/list-wait';
 import { settleAll, titleSpan } from '../lib/title';
 import { armPosterLock, NARROW_EVENT, posterZoom } from '../lib/poster-lock';
 import { scrambleEl } from '../lib/scramble';
@@ -80,7 +81,10 @@ startPage(
     window.addEventListener('resize', tight);
     const projects = await loadProjects();
     const floor = reelOn ? [] : await loadFloor(); // the films AND the held places, in json order
-    await mediaList(); // tiles build their loop chains synchronously
+    // tiles build their loop chains synchronously, so the list is waited for; but never past the loading screen's own
+    // ceiling (the review's scan, 2026-12-23): without it a pane plays its loop by the accepted names, and a pane built
+    // after a late list reads it
+    await within(mediaList(), timeLeft());
     mountWorksOverlay();
     // THE LEGEND (owner's testers, 2026-09-27: "not knowing what to do … what to click on"): the floor's controls in
     // one line, lit until the visitor has opened a pane once (world.enter dims it), then a quiet reminder
