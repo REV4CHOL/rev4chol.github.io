@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../src/shell/boot', () => ({ runBoot: () => Promise.resolve() }));
 vi.mock('../src/shell/shell', () => ({ mountShell: () => ({ hud: {} }) }));
 vi.mock('../src/shell/hud', () => ({}));
+vi.mock('../src/lib/page-zoom', () => ({ armPageZoom: () => undefined })); // (every page arms it first: tests/page-zoom.test.ts)
 vi.mock('../src/lib/music', () => ({ music: { init: () => undefined, save: () => undefined, restored: () => undefined } }));
 vi.mock('../src/lib/content', () => ({ loadSite: () => Promise.resolve({ nav: [] }) }));
 
