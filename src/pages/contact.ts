@@ -37,7 +37,8 @@ startPage('contact', ({ site }) => {
   });
 
   const copy = document.getElementById('c-copy') as HTMLButtonElement;
-  // (what the button says is said aloud too: a screen reader hears nothing of a button's own words changing)
+  // (what the button says is said aloud too: a screen reader hears nothing of a button's own words changing, and its name
+  // stays "Copy email", for COPY alone does not say what: owner, 2026-12-23, "Change Copy email to COPY")
   const said = document.getElementById('c-copy-said');
   let copyTimer = 0;
   const answer = (words: string, aloud: string) => {
@@ -46,7 +47,7 @@ startPage('contact', ({ site }) => {
     if (said) said.textContent = aloud;
     clearTimeout(copyTimer);
     copyTimer = window.setTimeout(() => {
-      copy.textContent = 'COPY EMAIL';
+      copy.textContent = 'COPY';
       copy.classList.remove('is-done');
       if (said) said.textContent = '';
     }, 1600);

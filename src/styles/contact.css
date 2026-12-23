@@ -196,7 +196,7 @@ html:not(.rvl-calm) .c-eof::before { animation: c-march 2.4s steps(8) infinite; 
 /* A FINGER'S TARGETS (the review's walkthroughs, 2026-11-25: on touch screens the address was 23 to 27 px tall and the
    three AUX pills 30 px): each gets a 44 px tall press area, an invisible box with no layout of its own, as the menu and
    the switches have (components.css), so not one visible pixel moves. Each box stands centred on its own words: the
-   address's ends 20 px or more above COPY EMAIL's border, a pill's 7 px into the 18 px between rows. COPY EMAIL itself
+   address's ends 20 px or more above the COPY button's border, a pill's 7 px into the 18 px between rows. COPY itself
    is 43 px tall: a hair under, so it has the box too (2026-12-23). */
 /* narrow: touch */
 @media (pointer: coarse) {

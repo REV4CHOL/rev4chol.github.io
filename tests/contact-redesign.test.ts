@@ -74,6 +74,17 @@ describe('what the owner took off the page', () => {
   });
 });
 
+describe('the copy button (owner, 2026-12-23: "Change Copy email to COPY")', () => {
+  it('reads COPY at rest, as it loads and after it has answered; its answers stay as they were, said aloud', () => {
+    expect(HTML).toMatch(/id="c-copy"[^>]*>COPY<\/button>/);
+    expect(TS).toContain("copy.textContent = 'COPY';");
+    expect(HTML + TS + CSS).not.toContain('COPY EMAIL');
+    expect(TS).toContain("answer('COPIED ▸', 'Email address copied');");
+    expect(TS).toContain("answer('ADDRESS SELECTED ▸', ");
+    expect(TS).toContain('if (said) said.textContent = aloud;'); // (its fixed name would hide its changed words)
+  });
+});
+
 describe("the address's twin and the fixes round it", () => {
   /** the block that opens at `head`, its own braces matched */
   const block = (head: string): string => {
@@ -94,7 +105,7 @@ describe("the address's twin and the fixes round it", () => {
     expect(TS).toMatch(/scrambleEl\(freq, email\.toUpperCase\(\), 800\)\.then\(/);
   });
 
-  it('COPY EMAIL has a 44 px press area on touch', () => {
+  it('the COPY button has a 44 px press area on touch', () => {
     const touch = block('@media (pointer: coarse) {');
     expect(touch).toMatch(/\.c-freq::after, \.c-copy::after, \.c-social::after \{[^}]*height: 44px/);
   });
