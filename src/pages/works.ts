@@ -254,11 +254,11 @@ startPage(
       goingBack = false;
       const v = viewOnLoad(location.search, entryOf(history.state), null);
       if (v !== view) setView(v); // (and the visit's memory follows: setView writes it)
-      // an entry left before a change of category names the old one: it takes the one on show, so a page loaded afresh
-      // from any entry (a reload, a Back from a film) stands on the category the visitor last saw there
-      if (channelFromSearch(location.search) !== active) {
-        history.replaceState(history.state, '', searchForChannel(location.search, active) || location.pathname);
-      }
+      // an entry left before a change of category names the old one (or an archived one): it takes the one on show, so a
+      // page loaded afresh from any entry (a reload, a Back from a film) stands on the category the visitor last saw
+      // there. The addresses are compared, not the tabs they open: `ch=filmmaker` opens the first tab and still misnames it
+      const named = searchForChannel(location.search, active);
+      if (named !== location.search) history.replaceState(history.state, '', named || location.pathname);
     });
     (window as unknown as { rvlGsap: typeof gsap }).rvlGsap = gsap; // debug handle for verification
 

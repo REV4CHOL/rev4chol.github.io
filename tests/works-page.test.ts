@@ -492,6 +492,15 @@ describe('an address that names a tab by a name the page does not write', () => 
     });
   }
 
+  it('a Back or Forward onto an entry that still names the archived tab rewrites it to what shows', async () => {
+    const v = await visit('');
+    v.hist.replaceState(v.hist.state, '', '/works.html?ch=filmmaker&stats=1'); // (an entry written while FILMMAKER had its tab)
+    v.win.dispatch('popstate', {});
+    await settle(20);
+    expect(v.loc.search).toBe('?stats=1');
+    expect(v.world().chapter).toBe('editor');
+  });
+
   it('a plain word becomes its key', async () => {
     const v = await visit('?ch=ai');
     expect(v.world().chapter).toBe('machine');
