@@ -148,7 +148,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     const order = stripOrder(films.map(() => PANE_UNITS), screenUnits(false));
     const panes = order.map((f, i) => {
       // (film 1, the next to come in, and the last film above film 1; of the category showing only: the other strips stand
-      // hidden and ask for theirs when they show)
+      // hidden and ask for theirs as a finger lands on their tab, or when they show)
       const li = frameOf(films[f], ch.key === o.active && arrives(i, order.length));
       if (i >= films.length) { // (a short chapter laid again: the repeats are for the eye only)
         li.setAttribute('aria-hidden', 'true');
@@ -162,6 +162,11 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     strips.set(ch.key, { ol, panes, caps, spans: caps.map(() => [0, 0]), films: films.length, order, units: [], at: [], total: 0, chapter: 0 });
   }
 
+  /** a strip's arrival posters asked for now, hidden or not */
+  const askArrival = (s: Strip) => {
+    s.panes.forEach((li, i, all) => { if (arrives(i, all.length)) li.querySelector<HTMLImageElement>('.rl-poster')!.loading = 'eager'; });
+  };
+
   /* --------------------------------------------------------------- the foot -- */
 
   const chapterButtons = CHANNELS.map((ch) => {
@@ -171,6 +176,8 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     const name = el('span', 'rl-chap-name');
     name.append(el('span', 'rl-chap-mark'), document.createTextNode(ch.name));
     b.append(el('span', 'rl-chap-idx micro'), name);
+    // (its first posters are asked for as the finger lands, not after the lift and the 240 ms of static: arrives above)
+    b.addEventListener('pointerdown', () => { if (allowed) askArrival(strips.get(ch.key)!); });
     b.addEventListener('click', () => o.onTune(ch.key)); // (the lit tab's too: mid-change it calls the change off, pages/works.ts flip)
     foot.append(b);
     return b;
@@ -756,7 +763,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     for (const li of [...loops.keys()]) release(li);
     active = key;
     strip = strips.get(key)!;
-    strip.panes.forEach((li, i, all) => { if (arrives(i, all.length)) li.querySelector<HTMLImageElement>('.rl-poster')!.loading = 'eager'; });
+    askArrival(strip);
     for (const [k, s] of strips) s.ol.hidden = k !== key;
     paintFoot();
     measureTop();

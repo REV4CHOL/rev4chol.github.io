@@ -414,6 +414,10 @@ describe('a phone gets the reel, never the floor (pins)', () => {
     expect(view).toContain('const arrives = (i: number, panes: number): boolean => i < 2 || i === panes - 1;');
     expect(view).toContain('const li = frameOf(films[f], ch.key === o.active && arrives(i, order.length));');
     expect(view).toContain("li.querySelector<HTMLImageElement>('.rl-poster')!.loading = 'eager'; });");
+    // (the review's scan, 2026-12-23: a category opened for the first time stood dark until its posters came. A finger
+    //  on its tab asks for them, before the static; never on Save-Data or a 2g line, never for every tab at idle)
+    expect(view).toContain("b.addEventListener('pointerdown', () => { if (allowed) askArrival(strips.get(ch.key)!); });");
+    expect(view).toMatch(/strip = strips\.get\(key\)!;\s+askArrival\(strip\);/); // (and as it shows, whatever the line)
   });
 
   // (owner, 2026-11-24: "the panes are too long in length and should be shorten. we should be able to see two panes on
