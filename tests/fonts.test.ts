@@ -208,13 +208,13 @@ describe('the running lines stand upright', () => {
     }
     return out;
   };
-  // the homepage's line, ABOUT's statement and the opening of its bio, CONTACT's line
+  // the homepage's line, ABOUT's statement and the opening of its bio (CONTACT's line left: owner, 2026-12-23)
   const LINES: [string, string, string][] = [
     ['components.css', '.home-cta', 'f-serif'], ['about.css', '.a-statement', 'f-text'],
-    ['about.css', '.a-bio-lead', 'f-text'], ['contact.css', '.c-vow', 'f-text'],
+    ['about.css', '.a-bio-lead', 'f-text'],
   ];
 
-  it('the four lines keep their voice (three in the text voice, the homepage\'s line in the serif), and none of them is slanted', () => {
+  it('the three lines keep their voice (two in the text voice, the homepage\'s line in the serif), and none of them is slanted', () => {
     for (const [file, sel, voice] of LINES) {
       const found = rules(sheet(file), sel);
       expect(found.length, sel).toBeGreaterThan(0);
@@ -242,8 +242,5 @@ describe('the running lines stand upright', () => {
     const about = parseAbout(parseJson(readFileSync(pub + 'content/about/about.json', 'utf8'), 'about.json'));
     expect(missing(about.statement, upright), 'statement').toEqual([]);
     expect(missing(about.bio[0] ?? '', upright), 'bio').toEqual([]);
-    const vow = /<p class="c-vow">([^<]*)<\/p>/.exec(readFileSync(fileURLToPath(new URL('../contact.html', import.meta.url)), 'utf8'));
-    expect(vow, 'the line on CONTACT').not.toBeNull();
-    expect(missing(vow![1], upright), 'vow').toEqual([]);
   });
 });

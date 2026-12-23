@@ -119,10 +119,10 @@ const undrawn = (line: string) => [...new Set([...line, ...line.toUpperCase()])]
   return !f || !cpsOf(f).has(cp);
 });
 
-// the running lines (owner, 2026-11-25): ABOUT's statement and the OP: paragraph, CONTACT's line. A film's synopsis was
-// the fourth until the owner took it off every film page the same day.
+// the running lines (owner, 2026-11-25): ABOUT's statement and the OP: paragraph. A film's synopsis was one until the
+// owner took it off every film page the same day, CONTACT's line until 2026-12-23 ("Remove this from Contact").
 const LINES: [string, string][] = [
-  ['about.css', '.a-statement'], ['about.css', '.a-bio-lead'], ['contact.css', '.c-vow'],
+  ['about.css', '.a-statement'], ['about.css', '.a-bio-lead'],
 ];
 
 describe('the running text is set in Source Serif 4', () => {
@@ -133,16 +133,15 @@ describe('the running text is set in Source Serif 4', () => {
     expect(v.some((f) => /Bodoni|RVL Viet/.test(f)), v.join(', ')).toBe(false);
   });
 
-  it('the three running lines use the text voice, upright, at weight 400 and optical size 20 (CONTACT\'s 16 px line: 16)', () => {
+  it('the two running lines use the text voice, upright, at weight 400 and optical size 20', () => {
     for (const [file, sel] of LINES) {
-      const opsz = sel === '.c-vow' ? 16 : 20;
       const found = rules(sheet(file), sel);
       expect(found.length, sel).toBeGreaterThan(0);
       const decl = found.filter((r) => r.includes('font-family:'));
       expect(decl.length, sel).toBe(1);
       expect(decl[0], sel).toContain('font-family: var(--f-text);');
       expect(decl[0], sel).toContain('font-weight: 400;');
-      expect(decl[0], sel).toContain(`font-variation-settings: 'opsz' ${opsz};`);
+      expect(decl[0], sel).toContain("font-variation-settings: 'opsz' 20;");
       for (const r of found) expect(r, sel).not.toContain('italic');
     }
   });
@@ -154,7 +153,7 @@ describe('the running text is set in Source Serif 4', () => {
   it('nothing else takes the text voice', () => {
     const files = ['base.css', 'components.css', 'project.css', 'about.css', 'contact.css', 'story.css', 'stats.css'];
     const users = files.flatMap((f) => (sheet(f).match(/var\(--f-text\)/g) ?? []).map(() => f));
-    expect(users.sort()).toEqual(['about.css', 'about.css', 'contact.css']);
+    expect(users.sort()).toEqual(['about.css', 'about.css']);
   });
 
   it('the wordmark and the homepage\'s ampersand keep Bodoni Moda (the serif voice)', () => {
@@ -197,17 +196,15 @@ describe('the running text is set in Source Serif 4', () => {
     expect(undrawn('Miên Viễn Xiêu Lòng Ăn Hỏi Đ ơ ư ạ ề ỹ')).toEqual([]);
   });
 
-  it('every letter of the three lines as they stand today comes from Source Serif 4', () => {
+  it('every letter of the two lines as they stand today comes from Source Serif 4', () => {
     const about = parseAbout(parseJson(read('../public/content/about/about.json'), 'about.json'));
     expect(undrawn(about.statement), 'statement').toEqual([]);
     expect(undrawn(about.bio[0] ?? ''), 'bio').toEqual([]);
-    const vow = /<p class="c-vow">([^<]*)<\/p>/.exec(read('../contact.html'));
-    expect(undrawn(vow![1]), 'vow').toEqual([]);
   });
 
-  it('the pages that show it hold their boot until its Latin face is in: ABOUT, CONTACT, and no other (a film page has no running text since its synopsis left)', () => {
+  it('the pages that show it hold their boot until its Latin face is in: ABOUT, and no other (a film page has no running text since its synopsis left, CONTACT since its line did)', () => {
     const page = read('../src/shell/page.ts');
-    expect(page).toMatch(/TEXT_FACE_PAGES[^=]*=\s*\[\s*'about',\s*'contact'\s*\]/);
+    expect(page).toMatch(/TEXT_FACE_PAGES[^=]*=\s*\[\s*'about'\s*\]/);
     expect(page).toContain(`document.fonts.load('400 1rem "Source Serif 4"')`);
   });
 });

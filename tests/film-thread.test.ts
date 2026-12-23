@@ -34,7 +34,7 @@ describe('the synopsis is gone', () => {
 
   it('a film page no longer waits for the running text\'s face: nothing on it is set in that face', () => {
     expect(css).not.toContain('var(--f-text)');
-    expect(read('src/shell/page.ts')).toMatch(/TEXT_FACE_PAGES[^=]*=\s*\[\s*'about',\s*'contact'\s*\]/);
+    expect(read('src/shell/page.ts')).toMatch(/TEXT_FACE_PAGES[^=]*=\s*\[\s*'about'\s*\]/);
   });
 });
 

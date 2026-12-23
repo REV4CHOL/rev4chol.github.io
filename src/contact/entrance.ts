@@ -1,6 +1,6 @@
 import { reducedMotion } from '../lib/env';
 
-/** How long a piece keeps `is-in`: longer than the longest entry of contact.css (the last callout, 1.21 s). */
+/** How long a piece keeps `is-in`: longer than the longest entry of contact.css (the last pill, 0.84 s). */
 export const ENTRY_MS = 1500;
 /** The same for the address's twin (0.42 s). */
 export const TWIN_MS = 600;

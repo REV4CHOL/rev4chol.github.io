@@ -26,11 +26,12 @@
   position: absolute; left: 28px; top: 96px;
   color: var(--signal); letter-spacing: 0.14em;
 }
-/* (in the callouts' free right end, clear of every word on every screen: scattered over the console by chance they lay
-   on the status line and on the vow on a phone, and in the radar on a computer) */
+/* (in the gap over the AUX row, under the meter's foot, so clear of every word and pill at any width: scattered over the
+   console by chance they lay on the page's words on a phone and in the radar on a computer. They stood beside the three
+   readouts until those left: owner, 2026-12-23, "Remove this from contact too") */
 .c-plus { position: absolute; right: 0; font-family: var(--f-display); font-size: 26px; line-height: 1; pointer-events: none; }
-.c-plus-sig { top: -4px; right: 6%; color: rgba(200, 255, 0, 0.8); }
-.c-plus-alr { bottom: -4px; right: 28%; color: rgba(255, 46, 99, 0.8); }
+.c-plus-sig { top: -46px; right: 6%; color: rgba(200, 255, 0, 0.8); }
+.c-plus-alr { top: -32px; right: 28%; color: rgba(255, 46, 99, 0.8); }
 
 .c-body { max-width: 1200px; margin: 0 auto; padding-top: 56px; }
 
@@ -56,7 +57,7 @@
   .c-freq:hover::before { visibility: hidden; }
 }
 
-.c-actions { display: flex; align-items: baseline; gap: 30px; flex-wrap: wrap; margin-top: 30px; }
+.c-actions { display: flex; margin-top: 30px; }
 .c-copy {
   border: 1px solid var(--alert); border-radius: 999px; background: none;
   color: var(--alert); cursor: pointer; padding: 11px 26px;
@@ -64,11 +65,6 @@
 }
 @media (hover: hover) { .c-copy:hover { background: var(--alert); color: var(--void); } }
 .c-copy.is-done { background: var(--signal); border-color: var(--signal); color: var(--void); }
-.c-vow { /* (a running line: the text voice, upright: owner, 2026-11-25; see tokens.css). Optical size 16, its own
-     size, not the 20 of the larger lines: at 16 px the text cut stands a little wider and sturdier, judged side by side */
-  margin: 0; font-family: var(--f-text); font-weight: 400; font-variation-settings: 'opsz' 16;
-  font-size: var(--t-md); color: rgba(237, 237, 230, 0.8);
-}
 
 /* the signal meter: 24 bars of eight lamps (the dark lines across it part them; a level is one lamp, contact/meter.ts) */
 .c-meter {
@@ -86,18 +82,7 @@
 .c-meter i:nth-child(4n) { background: var(--alert); }
 .c-meter i:nth-child(7n) { background: var(--flourish); }
 
-.c-callouts {
-  position: relative; margin-top: 48px; display: grid; gap: 14px; justify-items: start;
-  color: var(--bone); letter-spacing: 0.1em;
-}
-.c-callout { display: flex; flex-direction: row-reverse; align-items: center; gap: 12px; }
-.cc-line { position: relative; width: 64px; border-top: 1px dotted rgba(200, 255, 0, 0.65); }
-.cc-line::before {
-  content: ''; position: absolute; right: -2px; top: -2.5px;
-  width: 4px; height: 4px; border-radius: 50%; background: var(--signal);
-}
-
-.c-aux { margin-top: 52px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.c-aux { position: relative; margin-top: 52px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .c-aux-label { color: rgba(237, 237, 230, 0.5); letter-spacing: 0.18em; }
 .c-social {
   border: 1px solid var(--flourish); color: var(--flourish); border-radius: 999px;
@@ -119,7 +104,7 @@
 /* THE RADAR'S SQUARE (owner, 2026-12-23: "Make it more artsy, with more animated motions and stuff, in line with our
    overall art direction"). The page gives it its size and place; the picture inside is src/contact/art.ts's, which may
    fail to load, so the empty square is a finished thing by itself: a dark screen, a hairline frame, four corner ticks.
-   Here it stands centred between the line and the meter (a phone, an upright tablet, a narrow window). */
+   Here it stands centred between the button and the meter (a phone, an upright tablet, a narrow window). */
 .c-radar {
   position: relative; width: min(78vw, 320px); aspect-ratio: 1; margin: 44px auto 0;
   border: 1px solid rgba(200, 255, 0, 0.16); background: #08080c;
@@ -140,12 +125,21 @@
 
 /* A COMPUTER, and a tablet held sideways: two columns, the radar in the empty right third, level with the address. Its
    side follows the plate as the address does (4.6 zw), so the two never meet: 403 px on a 1440 px plate, 440 from 1572.
-   Under 1120 px the line would no longer fit beside COPY EMAIL: there the radar stands between the line and the meter. */
+   Under 1120 px a tablet's radar stands between the button and the meter. The radar is the taller of the two columns: the
+   meter's row takes what is left over, so the address and the button stay under the page's head and the AUX row ends level
+   with the radar's foot (four rows of their own height would each have been stretched, and the words with them). */
 /* narrow: layout */
 @media (pointer: fine), (pointer: coarse) and (min-width: 1120px) and (orientation: landscape) {
-  .c-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 40px; max-width: 1440px; }
+  .c-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto 1fr auto; column-gap: 40px; max-width: 1440px; }
   .c-body > * { grid-column: 1; }
-  .c-body > .c-radar { grid-column: 2; grid-row: 1 / span 5; align-self: start; width: min(440px, calc(28 * var(--zw))); margin: 0; }
+  .c-body > .c-radar { grid-column: 2; grid-row: 1 / span 4; align-self: start; width: min(440px, calc(28 * var(--zw))); margin: 0; }
+  .c-body > .c-meter { align-self: center; }
+}
+/* the console keeps the height it had with the three readouts (150 + 541 + 56): shorter, the courier's lane rose under the
+   foot's coordinates on a laptop's first screen (a 1366 x 633 window: the courier stood on the X of X:0000) */
+/* narrow: layout */
+@media (pointer: fine) {
+  .c-console { min-height: 747px; }
 }
 
 /* THE PAGE'S MOTION WITHOUT A CANVAS (owner, 2026-12-23: "more animated motions and stuff"). Everything is in steps, as
@@ -159,14 +153,6 @@ html:not(.rvl-calm) .c-freq.is-jolt[data-text]::before { animation: c-twin-jolt 
   0% { translate: 0.12em 0.04em; } 15% { translate: -0.1em 0; } 30% { translate: 0.08em -0.05em; }
   45% { translate: -0.05em 0.04em; } 60% { translate: 0.04em 0; } 78%, 100% { translate: 0 0; }
 }
-
-/* each leader draws from its dot (at its right end here, at its left end on a phone), then its words follow */
-.c-callout { --undrawn: inset(-4px -4px -4px 100%); }
-html:not(.rvl-calm) .c-callouts.is-wait .c-callout { opacity: 0; }
-html:not(.rvl-calm) .c-callouts.is-in .cc-line { animation: c-draw 0.4s steps(8) calc(var(--d) * 2) backwards; }
-html:not(.rvl-calm) .c-callouts.is-in .cc-line + span { animation: c-type 0.5s steps(14) calc(var(--d) * 2 + 0.35s) backwards; }
-@keyframes c-draw { from { clip-path: var(--undrawn); } to { clip-path: inset(-4px); } }
-@keyframes c-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 
 /* the radar's screen opens from its middle line; the pills lock on, one after the other */
 html:not(.rvl-calm) .c-radar.is-wait, html:not(.rvl-calm) #c-socials.is-wait .c-social-cell { opacity: 0; }
@@ -197,10 +183,6 @@ html:not(.rvl-calm) .c-eof::before { animation: c-march 2.4s steps(8) infinite; 
   .c-freq { font-size: clamp(1.05rem, calc(6.6 * var(--zw)), 2.2rem); }
   .c-freq[data-text]::before { -webkit-text-stroke-width: 0.6px; } /* (a finer line for the smaller letters) */
   .c-meter { height: 64px; gap: 4px; margin-top: 40px; }
-  .c-callouts { margin-top: 36px; }
-  .c-plus-sig, .c-plus-alr { right: 0; }
-  .c-callout { flex-direction: row; --undrawn: inset(-4px 100% -4px -4px); }
-  .cc-line::before { right: auto; left: -2px; }
   /* AUX CHANNELS (the overnight sweep, 2026-12-08: the three pills were one unbreakable run, 364 px wide on every
      screen, and a 360 px phone cut YOUTUBE's end, a 320 px one showed YOUT): a wrapping row of the pills' cells, so a
      pill that would cross the screen's edge goes down a line, whole. The row may still run into the console's right
@@ -226,7 +208,7 @@ html:not(.rvl-calm) .c-eof::before { animation: c-march 2.4s steps(8) infinite; 
 }
 
 /* THE CUE ON THIS PAGE (the review's walkthroughs, 2026-11-25): the console is a little taller than a phone's or a
-   short laptop's screen, so the cue's plain scroll hint at the top stood on its own lines (the chevron on RESPONSE,
-   on the vow; SCROLL DOWN on the EOF line). Here the cue shows only where a swipe or a scroll leaves for STORY: at the
+   short laptop's screen, so the cue's plain scroll hint at the top stood on its own lines (the chevron on the
+   console's words, SCROLL DOWN on the EOF line). Here the cue shows only where a swipe or a scroll leaves for STORY: at the
    console's end, where the EOF line's 96 px foot gives it room (and on a screen the console fits). */
 .page-contact .swipe-cue[data-state="scroll"] { opacity: 0; pointer-events: none; }

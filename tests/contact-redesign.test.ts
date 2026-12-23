@@ -10,11 +10,12 @@ const TS = read('src/pages/contact.ts');
 const CSS = read('src/styles/contact.css').replace(/\/\*[\s\S]*?\*\//g, '');
 
 describe("CONTACT's pictures", () => {
-  it('the hosts stand in the page, deaf to a screen reader, the radar between the line and the meter', () => {
+  it('the hosts stand in the page, deaf to a screen reader, the radar between the button and the meter', () => {
     for (const id of Object.values(CONTACT_ART_HOSTS)) expect(HTML, id).toContain(`id="${id}"`);
     expect(HTML).toContain('<div class="c-radar" id="c-radar" aria-hidden="true">');
     expect(HTML).toContain('<div class="c-courier" id="c-courier" aria-hidden="true"></div>');
-    const at = ['class="c-vow"', 'id="c-radar"', 'id="c-meter"', 'id="c-courier"', '<footer'].map((s) => HTML.indexOf(s));
+    const at = ['id="c-copy"', 'id="c-radar"', 'id="c-meter"', 'id="c-socials"', 'id="c-courier"', '<footer'].map((s) => HTML.indexOf(s));
+    expect(Math.min(...at)).toBeGreaterThan(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
@@ -37,6 +38,39 @@ describe('what the redesign keeps', () => {
   it('sends nothing (no form), and the glide still waits for the end of the scroll', () => {
     expect(HTML).not.toContain('<form');
     expect(TS).toContain('allow: (dir) => scrollEdge(dir, ');
+  });
+});
+
+// (owner, 2026-12-23, of the serif line and then of the three readouts: "Remove this from Contact", "Remove this from
+// contact too")
+describe('what the owner took off the page', () => {
+  const TOKENS = read('src/styles/tokens.css');
+  it('the line beside the button is gone, and nothing on the page is set in its face', () => {
+    expect(HTML).not.toMatch(/No decks|pleasantries|c-vow/);
+    expect(CSS).not.toMatch(/c-vow|--f-text/);
+    expect(TOKENS).toContain('--f-text:'); // (ABOUT still has it)
+  });
+
+  it('the page writes none of FREQ ::, RESPONSE :: and STATUS :: RECEIVING, and nothing still waits on their block', () => {
+    expect(TS).not.toMatch(/'RESPONSE'|48H|'STATUS'|RECEIVING|\['FREQ'|\$\{k\} ::/);
+    for (const [name, src] of [['page', HTML], ['script', TS], ['sheet', CSS]]) expect(src, name).not.toMatch(/callout|cc-line/);
+    expect(CSS).not.toMatch(/c-draw|c-type|--undrawn/);
+  });
+
+  it('the two plus marks they did not name still stand, in the gap over the AUX row, clear of its words at any width', () => {
+    expect(TS).toContain("document.querySelector('.c-aux')!.append(s);");
+    const gap = Number(/\.c-aux \{ position: relative; margin-top: (\d+)px/.exec(CSS)![1]);
+    for (const tone of ['sig', 'alr']) {
+      const top = Number(new RegExp(`\\.c-plus-${tone} \\{ top: -(\\d+)px`).exec(CSS)![1]);
+      expect(top, tone).toBeLessThanOrEqual(gap); // under the meter's foot
+      expect(top, tone).toBeGreaterThanOrEqual(26); // its 26 px stand over the row
+    }
+  });
+
+  it('beside the radar the column is as tall as the radar: the meter\'s row alone takes what is left over', () => {
+    expect(CSS).toContain('grid-template-rows: auto auto 1fr auto;');
+    expect(CSS).toMatch(/\.c-body > \.c-radar \{ grid-column: 2; grid-row: 1 \/ span 4;/);
+    expect(CSS).toContain('.c-body > .c-meter { align-self: center; }');
   });
 });
 
@@ -65,10 +99,9 @@ describe("the address's twin and the fixes round it", () => {
     expect(touch).toMatch(/\.c-freq::after, \.c-copy::after, \.c-social::after \{[^}]*height: 44px/);
   });
 
-  it('on a phone the address starts under both lines of the status line, and the marks stand at the right edge', () => {
+  it('on a phone the address starts under both lines of the status line', () => {
     const phone = block('@media (max-width: 760px) and (pointer: coarse) {');
     expect(Number(/\.c-console \{ padding: (\d+)px/.exec(phone)![1])).toBeGreaterThanOrEqual(136 + 2 * 16 + 10);
-    expect(phone).toContain('.c-plus-sig, .c-plus-alr { right: 0; }');
   });
 
   it('the dead index rule is gone', () => {

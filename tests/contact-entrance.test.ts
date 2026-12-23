@@ -2,8 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // CONTACT'S ENTRANCES PLAY ONCE (the design's shared rule, 2026-12-23). A piece kept its `is-in` for good, and its
-// animation asks for MOTION ON: so MOTION OFF and then ON typed the callouts, opened the radar and flicked the pills
-// in all over again.
+// animation asks for MOTION ON: so MOTION OFF and then ON opened the radar and flicked the pills in all over again.
 const calm = vi.hoisted(() => ({ on: false }));
 vi.mock('../src/lib/env', () => ({ reducedMotion: () => calm.on }));
 import { ENTRY_MS, TWIN_MS, stepIn } from '../src/contact/entrance';
@@ -42,9 +41,6 @@ describe("a piece's entry", () => {
   const secs = (re: RegExp) => Number(re.exec(CSS)![1]) * 1000;
 
   it('has the time to finish: the class outlives the last step of each entry', () => {
-    const lastCallout = 2 * 90 * 2; // (three callouts, 90 ms apart, the sheet doubles it)
-    expect(TS).toContain('--d:${i * 90}ms');
-    expect(ENTRY_MS).toBeGreaterThan(lastCallout + secs(/c-type ([\d.]+)s/) + secs(/\* 2 \+ ([\d.]+)s\)/));
     expect(ENTRY_MS).toBeGreaterThan(secs(/c-open ([\d.]+)s/));
     expect(ENTRY_MS).toBeGreaterThan(secs(/c-lock ([\d.]+)s/) + secs(/nth-child\(n \+ 4\) \{ animation-delay: ([\d.]+)s/));
     expect(TWIN_MS).toBeGreaterThan(secs(/c-twin-in ([\d.]+)s/));

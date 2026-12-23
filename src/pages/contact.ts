@@ -99,21 +99,6 @@ startPage('contact', ({ site }) => {
     );
   });
 
-  // -- callouts ----------------------------------------------------------
-  const domain = (email.split('@')[1] ?? '').toUpperCase();
-  const callouts: [string, string][] = [
-    ['FREQ', domain],
-    ['RESPONSE', '< 48H'],
-    ['STATUS', 'RECEIVING'], // (no arrow: the arrow is the buttons'; both walkthroughs pressed this line)
-  ];
-  document.getElementById('c-callouts')!.innerHTML = callouts
-    .filter(([, v]) => v)
-    .map(
-      ([k, v], i) =>
-        `<div class="c-callout" style="--d:${i * 90}ms"><span class="cc-line"></span><span>${k} :: ${escapeHtml(v)}${k === 'STATUS' ? '<span class="c-caret" aria-hidden="true">▮</span>' : ''}</span></div>`,
-    )
-    .join('');
-
   // -- aux channels ------------------------------------------------------
   // Each pill stands in a cell of its own, so that on a phone the row can wrap between pills (contact.css: a wrapping
   // row of the cells), never inside one, while the pill itself stays inline, as tall as it was. Nothing stands
@@ -123,13 +108,13 @@ startPage('contact', ({ site }) => {
     .map((s) => `<span class="c-social-cell"><a class="c-social" href="${escapeHtml(s.href)}" target="_blank" rel="noopener">${escapeHtml(s.label.toUpperCase())}</a></span>`)
     .join('');
 
-  // -- plus-glyphs (contact.css places them) ------------------------------
+  // -- plus-glyphs (contact.css places them, in the gap over this row) -----
   for (const tone of ['sig', 'alr'] as const) {
     const s = document.createElement('span');
     s.className = `c-plus c-plus-${tone}`;
     s.textContent = '✚';
     s.setAttribute('aria-hidden', 'true');
-    document.getElementById('c-callouts')!.append(s);
+    document.querySelector('.c-aux')!.append(s);
   }
 
   // -- the signal meter --------------------------------------------------
@@ -176,10 +161,10 @@ startPage('contact', ({ site }) => {
   armStamps();
 
   // -- the entrance ------------------------------------------------------
-  // The callouts, the radar's frame and the pills wait unseen under the loading screen and step in, once, as each comes
+  // The radar's frame and the pills wait unseen under the loading screen and step in, once, as each comes
   // into view after that screen has faded (450 ms). The steps are contact.css's, and only while MOTION is on.
   if (typeof IntersectionObserver !== 'undefined') {
-    const pieces = ['c-radar', 'c-callouts', 'c-socials'].map((id) => document.getElementById(id)!).filter(Boolean);
+    const pieces = ['c-radar', 'c-socials'].map((id) => document.getElementById(id)!).filter(Boolean);
     const seen = new IntersectionObserver((entries) => {
       for (const { isIntersecting, target } of entries) {
         if (!isIntersecting) continue;

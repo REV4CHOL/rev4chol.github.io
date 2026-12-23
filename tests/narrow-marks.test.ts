@@ -42,6 +42,7 @@ const LAYOUT = [
   'components.css layout @media (max-width: 640px) and (pointer: coarse)', // the chapter switch
   'components.css layout @media (max-width: 640px) and (pointer: coarse)', // the phone's chrome
   'contact.css layout @media (pointer: fine), (pointer: coarse) and (min-width: 1120px) and (orientation: landscape)', // the radar beside the address
+  'contact.css layout @media (pointer: fine)', // the console's height on a computer (2026-12-23)
   'contact.css layout @media (max-width: 760px) and (pointer: coarse)',
   'project.css layout @media (max-width: 760px) and (pointer: coarse)',
   'project.css layout @media (pointer: coarse) and (min-width: 761px) and (orientation: portrait)',
@@ -65,7 +66,7 @@ describe('every pointer-gated block says what a narrow PC window does with it', 
     }
   });
 
-  it('the layout blocks are these, in this order (29)', () => {
+  it('the layout blocks are these, in this order (30)', () => {
     expect(marks.filter((m) => m.includes(' layout '))).toEqual(LAYOUT);
   });
 

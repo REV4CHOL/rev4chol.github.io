@@ -169,7 +169,6 @@ describe('only what can be pressed looks pressable', () => {
   });
 
   it('a status line does not end in the arrow the buttons wear', () => {
-    expect(readFileSync('src/pages/contact.ts', 'utf8')).toContain("['STATUS', 'RECEIVING'],");
     expect(readFileSync('src/pages/about.ts', 'utf8')).toContain("['STATUS', 'ACTIVE'],");
   });
 
