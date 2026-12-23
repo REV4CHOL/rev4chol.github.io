@@ -850,6 +850,15 @@
    the accent gives way to the void, as the rest of the link does */
 .p-nextlink .tt-lock { display: inline-block; vertical-align: top; max-width: 100%; }
 @media (hover: hover) { .p-nextlink:hover .tt-alt { color: inherit; } }
+/* A FINGER'S TARGET (the review's scan, 2026-12-23: on a phone each way on was one 22 px line): on a touch screen each
+   gets a press area at least 44 px tall, an invisible box with no layout of its own (the header's way, components.css),
+   so nothing moves. It reaches 11 px past a one-line link and the two stand 28 px apart when they wrap, so the boxes do
+   not meet. A taller name (two lines, two languages) keeps its own height. */
+/* narrow: touch */
+@media (pointer: coarse) {
+  .p-back, .p-nextlink { position: relative; }
+  .p-back::after, .p-nextlink::after { content: ''; position: absolute; left: 0; right: 0; top: calc(50% - max(50%, 22px)); height: max(100%, 44px); }
+}
 
 /* ---------------------------------------------------------------- eof -- */
 

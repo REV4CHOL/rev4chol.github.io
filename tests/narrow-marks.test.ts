@@ -69,9 +69,11 @@ describe('every pointer-gated block says what a narrow PC window does with it', 
     expect(marks.filter((m) => m.includes(' layout '))).toEqual(LAYOUT);
   });
 
-  it('everything else is touch, left as it is (18)', () => {
+  it('everything else is touch, left as it is (19)', () => {
     const touch = marks.filter((m) => m.includes(' touch '));
-    expect(touch).toHaveLength(18);
+    expect(touch).toHaveLength(19);
+    // (two marks of one sheet can read the same, so the sheets that have such twins are counted)
+    expect(touch.filter((t) => t.startsWith('project.css '))).toHaveLength(4);
     for (const t of [
       'base.css touch @media (pointer: fine)', // the site's cursor
       'components.css touch @media (pointer: coarse)', // the switch row's veil, the legend leaving while a pane is awake
@@ -79,6 +81,12 @@ describe('every pointer-gated block says what a narrow PC window does with it', 
       'project.css touch @media (pointer: fine)', // the volume slider
       'project.css touch @media (pointer: coarse)', // the bar's finger sizes
     ]) expect(touch).toContain(t);
+  });
+
+  it("the film page's two ways on have a finger's press box, on touch only (the review's scan, 2026-12-23)", () => {
+    const css = readFileSync(STYLES + 'project.css', 'utf8').replace(/\r\n/g, '\n');
+    const block = /\/\* narrow: touch \*\/\n@media \(pointer: coarse\) \{\n  \.p-back, \.p-nextlink \{ position: relative; \}[\s\S]*?\n\}/.exec(css)?.[0] ?? '';
+    expect(block).toMatch(/\.p-back::after, \.p-nextlink::after \{[^}]*top: calc\(50% - max\(50%, 22px\)\); height: max\(100%, 44px\)/);
   });
 
   it('the homepage keeps its clip on a narrow window: the rule stands in a block of its own, left as it is', () => {
