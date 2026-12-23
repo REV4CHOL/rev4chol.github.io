@@ -70,4 +70,9 @@ describe('the readout says what holds the strip', () => {
     expect(reelLine({ ...line, held: null, lost: 2 })).toBe('REEL       VIDEO LOOPS · 4 LOADED · 3 PLAYING · BY HAND · LIFTS LOST 2');
     expect(reelLine({ ...line, rolling: true, held: null, lost: 1, pin: 'one' })).toBe('REEL       VIDEO LOOPS · 4 LOADED · 3 PLAYING · ROLLING · LIFTS LOST 1 · LOOPS PINNED ONE');
   });
+  it('and the page\'s own zoom, however small: a page at 1.03 looks like one at 1', () => {
+    expect(reelLine({ ...line, rolling: true, held: null, zoom: 1.034 })).toBe('REEL       VIDEO LOOPS · 4 LOADED · 3 PLAYING · ROLLING · PAGE ZOOMED 1.03');
+    expect(reelLine({ ...line, rolling: true, held: null, zoom: 1.01 })).toBe('REEL       VIDEO LOOPS · 4 LOADED · 3 PLAYING · ROLLING');
+    expect(view).toContain('zoom: pageScale() })');
+  });
 });

@@ -25,6 +25,7 @@
 import { aspectRatio, loopSrcChain, projectAssetUrl, type Project } from '../lib/content';
 import { autoplayRefused, imageLoopsWork, isRefusal, loopsAsImages, noteImageLoops, noteRefusal, onRefusal } from '../lib/autoplay';
 import { reducedMotion } from '../lib/env';
+import { pageScale } from '../lib/page-zoom';
 import { directedLine, houseLine } from '../lib/roles';
 import { fillCrossed } from '../lib/cross';
 import { softBreaks } from '../lib/escape';
@@ -811,8 +812,8 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     touch: () => (autoplayRefused() ? { tried: { ...tally.tried }, started: { ...tally.started }, reused: tally.reused, reusedRefused: tally.reusedRefused, off } : null),
     pin: () => pin,
     refused: () => autoplayRefused(),
-    /** what holds the strip, flag by flag, and how many lifts had to be healed: lib/readout.ts heldBy, reelLine */
-    held: () => ({ rolling, touching, pointer, pinned, parked, scrubbing, hidden: document.hidden, calm: reducedMotion(), lost: lostLifts }),
+    /** what holds the strip, flag by flag, how many lifts had to be healed, and the page's own zoom: lib/readout.ts heldBy, reelLine */
+    held: () => ({ rolling, touching, pointer, pinned, parked, scrubbing, hidden: document.hidden, calm: reducedMotion(), lost: lostLifts, zoom: pageScale() }),
     /** hold the strip at `px` (a screenshot's still frame); null lets it roll again */
     hold: (px: number | null) => {
       if (px === null) { pinned = false; roll(); wake(); return; }

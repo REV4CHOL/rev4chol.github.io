@@ -25,7 +25,7 @@ function stubPage(scale: number | undefined) {
     addEventListener: on(doc),
   });
   const fire = (m: Fns, t: string) => { for (const f of m[t] ?? []) f(); };
-  return { win, view, doc, fire, visualViewport: visualViewport as { scale: number }, zoomed: () => classes.has('rvl-zoomed'), writes: () => writes };
+  return { win, view, doc, fire, visualViewport: visualViewport as { scale: number }, zoomed: () => classes.has('rvl-zoomed'), pans: () => classes.has('rvl-zoomed-far'), writes: () => writes };
 }
 
 describe('is the page zoomed (lib/page-zoom.ts)', () => {
@@ -40,6 +40,22 @@ describe('is the page zoomed (lib/page-zoom.ts)', () => {
     expect(pageZoomed()).toBe(true);
   });
 
+  it('worth a finger to move about in above 1.15 only', async () => {
+    const { zoomWorthPanning } = await import('../src/lib/page-zoom');
+    expect([1.16, 1.5, 5].map(zoomWorthPanning)).toEqual([true, true, true]);
+    expect([1, 1.03, 1.15, undefined, NaN].map(zoomWorthPanning)).toEqual([false, false, false, false, false]);
+  });
+
+  it('a hair over 1 is zoomed but hands no finger over; both classes go with the zoom', async () => {
+    const p = stubPage(1);
+    (await import('../src/lib/page-zoom')).armPageZoom();
+    const at = (scale: number) => { p.visualViewport.scale = scale; p.fire(p.view, 'resize'); return [p.zoomed(), p.pans()]; };
+    expect(at(1.03)).toEqual([true, false]);
+    expect(at(1.5)).toEqual([true, true]);
+    expect(at(1.1)).toEqual([true, false]);
+    expect(at(1)).toEqual([false, false]);
+  });
+
   it("the class follows the viewport's own events both ways, and is written only when it changes", async () => {
     const p = stubPage(1);
     const { armPageZoom } = await import('../src/lib/page-zoom');
@@ -50,10 +66,10 @@ describe('is the page zoomed (lib/page-zoom.ts)', () => {
     p.visualViewport.scale = 2.4;
     p.fire(p.view, 'resize');
     p.fire(p.view, 'scroll');
-    expect([p.zoomed(), p.writes()]).toEqual([true, 1]);
+    expect([p.zoomed(), p.writes()]).toEqual([true, 2]); // (one write a class)
     p.visualViewport.scale = 1;
     p.fire(p.view, 'resize');
-    expect([p.zoomed(), p.writes()]).toEqual([false, 2]);
+    expect([p.zoomed(), p.writes()]).toEqual([false, 4]);
   });
 
   it('a viewport event that never came costs one touch at most: every other moment reads the scale again', async () => {
@@ -86,7 +102,7 @@ describe('is the page zoomed (lib/page-zoom.ts)', () => {
 
 describe('the styles hand the touches back while the page is zoomed', () => {
   it('every surface that takes them all, in one block with no media query, above the reveal', () => {
-    const rule = 'html.rvl-zoomed .rl-strip, html.rvl-zoomed .rl-rail, html.rvl-zoomed #floor,\nhtml.rvl-zoomed body.page-about { touch-action: auto; }';
+    const rule = 'html.rvl-zoomed-far .rl-strip, html.rvl-zoomed-far .rl-rail, html.rvl-zoomed #floor,\nhtml.rvl-zoomed body.page-about { touch-action: auto; }';
     const at = css.indexOf(rule);
     expect(at).toBeGreaterThan(0);
     expect(at).toBeLessThan(css.lastIndexOf('body { visibility: visible; }'));

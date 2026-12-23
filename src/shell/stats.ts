@@ -49,10 +49,10 @@ export function mountStats(): void {
   document.addEventListener('visibilitychange', () => { lastFrame = 0; away = true; });
   /** WORK's phone strip, as it stands (works/reel-view.ts hands it over); null on every other page */
   const reel = (): ReelReading | null => {
-    const r = (window as unknown as { rvlWorkReel?: { mode(): ReelReading['mode']; loops(): number; playing(): unknown[]; rolling(): boolean; pin(): string | null; pictures(): number; held(): Parameters<typeof heldBy>[0] & { lost: number } } }).rvlWorkReel;
+    const r = (window as unknown as { rvlWorkReel?: { mode(): ReelReading['mode']; loops(): number; playing(): unknown[]; rolling(): boolean; pin(): string | null; pictures(): number; held(): Parameters<typeof heldBy>[0] & { lost: number; zoom?: number } } }).rvlWorkReel;
     if (!r) return null;
     const h = r.held();
-    return { mode: r.mode(), loaded: r.loops(), playing: r.playing().length, rolling: r.rolling(), pin: r.pin(), pictures: r.pictures(), held: heldBy(h), lost: h.lost };
+    return { mode: r.mode(), loaded: r.loops(), playing: r.playing().length, rolling: r.rolling(), pin: r.pin(), pictures: r.pictures(), held: heldBy(h), lost: h.lost, zoom: h.zoom };
   };
   /** what the strip's touches started (null where no play() was refused, and on every other page) */
   const touch = (): TouchReading | null => (window as unknown as { rvlWorkReel?: { touch(): TouchReading | null } }).rvlWorkReel?.touch() ?? null;
