@@ -601,13 +601,6 @@
   font-family: var(--f-micro); font-size: calc(var(--t-2xs) * var(--uiz));
   letter-spacing: 0.18em; color: rgba(237, 237, 230, 0.45); white-space: nowrap;
 }
-/* the kicker before the tabs (owner, 2026-12-23: "I should sort my work through categories"): they are the sorting. It
-   stands on the names' line, in the labels' ink; it takes no press */
-.ch-by {
-  align-self: flex-end; margin: 0 calc(-14px * var(--uiz)) calc(9px * var(--uiz)) 0;
-  font-size: calc(var(--t-2xs) * var(--uiz)); letter-spacing: 0.18em; white-space: nowrap;
-  color: color-mix(in srgb, var(--bone) 78%, transparent);
-}
 /* THE TAB NOT SHOWING IS NO LONGER HALF INK (the review's walkthroughs, 2026-09-30: five of the seventeen films stood behind
    "a near-invisible AI switch"): its name and its count of films read as clearly as a menu link, over any picture */
 .ch-name {
@@ -1123,17 +1116,16 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
 
 /* the three tabs stand on one row from 740 px (the row is 700 px wide with COLORIST or AI GENERALIST lit, 674 with
    EDITOR, and may take the screen less 24; four needed 900); under it they take two rows,
-   the kicker on a line of its own above them and a tab with no partner in the middle of both columns, so AI GENERALIST
+   a tab with no partner in the middle of both columns, so AI GENERALIST
    never stands alone under EDITOR (the floor's rooms over them follow their real height: works/constants.ts tabsOver) */
 /* narrow: layout */
 @media (max-width: 739px) and (pointer: coarse) {
   .ch-switch { display: grid; grid-template-columns: auto auto; gap: calc(10px * var(--uiz)) calc(44px * var(--uiz)); justify-items: center; }
-  .ch-by { grid-column: 1 / -1; align-self: auto; margin: 0; }
   .ch-switch button:nth-of-type(odd):last-of-type { grid-column: 1 / -1; }
 }
 /* the foot's readouts leave WORK while the tabs need their corners: the row of tabs is up to 700 px wide and the timecode
    ends 222 px in from the right, so the two boxes are clear of each other from 1144 px (with four tabs, from 1272; at
-   1024 px the timecode was printed across a tab's underline, and the coordinates under BY ROLE) */
+   1024 px the timecode was printed across a tab's underline) */
 /* narrow: layout */
 @media (min-width: 641px) and (max-width: 1159px) and (pointer: coarse) {
   .page-work .hud-bl, .page-work .hud-br { display: none; }

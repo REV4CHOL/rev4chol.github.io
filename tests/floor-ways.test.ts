@@ -119,10 +119,12 @@ describe('a chapter tab says how many films stand behind it', () => {
     expect(chapterTabLabel('CH·04', 1)).toBe('CH·04 ▪ 1 FILM');
   });
 
-  it('a kicker before the tabs says they are the sorting: BY ROLE, for the eye only', () => {
-    const page = readFileSync('src/pages/works.ts', 'utf8');
-    expect(page).toContain("by.textContent = 'BY ROLE ::';");
-    expect(page).toContain("by.setAttribute('aria-hidden', 'true');");
+  it('no label stands before the tabs (owner: "Remove this in work section")', () => {
+    for (const file of ['src/pages/works.ts', 'src/styles/components.css', 'src/styles/base.css', 'src/styles/tokens.css']) {
+      const s = readFileSync(file, 'utf8');
+      expect(s, file).not.toContain('ch-by');
+      expect(s, file).not.toContain('BY ROLE');
+    }
   });
 
   it('two rows of tabs: the rooms kept over them grow by what they stand higher than one row', () => {

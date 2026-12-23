@@ -274,13 +274,9 @@ startPage(
     };
 
     // the channel switcher — one tab a category, one floor at a time (owner, 2026-12-23: "I should sort my work through
-    // categories"); a kicker before them says they are the sorting (the nav's own name says it to a screen reader)
+    // categories"). The tabs stand with no words before them (the owner, of the label that did: "Remove this in work
+    // section"); the nav's own name says what they are to a screen reader
     const sw = document.getElementById('ch-switch')!;
-    const by = document.createElement('span');
-    by.className = 'ch-by micro';
-    by.setAttribute('aria-hidden', 'true');
-    by.textContent = 'BY ROLE ::';
-    sw.append(by);
     const paint = () => {
       for (const b of sw.querySelectorAll<HTMLButtonElement>('button')) {
         const on = b.dataset.ch === active;
