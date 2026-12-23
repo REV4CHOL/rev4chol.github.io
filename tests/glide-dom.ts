@@ -38,7 +38,12 @@ export class GlideEl {
   readonly writes: StyleWrite[] = [];
   readonly style: Record<string, string> = new Proxy({} as Record<string, string>, {
     // (an inline style never set reads as '', as in a browser)
-    get: (s, key) => (typeof key === 'string' ? s[key] ?? '' : undefined),
+    // (a custom property goes in and out by its own two calls, as in a browser)
+    get: (s, key) => {
+      if (key === 'setProperty') return (k: string, v: string) => { s[k] = String(v); };
+      if (key === 'removeProperty') return (k: string) => { delete s[k]; };
+      return typeof key === 'string' ? s[key] ?? '' : undefined;
+    },
     set: (s, key, value) => {
       if (typeof key === 'string') {
         this.writes.push({ key, value: String(value), transition: s.transition ?? '' });
@@ -96,6 +101,8 @@ export interface GlidePage {
   window(type: string, e: object): void;
   /** Hands the document an event (the pointer's). */
   document(type: string, e: object): void;
+  /** Another app or tab comes in front of the page, or the page is shown again. */
+  hide(hidden: boolean): void;
 }
 
 /** A page at `path`, 900 px high, its window, document, address and fetch stubbed for the test. */
@@ -114,7 +121,8 @@ export function stubPage(path: string, scroll = { scrollTop: 0, scrollHeight: 90
     scrollBy: () => {},
   };
   vi.stubGlobal('window', win);
-  vi.stubGlobal('document', {
+  const doc = {
+    hidden: false,
     documentElement: html,
     body,
     scrollingElement: scroller,
@@ -122,7 +130,8 @@ export function stubPage(path: string, scroll = { scrollTop: 0, scrollHeight: 90
     addEventListener: (type: string, f: Handler) => { (onDocument[type] ??= []).push(f); },
     // (as in a browser, the body answers when nothing else has the focus)
     get activeElement() { return focused ?? body; },
-  });
+  };
+  vi.stubGlobal('document', doc);
   vi.stubGlobal('location', location);
   vi.stubGlobal('fetch', () => Promise.resolve());
   return {
@@ -142,6 +151,7 @@ export function stubPage(path: string, scroll = { scrollTop: 0, scrollHeight: 90
     glide: () => win.rvlGlide as { committed(): boolean; engagedDir(): number },
     window: (type, e) => { for (const f of onWindow[type] ?? []) f(e); },
     document: (type, e) => { for (const f of onDocument[type] ?? []) f(e); },
+    hide: (hidden) => { doc.hidden = hidden; for (const f of onDocument.visibilitychange ?? []) f({}); },
   };
 }
 

@@ -259,6 +259,40 @@ export function armGlideNav(opts: GlideOptions): void {
     }, 330);
   };
 
+  // ---- the page put back as it stood before the glide: in place, nothing latched, no card up. The transition is cleared
+  // before the transform, so the body stands in place at once and never slides back in.
+  const putBack = () => {
+    clearTimeout(rescueT);
+    rescueWaits = false;
+    committed = false;
+    engaged = 0;
+    id = null;
+    wheelSum = 0;
+    document.body.style.transition = '';
+    document.body.style.transform = '';
+    document.body.style.willChange = '';
+    panel.classList.remove('on', 'commit');
+    panel.style.opacity = '0';
+  };
+
+  // ---- the rescue (the review's scan, 2026-12-23): a next page whose load stalls or is stopped left this one black, its
+  // header slid off with it and every swipe dead, until a reload. After 4 s here the page is put back, as the tap's wipe
+  // undoes itself (lib/transitions.ts), and like it a page hidden at that moment starts a full new 4 s when it shows. A
+  // load that is only slow still lands after that.
+  const RESCUE_MS = 4000;
+  let rescueT = 0;
+  let rescueWaits = false; // (the 4 s ran out on a hidden page)
+  const armRescue = () => {
+    clearTimeout(rescueT);
+    rescueWaits = false;
+    rescueT = window.setTimeout(() => {
+      if (document.hidden) rescueWaits = true;
+      else putBack();
+    }, RESCUE_MS);
+  };
+  document.addEventListener('visibilitychange', () => { if (rescueWaits && !document.hidden) armRescue(); });
+  window.addEventListener('pagehide', () => { clearTimeout(rescueT); rescueWaits = false; }); // (it did load: nothing may fire in a page kept for Back)
+
   const commit = (dir: 1 | -1) => {
     const stop = stopFor(dir);
     if (!stop || committed) return;
@@ -275,6 +309,7 @@ export function armGlideNav(opts: GlideOptions): void {
     music.leave();
     void fetch(stop.href, { credentials: 'same-origin' }).catch(() => { /* a warm cache is a bonus */ });
     window.setTimeout(() => { location.href = stop.href; }, 250);
+    armRescue();
   };
 
   document.addEventListener(
@@ -397,21 +432,9 @@ export function armGlideNav(opts: GlideOptions): void {
 
   // ---- Back into a page the glide left: the browser's back cache shows it exactly as it left, the body slid 108vh
   // away (the header and the HUD with it), the glide latched and its card up, so the page came back black and dead to
-  // the wheel and the finger until a reload (the 2026-12-08 round's check). Put the page back and arm the glide again.
-  // The transition is cleared before the transform, so the body stands in place at once and never slides back in. A
+  // the wheel and the finger until a reload (the 2026-12-08 round's check). Put the page back and arm the glide again. A
   // fresh load's pageshow is left alone: a glide that has already started to leave must finish.
-  window.addEventListener('pageshow', (e) => {
-    if (!e.persisted) return;
-    committed = false;
-    engaged = 0;
-    id = null;
-    wheelSum = 0;
-    document.body.style.transition = '';
-    document.body.style.transform = '';
-    document.body.style.willChange = '';
-    panel.classList.remove('on', 'commit');
-    panel.style.opacity = '0';
-  });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) putBack(); });
 
   // debug handle for verification
   (window as unknown as { rvlGlide: unknown }).rvlGlide = {
