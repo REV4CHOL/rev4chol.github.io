@@ -32,7 +32,7 @@ import { fillTitle, settleLockup } from '../lib/title';
 import { reelReturn, type ReelPlace } from './back-state';
 import { CHANNELS, type ChannelKey, channelProjects } from './channels';
 import {
-  arrivalOffset, capKeyframes, coast, focusCentres, lanesToRetime, lapProgress, lapSeconds, lapUnits, loopKind, loopsAllowed, loopsPin, offsetForPane, offsetForPlace, offsetForRail, offsetFromLap,
+  arrivalOffset, capKeyframes, coast, fingerLands, focusCentres, lanesToRetime, lapProgress, lapSeconds, lapUnits, loopKind, loopsAllowed, loopsPin, offsetForPane, offsetForPlace, offsetForRail, offsetFromLap,
   onePlays, oneLineSize, paneInView, paneKeyframes, panePlay, paneTop, PANE_UNITS, places, railProgress, railTicks, REEL_WORDS, releaseSpeed,
   paneLabel, roleLine, rollPace, screenUnits, shownSize, SIDE_QUERY, stripFilms, stripOrder, stripPlace, TAP_SLOP, TITLE_MAX, TITLE_MIN, wrapStart,
   type LoopKind, type PanePlay,
@@ -201,7 +201,8 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     }
     main.style.setProperty('--reel-top', `${Math.ceil(bottom + 8)}px`);
     bandTop = bottom;
-    bandBottom = window.innerHeight - foot.offsetHeight;
+    // (the strip's own height: iOS shrinks the window's while the page is zoomed; none yet under the LIST)
+    bandBottom = (strip.ol.clientHeight || window.innerHeight) - foot.offsetHeight;
   };
   /** a name at its size in its caption (works/reel.ts), measured in its own face with its ▸ */
   const fitTitle = (t: HTMLElement, room: number) => {
@@ -239,6 +240,8 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
   let strip = strips.get(active)!;
   // two heights (works/reel.ts): the screen's, and a unit's — the height of a pane of one unit
   let offset = 0, v = 0, view = 1, unit = 1, side = false, raf = 0, last = 0;
+  // the finger's own: `pointer` is the one on record, on the strip or (scrubbing) on the rail; letGo() alone clears them
+  let scrubbing = false, lostLifts = 0;
   let parked = false, pinned = false, touching = false, pointer: number | null = null, startY = 0, startOffset = 0, moved = false, dragged = false;
   let fingerAt = -Infinity; // (when a finger last landed on the strip or left it: a focus just after it is the finger's own)
   const moves: [number, number][] = [];
@@ -580,24 +583,71 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
 
   /* ------------------------------------------------------------ the finger -- */
 
+  // THE STRIP IS NEVER LEFT DEAD (owner, 2026-12-23, on an iPhone: "The conveyor belt freeze"; "Dead: no roll, no
+  // drag"). While a finger is on record the strip neither rolls nor takes another, and only a lift heard by the strip
+  // itself used to end that: one lost lift (a pinch the browser took over, the app left, the touched picture gone from
+  // the page) held it for the page's life. Now every sign that no finger is there lets it go, in one place. Signs
+  // only, never a clock: a finger held still holds the strip for as long as it is down.
+  /** The finger is gone. A lift throws the strip and marks a drag; anything else (the browser took the finger, or nobody
+   *  ever said) throws nothing and swallows no click after it. */
+  const letGo = (e: { type: string; timeStamp: number }) => {
+    if (e.type !== 'pointerup' && e.type !== 'touchend') moved = false;
+    pointer = null;
+    touching = false;
+    scrubbing = false;
+    dragged = moved;
+    v = moved ? releaseSpeed(moves, e.timeStamp) : 0;
+    wake();
+  };
+  /** Let go by another sign than the lift the strip was waiting for; counted for the readout (`LIFTS LOST`). */
+  const heal = (e: { type: string; timeStamp: number } = { type: 'gone', timeStamp: 0 }) => {
+    if (pointer === null) return;
+    lostLifts += 1;
+    letGo(e);
+  };
+  /** A finger lands on the strip or its rail: is it theirs, the strip stopped under it (works/reel.ts fingerLands)? */
+  const land = (e: PointerEvent): boolean => {
+    const as = fingerLands(pointer !== null, e.isPrimary);
+    if (as === 'ignore') return false;
+    if (as === 'takeover') heal();
+    hold();
+    sleep();
+    pointer = e.pointerId;
+    touching = true;
+    pinned = false; // (a finger takes the strip from the keyboard, whose focus may stay on its pane; the next Tab pins again)
+    moved = false;
+    dragged = false;
+    v = 0;
+    moves.length = 0;
+    return true;
+  };
+  // the lift of the finger on record, arriving anywhere but where it landed (its own listeners hear it there)
+  const strayLift = (e: PointerEvent) => {
+    if (e.pointerId !== pointer) return;
+    if (e.target instanceof Node && (scrubbing ? rail : strip.ol).contains(e.target)) return;
+    heal(e);
+  };
+  window.addEventListener('pointerup', strayLift, true);
+  window.addEventListener('pointercancel', strayLift, true);
+  // no finger left on the screen (a lift's own pointerup comes before its touchend, so a heard one is off the record)
+  const lastLift = (e: TouchEvent) => { if (!e.touches.length) heal(e); };
+  window.addEventListener('touchend', lastLift, { capture: true, passive: true });
+  window.addEventListener('touchcancel', lastLift, { capture: true, passive: true });
+  // the browser stopped following it (told to the document where the touched element has left the page). Not the rail
+  // taking the finger over from one of its own ticks: the rail has it then
+  document.addEventListener('lostpointercapture', (e) => { if (e.pointerId === pointer && !rail.hasPointerCapture(e.pointerId)) heal(e); }, true);
+  window.addEventListener('pagehide', () => heal());
+
   for (const s of strips.values()) {
     s.ol.addEventListener('pointerdown', (e) => {
       fingerAt = performance.now();
-      if (pointer !== null || !e.isPrimary) return;
-      hold();
-      sleep();
-      pointer = e.pointerId;
+      if (!land(e)) return;
       startY = e.clientY;
       startOffset = offset;
-      moved = false;
-      dragged = false;
-      touching = true;
-      v = 0;
-      moves.length = 0;
       moves.push([e.timeStamp, e.clientY]);
     });
     s.ol.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== pointer) return;
+      if (e.pointerId !== pointer || scrubbing) return;
       const dy = e.clientY - startY;
       if (!moved && Math.abs(dy) > TAP_SLOP) moved = true;
       if (moved) { offset = startOffset - dy; setTimes(); plan(); }
@@ -606,12 +656,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     });
     const up = (e: PointerEvent) => {
       fingerAt = performance.now();
-      if (e.pointerId !== pointer) return;
-      pointer = null;
-      touching = false;
-      dragged = moved;
-      v = moved ? releaseSpeed(moves, e.timeStamp) : 0;
-      wake();
+      if (e.pointerId === pointer) letGo(e);
     };
     s.ol.addEventListener('pointerup', up);
     s.ol.addEventListener('pointercancel', up);
@@ -669,7 +714,6 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     });
     rail.append(el('b', 'rl-play'));
   };
-  let scrubbing = false;
   const scrubTo = (clientY: number) => {
     const r = rail.getBoundingClientRect();
     offset = offsetForRail((clientY - r.top) / Math.max(1, r.height), unit, view, strip.chapter, offset);
@@ -678,20 +722,13 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     plan();
   };
   rail.addEventListener('pointerdown', (e) => {
-    hold();
-    sleep();
+    if (!land(e)) return;
     scrubbing = true;
-    touching = true;
-    rail.setPointerCapture(e.pointerId);
+    try { rail.setPointerCapture(e.pointerId); } catch { /* a pointer already gone: its lift is heard at the window */ }
     scrubTo(e.clientY);
   });
-  rail.addEventListener('pointermove', (e) => { if (scrubbing) scrubTo(e.clientY); });
-  const endScrub = () => {
-    if (!scrubbing) return;
-    scrubbing = false;
-    touching = false;
-    wake();
-  };
+  rail.addEventListener('pointermove', (e) => { if (scrubbing && e.pointerId === pointer) scrubTo(e.clientY); });
+  const endScrub = (e: PointerEvent) => { if (e.pointerId === pointer) letGo(e); };
   rail.addEventListener('pointerup', endScrub);
   rail.addEventListener('pointercancel', endScrub);
 
@@ -699,6 +736,10 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
 
   let returnTo: ReelPlace | null = o.start ?? null;
   const show = (key: ChannelKey) => {
+    heal(); // (no finger, drag or focus of the strip before holds the one shown now)
+    dragged = false;
+    moves.length = 0;
+    pinned = false;
     for (const a of timelines()) a.cancel();
     lanes = [];
     head = null;
@@ -741,7 +782,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     }, 120);
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { hold(); sleep(); replan(); } else { replan(); roll(); wake(); }
+    if (document.hidden) { heal(); hold(); sleep(); replan(); } else { replan(); roll(); wake(); }
   });
   window.addEventListener('pageshow', (e) => { if (e.persisted) { replan(); roll(); wake(); } });
   const refit = () => { fit(strip); capFrames(); };
@@ -770,6 +811,8 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     touch: () => (autoplayRefused() ? { tried: { ...tally.tried }, started: { ...tally.started }, reused: tally.reused, reusedRefused: tally.reusedRefused, off } : null),
     pin: () => pin,
     refused: () => autoplayRefused(),
+    /** what holds the strip, flag by flag, and how many lifts had to be healed: lib/readout.ts heldBy, reelLine */
+    held: () => ({ rolling, touching, pointer, pinned, parked, scrubbing, hidden: document.hidden, calm: reducedMotion(), lost: lostLifts }),
     /** hold the strip at `px` (a screenshot's still frame); null lets it roll again */
     hold: (px: number | null) => {
       if (px === null) { pinned = false; roll(); wake(); return; }
@@ -787,7 +830,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     tune: (key) => show(key),
     park(p) {
       parked = p;
-      if (p) { hold(); sleep(); replan(); return; }
+      if (p) { heal(); hold(); sleep(); replan(); return; }
       remeasure();
       fit(strip);
       capFrames();

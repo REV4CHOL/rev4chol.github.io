@@ -166,6 +166,14 @@ export const FOCUS_AFTER_FINGER_MS = 700;
 export function focusCentres(shown: boolean, sinceFinger: number): boolean {
   return shown && sinceFinger > FOCUS_AFTER_FINGER_MS;
 }
+/** What a finger landing on the strip or its rail does. A second finger is never the strip's. A FIRST finger lands only
+ *  when no other is down, so one still on record lifted without the page hearing it: the new one takes over (owner,
+ *  2026-12-23, on an iPhone: "The conveyor belt freeze", "Dead: no roll, no drag": every new finger was refused for the
+ *  one that had gone). */
+export function fingerLands(onRecord: boolean, primary: boolean): 'start' | 'takeover' | 'ignore' {
+  if (!primary) return 'ignore';
+  return onRecord ? 'takeover' : 'start';
+}
 /** The offset that brings a pane (at `place`, `u` units tall) to the middle of the screen, on the lap nearest `current`:
  *  a pane as tall as the screen stands square in it. */
 export function offsetForPane(place: number, u: number, unit: number, view: number, total: number, current: number): number {

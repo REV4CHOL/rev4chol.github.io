@@ -147,14 +147,24 @@ export interface ReelReading {
   pin: string | null;
   /** the loops that still stand as pictures while others are videos (after a touch, in a visit where a play() was refused) */
   pictures?: number;
+  /** what holds a strip that is not rolling (heldBy) */
+  held?: string | null;
+  /** fingers whose lift the strip never heard, let go by another sign (works/reel-view.ts: heal) */
+  lost?: number;
 }
-/** The strip's line: its loops' kind, how many are loaded and playing, whether the clock or a hand moves it, and the
- *  address's pin (`?loops=`). null where there is no strip: the panel shows no line. */
+/** What keeps the strip from rolling, for the line below (owner, 2026-12-23: "The conveyor belt freeze"): null while it
+ *  rolls, and while it only coasts. */
+export function heldBy(h: { rolling: boolean; touching: boolean; pinned: boolean; parked: boolean; calm: boolean }): string | null {
+  if (h.rolling) return null;
+  return h.parked ? 'THE LIST' : h.touching ? 'A FINGER' : h.pinned ? 'FOCUS' : h.calm ? 'CALM' : null;
+}
+/** The strip's line: its loops' kind, how many are loaded and playing, whether the clock or a hand moves it or what
+ *  holds it, the lifts it lost, and the address's pin (`?loops=`). null where there is no strip: the panel shows no line. */
 export function reelLine(r: ReelReading | null): string | null {
   if (!r) return null;
   const kind = r.mode === 'video' ? 'VIDEO LOOPS' : r.mode === 'image' ? 'PICTURE LOOPS' : 'POSTERS ONLY';
   const pictures = r.mode === 'video' && r.pictures ? ` · ${r.pictures} AS PICTURES` : '';
-  return `REEL       ${kind} · ${r.loaded} LOADED · ${r.playing} PLAYING${pictures} · ${r.rolling ? 'ROLLING' : 'BY HAND'}${r.pin ? ` · LOOPS PINNED ${r.pin.toUpperCase()}` : ''}`;
+  return `REEL       ${kind} · ${r.loaded} LOADED · ${r.playing} PLAYING${pictures} · ${r.rolling ? 'ROLLING' : r.held ? `HELD BY ${r.held}` : 'BY HAND'}${r.lost ? ` · LIFTS LOST ${r.lost}` : ''}${r.pin ? ` · LOOPS PINNED ${r.pin.toUpperCase()}` : ''}`;
 }
 
 /** WHAT THE TOUCHES STARTED, counted since the page opened (works/reel-view.ts; only in a visit where a play() was

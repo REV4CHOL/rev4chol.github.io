@@ -843,6 +843,10 @@
 .rl-pane { position: absolute; inset: 0; display: block; overflow: hidden; background: var(--surface); }
 .rl-poster, .rl-loop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--focus, 50% 50%); }
 /* (the crop keeps the film's subject: its focus point, "X% Y%" in projects.json — owner, 2026-10-20) */
+/* a finger's target is the pane, never its picture: the plan takes a loop out of the page while a finger may be down on
+   it, and a touch whose target has left the page may never tell the strip it lifted (owner, 2026-12-23: "The conveyor
+   belt freeze") */
+.rl-poster, .rl-loop { pointer-events: none; }
 .rl-loop { opacity: 0; transition: opacity 0.25s; }
 .rl-loop.is-live { opacity: 1; }
 /* the dark the words and the foot stand on: in a half pane it reaches over the words' whole span — their distance from

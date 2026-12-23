@@ -3,7 +3,7 @@ import { heapBytes } from '../lib/meter';
 import { watchPressure } from '../lib/pressure';
 import { quality } from '../lib/quality';
 import { playerLine, playerRecords } from '../lib/player-record';
-import { floorReadings, fxOff, hitchLine, preloadLine, readoutLines, reelLine, type ReelReading, touchLine, type TouchReading } from '../lib/readout';
+import { floorReadings, fxOff, heldBy, hitchLine, preloadLine, readoutLines, reelLine, type ReelReading, touchLine, type TouchReading } from '../lib/readout';
 import { preloadReading } from './preload';
 
 /** THE READOUT'S PANEL (`?stats=1` on any page; the shell loads this file only then). Ten to twelve lines in the
@@ -49,8 +49,10 @@ export function mountStats(): void {
   document.addEventListener('visibilitychange', () => { lastFrame = 0; away = true; });
   /** WORK's phone strip, as it stands (works/reel-view.ts hands it over); null on every other page */
   const reel = (): ReelReading | null => {
-    const r = (window as unknown as { rvlWorkReel?: { mode(): ReelReading['mode']; loops(): number; playing(): unknown[]; rolling(): boolean; pin(): string | null; pictures(): number } }).rvlWorkReel;
-    return r ? { mode: r.mode(), loaded: r.loops(), playing: r.playing().length, rolling: r.rolling(), pin: r.pin(), pictures: r.pictures() } : null;
+    const r = (window as unknown as { rvlWorkReel?: { mode(): ReelReading['mode']; loops(): number; playing(): unknown[]; rolling(): boolean; pin(): string | null; pictures(): number; held(): Parameters<typeof heldBy>[0] & { lost: number } } }).rvlWorkReel;
+    if (!r) return null;
+    const h = r.held();
+    return { mode: r.mode(), loaded: r.loops(), playing: r.playing().length, rolling: r.rolling(), pin: r.pin(), pictures: r.pictures(), held: heldBy(h), lost: h.lost };
   };
   /** what the strip's touches started (null where no play() was refused, and on every other page) */
   const touch = (): TouchReading | null => (window as unknown as { rvlWorkReel?: { touch(): TouchReading | null } }).rvlWorkReel?.touch() ?? null;
