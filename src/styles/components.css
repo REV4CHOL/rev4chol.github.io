@@ -916,9 +916,10 @@
   content: ''; position: absolute; left: 0; right: 0; top: -1.5px; height: 3px;
   background: var(--signal); box-shadow: 0 0 4px rgba(6, 6, 6, 0.85);
 }
-/* the foot over the picture: the four categories in their tab grammar (the name always bigger than its CH·NN), two rows
-   of two, and LIST beside them (owner, 2026-12-23: "I should sort my work through categories"). One row could not hold
-   four names and their counts on a phone without a sideways scroll or type under 12 px */
+/* the foot over the picture: the categories in their tab grammar (the name always bigger than its CH·NN) and LIST beside
+   them (owner, 2026-12-23: "I should sort my work through categories"; then "Go for Editor - Colorist - AI Generalist").
+   Upright it takes two rows: EDITOR and COLORIST, AI GENERALIST under them. One row cannot hold the three and LIST: with
+   the names at 15 px and everything closed up it still ran 17.5 px past a 430 px phone */
 .rl-foot {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 945;
   display: grid; grid-template-columns: auto auto 1fr; grid-auto-rows: 46px; align-content: center; align-items: center; gap: 2px;
@@ -938,12 +939,15 @@
 }
 .rl-chap.is-on { color: var(--signal); }
 .rl-chap.is-on .rl-chap-name { text-decoration: none; }
+/* (a third tab with no partner takes both columns; with four tabs on show it matches nothing and they stand two and two) */
+.rl-chap:nth-child(odd):nth-last-child(2) { grid-column: 1 / span 2; }
 .rl-allbtn { grid-column: 3; grid-row: 1 / span 2; justify-self: end; padding: 9px 14px 8px; background: color-mix(in srgb, var(--void) 45%, transparent); }
-/* a small phone (320 to 374 px wide): the same two rows, set closer */
+/* a small phone (320 to 374 px wide): the same two rows, set closer, the names a step smaller: at 18 px a lit COLORIST
+   came within 1 px of LIST on a 320 px screen */
 @media (max-width: 374px) {
   .rl-chap { padding: 2px 5px; }
   .rl-chap-idx { letter-spacing: 0; }
-  .rl-chap-name { font-size: 14px; }
+  .rl-chap-name { font-size: 16px; }
   .rl-foot .rl-allbtn { padding: 9px 8px 8px; letter-spacing: 0.12em; }
 }
 /* arrival: the pictures on the screen come up through the gate, the foot rises; under CALM it all simply stands (and the
@@ -965,12 +969,11 @@
   .rl-pane::after { height: 48%; }
   .rl-pane.is-vertical .rl-poster, .rl-pane.is-vertical .rl-loop { object-fit: contain; }
   .rl-cap { right: auto; width: 56%; bottom: calc(var(--reel-foot) + env(safe-area-inset-bottom) + 22px); gap: 6px; }
-  /* (wide enough for one row: the four, then LIST) */
-  .rl-foot { grid-template-columns: repeat(4, auto) 1fr; grid-auto-rows: 44px; }
-  .rl-chap { min-height: 44px; padding: 2px 6px; }
-  .rl-chap-idx { letter-spacing: 0; }
-  .rl-foot .rl-allbtn { grid-column: 5; grid-row: 1; padding: 9px 10px 8px; }
-  .rl-chap-name { font-size: 15px; }
+  /* (wide enough for one row: the tabs, then LIST) */
+  .rl-foot { display: flex; }
+  .rl-chap { flex: none; min-height: 44px; }
+  .rl-foot .rl-allbtn { margin-left: auto; }
+  .rl-chap-name { font-size: 16px; }
 }
 
 /* THE LIST'S CITY AND ITS MACHINES (works/list-deco.ts; owner, 2026-10-13: "decoration art filling up the two sides'

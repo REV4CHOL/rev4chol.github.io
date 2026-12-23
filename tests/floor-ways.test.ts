@@ -371,14 +371,19 @@ describe('a phone gets the reel, never the floor (pins)', () => {
   });
 
   // (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.)")
-  it('the foot holds four categories in two rows of two and LIST beside them, each press area 44 px or more', () => {
+  // (owner, 2026-12-23: "Go for Editor - Colorist - AI Generalist". One row cannot hold the three and LIST: at 15 px
+  //  names, the tightest it may be set, it ran 17.5 px past a 430 px phone, measured on the build)
+  it('the foot holds EDITOR and COLORIST, AI GENERALIST under them, and LIST beside, each press area 44 px or more', () => {
+    expect(css).toContain('.rl-chap:nth-child(odd):nth-last-child(2) { grid-column: 1 / span 2; }'); // (an odd last tab only: relit, four make two rows of two)
+    expect(css).not.toContain('.rl-chap-name { font-size: 14px; }'); // (never under 15 px: 18 px, 16 under 375 and on its side)
     expect(css).toMatch(/\n\.rl-foot \{[^}]*grid-template-columns: auto auto 1fr; grid-auto-rows: 46px;/);
     expect(css).toMatch(/\n\.rl-chap \{[^}]*min-width: 44px; min-height: 46px;/);
     expect(css).toMatch(/\n\.rl-allbtn \{\s+min-height: 44px;/);
     expect(css).toContain('.works-main.is-reel { --reel-foot: 98px; }'); // (the words, the rail and the dark follow it)
     const side = css.slice(css.indexOf('/* a phone on its side'));
-    expect(side).toContain('.rl-foot { grid-template-columns: repeat(4, auto) 1fr; grid-auto-rows: 44px; }');
-    expect(side).toContain('.rl-chap { min-height: 44px;');
+    expect(side).toContain('.rl-foot { display: flex; }'); // (on its side one row again, however many tabs there are)
+    expect(side).toContain('.rl-chap { flex: none; min-height: 44px; }');
+    expect(side).toContain('.rl-foot .rl-allbtn { margin-left: auto; }');
   });
 
   it('the foot stands inside the small viewport, above the home indicator, the words above it', () => {
