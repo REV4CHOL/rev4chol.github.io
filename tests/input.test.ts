@@ -687,6 +687,48 @@ describe('while the page itself is zoomed (lib/page-zoom.ts), the wall stands do
     expect(state.s).toBeCloseTo(1.5, 6);
   });
 
+  /** A PC: a trackpad's pinch is a wheel with ctrl held, its two-finger scroll and a mouse's wheel a plain one. */
+  function wheels() {
+    const { host, state } = makeZoom({ x: 100, y: 100 }, 1);
+    const grab = vi.fn();
+    const { listeners } = makeController(WIDE, true, () => {}, host, grab);
+    let prevented = 0;
+    const wheel = (deltaY: number, ctrlKey: boolean, timeStamp: number) => listeners.wheel({ deltaMode: 0, deltaX: 0, deltaY, ctrlKey, timeStamp, clientX: 100, clientY: 100, preventDefault: () => { prevented++; } } as unknown as FakeEvent);
+    return { state, grab, wheel, prevented: () => prevented };
+  }
+
+  it("a trackpad's pinch and a plain wheel are left to the browser: one brings the page back, the other moves its view", () => {
+    zoomPage(2);
+    const { state, grab, wheel, prevented } = wheels();
+    wheel(20, true, 1000); wheel(120, false, 3000);
+    expect(prevented()).toBe(0);
+    expect(state.s).toBe(1);
+    expect(grab).not.toHaveBeenCalled(); // (a glide under way goes on)
+  });
+
+  it("a trackpad's pinch that brings the page back to 1 stays the browser's to its end; the next one zooms the wall", () => {
+    zoomPage(1.2);
+    const { state, wheel, prevented } = wheels();
+    wheel(20, true, 1000);
+    zoomPage(1); // (the page is back, the fingers still moving)
+    wheel(20, true, 1100); wheel(20, true, 1290);
+    expect(prevented()).toBe(0);
+    expect(state.s).toBe(1);
+    wheel(-20, true, 1600);
+    expect(prevented()).toBe(1);
+    expect(state.s).toBeCloseTo(Math.exp(0.2), 6);
+  });
+
+  it("a plain wheel is the wall's again as soon as the page is back at 1", () => {
+    zoomPage(1.2);
+    const { state, wheel, prevented } = wheels();
+    wheel(20, true, 1000);
+    zoomPage(1);
+    wheel(-120, false, 1050);
+    expect(prevented()).toBe(1);
+    expect(state.s).toBeGreaterThan(1);
+  });
+
   it('two fingers on the wall do not zoom it before the browser takes them, and are still no tap', () => {
     zoomPage(3);
     const { pan, listeners, state } = safari();

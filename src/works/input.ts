@@ -29,6 +29,9 @@ const MAX_VEL = 70;
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 2;
 
+/** Two wheels of one trackpad pinch never stand further apart than this. */
+const WHEEL_PAUSE_MS = 250;
+
 /** Drag/inertia/rubber-band camera. pos is the camera offset applied to the world. */
 export class PanController {
   pos = { x: 0, y: 0 };
@@ -104,6 +107,9 @@ export class PanController {
    *  110 % it is 90.909, at 150 % 66.667), and a smooth wheel sends small steps. Never guess the device from a wheel's
    *  numbers again. The up-and-down part zooms about the cursor; the sideways part does nothing. */
   private onWheel = (e: WheelEvent) => {
+    // (a page zoomed by a trackpad's pinch is the browser's to bring back and to move about in: lib/page-zoom.ts. A pinch
+    // here is a run of wheels with ctrl held and no end told, so one that began so is the page's until the run pauses)
+    if (pageZoomed() || (e.ctrlKey && e.timeStamp - this.pagesWheelAt < WHEEL_PAUSE_MS)) { this.pagesWheelAt = e.timeStamp; return; }
     e.preventDefault(); // (the page under the floor must neither scroll nor browser-zoom)
     const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1; // lines, pages → px
     const dy = e.deltaY * k;
@@ -113,6 +119,8 @@ export class PanController {
     const factor = Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0025));
     if (this.zoomAbout(e.clientX, e.clientY, factor)) this.applyDelta(0, 0, 0);
   };
+  /** When the last wheel left to a zoomed page came (its own clock). */
+  private pagesWheelAt = -Infinity;
   /** Safari's pinch: GestureEvent.scale is cumulative from the gesture's start. */
   private gestureScale = 1;
   /** This pinch is the browser's, to its end: it began, or was met, while the page itself was zoomed (lib/page-zoom.ts;
