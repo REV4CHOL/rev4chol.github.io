@@ -189,3 +189,31 @@ describe('the media route lets its live track go as the page leaves, and comes b
     expect(sound.route()).toBe('direct');
   });
 });
+
+// THE INTERRUPTED CONTEXT (the review's scan, 2026-12-23): Safari gives an AudioContext the state `interrupted` (after a
+// call, Siri, an alarm), which the standard lacks. The engine resumed only from `suspended`, so it could stay silent
+// though SFX read ON. It now resumes from any state but `running` and `closed`.
+describe('a context that is neither running nor closed is resumed', () => {
+  const wake = async (state: string, how: () => void): Promise<string> => {
+    stage(5);
+    (await engine()).init();
+    made.ctxs[0].state = state as AudioContextState;
+    how();
+    return made.ctxs[0].state;
+  };
+
+  it('by a gesture', async () => {
+    expect(await wake('interrupted', () => gesture())).toBe('running');
+    expect(await wake('suspended', () => gesture())).toBe('running');
+  });
+
+  it('as the page is shown again', async () => {
+    expect(await wake('interrupted', shown)).toBe('running');
+    expect(await wake('suspended', shown)).toBe('running');
+  });
+
+  it('never once closed: a closed context cannot be resumed', async () => {
+    expect(await wake('closed', () => gesture())).toBe('closed');
+    expect(await wake('closed', shown)).toBe('closed');
+  });
+});

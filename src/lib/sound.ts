@@ -4,6 +4,11 @@ let ctxRef: AudioContext | null = null;
  *  "SFX a bit too loud" (2026-11-24); it stood at 1. */
 export const SFX_LEVEL = 0.7;
 
+/** Whether a context wants a resume(): any state but `running` and `closed`. Safari has one the standard lacks,
+ *  `interrupted` (after a call, Siri, an alarm), and asking only for `suspended` could leave the effects silent though
+ *  SFX read ON (the review's scan, 2026-12-23). */
+const asleep = (ctx: AudioContext): boolean => ctx.state !== 'running' && ctx.state !== 'closed';
+
 /** Whether a navigation (the Navigation API's navigate event) takes this page away: to another document over http(s),
  *  and not as a download. A history entry of the page's own (THE LIST's), a mail link and a download leave it standing. */
 function leavesPage(e: Event): boolean {
@@ -67,7 +72,7 @@ class SoundEngine {
   /** Any user gesture may call this; idempotent. */
   unlock(): void {
     const ctx = this.ensureCtx();
-    if (ctx && ctx.state === 'suspended') void ctx.resume().catch(() => { /* not a gesture */ });
+    if (ctx && asleep(ctx)) void ctx.resume().catch(() => { /* not a gesture */ });
     // a media route let go as the page left (armRelease) is built again here, inside the gesture, so that its new
     // element is played inside one too (wakeMedia, next): nothing builds it anywhere else
     if (ctx && this.routeKind === 'media' && !this.mediaEl) this.buildMedia(ctx);
@@ -132,11 +137,11 @@ class SoundEngine {
       ctxRef.addEventListener('statechange', () => {
         if (this.ready()) this.flushUnlockCbs();
       });
-      // lifecycle hardening: a context can come back suspended from a hidden
-      // tab, and an output-device swap sometimes leaves it bound to a dead
+      // lifecycle hardening: a context can come back suspended (or interrupted)
+      // from a hidden tab, and an output-device swap sometimes leaves it bound to a dead
       // stream — a suspend/resume cycle re-acquires the current default.
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && ctxRef?.state === 'suspended') {
+        if (!document.hidden && ctxRef && asleep(ctxRef)) {
           void ctxRef.resume().catch(() => { /* next gesture retries */ });
         }
         // backgrounding pauses the media-route element like any other media
