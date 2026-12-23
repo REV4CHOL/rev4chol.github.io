@@ -164,6 +164,9 @@ dd .rvl-x { filter: drop-shadow(0 0 0.4em rgba(255, 46, 99, 0.5)); }
 #boot .boot-stage { position: absolute; left: 0; top: 0; display: block; }
 .boot-name { position: absolute; display: block; image-rendering: auto; }
 .boot-col { position: absolute; display: grid; justify-items: start; gap: 14px; }
+/* the log and the count under it are not shown while a page loads (owner, 2026-12-23: "Across all loading screens: Remove
+   this too"). Clipped, never display: none: a screen reader still hears the log. A failed load shows them, with the error */
+#boot:not(.error) .boot-col { clip-path: inset(50%); }
 .boot-log {
   font-family: var(--f-micro); font-size: var(--t-2xs); letter-spacing: 0.14em;
   text-transform: uppercase; color: color-mix(in srgb, var(--bone) 70%, transparent);

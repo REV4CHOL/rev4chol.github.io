@@ -66,9 +66,12 @@ function settleHeld(came: boolean): void {
  * in-between the website loading", and "4 seconds"). The tasks run and the promise resolves as before; the picture
  * only follows them. This shell is what every page downloads first: the inlined lime name (frame 0 already shows
  * it), the log, the preload's count, the clock and the beats (boot-plan.ts). The picture (A or C, its figures and the
- * card's pictures) is fetched after, joins when it arrives, and is never waited for: if it never comes, the name and
- * the log stand alone and the page boots on time. MOTION OFF fetches no picture: the name stands still over the log and
- * the count, and the screen waits for the preload as a new page does (released at 10 s), at least 250 ms.
+ * card's pictures) is fetched after, joins when it arrives, and is never waited for: if it never comes, the name
+ * stands alone and the page boots on time. MOTION OFF fetches no picture: the name stands still, alone,
+ * and the screen waits for the preload as a new page does (released at 10 s), at least 250 ms.
+ * THE LOG AND THE COUNT ARE NOT SEEN while a page loads (owner, 2026-12-23: "Across all loading screens: Remove this
+ * too"): base.css clips their column, so a screen reader still hears the log and the checks still read it; only a load
+ * that failed shows it, with the error. The name and the picture stand where they stood.
  * The screen hangs on <html>, outside the body's zoom (the poster lock), so it never jumps in size when that lands.
  */
 export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Promise<void> {

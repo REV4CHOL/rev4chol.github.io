@@ -619,7 +619,19 @@ describe('the boot path stays small, and keeps its words', () => {
     // the inlined name is a palette picture, a few KB
     expect(readFileSync('src/shell/loader/name.ts', 'utf8').length).toBeLessThan(12000);
   });
-  it("the count can be read: .micro's own ink, never dimmed again (it stood at about 2:1)", () => {
+  // (owner, 2026-12-23, of the log's lines and the READY under them: "Across all loading screens: Remove this too")
+  it('no loading screen shows its log or its count; a screen reader still hears the log, and a failed load shows all', () => {
+    const base = readFileSync('src/styles/base.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const col = [...base.matchAll(/([^{}]*\.boot-(?:col|log|count)[^{}]*)\{([^}]*)\}/g)].map((m) => [m[1].trim(), m[2].trim()]);
+    // both stand in the one column, and nothing else does until the load has failed
+    expect(src).toContain('<div class="boot-col"><div class="boot-log" aria-live="polite"></div><p class="boot-count micro" aria-hidden="true"></p></div>');
+    expect(col.filter(([, body]) => body.includes('clip-path'))).toEqual([['#boot:not(.error) .boot-col', 'clip-path: inset(50%);']]);
+    // clipped, not switched off: either of these would silence the live region
+    for (const [sel, body] of col) expect(body, sel).not.toMatch(/display: none|visibility: hidden/);
+    // the error's class comes before its box is put in the column
+    expect(src.indexOf("el.classList.add('error')")).toBeLessThan(src.indexOf('logEl.after(box)'));
+  });
+  it("the count can be read where a failed load shows it: .micro's own ink, never dimmed again (it stood at about 2:1)", () => {
     expect(readFileSync('src/styles/base.css', 'utf8')).toMatch(/\n\.boot-count \{ margin: 0; \}/);
   });
   it('the picture is canvas 2D: no WebGL, no ctx.filter, no three.js', () => {
