@@ -438,6 +438,14 @@
   letter-spacing: 0.14em; text-decoration: none;
 }
 @media (hover: hover) { .a-social:hover { background: var(--flourish); color: var(--void); } }
+/* A FINGER'S TARGET (the review's scan, 2026-12-23: the pills were about 34 px tall, while CONTACT's same pills had the
+   box): contact.css's way, a 44 px tall invisible press area centred on the pill, with no layout of its own. It reaches
+   5 px past the pill: wrapped rows (14 px apart) do not meet, nor does the address's box above. */
+/* narrow: touch */
+@media (pointer: coarse) {
+  .a-social { position: relative; white-space: nowrap; } /* (the box's empty content must not open a line break inside a pill) */
+  .a-social::after { content: ''; position: absolute; left: 0; right: 0; top: calc(50% - 22px); height: 44px; }
+}
 
 /* the courier's lane (a host: about/art-contract.ts), its foot on the finale's top rule: it stands in the 64 px that
    part the rack from the finale, so nothing on the page moves for it */

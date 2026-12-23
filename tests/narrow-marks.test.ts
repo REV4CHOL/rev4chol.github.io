@@ -69,11 +69,12 @@ describe('every pointer-gated block says what a narrow PC window does with it', 
     expect(marks.filter((m) => m.includes(' layout '))).toEqual(LAYOUT);
   });
 
-  it('everything else is touch, left as it is (19)', () => {
+  it('everything else is touch, left as it is (20)', () => {
     const touch = marks.filter((m) => m.includes(' touch '));
-    expect(touch).toHaveLength(19);
+    expect(touch).toHaveLength(20);
     // (two marks of one sheet can read the same, so the sheets that have such twins are counted)
     expect(touch.filter((t) => t.startsWith('project.css '))).toHaveLength(4);
+    expect(touch.filter((t) => t.startsWith('about.css '))).toHaveLength(2);
     for (const t of [
       'base.css touch @media (pointer: fine)', // the site's cursor
       'components.css touch @media (pointer: coarse)', // the switch row's veil, the legend leaving while a pane is awake
@@ -87,6 +88,13 @@ describe('every pointer-gated block says what a narrow PC window does with it', 
     const css = readFileSync(STYLES + 'project.css', 'utf8').replace(/\r\n/g, '\n');
     const block = /\/\* narrow: touch \*\/\n@media \(pointer: coarse\) \{\n  \.p-back, \.p-nextlink \{ position: relative; \}[\s\S]*?\n\}/.exec(css)?.[0] ?? '';
     expect(block).toMatch(/\.p-back::after, \.p-nextlink::after \{[^}]*top: calc\(50% - max\(50%, 22px\)\); height: max\(100%, 44px\)/);
+  });
+
+  it("ABOUT's social pills have CONTACT's press box, on touch only, after the pill's own rule (the review's scan, 2026-12-23)", () => {
+    const css = readFileSync(STYLES + 'about.css', 'utf8').replace(/\r\n/g, '\n');
+    const block = /\/\* narrow: touch \*\/\n@media \(pointer: coarse\) \{\n  \.a-social \{ position: relative; white-space: nowrap; \}[\s\S]*?\n\}/.exec(css);
+    expect(block?.[0] ?? '').toMatch(/\.a-social::after \{[^}]*top: calc\(50% - 22px\); height: 44px/);
+    expect(block?.index ?? -1).toBeGreaterThan(css.indexOf('\n.a-social {'));
   });
 
   it('the homepage keeps its clip on a narrow window: the rule stands in a block of its own, left as it is', () => {
