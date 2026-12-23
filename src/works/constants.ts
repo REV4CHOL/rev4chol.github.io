@@ -68,9 +68,9 @@ const PREVIEW_TOP = 132;
 /** …and over the caption's room and the category tabs, one row of them. */
 const PREVIEW_FOOT = 232;
 
-/** How much higher than one row the category tabs stand, in screen px: 0 on one row; under 900 px of width they take two
-    rows and a line above (components.css), and every room kept over them grows by this. `tabs` is the whole switch's
-    height, `row` one tab's. Hidden tabs (under THE LIST) measure 0 and tell nothing: null. */
+/** How much higher than one row the category tabs stand, in screen px: 0 on one row, as they stand on a tablet and a
+    computer since there are three; should the row ever wrap, every room kept over them grows by this. `tabs` is the
+    whole switch's height, `row` one tab's. Hidden tabs (under THE LIST) measure 0 and tell nothing: null. */
 export function tabsOver(tabs: number, row: number): number | null {
   return row > 0 ? Math.max(0, Math.round(tabs - row)) : null;
 }

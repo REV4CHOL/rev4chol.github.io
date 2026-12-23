@@ -37,8 +37,7 @@ const LAYOUT = [
   'components.css layout @media (pointer: coarse) and (min-width: 641px)', // the legend wraps between its pieces
   'components.css layout @media (max-width: 640px) and (pointer: coarse)', // THE LIST's rows
   'components.css layout @media (min-width: 641px) and (max-width: 999px) and (pointer: coarse)', // THE LIST's gold line on an upright tablet
-  'components.css layout @media (max-width: 739px) and (pointer: coarse)', // the tabs on two rows (2026-12-23)
-  'components.css layout @media (min-width: 641px) and (max-width: 1159px) and (pointer: coarse)', // WORK's foot readouts make room for the tabs
+  'components.css layout @media (min-width: 641px) and (max-width: 1047px) and (pointer: coarse)', // WORK's foot readouts make room for the tabs
   'components.css layout @media (max-width: 640px) and (pointer: coarse)', // the chapter switch
   'components.css layout @media (max-width: 640px) and (pointer: coarse)', // the phone's chrome
   'contact.css layout @media (pointer: fine), (pointer: coarse) and (min-width: 1120px) and (orientation: landscape)', // the radar beside the address

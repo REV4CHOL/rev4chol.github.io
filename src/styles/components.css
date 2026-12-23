@@ -1114,20 +1114,12 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
 .rvl-lite .ch-ident-name::before,
 .rvl-lite .ch-ident-name::after { display: none; }
 
-/* the three tabs stand on one row from 740 px (the row is 700 px wide with COLORIST or AI GENERALIST lit, 674 with
-   EDITOR, and may take the screen less 24; four needed 900); under it they take two rows,
-   a tab with no partner in the middle of both columns, so AI GENERALIST
-   never stands alone under EDITOR (the floor's rooms over them follow their real height: works/constants.ts tabsOver) */
+/* the foot's readouts leave WORK while the row of tabs needs their corners. The row is one line on every screen from
+   641 px up (561 px wide with EDITOR lit, 588 with AI GENERALIST, where the screen less 24 is 617 at the least), and the
+   timecode ends 222 px in from the right: from 1048 px the two stand 8 px or more apart (with four tabs the readouts
+   left up to 1279 px; at 1024 px the timecode was printed across a tab's underline) */
 /* narrow: layout */
-@media (max-width: 739px) and (pointer: coarse) {
-  .ch-switch { display: grid; grid-template-columns: auto auto; gap: calc(10px * var(--uiz)) calc(44px * var(--uiz)); justify-items: center; }
-  .ch-switch button:nth-of-type(odd):last-of-type { grid-column: 1 / -1; }
-}
-/* the foot's readouts leave WORK while the tabs need their corners: the row of tabs is up to 700 px wide and the timecode
-   ends 222 px in from the right, so the two boxes are clear of each other from 1144 px (with four tabs, from 1272; at
-   1024 px the timecode was printed across a tab's underline) */
-/* narrow: layout */
-@media (min-width: 641px) and (max-width: 1159px) and (pointer: coarse) {
+@media (min-width: 641px) and (max-width: 1047px) and (pointer: coarse) {
   .page-work .hud-bl, .page-work .hud-br { display: none; }
 }
 
