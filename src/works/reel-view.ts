@@ -44,6 +44,8 @@ export interface Reel {
   tune(key: ChannelKey): void;
   /** the list stands over it (true): the strip stops and its loops rest; false: back */
   park(parked: boolean): void;
+  /** where the strip stands now, for the history entry (null: a strip with no panes) */
+  place(): ReelPlace | null;
 }
 export interface ReelOptions {
   active: ChannelKey;
@@ -662,13 +664,18 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     s.ol.addEventListener('pointerup', up);
     s.ol.addEventListener('pointercancel', up);
   }
+  const place = (): ReelPlace | null => {
+    if (!strip.panes.length) return null;
+    const [pane, part] = stripPlace(offsetNow(), unit, view, strip.units);
+    return { ch: active, pane, part };
+  };
   // a drag never opens a film; a tap does (the link's own click, with the house wipe)
   // a film opened (a tap, not a drag): the place the strip stands on, so Back comes back to it (works/back-state.ts;
   // before the drag's own listener, which clears `dragged`)
   root.addEventListener('click', (e) => {
     if (dragged || !(e.target as Element).closest?.('.rl-link')) return;
-    const [pane, part] = stripPlace(offsetNow(), unit, view, strip.units);
-    o.onOpen?.({ ch: active, pane, part });
+    const at = place();
+    if (at) o.onOpen?.(at);
   }, true);
   root.addEventListener('click', (e) => {
     if (!dragged) return;
@@ -829,6 +836,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
 
   return {
     tune: (key) => show(key),
+    place,
     park(p) {
       parked = p;
       if (p) { heal(); hold(); sleep(); replan(); return; }

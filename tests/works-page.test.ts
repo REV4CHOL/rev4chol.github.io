@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Project } from '../src/lib/content';
+import { entryOf } from '../src/works/back-state';
 
 // THE WORK PAGE ITSELF (src/pages/works.ts), driven as a visitor would: its chapter tabs, its list button, the keys
 // and the hidden list of films, over a stand-in DOM and a stand-in floor. The floor needs a GPU, so it is a fake that
@@ -138,6 +139,10 @@ const h = vi.hoisted(() => {
     strip: null as null | { onTune(key: string): void; onAll(): void },
     /** the chapters the phone's strip was tuned to, in order */
     tuned: [] as string[],
+    /** where the phone's strip stands (null: a strip with no panes) */
+    place: null as null | { ch: string; pane: number; part: number },
+    /** the place the strip was built to start at */
+    start: undefined as unknown,
   };
 });
 
@@ -170,9 +175,10 @@ vi.mock('../src/works/legend', () => ({ floorOpened: () => true, legendText: () 
 vi.mock('../src/works/list-art', () => ({ listPointer: () => 'mouse', listTight: () => false }));
 vi.mock('../src/works/overlay', () => ({ mountWorksOverlay: () => undefined }));
 vi.mock('../src/works/reel-view', () => ({
-  mountReel: (_main: unknown, _projects: unknown, opts: { onTune(key: string): void; onAll(): void }) => {
+  mountReel: (_main: unknown, _projects: unknown, opts: { onTune(key: string): void; onAll(): void; start?: unknown }) => {
     h.strip = opts;
-    return { tune: (key: string) => void h.tuned.push(key), park: () => undefined };
+    h.start = opts.start;
+    return { tune: (key: string) => void h.tuned.push(key), park: () => undefined, place: () => h.place };
   },
 }));
 vi.mock('../src/works/list-deco', () => ({ mountListDeco: () => ({ start: () => undefined, stop: () => undefined }) }));
@@ -194,12 +200,13 @@ const proj = (slug: string, category: 'human' | 'machine'): Project => ({
 const FILMS = [proj('a-one', 'human'), proj('b-two', 'machine'), proj('c-three', 'human'), proj('d-four', 'machine'), proj('e-five', 'human')];
 
 /** One visit to WORK, on a PC (or a phone: the strip), at the address given: the page run as its boot runs it. */
-async function visit(search: string, phone = false, opts: { create?: Promise<void>; fails?: boolean; start?: number } = {}) {
+async function visit(search: string, phone = false, opts: { create?: Promise<void>; fails?: boolean; start?: number; state?: unknown; nav?: string } = {}) {
   h.worlds.length = 0;
   h.exitHeld = null;
   h.createHeld = opts.create ?? null;
   h.strip = null;
   h.tuned = [];
+  h.place = null;
   h.focused = null;
   h.projects = FILMS;
   const ids = new Map<string, El>();
@@ -211,7 +218,7 @@ async function visit(search: string, phone = false, opts: { create?: Promise<voi
     ...(opts.start === undefined ? {} : { rvlBoot: { start: opts.start } }),
   });
   // the history: a stack of entries whose state is copied as a browser copies it; a Back fires popstate
-  const entries: { state: unknown; url: URL }[] = [{ state: null, url: new URL(`https://site.test/works.html${search}`) }];
+  const entries: { state: unknown; url: URL }[] = [{ state: opts.state ?? null, url: new URL(`https://site.test/works.html${search}`) }];
   let at = 0;
   const go = (state: unknown, url: string | undefined) => ({ state: structuredClone(state), url: new URL(url ?? entries[at].url.href, entries[at].url) });
   const hist = {
@@ -236,6 +243,7 @@ async function visit(search: string, phone = false, opts: { create?: Promise<voi
     get activeElement() { return h.focused; },
     fonts: { ready: Promise.resolve() },
   });
+  if (opts.nav) vi.stubGlobal('performance', { now: () => 0, getEntriesByType: () => [{ type: opts.nav }] });
   vi.stubGlobal('history', hist);
   vi.stubGlobal('location', loc);
   vi.stubGlobal('sessionStorage', store());
@@ -405,6 +413,49 @@ describe('a tab tapped while the strip is still changing', () => {
     v.tab('machine').dispatch('click');
     await settle(400);
     expect(v.world().chapter).toBe('human');
+  });
+});
+
+// (the review's scan, 2026-12-23: the strip's place was kept only when a pane was tapped, so a Back after leaving by the
+// header, or from THE LIST, stood on an older film or on film 1)
+describe("the strip's place, kept however the visitor leaves", () => {
+  const at = { ch: 'editor', pane: 4, part: 0.25 };
+  it('the page left from the strip keeps where it stands, over an older place', async () => {
+    const v = await visit('', true, { state: { reel: { ch: 'editor', pane: 1, part: 0 }, rvlPlace: { y: 3 } } });
+    h.place = at;
+    v.win.dispatch('pagehide');
+    expect(entryOf(v.hist.state)).toEqual({ view: 'floor', reel: at });
+    expect(v.hist.state).toMatchObject({ rvlPlace: { y: 3 } }); // (what else the entry holds stays)
+  });
+  it('THE LIST opened by its button: the place is in its entry and in the strip\'s own behind it', async () => {
+    const v = await visit('', true);
+    h.place = at;
+    h.strip!.onAll();
+    expect(entryOf(v.hist.state)).toEqual({ view: 'list', pushed: true, reel: at });
+    h.place = { ch: 'editor', pane: 9, part: 0 }; // (the strip stands still under THE LIST: nothing is kept from there)
+    v.win.dispatch('pagehide');
+    expect(entryOf(v.hist.state).reel).toEqual(at);
+    v.hist.back();
+    await settle(20);
+    expect(entryOf(v.hist.state)).toEqual({ view: 'floor', reel: at });
+  });
+  it('a strip with no panes, or a film wall, keeps nothing', async () => {
+    const v = await visit('', true);
+    v.win.dispatch('pagehide');
+    expect(entryOf(v.hist.state)).toEqual({ view: 'floor' });
+    h.strip!.onAll();
+    expect(entryOf(v.hist.state)).toEqual({ view: 'list', pushed: true });
+    const pc = await visit('');
+    h.place = at;
+    pc.win.dispatch('pagehide');
+    pc.toggle.dispatch('click');
+    expect(entryOf(pc.hist.state)).toEqual({ view: 'list', pushed: true });
+  });
+  it('only a Back or a Forward starts there: a fresh visit and a reload arrive at film 1', async () => {
+    for (const [nav, start] of [['back_forward', at], ['reload', null], ['navigate', null]] as const) {
+      await visit('', true, { state: { view: 'list', pushed: true, reel: at }, nav });
+      expect(h.start, nav).toEqual(start);
+    }
   });
 });
 

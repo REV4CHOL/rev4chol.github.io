@@ -9,8 +9,9 @@ import { viewFromSearch, type WorkView } from './index-list';
  *    entries up.
  *  - THE LIST'S PLACE: the row the visitor opened, and its height in the list's view, so Back from a film finds the
  *    list where it was left (the list was laid out anew at its top: scrollTop 1340 before, 0 after, on an iPad).
- *  - THE PHONE'S STRIP: the place it stood on when a film was opened, so Back finds that film again (it arrived at
- *    film 1 every time). Its FIRST arrival (film 1 in the lower half) is the owner's and is untouched. */
+ *  - THE PHONE'S STRIP: the place it stood on when a film was opened, when THE LIST was opened over it (in both
+ *    entries) and as the page is left any other way, so Back finds that film again (it arrived at film 1 every time).
+ *    Its FIRST arrival (film 1 in the lower half) is the owner's and is untouched. */
 export interface WorkEntry {
   /** the view this entry shows */
   view?: WorkView;
@@ -22,7 +23,7 @@ export interface WorkEntry {
   rowAt?: number;
   /** the category whose group that row stands in: a film has a row under each category it belongs to */
   rowCh?: ChannelKey;
-  /** the phone's strip: the place under the screen's middle when a film was opened (works/reel.ts stripPlace) */
+  /** the phone's strip: the place under the screen's middle when it was left (works/reel.ts stripPlace) */
   reel?: ReelPlace;
 }
 

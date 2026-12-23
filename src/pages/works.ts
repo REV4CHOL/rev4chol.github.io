@@ -12,7 +12,7 @@ import { CAP_MS, FINALE_MS } from '../shell/boot-plan';
 import { startPage } from '../shell/page';
 import { preloadTask } from '../shell/preload';
 import { CHANNELS, ChannelKey, channelFromSearch, channelProjects, searchForChannel } from '../works/channels';
-import { entryOf, listStartTop, restoredTop, returning, rowLeft, viewOnLoad, wallByBack } from '../works/back-state';
+import { entryOf, listStartTop, restoredTop, returning, rowLeft, viewOnLoad, wallByBack, type ReelPlace } from '../works/back-state';
 import { floorKey } from '../works/floor-keys';
 import { chapterTabLabel, listGroups, searchForView, toggleText, type WorkView } from '../works/index-list';
 import { floorOpened, legendText } from '../works/legend';
@@ -141,6 +141,12 @@ startPage(
       try { history.replaceState({ ...s, ...patch }, '', url); } catch { /* (a browser that refuses: the address alone) */ }
     };
     let view: WorkView = viewOnLoad(location.search, entryOf(history.state), remembered);
+    // THE STRIP'S PLACE, HOWEVER THE VISITOR LEAVES (the review's scan, 2026-12-23: only a tap on a pane kept it, so a
+    // Back after leaving by the header, or from THE LIST, stood on an older film or on film 1). Kept as the page goes,
+    // and in both entries when THE LIST opens over it; read only by a Back or a Forward (reelBack below)
+    /** the strip's place as an entry holds it; nothing on the film wall, or for a strip with no panes */
+    const reelPlace = (): { reel?: ReelPlace } => { const at = reel?.place(); return at ? { reel: at } : {}; };
+    window.addEventListener('pagehide', () => { if (view === 'floor' && reel) stamp(reelPlace()); });
     // an address that names a tab takes the name of the tab it opened: a plain word becomes its key, and an archived
     // tab (works/channels.ts) or an unknown one leaves it, so what the page writes next names what it shows
     stamp({ view }, new URLSearchParams(location.search).has('ch') ? searchForChannel(location.search, active) || location.pathname : location.href);
@@ -169,6 +175,7 @@ startPage(
     };
     /** `keep` false: a view the page fell back on, not one the visitor chose, so this visit does not remember it */
     const setView = (v: WorkView, byHand = false, keep = true) => {
+      const left = v === 'list' && byHand ? reelPlace() : {}; // (read while the strip still shows)
       view = v;
       if (v === 'list') queued = null; // (a tab still waiting is not changed to under THE LIST)
       // (leaving THE LIST hides whatever held the focus in it, and on a phone the button pressed too: noted first)
@@ -193,8 +200,8 @@ startPage(
       const url = searchForView(location.search, v) || location.pathname;
       if (v === 'list') {
         // the list by hand: an entry of its own, the wall's entry left behind it as the wall
-        stamp({ view: 'floor' });
-        try { history.pushState({ view: 'list', pushed: true }, '', url); } catch { stamp({ view: v }, url); }
+        stamp({ view: 'floor', ...left });
+        try { history.pushState({ view: 'list', pushed: true, ...left }, '', url); } catch { stamp({ view: v }, url); }
       } else stamp({ view: v, pushed: false }, url);
       sound.click();
       if (v === 'list') {
