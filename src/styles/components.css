@@ -808,13 +808,14 @@
 .rvl-reel .hud button { color: var(--bone); text-shadow: 0 0 6px rgba(6, 6, 6, 0.95); }
 .rvl-reel .hud button[aria-pressed="false"] { color: color-mix(in srgb, var(--bone) 55%, transparent); }
 .reel { position: fixed; inset: 0; z-index: 900; }
-/* the strip: no scrolling — the finger and the roll move it (touch-action: pinch-zoom hands one finger to the script and
-   leaves two to the browser, so a page can be zoomed here and always zoomed back: owner, 2026-12-23, on an iPhone,
-   "Cant zoom out. Stuck"; it was `none`, and the strip swallowed every way out. While the page is zoomed far enough to
-   move about in, the browser has the one finger too: the block above the reveal) */
+/* the strip: no scrolling — the finger and the roll move it. At the page's own size every touch is the strip's
+   (touch-action: none), so a pinch here zooms nothing (owner, 2026-12-23, asked: "Strip ignores pinch-in"). A page
+   zoomed from elsewhere (the foot, the header, the loading screen) gets its two fingers back here at once, and its one
+   finger too once the zoom is worth panning: the block above the reveal. (Owner, the same morning, on an iPhone: "Cant
+   zoom out. Stuck": with `none` at every scale the strip swallowed every way out) */
 .rl-strip {
   position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; overflow: hidden;
-  touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .rl-strip[hidden] { display: none; }
 /* a pane: half the screen, one film, set along the strip by its transform; the cut between two a hairline of field blue.
@@ -895,7 +896,7 @@
 /* the scrub rail: an editor's timeline down the picture's right edge — a tick per film in its accent, the lime playhead
    on the film in the gate */
 .rl-rail {
-  position: fixed; right: 0; z-index: 905; width: 32px; touch-action: pinch-zoom;
+  position: fixed; right: 0; z-index: 905; width: 32px; touch-action: none;
   top: calc(var(--reel-top, 148px) + 14px); bottom: calc(var(--reel-foot) + env(safe-area-inset-bottom) + 14px);
 }
 .rl-rail::before {
@@ -1300,9 +1301,11 @@ body.is-gliding > #grain, body.is-gliding > .scan-layer { display: none; }
    these, and a pinch on it went nowhere. `rvl-zoomed` is lib/page-zoom.ts's, on <html> while two fingers have the page
    zoomed. A new layer with `touch-action: none` that can fill the screen joins this list; the small controls that take
    their own touches (the film's seek rail, STORY's stick and buttons) stay out of it.
-   The strip and its rail leave the pinch to the browser at every scale, so they give up their ONE finger only where the
-   zoom is worth panning (`rvl-zoomed-far`, above 1.15): two fingers brushing the strip can leave the page at 1.03, which
-   nobody sees, and the strip would roll and take no finger. */
+   The strip and its rail take every touch at the page's own size (a pinch there zooms nothing: owner, 2026-12-23,
+   "Strip ignores pinch-in"). Zoomed, they hand the TWO fingers back at once, so the page can always be pinched back,
+   and their ONE finger only where the zoom is worth panning (`rvl-zoomed-far`, above 1.15): a page left at 1.03, which
+   nobody sees, would otherwise roll and take no finger. The two rules weigh the same: the far one stands second. */
+html.rvl-zoomed .rl-strip, html.rvl-zoomed .rl-rail { touch-action: pinch-zoom; }
 html.rvl-zoomed-far .rl-strip, html.rvl-zoomed-far .rl-rail, html.rvl-zoomed #floor,
 html.rvl-zoomed body.page-about { touch-action: auto; }
 /* (Pixi writes `touch-action: none` on the wall's canvas itself, inline: only !important reaches it) */

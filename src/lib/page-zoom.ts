@@ -15,10 +15,12 @@ export function isZoomed(scale: number | undefined): boolean {
   return typeof scale === 'number' && scale > 1.01;
 }
 
-/** Is there enough of a zoom for one finger to move the view about in? Two fingers brushing the phone's strip can leave
- *  the page at 1.03, which nobody sees; handing every drag to the browser there would leave a strip that rolls and takes
+/** Is there enough of a zoom for one finger to move the view about in? A pinch back that stops a hair short, or two
+ *  fingers brushing the foot, can leave the page at 1.03, which nobody sees; handing every drag to the browser there would leave a strip that rolls and takes
  *  no finger, half of the owner's own report ("no roll, no drag"). Below this the strip keeps its finger, and the two
- *  fingers that bring the page back are the browser's at any scale (`touch-action: pinch-zoom`). */
+ *  fingers that bring the page back are the browser's from the first hair of zoom (`touch-action: pinch-zoom` under
+ *  `rvl-zoomed`). At the page's own size the strip takes them too: a pinch there zooms nothing (owner, 2026-12-23,
+ *  "Strip ignores pinch-in"). */
 export function zoomWorthPanning(scale: number | undefined): boolean {
   return typeof scale === 'number' && scale > 1.15;
 }
@@ -49,7 +51,9 @@ export function armPageZoom(): void {
   };
   for (const t of ['resize', 'scroll']) window.visualViewport?.addEventListener(t, sync);
   for (const t of ['pageshow', 'resize', 'orientationchange']) window.addEventListener(t, sync);
-  window.addEventListener('touchstart', sync, { capture: true, passive: true });
+  // (a finger's landing and its lift: since the strip is deaf to a pinch at the page's own size, the way back on it hangs
+  //  on these classes, and the lift of the pinch that zoomed the page is the last moment before the next touch)
+  for (const t of ['touchstart', 'touchend', 'touchcancel']) window.addEventListener(t, sync, { capture: true, passive: true });
   document.addEventListener('visibilitychange', sync);
   sync();
 }
