@@ -127,6 +127,7 @@ startPage(
     let reel: Reel | null = null;
     let active: ChannelKey = channelFromSearch(location.search);
     let flipping = false;
+    let queued: ChannelKey | null = null; // (the phone's strip: the last tab tapped while it was changing: flip)
     let broken = false; // (a floor failed to build, at load or in a flip: none stands, and a press on its own tab may build it again)
 
     // THE TWO VIEWS: the floor, or the list. The address decides first, then what this history entry showed, then what
@@ -169,6 +170,7 @@ startPage(
     /** `keep` false: a view the page fell back on, not one the visitor chose, so this visit does not remember it */
     const setView = (v: WorkView, byHand = false, keep = true) => {
       view = v;
+      if (v === 'list') queued = null; // (a tab still waiting is not changed to under THE LIST)
       // (leaving THE LIST hides whatever held the focus in it, and on a phone the button pressed too: noted first)
       const held = v === 'floor' && (document.activeElement === toggle || listEl.contains(document.activeElement));
       main.classList.toggle('is-list', v === 'list');
@@ -306,8 +308,12 @@ startPage(
     // a flip that fails part-way (the floor's module refused again: Vite tells the self-heal itself) still ends: the
     // switch takes presses again and the static lifts, never stuck on for the rest of the visit; either tab, its own
     // too, builds a floor afresh
+    // A TAB TAPPED DURING A CHANGE (the review's scan, 2026-12-23: a second tab within about 0.6 s of the first was
+    // dropped without a sign): the last one waits and is gone to when the change ends; the tab being opened, tapped
+    // again, cancels it. The phone's strip only: on the film wall it would tear a floor down the moment it was built
     const flip = async (key: ChannelKey) => {
-      if (flipping || (key === active && !broken)) return;
+      if (flipping) { if (reel) queued = key; return; }
+      if (key === active && !broken) return;
       flipping = true;
       try {
         await tuneTo(key);
@@ -319,6 +325,9 @@ startPage(
         staticEl.classList.remove('on');
         flipping = false;
       }
+      const next = queued;
+      queued = null;
+      if (next && !broken) void flip(next); // (the tab now showing: flip ignores it)
     };
     const tuneTo = async (key: ChannelKey) => {
       active = key;
@@ -390,7 +399,7 @@ startPage(
       void document.fonts?.ready.then(again);
     };
     if (reelOn) {
-      reel = mountReel(main, projects, { active, onTune: (key) => void flip(key), onAll: () => setView('list', true), start: reelBack, onOpen: (place) => stamp({ reel: place }) });
+      reel = mountReel(main, projects, { active, onTune: (key) => void flip(key), onAll: () => setView('list', true), start: reelBack, onOpen: (place) => { queued = null; stamp({ reel: place }); } });
       hud.setCount(channelProjects(projects, active).length);
       if (view === 'list') openList();
       else setView(view);

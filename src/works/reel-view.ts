@@ -169,7 +169,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     const name = el('span', 'rl-chap-name');
     name.append(el('span', 'rl-chap-mark'), document.createTextNode(ch.name));
     b.append(el('span', 'rl-chap-idx micro'), name);
-    b.addEventListener('click', () => { if (ch.key !== active) o.onTune(ch.key); });
+    b.addEventListener('click', () => o.onTune(ch.key)); // (the lit tab's too: mid-change it calls the change off, pages/works.ts flip)
     foot.append(b);
     return b;
   });

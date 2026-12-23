@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Project } from '../src/lib/content';
 
@@ -135,6 +136,8 @@ const h = vi.hoisted(() => {
     worldLoads: 0,
     /** the phone strip's hooks into the page: its chapter tune and its ALL */
     strip: null as null | { onTune(key: string): void; onAll(): void },
+    /** the chapters the phone's strip was tuned to, in order */
+    tuned: [] as string[],
   };
 });
 
@@ -169,7 +172,7 @@ vi.mock('../src/works/overlay', () => ({ mountWorksOverlay: () => undefined }));
 vi.mock('../src/works/reel-view', () => ({
   mountReel: (_main: unknown, _projects: unknown, opts: { onTune(key: string): void; onAll(): void }) => {
     h.strip = opts;
-    return { tune: () => undefined, park: () => undefined };
+    return { tune: (key: string) => void h.tuned.push(key), park: () => undefined };
   },
 }));
 vi.mock('../src/works/list-deco', () => ({ mountListDeco: () => ({ start: () => undefined, stop: () => undefined }) }));
@@ -196,6 +199,7 @@ async function visit(search: string, phone = false, opts: { create?: Promise<voi
   h.exitHeld = null;
   h.createHeld = opts.create ?? null;
   h.strip = null;
+  h.tuned = [];
   h.focused = null;
   h.projects = FILMS;
   const ids = new Map<string, El>();
@@ -354,6 +358,53 @@ describe('a chapter flip that THE LIST overlaps (its button stays live: the stat
     await settle(150);
     expect(v.main.classList.contains('is-list')).toBe(true);
     expect(v.counts[v.counts.length - 1]).toBe(5);
+  });
+});
+
+// (the review's scan, 2026-12-23: a tab tapped within about 0.6 s of another was dropped without a sign)
+describe('a tab tapped while the strip is still changing', () => {
+  it('is gone to once the change ends', async () => {
+    const v = await visit('', true); // (EDITOR, the first tab)
+    h.strip!.onTune('human');
+    h.strip!.onTune('machine');
+    await settle(400);
+    expect(h.tuned).toEqual(['human', 'machine']);
+    expect(v.loc.search).toBe('?ch=machine');
+  });
+  it('the last tap wins: a tap back on the tab being opened cancels the one waiting, one on the tab left goes back', async () => {
+    await visit('', true);
+    h.strip!.onTune('human');
+    h.strip!.onTune('machine');
+    h.strip!.onTune('human');
+    await settle(400);
+    expect(h.tuned).toEqual(['human']);
+    h.strip!.onTune('machine');
+    h.strip!.onTune('human');
+    await settle(400);
+    expect(h.tuned).toEqual(['human', 'machine', 'human']);
+  });
+  it('a tap on the tab showing changes nothing, and THE LIST opened meanwhile drops the one waiting', async () => {
+    const v = await visit('', true);
+    h.strip!.onTune('editor');
+    await settle(200);
+    expect(h.tuned).toEqual([]);
+    h.strip!.onTune('human');
+    h.strip!.onTune('machine');
+    h.strip!.onAll();
+    await settle(400);
+    expect(h.tuned).toEqual(['human']);
+    expect(v.main.classList.contains('is-list')).toBe(true);
+  });
+  it("the foot passes every tap on, the lit tab's too: the page knows which one it is changing to", () => {
+    const view = readFileSync('src/works/reel-view.ts', 'utf8');
+    expect(view).toContain("b.addEventListener('click', () => o.onTune(ch.key));");
+  });
+  it('not on the film wall: a floor is never torn down the moment it is built', async () => {
+    const v = await visit('');
+    v.tab('human').dispatch('click');
+    v.tab('machine').dispatch('click');
+    await settle(400);
+    expect(v.world().chapter).toBe('human');
   });
 });
 
