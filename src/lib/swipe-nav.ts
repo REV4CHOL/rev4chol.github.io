@@ -57,6 +57,12 @@ export function scrollEdge(dir: 1 | -1, scrollTop: number, viewH: number, scroll
   return dir > 0 ? scrollTop + viewH >= scrollH - 6 : scrollTop <= 6;
 }
 
+/** How far down the page the screen's top stands: the scroll, held to the page's own length (iOS reads past either end
+ *  while it bounces). */
+export function glideTop(scrollTop: number, viewH: number, scrollH: number): number {
+  return Math.min(Math.max(0, scrollTop), Math.max(0, scrollH - viewH));
+}
+
 /** Is this wheel a zoom? Ctrl held with the wheel is the browser's own zoom, and Chrome, Edge and Firefox hand a
  *  trackpad's pinch to the page as a wheel with Ctrl held (works/input.ts reads it the same way). A zoom is never a
  *  scroll on: the glide counted it as one, so three Ctrl notches on the homepage went to WORK and zooming in at the
@@ -233,8 +239,25 @@ export function armGlideNav(opts: GlideOptions): void {
     panel.style.opacity = Math.min(1, px / (vh * 0.18)).toFixed(2);
   };
 
+  // ---- the header stays with the page (the review's scan, 2026-12-23): a transformed body is what its fixed children
+  // are placed in, so on a scrolled page the header and the switches jumped to the document's top, off the screen, as
+  // soon as a finger dragged it. They are moved down by the scroll (components.css, `.is-gliding`) from before the
+  // transform until it is cleared, never less. A page at its top is not marked: the two places are one there.
+  const markGliding = () => {
+    const se = document.scrollingElement ?? document.documentElement;
+    const y = glideTop(se.scrollTop, window.innerHeight, se.scrollHeight);
+    if (y <= 0) return;
+    document.body.style.setProperty('--glide-top', `${y}px`);
+    document.body.classList.add('is-gliding');
+  };
+  const unmarkGliding = () => {
+    document.body.classList.remove('is-gliding');
+    document.body.style.removeProperty('--glide-top');
+  };
+
   const engage = (dir: 1 | -1) => {
     engaged = dir;
+    markGliding();
     const stop = stopFor(dir)!;
     kicker.textContent = dir > 0 ? 'NEXT PAGE ▸' : '◂ PREVIOUS PAGE'; // (plain words, owner 2026-09-28: "tuning" was the house's)
     name.textContent = stop.label;
@@ -254,6 +277,7 @@ export function armGlideNav(opts: GlideOptions): void {
         document.body.style.transition = '';
         document.body.style.transform = '';
         document.body.style.willChange = '';
+        unmarkGliding();
         panel.classList.remove('on');
       }
     }, 330);
@@ -271,6 +295,7 @@ export function armGlideNav(opts: GlideOptions): void {
     document.body.style.transition = '';
     document.body.style.transform = '';
     document.body.style.willChange = '';
+    unmarkGliding();
     panel.classList.remove('on', 'commit');
     panel.style.opacity = '0';
   };

@@ -1213,6 +1213,11 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
     -3px 0 0 color-mix(in srgb, var(--field) 44%, transparent);
 }
 .glide-panel.commit .gp-name { animation: rgb-flick 0.3s steps(2) 1; }
+/* the header and the switches while a scrolled page glides (lib/swipe-nav.ts, markGliding): the moved body is what they are
+   placed in, so they stand down it by the scroll and travel with the page. The grain and the scan lines would stretch
+   over the page's whole length for that time: they wait. */
+body.is-gliding > .nav, body.is-gliding > .hud-tr { margin-top: var(--glide-top, 0px); }
+body.is-gliding > #grain, body.is-gliding > .scan-layer { display: none; }
 
 /* A PHONE'S CHROME (the review's walkthroughs, 2026-09-30): the bottom readouts and the film count leave every page (the
    homepage's decree, everywhere: they were printed over the page's own text as it scrolled), the switches take a
