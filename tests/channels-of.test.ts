@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseJson, parseProjects } from '../src/lib/content';
 import { channelsOf, type ChannelKey } from '../src/lib/roles';
+import { CHANNELS } from '../src/works/channels';
 
 // THE FOUR CATEGORIES (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.). Please no
 // 1st AD and Sound Designer tho, cuz those are not my mains."). One rule, lib/roles.ts, says which a film stands in.
@@ -37,7 +38,8 @@ describe('the site\'s own films', () => {
     const count = (key: ChannelKey) => films.filter((p) => channelsOf(p).includes(key)).length;
     expect([count('human'), count('editor'), count('filmmaker'), count('machine')]).toEqual([20, 12, 11, 8]);
   });
-  it('every film stands in at least one: none is missing from WORK', () => {
-    expect(films.filter((p) => channelsOf(p).length === 0).map((p) => p.slug), 'give its role line Colorist, Editor or Director').toEqual([]);
+  it('every film stands in at least one tab on show: none is missing from WORK', () => {
+    // (an archived category is no tab: a film with `Director` alone would stand nowhere the visitor can reach)
+    expect(films.filter((p) => !CHANNELS.some((c) => channelsOf(p).includes(c.key))).map((p) => p.slug), 'give its role line Colorist or Editor').toEqual([]);
   });
 });

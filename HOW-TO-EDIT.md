@@ -44,7 +44,7 @@ You never need to rebuild the site for content changes — edit, save, refresh.
 | title | film title as shown. A film with a name in two languages is written `English / Vietnamese` (space, slash, space): the site stands it as two lines, the English name above and the Vietnamese name beneath it, smaller and in the film's accent colour (no slash shown). The film page's ticker and the browser tab run them with a dot between; screen readers keep the slash | `"Neon Dream"`, `"Temptation / Xiêu Lòng"` |
 | short | optional: the film's name on the WORK floor only. It stands alone on the pane's strip (instead of the year and the slug) and in the caption beside the pane when you point at it (instead of the title). Leave it out normally; use it when the slug no longer names the film. When you copy an entry that has one, delete it or change it, or the new pane wears the old film's name | `"The Betrothal"` |
 | year | number, no quotes | `2026` |
-| role | your roles on the film, with ` / ` between them, in any order: the site shows them A to Z. Write `Director` among them when you directed the film: it is not shown as a role, the film gets the line **DIRECTED BY REVACHOL** above its roles instead (on its page and on its panes). This line also decides where the film stands in WORK: `Colorist` puts it in COLORIST, `Editor` in EDITOR, `Director` in FILMMAKER (see "The four categories" below) | `"Director / Colorist / Editor"` |
+| role | your roles on the film, with ` / ` between them, in any order: the site shows them A to Z. Write `Director` among them when you directed the film: it is not shown as a role, the film gets the line **DIRECTED BY REVACHOL** above its roles instead (on its page and on its panes). This line also decides where the film stands in WORK: `Editor` puts it in EDITOR, `Colorist` in COLORIST (see "The categories" below) | `"Director / Colorist / Editor"` |
 | runtime | free text; kept in the file, shown nowhere on the site | `"12:40"` |
 | client | commissioning client — adds a CLIENT row to the spec sheet (leave out to hide) | `"Garena"` |
 | artist | the performing artist — adds an ARTIST row to the spec sheet (leave out to hide) | `"Dung Hoang Pham / PHUCNAM"` |
@@ -55,13 +55,13 @@ You never need to rebuild the site for content changes — edit, save, refresh.
 | tileSize | `"normal"` or `"large"` (large = FEATURED: the centre cluster and the featured dress — every landscape pane is the same size; a vertical film's stands two rows tall) | `"large"` |
 | aspect | `"16:9"` (default), `"4:3"`, `"3:2"`, `"2.39:1"`, `"9:16"` or `"4:5"` (both vertical footage) — the floor pane AND the whole dossier (hero + stills) present in this ratio; the carpet packs neighbors tight around any width. A `"4:3"` or `"3:2"` film's hero stands between two rack panels. A `"9:16"` film gets the tall vertical pane (two pane rows high, its name up a spine on the left edge; featured, it stands in the right-hand column of the centre cluster), a vertical hero and a wall of portrait stills. A `"4:5"` film is vertical the same way, shown whole in its own 4:5 shape: its pane is two rows high too (a little wider than a 9:16 one, still narrower than a 16:9 pane), with the same spine, hero and portrait wall. Media for a `"4:5"` film: the poster at the loop's own picture size (never upscaled), the loop at its native size, stills 1280×1600 | `"4:3"` |
 | focus | where the picture's subject sits, `"X% Y%"` — how far across, then how far down (`"0% 0%"` top-left, `"50% 50%"` the middle, the default). A phone shows each film in a pane half its screen high and crops the picture around this point; set it when the subject sits off the middle | `"60% 50%"` |
-| category | the film's kind: `"machine"` for an AI film, which puts it in WORK's **AI** category, or `"human"` for any other (leave out = human). The other three categories are read from its `role` | `"machine"` |
+| category | the film's kind: `"machine"` for an AI film, which puts it in WORK's **AI GENERALIST** category, or `"human"` for any other (leave out = human). The other categories are read from its `role` | `"machine"` |
 | credits | list of `{ "role": …, "name": … }` | |
 | film | where the full film lives — see below | |
 | stills | leave it out: the film's wall shows every picture in its `stills/` folder (up to 60) by itself. A list here would hold the wall to that list (a still added later would not show), and the tests refuse it | |
 | bigStills | the stills that each take a full-width row on the film's wall, by their place on the wall, counted in number order (1 is the first picture, which is `01.jpg` when the numbers have no gaps); the others pair up between them. Leave it out for the usual two, two, one rhythm. A still wider than the film takes a full row of its own by itself, named or not | `[1, 6, 12]` |
-| position | leave out (auto layout) or pin the pane to a slot on the **AI** floor (CH·04), the only floor that reads it: the film's place on COLORIST's, EDITOR's and FILMMAKER's floors is always automatic. Slots are counted from the middle of the band, a minus number to the left or up: today the AI floor's panes stand in columns -1 to 2 and rows -1 to 1, and `{ "col": 2, "row": -1 }` = the 4th pane of the top row. Check a pin again whenever the AI floor gains or loses a film | |
-| phoneOrder | the film's place on a **phone's** rolling strip in WORK, counted from 1 among the films of its kind (`category`): the films with a number come first, lowest first, and the films without one follow in this file's order. AI opens on the machine films' numbers and then the human films'; COLORIST, EDITOR and FILMMAKER on the human films' and then the machine ones'. Use each number once per kind. Leave it out for none. It changes nothing on a tablet or a computer, in THE LIST or in the next-film links | `1` |
+| position | leave out (auto layout) or pin the pane to a slot on the **AI GENERALIST** floor (CH·03), the only floor that reads it: the film's place on EDITOR's and COLORIST's floors is always automatic. Slots are counted from the middle of the band, a minus number to the left or up: today that floor's panes stand in columns -1 to 2 and rows -1 to 1, and `{ "col": 2, "row": -1 }` = the 4th pane of the top row. Check a pin again whenever that floor gains or loses a film | |
+| phoneOrder | the film's place on a **phone's** rolling strip in WORK, counted from 1 among the films of its kind (`category`): the films with a number come first, lowest first, and the films without one follow in this file's order. AI GENERALIST opens on the machine films' numbers and then the human films'; EDITOR and COLORIST on the human films' and then the machine ones'. Use each number once per kind. Leave it out for none. It changes nothing on a tablet or a computer, in THE LIST or in the next-film links | `1` |
 
 **film** is the player that stands under the film's thread (the thin line of
 film with a few of its stills), ready to play
@@ -235,9 +235,9 @@ build step, no terminal.
   and publish what it writes into `public/content/walls/` (three files for
   each of the two walls). Weaker computers and tablets play ONE combined video
   on the floor instead of every pane's own loop; this command builds it from
-  the loops. `human` holds COLORIST's films, and EDITOR and FILMMAKER play it
-  too; `machine` holds AI's. Run it after you add or replace any pane's loop,
-  after a film joins or leaves COLORIST or AI, and after `Colorist` joins or
+  the loops. `human` holds COLORIST's films, and EDITOR plays it
+  too; `machine` holds AI GENERALIST's. Run it after you add or replace any pane's loop,
+  after a film joins or leaves COLORIST or AI GENERALIST, and after `Colorist` joins or
   leaves a film's `role`. Reordering panes needs nothing. It needs
   ffmpeg (as the preview script does) and takes under a minute. If you
   forget, nothing breaks: the pane with the new loop plays its own file, the
@@ -245,7 +245,7 @@ build step, no terminal.
   film that is waiting for a rebuild.
 - **Reorder the floor:** reorder the entries in `projects.json`.
 - **THE LIST orders itself, A to Z:** WORK's plain list of every film (LIST ALL FILMS) stands in alphabetical order
-  of the titles inside each of the four categories, on a phone, a tablet and a computer alike, whatever order `projects.json` has
+  of the titles inside each category, on a phone, a tablet and a computer alike, whatever order `projects.json` has
   them in. A film stands under every category it belongs to, so it can have more than one row; the button still counts
   each film once. A new film takes its place by its name. Capitals do not matter, and "The …" stands under T.
 - **Feature a film:** set its `tileSize` to `"large"`. Featured films gather
@@ -271,26 +271,39 @@ build step, no terminal.
   entries to `projects.json` and each category's floor grows on its own:
   the band widens with the count, rows extend, the featured cluster
   re-centers. Nothing else to configure.
-- **The four categories:** WORK is sorted by role, and a film stands in every
+- **The categories:** WORK is sorted by role, and a film stands in every
   category it belongs to. The tabs sit bottom-center (on a phone, at the foot).
+  The site opens on the first one, EDITOR.
 
   | Tab | Who is in it | Its address |
   |---|---|---|
-  | `CH·01 COLORIST` | a `role` with `Colorist` in it | `works.html` |
-  | `CH·02 EDITOR` | a `role` with `Editor` in it | `works.html?ch=editor` |
-  | `CH·03 FILMMAKER` | a `role` with `Director` in it | `works.html?ch=filmmaker` |
-  | `CH·04 AI` | `"category": "machine"` | `works.html?ch=machine` |
+  | `CH·01 EDITOR` | a `role` with `Editor` in it | `works.html` |
+  | `CH·02 COLORIST` | a `role` with `Colorist` in it | `works.html?ch=human` |
+  | `CH·03 AI GENERALIST` | `"category": "machine"` | `works.html?ch=machine` |
+
+  `?ch=editor`, `?ch=colorist` and `?ch=ai` open the same tabs. An old link
+  without `?ch=` used to open COLORIST and now opens EDITOR.
 
   Only the whole word counts: `AI Lead`, `1st AD`, `VFX Artist`, `Sound
   Designer` and `Art Director` put a film in no category (they still show in
-  its role line). So a film that is not an AI film needs `Colorist`, `Editor`
-  or `Director` in its `role`, or it stands nowhere in WORK (`npm test` names
-  it). `?ch=colorist`, `?ch=director` and `?ch=ai` open the same tabs. A held
-  place stands in COLORIST, or in AI when its `category` is `"machine"`.
-  A tab's name is always set 2.4 times the size of its CH·NN label (`--ch-k`
-  in components.css), so even a two-letter name like AI reads bigger than its
-  label. Give each category a few `"large"` films so every floor gets a
-  featured centre cluster.
+  its role line). So a film that is not an AI film needs `Colorist` or `Editor`
+  in its `role`, or it stands in no tab (`npm test` names it; `Director` alone
+  is not enough while FILMMAKER is archived). A held place stands in COLORIST,
+  or in AI GENERALIST when its `category` is `"machine"`.
+
+  **FILMMAKER is archived, not deleted.** Its tab is off every screen; an old
+  `?ch=filmmaker` or `?ch=director` address opens EDITOR. Directed films still
+  say **DIRECTED BY**. To bring the tab back, open `src/works/channels.ts`,
+  find the line with `FILMMAKER` and delete `archived: true` from it (or ask
+  Claude). It returns between COLORIST and AI GENERALIST, the CH·NN numbers
+  follow by themselves, and on a phone the four tabs stand two and two. It
+  needs a new build, the checks that list the tabs need the new one added, and
+  a tablet's row of four is wider than the row of three, so ask Claude to look
+  at the tabs on a tablet afterwards.
+
+  A tab's name is always set bigger than its CH·NN label (on a computer 2.4
+  times, `--ch-k` in components.css). Give each category a few `"large"` films
+  so every floor gets a featured centre cluster.
 - **On a phone, WORK is a rolling strip** instead of the floor: two films to a
   screen, the films with a `phoneOrder` first (1, then 2, then 3 …) and the rest
   after them in `projects.json` order (the `phoneOrder` row above says how a

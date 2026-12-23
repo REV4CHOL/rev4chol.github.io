@@ -18,7 +18,8 @@ export interface Channel {
  *  every screen without deleting it (its films, its floor and its wall code stay). To relight FILMMAKER, delete
  *  `archived: true`; its tab returns between COLORIST and AI GENERALIST, the CH·NN codes follow the order by
  *  themselves, and its old addresses open it again (HOW-TO-EDIT.md, "The categories"). The first tab that is not
- *  archived is the one the site opens on. */
+ *  archived is the one the site opens on. (A fourth tab widens the wall's row: components.css holds the tablet's
+ *  one-row width and the width under which the foot readouts leave, both measured for three.) */
 const CATEGORIES: { key: ChannelKey; name: string; archived?: boolean }[] = [
   { key: 'editor', name: 'EDITOR' },
   { key: 'human', name: 'COLORIST' },
