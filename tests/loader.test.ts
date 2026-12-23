@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BEATS_FIRST, CAP_MS, FINALE_MS, SCENE_KEY, bootMode, closeWait, countWords, needFor, nextScene, pickScene, quickPin, shownAt, type TaskRun } from '../src/shell/boot-plan';
-import { logBox, nameBox, stageFor } from '../src/shell/loader/layout';
+import { LAND_CLUSTER, logBox, nameBox, PORT_CLUSTER, stageFor } from '../src/shell/loader/layout';
 
 // THE LOADING SCREEN (owner, 2026-11-30: "loading screen need to have fun animation. More of the style and art direction
 // from our thumbnail we made pls"; of the drafts: "I love both A and C. We can switch between these two in-between the
@@ -163,6 +163,23 @@ describe('the stage: the inlined name stands where the picture draws it', () => 
     }
     expect(stageFor(390, 844, 3).portrait).toBe(true);
     expect(stageFor(1920, 1080, 1).portrait).toBe(false);
+  });
+
+  // (owner, 2026-12-23, asked whether the name and the figures should move to the middle now that the log is not shown:
+  //  "Centre the group")
+  it('the group stands in the middle of the screen: the name within 4 art px of it, nothing drawn past the foot', () => {
+    // the two numbers are measured, never worked out from the log's place: where the pictures' ink really lies
+    expect([LAND_CLUSTER.drop, PORT_CLUSTER.drop]).toEqual([23, 18]);
+    // the lowest thing either picture draws, art px (the orbits' last dots; measured over a whole first visit)
+    const FOOT = { land: 195, port: 266 };
+    for (const [w, h, d] of [[1920, 1080, 1], [1920, 945, 1], [2560, 1300, 1.5], [1600, 960, 1], [1366, 768, 1], [844, 390, 3], [430, 739, 3], [390, 844, 3], [320, 568, 2], [820, 1180, 2], [1366, 939, 2]]) {
+      const L = stageFor(w, h, d), n = nameBox(L);
+      // the name is the one thing every loading screen shows (Back, Forward and MOTION OFF show it alone)
+      expect(Math.abs(n.y + n.h / 2 - h / 2), `${w}x${h}`).toBeLessThanOrEqual((4 * L.U + 1) / d);
+      expect(n.y, `${w}x${h}`).toBeGreaterThanOrEqual(0);
+      expect(n.y + n.h, `${w}x${h}`).toBeLessThanOrEqual(h);
+      expect(L.oy + (L.portrait ? FOOT.port : FOOT.land) * L.U, `${w}x${h}`).toBeLessThanOrEqual(L.dh);
+    }
   });
 });
 

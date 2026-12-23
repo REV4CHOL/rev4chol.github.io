@@ -71,7 +71,8 @@ function settleHeld(came: boolean): void {
  * and the screen waits for the preload as a new page does (released at 10 s), at least 250 ms.
  * THE LOG AND THE COUNT ARE NOT SEEN while a page loads (owner, 2026-12-23: "Across all loading screens: Remove this
  * too"): base.css clips their column, so a screen reader still hears the log and the checks still read it; only a load
- * that failed shows it, with the error. The name and the picture stand where they stood.
+ * that failed shows it, with the error. With the log unseen the name and the picture stand lower, at the screen's
+ * middle (owner, the same day: "Centre the group"; loader/layout.ts `drop`).
  * The screen hangs on <html>, outside the body's zoom (the poster lock), so it never jumps in size when that lands.
  */
 export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Promise<void> {
