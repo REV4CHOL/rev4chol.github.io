@@ -11,6 +11,26 @@ export interface Hud {
 
 const pad = (n: number, w: number) => String(Math.max(0, Math.floor(n))).padStart(w, '0');
 
+/** HH:MM:SS:FF at 24 frames a second. */
+export function timecode(ms: number): string {
+  const f = Math.floor((ms % 1000) / (1000 / 24));
+  const s = Math.floor(ms / 1000);
+  return `${pad(s / 3600, 2)}:${pad((s / 60) % 60, 2)}:${pad(s % 60, 2)}:${pad(f, 2)}`;
+}
+
+/** Whether a tick writes the timecode: not while the page is hidden, and not while the readout is not displayed (a phone
+ *  never shows it, the review's scan, 2026-12-23). `shown` costs a computed style, so it is asked once in `every` ms and
+ *  the answer kept: often enough for a turned phone, a tablet, or WORK's strip taking the foot after the HUD mounted. */
+export function readoutGate(shown: () => boolean, hidden: () => boolean, every = 1000): (now: number) => boolean {
+  let seen = false;
+  let readAt = -Infinity;
+  return (now) => {
+    if (hidden()) return false;
+    if (now - readAt >= every) { seen = shown(); readAt = now; }
+    return seen;
+  };
+}
+
 export function mountHud(): Hud {
   // The foot readouts (the pointer's X:Y; a timecode rewritten 24 times a second and the session tag) are decoration,
   // hidden from a screen reader (the review's walkthroughs, 2026-12-08). Never on `tr` or on the `.hud` class: the
@@ -48,11 +68,14 @@ export function mountHud(): Hud {
 
   const tc = br.querySelector('#hud-tc') as HTMLElement;
   const t0 = performance.now();
+  // (the clock runs from t0, so a tick that writes nothing loses nothing)
+  const writes = readoutGate(
+    () => typeof getComputedStyle !== 'function' || getComputedStyle(br).display !== 'none',
+    () => document.hidden === true,
+  );
   setInterval(() => {
-    const ms = performance.now() - t0;
-    const f = Math.floor((ms % 1000) / (1000 / 24));
-    const s = Math.floor(ms / 1000);
-    tc.textContent = `${pad(s / 3600, 2)}:${pad((s / 60) % 60, 2)}:${pad(s % 60, 2)}:${pad(f, 2)}`;
+    const now = performance.now();
+    if (writes(now)) tc.textContent = timecode(now - t0);
   }, 42);
 
   const snd = tr.querySelector('#hud-snd') as HTMLButtonElement;
