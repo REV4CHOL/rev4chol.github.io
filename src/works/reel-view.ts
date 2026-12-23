@@ -16,7 +16,7 @@
  *    viewfinder: owner, 2026-11-25, "Remove the camera frame viewfinder in the WORK section scroll"). The words fade as they pass under the header and the foot. A vertical film on a phone held on its
  *    side stands whole in the middle.
  *  - Down the right, the scrub rail: a tick per film, the lime playhead travelling with the strip; a touch along it moves
- *    the strip there. At the foot, the four categories, two rows of two, and LIST.
+ *    the strip there. At the foot, the categories in two rows (EDITOR, COLORIST; AI GENERALIST) and LIST.
  *  - Every pane on the screen plays its loop. The panes within one unit of the screen rest, loaded and paused, so the
  *    next to come in starts the moment it enters (owner, 2026-11-24: three loops decode at most); further off they give
  *    their video back. A refused play() (iOS Low Power Mode) turns the loops into MP4 images (lib/autoplay.ts).
