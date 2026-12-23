@@ -10,6 +10,7 @@
 import { finePointer, reducedMotion } from './env';
 import { music } from './music';
 import { pageOf } from './page-path';
+import { pageZoomed } from './page-zoom';
 import { sound } from './sound';
 import { leaveTo } from './transitions';
 
@@ -303,6 +304,10 @@ export function armGlideNav(opts: GlideOptions): void {
     'pointermove',
     (e) => {
       if (committed || e.pointerType !== 'touch' || e.pointerId !== id || poisoned || inert) return;
+      // A ZOOMED PAGE IS NOT DRAGGED AWAY (2026-12-23, beside the owner's "Cant zoom out. Stuck"): one finger moves the
+      // zoomed view, to this gesture's end. Asked here, at the lift and at the wheel, not in may(): the cue reads may()
+      // for its words, and they say where the page leads, zoomed or not.
+      if (pageZoomed()) { inert = true; if (engaged) settleBack(); return; }
       const dx = e.clientX - sx;
       const dy = e.clientY - sy;
       prevY = lastY;
@@ -333,6 +338,7 @@ export function armGlideNav(opts: GlideOptions): void {
     if (e.pointerType !== 'touch' || e.pointerId !== id) return;
     id = null;
     if (committed || poisoned) return;
+    if (pageZoomed()) { if (engaged) settleBack(); return; }
     if (engaged !== 0) {
       const dir: 1 | -1 = engaged;
       const drag = Math.max(0, (sy - e.clientY) * dir);
@@ -378,7 +384,8 @@ export function armGlideNav(opts: GlideOptions): void {
   window.addEventListener('wheel', (e) => {
     if (committed || calm) return;
     // a zoom is not counted, and it ends a scroll counted before it, so a notch after the zoom starts a fresh count
-    if (wheelIsZoom(e)) { wheelSum = 0; return; }
+    // (nor is a wheel over a page zoomed by a pinch: it moves the zoomed view)
+    if (wheelIsZoom(e) || pageZoomed()) { wheelSum = 0; return; }
     const now = performance.now();
     if (now - wheelAt > 700 || now - restAt < 450) wheelSum = 0; // a fresh gesture; nothing while the page still moves
     wheelAt = now;
