@@ -273,7 +273,7 @@ startPage(
       buildSemanticList(list, world);
     };
 
-    // the channel switcher — four categories, one floor at a time (owner, 2026-12-23: "I should sort my work through
+    // the channel switcher — one tab a category, one floor at a time (owner, 2026-12-23: "I should sort my work through
     // categories"); a kicker before them says they are the sorting (the nav's own name says it to a screen reader)
     const sw = document.getElementById('ch-switch')!;
     const by = document.createElement('span');
