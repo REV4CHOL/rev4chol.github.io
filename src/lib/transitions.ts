@@ -33,16 +33,29 @@ export function leaveTo(href: string): void {
   music.leave(); // (its place saved; it plays to the last moment — the next page's head boot picks it up there)
   void fetch(href, { credentials: 'same-origin' }).catch(() => { /* a warm cache is a bonus, not a need */ }); // the destination's HTML into the cache under the wipe: the navigation, and the music's return, without the wait
   // failsafe: a stalled navigation must not leave the page latched behind a
-  // covered wipe with `leaving` stuck true — self-heal after 4s
-  const t = window.setTimeout(() => {
+  // covered wipe with `leaving` stuck true — self-heal after 4s. A page hidden
+  // at that moment waits to be shown and then starts a full new 4s (the review's
+  // scan, 2026-12-23: it gave up for good). Full, not a moment: the departure
+  // starts from the tween below, which stalls while hidden.
+  let t = 0;
+  const shownAgain = () => {
     if (document.hidden) return;
+    document.removeEventListener('visibilitychange', shownAgain);
+    t = window.setTimeout(rescue, 4000);
+  };
+  const rescue = () => {
+    if (document.hidden) { document.addEventListener('visibilitychange', shownAgain); return; }
     leaving = false;
     gsap.killTweensOf(wipe);
     gsap.killTweensOf(slices);
     wipe.style.opacity = '';
     gsap.set(slices, { xPercent: -101 });
-  }, 4000);
-  window.addEventListener('pagehide', () => clearTimeout(t), { once: true });
+  };
+  t = window.setTimeout(rescue, 4000);
+  window.addEventListener('pagehide', () => {
+    clearTimeout(t);
+    document.removeEventListener('visibilitychange', shownAgain);
+  }, { once: true });
   if (reducedMotion()) {
     gsap.set(slices, { xPercent: 0 });
     gsap.fromTo(wipe, { opacity: 0 }, { opacity: 1, duration: 0.2, onComplete: () => { location.href = href; } });
