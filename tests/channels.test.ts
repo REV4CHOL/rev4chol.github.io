@@ -36,10 +36,10 @@ const proj = (slug: string, category: 'human' | 'machine'): Project => ({
 
 describe('the categories', () => {
   // (owner, 2026-12-23, the morning after four tabs went live: "Also I prefer archiving \"filmmaker\" instead." /
-  //  "Go for Editor - Colorist - AI Generalist"; asked, "EDITOR first, as written" and the AI tab "AI GENERALIST")
-  it('broadcasts exactly EDITOR, COLORIST and AI GENERALIST, CH·01 to CH·03', () => {
+  //  "Go for Editor - Colorist - AI Generalist"; asked, "EDITOR first, as written" and the AI tab "AI GENERALIST"; 2026-12-27: "Rename AI Generalist to AI")
+  it('broadcasts exactly EDITOR, COLORIST and AI, CH·01 to CH·03', () => {
     expect(CHANNELS.map((c) => c.key)).toEqual(['editor', 'human', 'machine']);
-    expect(CHANNELS.map((c) => c.name)).toEqual(['EDITOR', 'COLORIST', 'AI GENERALIST']);
+    expect(CHANNELS.map((c) => c.name)).toEqual(['EDITOR', 'COLORIST', 'AI']);
     expect(CHANNELS.map((c) => c.index)).toEqual(['CH·01', 'CH·02', 'CH·03']);
   });
 

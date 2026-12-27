@@ -36,7 +36,7 @@ describe('a plain list of every film', () => {
 
   it('every category that holds a film, in the tabs\' order, each under its name and its count, its films A to Z; a film stands in each of its own', () => {
     const groups = listGroups(all);
-    expect(groups.map((g) => g.heading)).toEqual(['CH·01 ▪ EDITOR ▪ 1 FILM', 'CH·02 ▪ COLORIST ▪ 2 FILMS', 'CH·03 ▪ AI GENERALIST ▪ 2 FILMS']);
+    expect(groups.map((g) => g.heading)).toEqual(['CH·01 ▪ EDITOR ▪ 1 FILM', 'CH·02 ▪ COLORIST ▪ 2 FILMS', 'CH·03 ▪ AI ▪ 2 FILMS']);
     // (owner, 2026-11-25: "The film list must follow the alphabetic order"; tests/list-order.test.ts has the rule)
     expect(groups[0].rows.map((r) => r.slug)).toEqual(['katara']);
     expect(groups[1].rows.map((r) => r.slug)).toEqual(['mien-vien', 'philia']);
@@ -373,9 +373,9 @@ describe('a phone gets the reel, never the floor (pins)', () => {
   });
 
   // (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.)")
-  // (owner, 2026-12-23: "Go for Editor - Colorist - AI Generalist". One row cannot hold the three and LIST: at 15 px
-  //  names, the tightest it may be set, it ran 17.5 px past a 430 px phone, measured on the build)
-  it('the foot holds EDITOR and COLORIST, AI GENERALIST under them, and LIST beside, each press area 44 px or more', () => {
+  // (owner, 2026-12-23: "Go for Editor - Colorist - AI Generalist". One row cannot hold the three and LIST:
+  //  the four come to 500 px on a 430 px phone, measured on the build, with the third tab read as AI since 2026-12-27)
+  it('the foot holds EDITOR and COLORIST, AI under them, and LIST beside, each press area 44 px or more', () => {
     expect(css).toContain('.rl-chap:nth-child(odd):nth-last-child(2) { grid-column: 1 / span 2; }'); // (an odd last tab only: relit, four make two rows of two)
     expect(css).not.toContain('.rl-chap-name { font-size: 14px; }'); // (never under 15 px: 18 px, 16 under 375 and on its side)
     expect(css).toMatch(/\n\.rl-foot \{[^}]*grid-template-columns: auto auto 1fr; grid-auto-rows: 46px;/);

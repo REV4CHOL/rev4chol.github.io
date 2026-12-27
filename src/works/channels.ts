@@ -3,9 +3,10 @@ import { channelsOf, type ChannelKey } from '../lib/roles';
 /** WORK'S CATEGORIES (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.). Please
  *  no 1st AD and Sound Designer tho, cuz those are not my mains."; the morning after, of the four tabs: "Also I prefer
  *  archiving \"filmmaker\" instead." / "Go for Editor - Colorist - AI Generalist", with EDITOR first and the site
- *  opening on it). Same floor, different films; a film stands in every category it belongs to (lib/roles.ts
- *  channelsOf). `human` is COLORIST and `machine` is AI GENERALIST: the two chapters' old keys, kept so every link
- *  shared before still opens the tab it did. */
+ *  opening on it; 2026-12-27, of the third: "Rename AI Generalist to AI"). Same floor, different films; a film stands
+ *  in every category it belongs to (lib/roles.ts channelsOf). `human` is COLORIST and `machine` is AI: the two
+ *  chapters' old keys, kept so every link shared before still opens the tab it did. (A film's own role line still reads
+ *  "AI Generalist": that is a credit, not a category.) */
 export type { ChannelKey };
 
 export interface Channel {
@@ -16,7 +17,7 @@ export interface Channel {
 
 /** Every category in the tabs' order. THE ONE PLACE A TAB IS ARCHIVED OR BROUGHT BACK: `archived` takes a tab off
  *  every screen without deleting it (its films, its floor and its wall code stay). To relight FILMMAKER, delete
- *  `archived: true`; its tab returns between COLORIST and AI GENERALIST, the CH·NN codes follow the order by
+ *  `archived: true`; its tab returns between COLORIST and AI, the CH·NN codes follow the order by
  *  themselves, and its old addresses open it again (HOW-TO-EDIT.md, "The categories"). The first tab that is not
  *  archived is the one the site opens on. (A fourth tab widens the wall's row: components.css holds the width
  *  under which the foot readouts leave, measured for three, and a row that fits 641 px only because there are three.) */
@@ -24,7 +25,7 @@ const CATEGORIES: { key: ChannelKey; name: string; archived?: boolean }[] = [
   { key: 'editor', name: 'EDITOR' },
   { key: 'human', name: 'COLORIST' },
   { key: 'filmmaker', name: 'FILMMAKER', archived: true },
-  { key: 'machine', name: 'AI GENERALIST' },
+  { key: 'machine', name: 'AI' },
 ];
 
 /** The tabs on show, coded in their order. */

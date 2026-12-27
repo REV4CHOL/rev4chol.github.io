@@ -912,8 +912,9 @@
 }
 /* the foot over the picture: the categories in their tab grammar (the name always bigger than its CH·NN) and LIST beside
    them (owner, 2026-12-23: "I should sort my work through categories"; then "Go for Editor - Colorist - AI Generalist").
-   Upright it takes two rows: EDITOR and COLORIST, AI GENERALIST under them. One row cannot hold the three and LIST: with
-   the names at 15 px and everything closed up it still ran 17.5 px past a 430 px phone */
+   Upright it takes two rows: EDITOR and COLORIST, AI under them (AI GENERALIST until 2026-12-27: "Rename AI Generalist
+   to AI"). One row cannot hold the three and LIST, short name or not: the CH·NN lines set the widths, and the four come to
+   500 px on a 430 px phone */
 .rl-foot {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 945;
   display: grid; grid-template-columns: auto auto 1fr; grid-auto-rows: 46px; align-content: center; align-items: center; gap: 2px;
@@ -1116,7 +1117,8 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
 .rvl-lite .ch-ident-name::after { display: none; }
 
 /* the foot's readouts leave WORK while the row of tabs needs their corners. The row is one line on every screen from
-   641 px up (561 px wide with EDITOR lit, 588 with AI GENERALIST, where the screen less 24 is 617 at the least), and the
+   641 px up (485 px wide with AI lit, where the screen less 24 is 617 at the least; it was 588 while the third read AI GENERALIST,
+   and the width below was set for that), and the
    timecode ends 222 px in from the right: from 1048 px the two stand 8 px or more apart (with four tabs the readouts
    left up to 1279 px; at 1024 px the timecode was printed across a tab's underline) */
 /* narrow: layout */

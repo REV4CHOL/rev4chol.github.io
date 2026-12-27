@@ -505,7 +505,7 @@ describe('shipped content files', () => {
   //  height of the top two rows, so the cluster's top is one even edge and the seven keep their cells and their place
   //  in the world. The band grows to four columns, so the slots are counted from a new middle: DEATHMAN's and
   //  ANESSA's pins move one column on (`col 0` and `col -1`, row 1) to name the same two slots as before)
-  it('CH·03 AI GENERALIST (CH·02 until 2026-12-23): the four landscape films 2 × 2, GALAXY and HANOI PREMIUM standing the height of both rows at their right, DEATHMAN under JAECOO J5, ANESSA beside it', () => {
+  it('CH·03 AI (CH·02 until 2026-12-23): the four landscape films 2 × 2, GALAXY and HANOI PREMIUM standing the height of both rows at their right, DEATHMAN under JAECOO J5, ANESSA beside it', () => {
     expect(cells('machine')).toEqual({
       katara: [0, 0], 'the-father': [1, 0], 'galaxy-z-fold-8-ultra': [2, 0], 'hanoi-premium': [3, 0],
       'forest-onsen': [0, 1], 'jaecoo-j5': [1, 1],
@@ -532,7 +532,7 @@ describe('shipped content files', () => {
     expect([...taken].every((k) => { const [c, r] = k.split(',').map(Number); return c >= 0 && c < 4 && r >= 0 && r < 3; })).toBe(true); // (nothing outside the block)
   });
 
-  it('projects.json is valid: EDITOR holds 12 films (5 featured), COLORIST 20 (10), AI GENERALIST 8 (5); 23 in all', () => {
+  it('projects.json is valid: EDITOR holds 12 films (5 featured), COLORIST 20 (10), AI 8 (5); 23 in all', () => {
     const at = CHANNELS.map((c) => channelProjects(parseProjects(rawProjects()), c.key));
     expect(at.map((list) => list.length)).toEqual([12, 20, 8]);
     expect(at.map((list) => list.filter((p) => p.tileSize === 'large').length)).toEqual([5, 10, 5]);

@@ -45,7 +45,7 @@ describe('THE LIST stands A to Z inside each chapter', () => {
       film('FAR EAST', { role: 'Director / Colorist' }), film('The Father', { category: 'machine', role: 'AI Lead' }), film('HALIDE'),
     ]);
     // (a film stands under each category it belongs to: owner, 2026-12-23)
-    expect(groups.map((g) => g.heading)).toEqual(['CH·01 ▪ EDITOR ▪ 2 FILMS', 'CH·02 ▪ COLORIST ▪ 4 FILMS', 'CH·03 ▪ AI GENERALIST ▪ 3 FILMS']);
+    expect(groups.map((g) => g.heading)).toEqual(['CH·01 ▪ EDITOR ▪ 2 FILMS', 'CH·02 ▪ COLORIST ▪ 4 FILMS', 'CH·03 ▪ AI ▪ 3 FILMS']);
     expect(titles(groups[0].rows)).toEqual(['DEATHMAN', 'KATARA']);
     expect(titles(groups[1].rows)).toEqual(['FAR EAST', 'HALIDE', 'KATARA', 'PHILIA']);
     expect(titles(groups[2].rows)).toEqual(['DEATHMAN', 'KATARA', 'The Father']);
