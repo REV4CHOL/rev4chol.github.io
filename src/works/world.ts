@@ -459,7 +459,8 @@ export class WorksWorld {
     );
     const frame = opening();
     if (frame) {
-      openedAt = opensAt = frame.scale;
+      openedAt = frame.scale;
+      opensAt = frame.scale;
       w.worldC.scale.set(frame.scale);
       w.pan.panTo(frame.x, frame.y);
     }
