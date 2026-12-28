@@ -439,7 +439,8 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
     }
     default: { // what he can do anywhere
       const all = here ? [] : somewhere(d, 90).map((p) => ({ p })).filter(({ p }) => Math.hypot(p.u - b.u, p.v - b.v) > 4 * CELL), seen = all.filter(({ p }) => shown(s, p) > 0.95);
-      const way = pick(d, reachable(d, s, seen.length ? seen : all, seen.length ? 40 : 90)); // (he plays where all of him is seen)
+      const way = pick(d, reachable(d, s, seen)) ?? pick(d, reachable(d, s, all));
+      if (!here && (way ? shown(s, way.p) : shown(s, b)) < 0.7) return false; // (he plays where all of him is seen)
       if (way) begin(way.legs);
       if (act === 'light') {
         q.to('stand').fx({ cord: 1 }).play('reach', { flip: false, each: (x, n) => { x.fx.cord = n >= 15 && n <= 18 ? 2 : 1; x.fx.dark = n >= 16; } });

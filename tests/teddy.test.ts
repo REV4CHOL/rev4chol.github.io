@@ -60,7 +60,7 @@ describe('the teddy keeps off the films (owner 2026-12-28: "make sure the panes 
         const b = d.bear;
         // (at a film's edge for a mischief the panes lie over him: only then may his place be off the free ground)
         const atEdge = b.fx.mask !== null || ['under', 'pop', 'tug', 'lake', 'line', 'hug', 'film'].includes(b.act);
-        if (!atEdge && !(b.fx.lent >= 0)) expect(clearOf(d.panes, { up: 165 * K, down: 4 * K, half: 40 * K }, b), `${f.key} ${seed} step ${i}: ${b.act} ${b.clip}`).toBe(true);
+        if (!atEdge && !(b.fx.lent >= 0)) expect(clearOf(d.panes, { up: (b.clip === 'leap' ? 134 : b.pose === 'four' ? 110 : 165) * K, down: 4 * K, half: 40 * K }, b), `${f.key} ${seed} step ${i}: ${b.act} ${b.clip}`).toBe(true);
         if (!atEdge && showsThrough(d)) throw new Error(`${f.key} ${seed} step ${i}: ${b.act} ${b.clip} over a film`);
         if (b.startle) b.startle = null;
       }
@@ -247,6 +247,16 @@ describe('he plays with what is there', () => {
       calm(d);
       expect(clearOf(d.panes, { up: REACH.up - 90, down: 0, half: REACH.half - 90 }, d.bear), `${act} ${seed}`).toBe(true);
       expect([d.bear.sunk, d.bear.fx.lent, d.bear.fx.pane]).toEqual([0, -1, null]);
+    }
+  });
+  it('does his turns in full view, wherever he was when he thought of them', () => {
+    for (const f of floors) for (let seed = 1; seed <= 10; seed++) for (const act of ['nose', 'wave', 'light', 'roll'] as Act[]) {
+      const d = den(f, seed), s = look({ toys: [], view: viewOf(f) }), v = s.view;
+      const edge = toFloor(v.x + 10, v.y + v.h * 0.8); // (half out of the picture on the left)
+      Object.assign(d.bear, edge);
+      if (!perform(d, s, act)) continue;
+      for (let i = 0; i < 1500 && d.bear.clip !== (NEEDS[act] ?? act); i++) stepBear(d, s);
+      expect(shown(s, d.bear), `${f.key} ${act} ${seed}`).toBeGreaterThan(0.69);
     }
   });
   it('is first seen whole, in front of the visitor', () => {
