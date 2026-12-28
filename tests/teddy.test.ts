@@ -142,6 +142,21 @@ describe('each mischief', () => {
       expect({ ...d.bear.fx, hold: d.bear.act === 'chase' ? -1 : d.bear.fx.hold }).toEqual({ mask: null, cord: 0, dark: false, pane: null, hold: -1, lent: -1 });
     }
   });
+  it('a robot kept waiting walks on when he is called away on the way to it', () => {
+    let called = 0;
+    for (const f of floors) for (let seed = 1; seed <= 12; seed++) {
+      const d = den(f, seed), s = look({ toys: near(d), view: viewOf(f) });
+      if (!perform(d, s, 'hug')) continue;
+      for (let i = 0; i < 12; i++) stepBear(d, s);
+      const w = toWorld(d.bear.u, d.bear.v);
+      if (d.bear.act !== 'hug' || d.bear.fx.hold < 0 || d.bear.queue[0]?.k !== 'go') continue;
+      poke(d, w.x, w.y - 60 * K);
+      if ((d.bear.act as string) !== 'poke') continue;
+      called++;
+      expect(d.bear.fx.hold).toBe(-1);
+    }
+    expect(called).toBeGreaterThan(3);
+  });
   it('the film gives a little and comes back to where it was', () => {
     expect(pull(0)).toBe(0); expect(pull(12)).toBe(0); expect(pull(48)).toBe(0); expect(pull(70)).toBe(0);
     for (let n = 0; n < 84; n++) expect(Math.abs(pull(n))).toBeLessThanOrEqual(1.2);

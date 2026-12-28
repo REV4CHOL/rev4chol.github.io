@@ -235,6 +235,9 @@ class Script {
   put(p: P): this { this.p = p; return this.set((b) => { b.u = p.u; b.v = p.v; }); }
 }
 
+/** He turns to something else: what he was on his way to is let go (a robot kept waiting for him walks on). */
+function take(b: Bear, q: Script, act: Bear['act']): void { b.queue = q.beats; b.at = 0; b.act = act; b.fx.hold = -1; }
+
 const pick = <T,>(d: Den, list: T[]): T | undefined => list[Math.floor(d.rand() * list.length)];
 function shuffled(d: Den): Act[] {
   const a = [...ACTS];
@@ -333,7 +336,7 @@ const deep = (e: Edge): P => past(e, e.side === 'near' ? 320 : 840);
 export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean {
   const b = d.bear, q = new Script(d, b.pose, { u: b.u, v: b.v });
   const begin = (legs: P[]): void => journey(d, q, gaitFor(d, s, legs), legs);
-  const ok = (): boolean => { b.queue = q.beats; b.at = 0; b.act = act; d.last = act; b.done.push(act); return true; };
+  const ok = (): boolean => { take(b, q, act); d.last = act; b.done.push(act); return true; };
   switch (act) {
     case 'under': { // in under a film on all fours, out from under another stretch, before the films or behind them
       const gates = [...both(d, 'near', false, true), ...both(d, 'far', false, true)], way = pick(d, reachable(d, s, gates));
@@ -469,18 +472,21 @@ export function chase(d: Den, s: BearSenses): boolean {
   const b = d.bear, near = s.toys.map((t, i) => ({ t, i, f: Math.hypot(t.u - b.u, t.v - b.v) })).filter((o) => o.t.walks && o.f < 30 * CELL && shown(s, o.t) > 0.4).sort((x, y) => x.f - y.f).slice(0, 6);
   for (const { t, i } of near) for (const axis of ['u', 'v'] as const) {
     const back = LEAP + 170, from = axis === 'u' ? { u: t.u - back, v: t.v } : { u: t.u, v: t.v - back }, to = axis === 'u' ? { u: from.u + LEAP, v: from.v } : { u: from.u, v: from.v + LEAP };
-    if (!free(d, from) || !free(d, to) || !clear(d, from, to) || shown(s, from) < 0.8 || shown(s, to) < 0.8) continue;
-    const legs = route(d, b, from);
-    if (!legs || length(b, legs) > 34 * CELL) continue;
+    if (shown(s, from) < 0.8 || shown(s, to) < 0.8 || !clear(d, from, to) || !fits(d, to)) continue;
+    const start = door(d, from, 9), legs = start && route(d, b, start);
+    if (!start || !legs || length(b, legs) > 40 * CELL) continue;
     const q = new Script(d, b.pose, { u: b.u, v: b.v });
-    q.fx({ hold: i }).go('cub', legs, false).go('creep', [from], false);
+    const near = axis === 'u' ? { u: start.u, v: from.v } : { u: from.u, v: start.v };
+    q.fx({ hold: i }).go('cub', [...legs, near], false).go('creep', [from], false);
     pounce(q, axis, from, { u: t.u, v: t.v });
-    b.queue = q.beats; b.at = 0; b.act = 'chase'; b.done.push('chase');
+    take(b, q, 'chase'); b.done.push('chase');
     return true;
   }
   return false;
 }
-const clear = (d: Den, a: P, b: P): boolean => { const n = Math.ceil(Math.hypot(b.u - a.u, b.v - a.v) / (CELL / 2)); for (let i = 0; i <= n; i++) if (!free(d, { u: a.u + ((b.u - a.u) * i) / n, v: a.v + ((b.v - a.v) * i) / n })) return false; return true; };
+/** On all fours he is low and long: he may spring closer to a film than he may stand. */
+const low = (d: Den, p: P): boolean => clearOf(d.panes, { up: 134 * K, down: 8 * K, half: 74 * K }, p) && !d.closed.some((c) => within(keepOut(c, FEET), p));
+const clear = (d: Den, a: P, b: P): boolean => [0, 0.25, 0.5, 0.75, 1].every((t) => low(d, { u: a.u + (b.u - a.u) * t, v: a.v + (b.v - a.v) * t }));
 
 /** Everything put back as it was: the lights, the film, the robot, his place on free ground. */
 export function calm(d: Den): void {
@@ -507,11 +513,11 @@ export function poke(d: Den, x: number, y: number): boolean {
   if (!act) return true;
   const q = new Script(d, b.pose, { u: b.u, v: b.v });
   if (act === 'nose') { q.to('stand').play('nose', { flip: false }); q.pose = 'sit'; } else q.to('sit').play(act);
-  b.queue = q.beats; b.at = 0; b.act = 'poke'; d.last = act;
+  take(b, q, 'poke'); d.last = act;
   return true;
 }
 
-const can = (d: Den, act: Act): boolean => d.ready(NEEDS[act] ?? act);
+const can = (d: Den, act: Act): boolean => { const own = d.ready(NEEDS[act] ?? act); return (act !== 'hug' || d.ready('wave')) && own; }; // (a hug ends in a wave, from another sheet)
 function decide(d: Den, s: BearSenses): void {
   const b = d.bear;
   if (d.opening) { // the first thing he is seen to do, another at every load
@@ -550,7 +556,7 @@ export function stepBear(d: Den, s: BearSenses): void {
       if (way) {
         const q = new Script(d, b.pose, { u: b.u, v: b.v });
         q.go('run', way.legs, false).to('sit').play('film', { flip: way.axis === 'v', calm: true });
-        b.queue = q.beats; b.at = 0; b.act = 'film'; b.done.push('run', 'film'); c.film = 240; d.roused = s.awake;
+        take(b, q, 'film'); b.done.push('run', 'film'); c.film = 240; d.roused = s.awake;
       } else c.film = 36;
     } else if (s.pointer && !s.awake && d.still > 9 && c.pointer === 0) { // the pointer lies still near him: he has to have it
       const w = toWorld(b.u, b.v), dx = s.pointer.x - w.x, dy = s.pointer.y - (w.y - 40 * K);
@@ -558,8 +564,7 @@ export function stepBear(d: Den, s: BearSenses): void {
         const axis = dx > 0 ? 'u' : 'v', from = { u: b.u, v: b.v }, to = axis === 'u' ? { u: b.u + LEAP, v: b.v } : { u: b.u, v: b.v + LEAP };
         c.pointer = 200;
         const q = new Script(d, b.pose, from);
-        if (free(d, from) && clear(d, from, to)) { pounce(q, axis, from, null); b.act = 'pounce'; b.done.push('pounce'); } else { q.to('sit').play(dx > 0 ? 'gaze.r' : 'gaze.l', { n: 24 }).play('wave'); b.act = 'poke'; }
-        b.queue = q.beats; b.at = 0;
+        if (clear(d, from, to) && fits(d, to) && shown(s, to) > 0.8) { pounce(q, axis, from, null); take(b, q, 'pounce'); b.done.push('pounce'); } else { q.to('sit').play(dx > 0 ? 'gaze.r' : 'gaze.l', { n: 24 }).play('wave'); take(b, q, 'poke'); }
       }
     }
   }

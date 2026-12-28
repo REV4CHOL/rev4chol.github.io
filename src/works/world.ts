@@ -1101,7 +1101,7 @@ export class WorksWorld {
     }
     const pull = (o: Container, dir: number, delay: number, ease: string, dist: number) =>
       new Promise<void>((res) => {
-        gsap.killTweensOf(o);
+        gsap.killTweensOf(o, 'x,y'); // (its light may still be on its way back up: works/teddy/, the lights out)
         gsap
           .timeline({ onComplete: res, delay })
           .to(o, { x: o.x + dir * 16, duration: 0.05, ease: 'steps(1)' })

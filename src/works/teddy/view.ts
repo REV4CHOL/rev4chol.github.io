@@ -70,7 +70,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
   sprite.visible = cord.visible = false;
   const bases = new Map<number, Texture>(), asked = new Set<number>();
   let den: Den | null = null;
-  let clock = 0, zoomWas = 0, moving = 0, drawn: Mask | null = null, dark = false, tugging = -1, lent = -1;
+  let clock = 0, zoomWas = 0, moving = 0, drawn: (Mask & { from: number }) | null = null, dark = false, tugging = -1, lent = -1;
 
   const fetchSheet = (i: number): void => {
     if (asked.has(i)) return;
@@ -124,7 +124,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       if (!t) { t = new Texture({ source: base.source, frame: new Rectangle(f[1], f[2], f[3], f[4]) }); cuts.set(i, t); }
       sprite.texture = t;
       sprite.anchor.set(f[5] / f[3], f[6] / f[4]);
-    }
+    } else fetchSheet(f[0]); // (he holds his last picture for the moment it takes)
     const s = worldC.scale.x || 1, res = app.renderer.resolution, dot = dotAt(settled);
     const ox = worldC.x + home.x * s, oy = worldC.y + home.y * s, w = toWorld(b.u, b.v);
     let x = w.x, y = w.y + b.sunk * dot;
@@ -141,12 +141,12 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
   function cut(m: Mask | null, home: Container, at: { x: number; y: number }): void {
     if (!m) { if (drawn) { sprite.mask = null; hole.removeFromParent(); drawn = null; } return; }
     if (hole.parent !== home) home.addChild(hole);
-    if (drawn && drawn.axis === m.axis && drawn.at === m.at && drawn.sign === m.sign) return;
+    if (drawn && drawn.axis === m.axis && drawn.at === m.at && drawn.sign === m.sign && Math.abs(drawn.from - at.x) < 1200) return;
     const p = toFloor(at.x, at.y), far = 4000, a = m.at, b = m.at + m.sign * far;
     const corner = (across: number, along: number): { x: number; y: number } => (m.axis === 'v' ? toWorld(p.u + along, across) : toWorld(across, p.v + along));
     hole.clear().poly([corner(a, -far), corner(a, far), corner(b, far), corner(b, -far)]).fill(0xffffff);
     sprite.mask = hole;
-    drawn = { ...m };
+    drawn = { ...m, from: at.x };
   }
 
   return {
