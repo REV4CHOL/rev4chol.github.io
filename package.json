@@ -15,7 +15,8 @@
     "og": "node scripts/make-og.mjs",
     "figures": "node scripts/make-figures.mjs",
     "figures:loader": "node scripts/make-figures.mjs --loader",
-    "meadow": "node scripts/make-meadow.mjs"
+    "meadow": "node scripts/make-meadow.mjs",
+    "teddy": "python scripts/teddy/bake.py"
   },
   "dependencies": {
     "gsap": "^3.12.5",

@@ -31,6 +31,7 @@ import {
 import { buildDebris } from './debris';
 import { buildFields, SLAB_LABEL } from './fields';
 import { mountMeadow, type Meadow } from './meadow/view';
+import { mountTeddy, type FloorTeddy } from './teddy/view';
 import { GRAIN, joltCamera, misregister, streakBurst, type Burst, type Misreg } from './flipfx';
 import { paneToWake } from './hover';
 import { PanController } from './input';
@@ -144,6 +145,12 @@ export class WorksWorld {
   life: FloorLife | null = null;
   /** the living scene on the floor's slab (works/meadow/) */
   meadow: Meadow | null = null;
+  /** the teddy (works/teddy/view.ts); null on a floor that has none yet */
+  teddy: FloorTeddy | null = null;
+  /** the film he has hold of and where it lies; how far the ground is dimmed for a film awake; his lights-out */
+  private tugged: { tile: ProjectTile; x: number; y: number } | null = null;
+  private ground = 1;
+  private dark = false;
   /** the floor's open gaps — measured like held places, never put on the floor: nothing drawn, nothing to hover */
   protected gaps: BlankPane[] = [];
 
@@ -329,7 +336,8 @@ export class WorksWorld {
       if (e.target !== app.stage || e.button !== 0 || w.pan.lastGestureDist > 8) return;
       // a press on the floor's dark: the figure standing there does its trick
       const zs = w.worldC.scale.x || 1;
-      w.life?.poke((e.global.x - w.worldC.x) / zs, (e.global.y - w.worldC.y) / zs);
+      const px = (e.global.x - w.worldC.x) / zs, py = (e.global.y - w.worldC.y) / zs;
+      if (!w.teddy?.poke(px, py)) w.life?.poke(px, py);
       w.unhover();
     });
     // hover follows the pointer: on every move, the pane under it is the one awake (paneToWake says why the panes'
@@ -372,14 +380,17 @@ export class WorksWorld {
     // in the Work section in the dark space"): the cast, on one layer over the furniture and under every pane, so
     // nothing of it can stand over a film. A held place counts as a film; an open gap is free ground. The owner chose
     // "The usual · 18" of three shown; a floor built at LITE takes the few (works/life-cast.ts).
-    w.life = mountLife(app, w.worldC, {
+    const ground = {
       panes: [
         ...[...w.tiles.values()].map((t) => paneBox(t.x, t.y, t.cw, t.ch, t.sizeMul)),
         ...w.blanks.map((b) => paneBox(b.x, b.y, CARD_W, CARD_H, b.sizeMul)),
       ],
       closed: [slabBox(carpet)],
-      carpet,
       world: { minX, maxX, minY, maxY },
+    };
+    w.life = mountLife(app, w.worldC, {
+      ...ground,
+      carpet,
       seed: (Math.random() * 0xffffffff) >>> 0,
       density: quality.tier() > 0 ? USUAL : FEW,
       light: CAST_LIGHT,
@@ -391,6 +402,17 @@ export class WorksWorld {
     // and under every pane.
     w.meadow = mountMeadow(app, w.worldC, carpet, w.fieldsC.getChildByLabel(SLAB_LABEL)!);
     w.worldC.addChildAt(w.meadow.layer, 3);
+    // THE TEDDY (works/teddy/; owner 2026-12-28: "super cute, curious like a baby bear cub", "a kinda small giant"): he
+    // stands among the cast, on its layer; `front`, over the meadow and still under every pane, is where he sits at the
+    // water's edge and where his eyes show with the lights out.
+    w.teddy = mountTeddy(app, w.worldC, {
+      panes: ground.panes, films: w.tiles.size, closed: ground.closed, carpet, world: ground.world, life: w.life,
+      seed: (Math.random() * 0xffffffff) >>> 0,
+      senses: () => w.senses(),
+      tug: (i, by) => w.tug(i, by),
+      lights: (on) => { w.dark = !on; w.lightGround(on ? 0.3 : 0.09); },
+    });
+    w.worldC.addChildAt(w.teddy.front, 4);
     app.stage.addChild(w.worldC);
 
     // full pinch-out on any device reveals what a ~1920px desktop sees —
@@ -476,6 +498,7 @@ export class WorksWorld {
       }
       w.life?.tick(tk.deltaMS);
       w.meadow?.tick(tk.deltaMS, w.viewRect());
+      w.teddy?.tick(tk.deltaMS);
       w.afterTick(tk.deltaMS);
     });
     // THE FLOOR'S VIDEO, from the machine's class and the tier (lib/quality.ts)
@@ -641,6 +664,7 @@ export class WorksWorld {
   pause(): void {
     if (this.paused) return;
     this.unhover();
+    this.quietTeddy();
     this.paused = true;
     this.playback.releaseAll();
     this.dropWall();
@@ -741,7 +765,33 @@ export class WorksWorld {
 
   /** What lives on the ground, dimmer while a film is awake. */
   private dimGround(alpha: number, duration: number): void {
-    for (const l of [this.life?.layer, this.meadow?.layer]) if (l) gsap.to(l, { alpha, duration, overwrite: 'auto' });
+    this.ground = alpha;
+    this.lightGround(duration);
+  }
+  /** ...and all of it next to dark while the teddy has the lights out: the films alone stay lit. */
+  private lightGround(duration: number): void {
+    const on = this.dark ? 0.1 : 1;
+    const to = (o: Container | undefined, alpha: number): void => { if (o) gsap.to(o, { alpha, duration, overwrite: 'auto' }); };
+    to(this.life?.layer, this.ground * on);
+    to(this.meadow?.layer, this.ground * on);
+    to(this.teddy?.front, this.ground);
+    to(this.fieldsC, on);
+    to(this.debrisC, on);
+  }
+
+  /** His paws off the films, the lights on. */
+  private quietTeddy(): void { this.tug(-1, null); this.teddy?.letGo(); }
+
+  /** The teddy has hold of a film's edge: it stands `by` world px from its place, in whole screen pixels; null puts it
+   *  back exactly. Never a film that is awake, and nothing while the floor is leaving. */
+  private tug(i: number, by: { x: number; y: number } | null): void {
+    const had = this.tugged;
+    if (had && !by) { had.tile.position.set(had.x, had.y); this.tugged = null; return; }
+    const tile = had?.tile ?? [...this.tiles.values()][i];
+    if (!by || !tile || this.entering || this.exiting || this.paused || tile.project.slug === this.hoveredSlug) return;
+    this.tugged = had ?? { tile, x: tile.x, y: tile.y };
+    const dev = (this.worldC.scale.x || 1) * this.app.renderer.resolution;
+    tile.position.set(this.tugged.x + Math.round(by.x * dev) / dev, this.tugged.y + Math.round(by.y * dev) / dev);
   }
 
   /** `byKey`: the keyboard's focus woke it, not the pointer */
@@ -751,6 +801,7 @@ export class WorksWorld {
     this.unhover();
     const tile = this.tiles.get(slug);
     if (!tile) return;
+    this.quietTeddy(); // (his paws off the films and the lights on, before one of them wakes)
     this.hoveredSlug = slug;
     sound.hover();
     this.fxLayer.addChild(tile); // lift out of the dimmed/desaturated layer
@@ -876,6 +927,7 @@ export class WorksWorld {
     if (this.entering) return;
     const tile = this.tiles.get(slug);
     if (!tile) return;
+    this.quietTeddy();
     this.entering = true;
     sound.click();
     // the legend has done its first job (owner's testers, 2026-09-27): remembered, and dimmed from here on
@@ -1034,6 +1086,7 @@ export class WorksWorld {
    *  all moves. A third of the panes leave on stepped frames. Resolves once
    *  every mover has left the frame. */
   exit(): Promise<void> {
+    this.quietTeddy();
     this.exiting = true;
     if (reducedMotion()) return Promise.resolve();
     // world-unit travel: divide by the pinch scale so the screen distance covered
@@ -1063,6 +1116,7 @@ export class WorksWorld {
       tweens.push(pull(tile, dir, (Math.abs(band) % 3) * 0.035 + Math.random() * 0.04, ease, span));
     }
     tweens.push(pull(this.fieldsC, 1, 0.02, 'power2.in', span * 1.9));
+    if (this.teddy) tweens.push(pull(this.teddy.front, 1, 0.02, 'power2.in', span * 1.9));
     if (this.life) tweens.push(pull(this.life.layer, 1, 0.02, 'power2.in', span * 1.9)); // (the cast leaves with the furniture it stands on)
     if (this.meadow) tweens.push(pull(this.meadow.layer, 1, 0.02, 'power2.in', span * 1.9));
     tweens.push(pull(this.debrisC, -1, 0.05, 'power2.in', span * 1.9));
@@ -1096,6 +1150,7 @@ export class WorksWorld {
     }
     drop(this.fieldsC, -1, 0.03, 'power3.out', span * 1.6);
     if (this.life) drop(this.life.layer, -1, 0.03, 'power3.out', span * 1.6);
+    if (this.teddy) drop(this.teddy.front, -1, 0.03, 'power3.out', span * 1.6);
     if (this.meadow) drop(this.meadow.layer, -1, 0.03, 'power3.out', span * 1.6);
     drop(this.debrisC, 1, 0.06, 'power3.out', span * 1.6);
   }
@@ -1116,7 +1171,7 @@ export class WorksWorld {
     this.bursts = [];
     gsap.killTweensOf(this.pan.pos);
     gsap.killTweensOf(this.app.stage.position);
-    gsap.killTweensOf([this.tilesLayer, this.fieldsC, this.debrisC, ...this.blanks, ...(this.life ? [this.life.layer] : []), ...(this.meadow ? [this.meadow.layer] : [])]);
+    gsap.killTweensOf([this.tilesLayer, this.fieldsC, this.debrisC, ...this.blanks, ...(this.life ? [this.life.layer] : []), ...(this.meadow ? [this.meadow.layer] : []), ...(this.teddy ? [this.teddy.front] : [])]);
     this.meadow?.destroy();
     this.dropWall();
     for (const tile of this.tiles.values()) {

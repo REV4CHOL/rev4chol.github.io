@@ -332,6 +332,22 @@ export function poke(life: Life, x: number, y: number): boolean {
   return true;
 }
 
+/** The teddy pounced here (works/teddy/): whoever stands near `at` runs from him, whatever its temper. */
+export function startle(life: Life, at: P, from: P): void {
+  for (const a of life.actors) {
+    if (Math.hypot(a.u - at.u, a.v - at.v) > 260) continue;
+    a.after = 'flee'; a.mind = from; a.cool = COOL * STEPS;
+    react(life, a);
+    a.more = 0; a.mind = null; // (one dash: only the shy keep running from a thing they mind)
+  }
+}
+/** It stands where it is for now: the teddy is coming for it. */
+export function keep(a: Actor): void {
+  a.goal = null; a.more = 0;
+  if (a.state === 'move') { a.state = 'idle'; a.frame = 0; }
+  a.wait = Math.max(a.wait, 4);
+}
+
 /** One step of the 12-step clock for the whole cast. */
 export function stepLife(life: Life, s: Senses): void {
   life.step++;

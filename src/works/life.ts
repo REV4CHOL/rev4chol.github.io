@@ -14,7 +14,7 @@ import type { Application } from 'pixi.js';
 import cast from '../lib/cast.json';
 import { reducedMotion } from '../lib/env';
 import { castFor, K, spotsFor, type BakedFigure, type Density } from './life-cast';
-import { clipOf, createLife, poke, stepLife, STEPS, toWorld, type Box, type Life, type Senses, type WorldRect } from './life-plan';
+import { clipOf, createLife, keep, poke, startle, stepLife, STEPS, toWorld, type Box, type Life, type P, type Senses, type WorldRect } from './life-plan';
 
 // The sheet is fetched and decoded on the page, never on Pixi's image worker. Before using a worker, Pixi starts a
 // small one that fetches a data: picture to see whether workers can decode; the site's policy allows connections to
@@ -44,6 +44,12 @@ export interface FloorLife {
   census(): { cast: number; overFilms: number };
   /** each figure, what it is doing and where the middle of its picture stands on the screen (the proofs' probe) */
   who(): { figure: string; state: string; x: number; y: number }[];
+  // THE TEDDY'S TOYS (works/teddy/): where each figure stands, in a fixed order; one that waits for him; one that is in
+  // his arms (hidden where it stood; -1 gives it back); and those near `at` that run from him
+  toys(): { figure: string; u: number; v: number; walks: boolean }[];
+  keep(i: number): void;
+  lend(i: number): void;
+  startle(at: P, from: P): void;
 }
 
 const figures = cast.figures as unknown as Record<string, BakedFigure>;
@@ -112,6 +118,10 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
 
   return {
     layer,
+    toys: () => (life ? life.actors.map((a) => { const k = life!.kinds[a.kind]; return { figure: k.figure, u: a.u, v: a.v, walks: k.gait === 'walk' }; }) : []),
+    keep: (i) => { const a = life?.actors[i]; if (a) keep(a); },
+    lend: (i) => sprites.forEach((s, n) => { s.visible = n !== i; }),
+    startle: (at, from) => { if (life) startle(life, at, from); },
     tick(dtMs) {
       if (!life) return;
       const s = worldC.scale.x || 1;

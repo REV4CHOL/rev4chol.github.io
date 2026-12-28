@@ -1,0 +1,264 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { CHANNELS } from '../src/works/channels';
+import { K } from '../src/works/life-cast';
+import { createLife, keep, startle, stepLife, stream, toFloor, toWorld, type Kind } from '../src/works/life-plan';
+import { radiusOf, slabBox } from '../src/works/slab';
+import {
+  ACTS, calm, chase, clearOf, createDen, GAITS, LEAP, NEEDS, OPENINGS, perform, poke, pull, REACH, relight, route, shown, stepBear,
+  type Act, type BearSenses, type Den, type Toy,
+} from '../src/works/teddy/plan';
+import sheet from '../src/works/teddy/sheet.json';
+import { chapterFloor } from './chapter-floor';
+
+const clips = sheet.clips as Record<string, number[]>, frames = sheet.frames as number[][];
+const len = (clip: string): number => { if (!clips[clip]) throw new Error(`no clip ${clip}`); return clips[clip].length; };
+/** The opening of a 1600 x 900 screen on EDITOR (measured: a third of full size, the carpet in the middle). */
+const VIEW = { x: -2170, y: -640, w: 4700, h: 1950 };
+/** ...and on any chapter: the carpet and a little round it, under the header. */
+const viewOf = ({ carpet: c }: { carpet: { minX: number; maxX: number; minY: number; maxY: number } }): typeof VIEW => ({ x: c.minX - 0.15 * (c.maxX - c.minX), y: c.minY + 80, w: 1.3 * (c.maxX - c.minX), h: 1.02 * (c.maxY - c.minY) });
+const TOYS: Toy[] = [{ figure: 'sheep', u: 900, v: 2100, walks: true }, { figure: 'crab', u: 1500, v: 2300, walks: true }, { figure: 'moth', u: 0, v: 2000, walks: false }];
+const look = (over: Partial<BearSenses> = {}): BearSenses => ({ pointer: null, awake: null, view: VIEW, avoid: [], toys: TOYS, ...over });
+const floors = CHANNELS.map(({ key }) => ({ key, ...chapterFloor(key) }));
+type Floor = (typeof floors)[number];
+function den(f: Floor, seed: number, over: Partial<Parameters<typeof createDen>[0]> = {}): Den {
+  const c = f.carpet, m = toFloor((c.minX + c.maxX) / 2, (c.minY + c.maxY) / 2);
+  return createDen({ panes: f.panes, films: f.films, closed: [slabBox(c)], world: f.world, ring: { ...m, r: (1.58 * radiusOf(c)) / 0.8 }, len, rand: stream(seed), senses: look({ view: viewOf(f) }), ...over })!;
+}
+/** The toys stand on ground a robot could stand on, near where he is. */
+function near(d: Den): Toy[] {
+  const at = (du: number, dv: number, figure: string): Toy => ({ figure, u: d.bear.u + du, v: d.bear.v + dv, walks: true });
+  return [at(700, -200, 'sheep'), at(-900, 300, 'crab'), at(400, 900, 'spider')];
+}
+const at = (d: Den, i: number): { u: number; v: number } => ({ u: d.grid.u0 + ((i % d.grid.cols) + 0.5) * 80, v: d.grid.v0 + (Math.floor(i / d.grid.cols) + 0.5) * 80 });
+/** Is any part of him where `test` says, on the side of the mask he is drawn on? */
+const part = (d: Den, test: (p: { u: number; v: number }) => boolean): boolean => {
+  const b = d.bear, m = b.fx.mask, w = toWorld(b.u, b.v), [, , , pw, ph, ax, ay] = frames[clips[b.clip][b.frame % clips[b.clip].length]];
+  const x0 = b.flip ? ax - pw : -ax;
+  for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) {
+    const y = -ay + (j / 10) * ph + b.sunk, p = toFloor(w.x + (x0 + (i / 10) * pw) * K, w.y + y * K);
+    if (m && (p[m.axis] - m.at) * m.sign < 0) continue; // (cut away)
+    if (test(p)) return true;
+  }
+  return false;
+};
+const over = (d: Den, by: number) => (p: { u: number; v: number }): boolean => d.panes.some((q) => p.u > q.u0 + by && p.u < q.u1 - by && p.v > q.v0 + by && p.v < q.v1 - by);
+/** What the panes, which lie over him, would have to hide; and what the visitor sees of him. */
+const showsThrough = (d: Den): boolean => part(d, over(d, 60));
+const showing = (d: Den): boolean => { const o = over(d, -9); return part(d, (p) => !o(p)); };
+
+describe('the teddy keeps off the films (owner 2026-12-28: "make sure the panes are not being visually obstructed")', () => {
+  it('walks, plays and rests for an hour on every chapter\'s floor with no part of him over a film', () => {
+    const seen = new Set<string>();
+    for (const f of floors) for (const seed of [1, 2, 3]) {
+      const d = den(f, seed);
+      let toys = near(d);
+      for (let i = 0; i < 14_400; i++) {
+        if (i % 600 === 0) toys = near(d);
+        stepBear(d, look({ toys, view: viewOf(f) }));
+        const b = d.bear;
+        // (at a film's edge for a mischief the panes lie over him: only then may his place be off the free ground)
+        const atEdge = b.fx.mask !== null || ['under', 'pop', 'tug', 'lake', 'line', 'hug'].includes(b.act);
+        if (!atEdge && !(b.fx.lent >= 0)) expect(clearOf(d.panes, { up: 165 * K, down: 4 * K, half: 40 * K }, b), `${f.key} ${seed} step ${i}: ${b.act} ${b.clip}`).toBe(true);
+        if (!atEdge && showsThrough(d)) throw new Error(`${f.key} ${seed} step ${i}: ${b.act} ${b.clip} over a film`);
+        if (b.startle) b.startle = null;
+      }
+      for (const x of d.bear.done) seen.add(x);
+    }
+    for (const a of [...ACTS, 'chase', 'trip']) expect(seen.has(a), `never seen: ${a}`).toBe(true);
+  }, 120_000);
+  it('goes from one film\'s edge to another only while nothing of him shows', () => {
+    let gone = 0;
+    for (const f of floors) for (let seed = 1; seed <= 6; seed++) for (const act of ['under', 'pop'] as Act[]) {
+      const d = den(f, seed), s = look({ view: viewOf(f) });
+      if (!perform(d, s, act)) continue;
+      let was = { u: d.bear.u, v: d.bear.v }, hid = false;
+      for (let i = 0; i < 1500 && d.bear.act === act; i++) {
+        stepBear(d, s);
+        const now = showing(d);
+        if (Math.hypot(d.bear.u - was.u, d.bear.v - was.v) > 120) { gone++; expect([hid, !now], `${f.key} ${act} ${seed}`).toEqual([true, true]); }
+        was = { u: d.bear.u, v: d.bear.v }; hid = !now;
+      }
+    }
+    expect(gone).toBeGreaterThan(20);
+  });
+});
+
+describe('he is never the same twice', () => {
+  it('opens with another act and another way of walking at every load', () => {
+    for (const [n, opening] of OPENINGS.entries()) {
+      const d = den(floors[0], 5, { opening, gait: GAITS[n % GAITS.length] });
+      stepBear(d, look());
+      expect(d.bear.act).toBe(opening);
+      for (let i = 0; i < 2500 && !d.bear.queue.some((q) => q.k === 'go'); i++) stepBear(d, look({ toys: [] }));
+      for (let i = 0; i < 400 && d.gait; i++) stepBear(d, look({ toys: [] }));
+      expect(d.gait).toBe(null);
+    }
+  });
+  it('never does the same act twice running, and goes round all of them before one comes again', () => {
+    const d = den(floors[0], 9);
+    for (let i = 0; i < 20_000; i++) stepBear(d, look({ toys: near(d) }));
+    const acts = d.bear.done.filter((a) => (ACTS as readonly string[]).includes(a));
+    expect(acts.length).toBeGreaterThan(40);
+    acts.forEach((a, i) => { if (i) expect(a, `at ${i}`).not.toBe(acts[i - 1]); });
+  });
+  it('waits for a sheet still on its way, and goes on without one that never comes', () => {
+    const d = den(floors[0], 2, { opening: 'wave', ready: (c) => !['wave', 'roll', 'doze', 'film', 'nose'].includes(c) });
+    stepBear(d, look());
+    expect(d.bear.clip).toBe('rest');
+    for (let i = 0; i < 3000; i++) stepBear(d, look({ toys: [] }));
+    expect(d.opening).toBe(null);
+    expect(d.bear.done.length).toBeGreaterThan(3);
+    for (const a of ['wave', 'under', 'roll', 'doze']) expect(d.bear.done).not.toContain(a);
+  });
+});
+
+describe('each mischief', () => {
+  it('has a place on every chapter\'s floor, before the films or behind them', () => {
+    const none: string[] = [];
+    for (const f of floors) for (const act of ACTS) {
+      let ok = 0;
+      for (let seed = 1; seed <= 24; seed++) {
+        const d = den(f, seed), spots: number[] = [];
+        // (from anywhere he may have got to by then, the visitor looking on: from the opening, or moved to where he is)
+        const back = seed % 2 === 0, m = f.carpet;
+        d.blocked.forEach((x, i) => { const w = toWorld(at(d, i).u, at(d, i).v); if (!x && (act === 'lake' ? Math.hypot(at(d, i).u - slabBox(m).u1, at(d, i).v - slabBox(m).v1) < 3200 : back ? w.x > m.minX && w.x < m.maxX && w.y > m.minY - 300 && w.y < m.minY + 700 : shown({ view: viewOf(f) }, at(d, i)) > 0.5)) spots.push(i); });
+        Object.assign(d.bear, at(d, spots[(seed * 7919) % spots.length]));
+        const water = slabBox(f.carpet), w = act === 'lake' ? toWorld(water.u1, water.v1) : toWorld(d.bear.u, d.bear.v), view = back || act === 'lake' ? { ...VIEW, x: w.x - VIEW.w / 2, y: w.y - VIEW.h / 2 } : viewOf(f);
+        if (perform(d, look({ toys: near(d), view }), act)) ok++;
+      }
+      if (ok < 4) none.push(`${f.key} ${act}: ${ok} of 24`);
+    }
+    expect(none).toEqual([]);
+  });
+  it('gives back what it took: the film to its place, the lights, the robot', () => {
+    for (const act of ['tug', 'light', 'hug'] as Act[]) {
+      let used = false, d = den(floors[0], 1);
+      for (let seed = 1; seed < 20; seed++) { d = den(floors[0], seed); if (perform(d, look({ toys: near(d) }), act)) break; }
+      const s = look({ toys: near(d) });
+      for (let i = 0; i < 2500 && d.bear.act === act; i++) { stepBear(d, s); if (d.bear.fx.pane || d.bear.fx.dark || d.bear.fx.lent >= 0) used = true; }
+      expect(used, act).toBe(true);
+      expect({ ...d.bear.fx, hold: d.bear.act === 'chase' ? -1 : d.bear.fx.hold }).toEqual({ mask: null, cord: 0, dark: false, pane: null, hold: -1, lent: -1 });
+    }
+  });
+  it('the film gives a little and comes back to where it was', () => {
+    expect(pull(0)).toBe(0); expect(pull(12)).toBe(0); expect(pull(48)).toBe(0); expect(pull(70)).toBe(0);
+    for (let n = 0; n < 84; n++) expect(Math.abs(pull(n))).toBeLessThanOrEqual(1.2);
+  });
+  it('the lights come on the moment a film wakes', () => {
+    const d = den(floors[0], 3);
+    expect(perform(d, look(), 'light', true)).toBe(true);
+    for (let i = 0; i < 200 && !d.bear.fx.dark; i++) stepBear(d, look());
+    expect(d.bear.fx.dark).toBe(true);
+    stepBear(d, look({ awake: d.panes[0] }));
+    expect(d.bear.fx.dark).toBe(false); expect(d.bear.fx.cord).toBe(0);
+    expect(relight(d)).toBe(false);
+  });
+});
+
+describe('he plays with what is there', () => {
+  it('stalks a robot, pounces short of it, and it runs', () => {
+    let caught = 0;
+    for (const f of floors) for (let seed = 1; seed <= 12; seed++) {
+      const d = den(f, seed), toys = near(d);
+      if (!chase(d, look({ toys, view: viewOf(f) }))) continue;
+      let run = null;
+      for (let i = 0; i < 900 && !run; i++) { stepBear(d, look({ toys })); run = d.bear.startle; }
+      const t = toys.find((x) => Math.hypot(x.u - run!.u, x.v - run!.v) < 1)!;
+      expect(Math.hypot(t.u - d.bear.u, t.v - d.bear.v)).toBeGreaterThan(100);
+      expect(Math.hypot(t.u - d.bear.u, t.v - d.bear.v)).toBeLessThan(LEAP);
+      caught++;
+    }
+    expect(caught).toBeGreaterThan(5);
+  });
+  it('a startled robot runs from him, one kept for him waits', () => {
+    const f = floors[0], k: Kind = { figure: 't', gait: 'walk', temper: 'curious', speed: 150, rest: [0.5, 1.5], legs: [1, 5], up: 160, down: 16, half: 64, frames: { idle: 16, move: 6, act: 12 } };
+    const life = createLife(f.panes, f.world, [k], [6], VIEW, 4), a = life.actors[0], from = { u: a.u - 200, v: a.v };
+    keep(a);
+    const was = { u: a.u, v: a.v };
+    for (let i = 0; i < 60; i++) { keep(a); stepLife(life, look()); }
+    expect({ u: a.u, v: a.v }).toEqual(was);
+    startle(life, a, from);
+    expect(a.state).toBe('move');
+    for (let i = 0; i < 24; i++) stepLife(life, look());
+    expect(Math.hypot(a.u - from.u, a.v - from.v)).toBeGreaterThan(200);
+  });
+  it('goes to watch a film that wakes near him, and springs at a pointer that lies still', () => {
+    let watched = 0, sprang = 0;
+    for (const f of floors) for (let seed = 1; seed <= 8; seed++) {
+      const d = den(f, seed);
+      for (const p of f.panes.slice(0, f.films)) {
+        const e = den(f, seed);
+        for (let i = 0; i < 30; i++) stepBear(e, look({ awake: p }));
+        if (e.bear.act === 'film') { watched++; break; }
+      }
+      const w = toWorld(d.bear.u, d.bear.v), s = look({ pointer: { x: w.x + 90 * K, y: w.y - 30 * K } });
+      for (let i = 0; i < 110; i++) stepBear(d, s);
+      if (d.bear.done.includes('pounce')) sprang++;
+    }
+    expect(watched).toBeGreaterThan(5);
+    expect(sprang).toBeGreaterThan(2);
+  });
+  it('answers a press on him and no other', () => {
+    const d = den(floors[0], 1), w = toWorld(d.bear.u, d.bear.v);
+    expect(poke(d, w.x + 90 * K, w.y)).toBe(false);
+    expect(poke(d, w.x, w.y - 60 * K)).toBe(true);
+    expect(d.bear.act).toBe('poke');
+  });
+  it('takes the straight way with few turns, and none through a film', () => {
+    const d = den(floors[0], 1);
+    let ways = 0;
+    for (let i = 0; i < d.blocked.length; i += 37) {
+      if (d.blocked[i]) continue;
+      const p = { u: d.grid.u0 + ((i % d.grid.cols) + 0.5) * 80, v: d.grid.v0 + (Math.floor(i / d.grid.cols) + 0.5) * 80 }, legs = route(d, d.bear, p);
+      if (!legs) continue;
+      ways++;
+      let a = { u: d.bear.u, v: d.bear.v };
+      expect(legs.length).toBeLessThan(16);
+      for (const b of legs) {
+        expect(Math.min(Math.abs(a.u - b.u), Math.abs(a.v - b.v))).toBeLessThan(1);
+        for (let t = 0; t <= 1; t += 0.05) expect(clearOf(d.panes, { up: REACH.up - 60, down: 0, half: REACH.half - 60 }, { u: a.u + (b.u - a.u) * t, v: a.v + (b.v - a.v) * t })).toBe(true);
+        a = b;
+      }
+    }
+    expect(ways).toBeGreaterThan(10);
+  });
+  it('put to rest anywhere, he sits on free ground with nothing in his paws', () => {
+    for (let seed = 1; seed <= 8; seed++) for (const act of ['under', 'pop', 'tug', 'lake', 'hug'] as Act[]) {
+      const d = den(floors[0], seed);
+      if (!perform(d, look({ toys: near(d) }), act)) continue;
+      for (let i = 0; i < 40 * seed; i++) stepBear(d, look({ toys: near(d) }));
+      calm(d);
+      expect(clearOf(d.panes, { up: REACH.up - 90, down: 0, half: REACH.half - 90 }, d.bear), `${act} ${seed}`).toBe(true);
+      expect([d.bear.sunk, d.bear.fx.lent, d.bear.fx.pane]).toEqual([0, -1, null]);
+    }
+  });
+  it('is first seen whole, in front of the visitor', () => {
+    for (const f of floors) for (let seed = 1; seed <= 20; seed++) { const d = den(f, seed); expect(shown({ view: viewOf(f) }, d.bear), `${f.key} ${seed}`).toBeGreaterThan(0.6); }
+  });
+});
+
+describe('his pictures (npm run teddy)', () => {
+  it('every clip the plan asks for is baked, and every sheet is there under the address its bytes give it', () => {
+    for (const a of ACTS) len(NEEDS[a] ?? a);
+    for (const g of GAITS) { len(g); len(`${g}.b`); }
+    sheet.files.forEach((file, i) => {
+      const [name, v] = file.split('?v='), path = `public/content/teddy/${name}`;
+      expect(existsSync(path)).toBe(true);
+      const bytes = readFileSync(path);
+      expect(createHash('sha1').update(bytes).digest('hex').slice(0, 8)).toBe(v);
+      expect(bytes.length).toBeLessThan(260_000);
+      const w = bytes.readUInt32BE(16), h = bytes.readUInt32BE(20);
+      expect(Math.max(w, h)).toBeLessThanOrEqual(2048);
+      for (const f of frames) if (f[0] === i) expect(f[1] + f[3] <= w && f[2] + f[4] <= h).toBe(true);
+    });
+  });
+  it('no picture reaches further than the plan allows for', () => {
+    const flying = new Set([...clips.butterfly, ...clips.doze]); // (a butterfly or a Z may rise past it: never himself)
+    for (const [i, [, , , w, h, ax, ay]] of frames.entries()) {
+      if (!flying.has(i)) expect(ay * K).toBeLessThanOrEqual(REACH.up * 0.85); expect((h - ay) * K).toBeLessThanOrEqual(REACH.down + 60);
+      expect(Math.max(ax, w - ax)).toBeLessThanOrEqual(150);
+    }
+  });
+});
