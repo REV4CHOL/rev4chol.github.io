@@ -44,3 +44,14 @@ PC and tablet only (the phone's WORK has no floor). ABOUT and CONTACT are not to
 ## Proof
 Unit tests on the plan (thousands of steps: always on free ground, every act and walk seen, openings differ), the usual gates,
 and the built page on a PC, a tablet, with MOTION OFF, before and after publishing.
+
+## His size, settled (owner, 2026-12-28, later)
+
+Owner, with two pictures: "I prefer the bear size like this tho. Other times he got way too big (Photo 2) / I want the bear size to always be like photo 1."
+
+Measured: the same tab at the same zoom in both; a dot of his was 1.5 screen pixels in photo 1 and 2 in photo 2. His dots were rounded to whole pixels of the canvas, and the canvas is finer or coarser by the quality tier.
+
+- `dotFor(opened)` in `plan.ts`: a dot of his is one px of the page at the scale the floor opened at. He sits 157 px tall on every tab, window and tier. A zoom takes him along with the floor, with no steps.
+- Everything he does is measured by that size (`Den.z`): his step, his leap, how near a film he stands, where a press finds him.
+- Drawn exactly: where a dot is not a whole number of canvas pixels, his picture is drawn larger first and brought down (`big` in `view.ts`).
+- The robots keep their own rule. He takes the sheep in his arms only while it is about as large there as on the floor.

@@ -14,12 +14,21 @@ import { K } from '../life-cast';
 
 /** His dots are the floor figures' own; he was drawn small and grown by this much (scripts/teddy/bake.py). */
 export const GROWN = 1.5;
-/** World px from a drawn px of his (before the growing). */
+/** HIS SIZE (owner, 2026-12-28, of a picture where he sat 157 px tall: "I want the bear size to always be like photo 1").
+ *  A dot of his is one px of the page where the floor opened, whatever the chapter, the window or the quality tier, so he
+ *  is as large on every one; from there he grows and shrinks with the floor. World px, never over a third past K.
+ *  (Whole pixels of the canvas, the robots' rule, gave him 105 to 314 px: the canvas is finer or coarser by the tier.) */
+export const dotFor = (opened: number): number => Math.min(K * (4 / 3), 1 / opened);
+/** World px from a drawn px of his (before the growing), at the size a dot is K. `z` below is his size against that one. */
 const PX = GROWN * K;
 /** Floor units covered by one drawn px along the floor's grain. */
 const U = PX / 0.8;
 /** His picture's reach from his foot, world px, at the largest a dot is ever drawn (a third over, as the cast's). */
 export const REACH = { up: 168 * K * (4 / 3), down: 8 * K * (4 / 3), half: 62 * K * (4 / 3) };
+type Reach = { up: number; down: number; half: number };
+const by = (z: number, r: Reach): Reach => ({ up: r.up * z, down: r.down * z, half: r.half * z });
+/** ...and at his size: smaller, he keeps the same air about him; larger, the third takes it up. */
+export const reach = (z: number): Reach => by(Math.min(1, z), REACH);
 
 export type Gait = 'waddle' | 'cub' | 'bounce' | 'run' | 'tight' | 'creep';
 export const GAITS = ['waddle', 'cub', 'bounce'] as const;
@@ -37,7 +46,7 @@ type Pose = 'sit' | 'stand' | 'four';
 const PACE: Record<Gait, number> = { waddle: 2, cub: 2, bounce: 0, run: 5, tight: 2, creep: 0.75 };
 const HOP = [0, 0, 0, 3, 4, 4, 4, 4, 3, 0, 0, 0];
 const POSE: Record<Gait, Pose> = { waddle: 'stand', run: 'stand', tight: 'stand', cub: 'four', creep: 'four', bounce: 'sit' };
-/** How far a pounce carries him, floor units. */
+/** How far a pounce carries him, floor units (at size 1). */
 export const LEAP = 320;
 /** How far down he has to sink to be gone behind an edge, dots: his height, and what the edge falls away by across him. */
 const GONE = 222;
@@ -45,8 +54,10 @@ const GONE = 222;
 export interface Toy { figure: string; u: number; v: number; walks: boolean }
 export interface BearSenses extends Senses {
   toys: Toy[];
-  /** how large a dot of his is drawn at this zoom, world px (about K) */
+  /** how large a dot of his is, world px (`dotFor`; K when it is not said) */
   dot?: number;
+  /** ...and a dot of the robots' at this zoom */
+  toyDot?: number;
 }
 /** The half of the floor he is drawn on: `axis` beyond `at` (sign 1) or short of it (sign -1). */
 export interface Mask { axis: 'u' | 'v'; at: number; sign: 1 | -1 }
@@ -89,6 +100,8 @@ export interface Bear {
 }
 export interface Den {
   bear: Bear;
+  /** his size: a dot of his over K */
+  z: number;
   panes: Box[]; films: number; closed: Box[]; world: WorldRect;
   grid: Grid; blocked: Uint8Array; area: Int32Array;
   ring: { u: number; v: number; r: number };
@@ -114,7 +127,7 @@ export function clearOf(panes: Box[], k: { up: number; down: number; half: numbe
 /** The meadow is no film: in front of it he is drawn over it, so only his feet keep off it. */
 const FEET = { up: 24 * K, down: 8 * K, half: 40 * K };
 /** Does he stand in front of the meadow, where his picture rises over it? */
-export const before = (d: Den): boolean => d.closed.some((c) => (d.bear.u > c.u1 || d.bear.v > c.v1) && within(keepOut(c, REACH), d.bear));
+export const before = (d: Den): boolean => d.closed.some((c) => (d.bear.u > c.u1 || d.bear.v > c.v1) && within(keepOut(c, reach(d.z)), d.bear));
 const cell = (g: Grid, u: number, v: number): number => {
   const c = Math.floor((u - g.u0) / CELL), r = Math.floor((v - g.v0) / CELL);
   return c < 0 || r < 0 || c >= g.cols || r >= g.rows ? -1 : r * g.cols + c;
@@ -130,14 +143,13 @@ export function shown(s: { view: Senses['view']; dot?: number }, p: P): number {
   return x * y;
 }
 
-export function createDen(o: {
-  panes: Box[]; films: number; closed: Box[]; world: WorldRect; ring: Den['ring'];
-  len: Den['len']; ready?: Den['ready']; rand: () => number; senses: BearSenses; opening?: Act; gait?: (typeof GAITS)[number];
-}): Den | null {
+const sizeOf = (s: BearSenses): number => (s.dot ?? K) / K;
+/** The ground he may stand on at his size, in pieces he can walk about in. */
+function groundFor(o: { panes: Box[]; closed: Box[]; world: WorldRect }, z: number): Pick<Den, 'grid' | 'blocked' | 'area'> & { sizes: number[] } {
   // The floor's bounds are the camera's, not his: he may walk out of the picture and come back into it elsewhere.
   const w = o.world, roam = { minX: w.minX - 480, maxX: w.maxX + 480, minY: w.minY - 480, maxY: w.maxY + 480 };
-  const grid = gridFor(roam), n = grid.cols * grid.rows, blocked = new Uint8Array(n), area = new Int32Array(n).fill(-1);
-  for (let i = 0; i < n; i++) { const p = mid(grid, i); if (!mayStand([], roam, REACH, p.u, p.v) || !clearOf(o.panes, REACH, p) || o.closed.some((c) => within(keepOut(c, FEET), p))) blocked[i] = 1; }
+  const grid = gridFor(roam), n = grid.cols * grid.rows, blocked = new Uint8Array(n), area = new Int32Array(n).fill(-1), r = reach(z), feet = by(z, FEET);
+  for (let i = 0; i < n; i++) { const p = mid(grid, i); if (!mayStand([], roam, r, p.u, p.v) || !clearOf(o.panes, r, p) || o.closed.some((c) => within(keepOut(c, feet), p))) blocked[i] = 1; }
   const sizes: number[] = [];
   for (let i = 0; i < n; i++) {
     if (blocked[i] || area[i] >= 0) continue;
@@ -151,6 +163,20 @@ export function createDen(o: {
     }
     sizes.push(size);
   }
+  return { grid, blocked, area, sizes };
+}
+/** The floor opened afresh at another scale (the window's new size): he is another size to it, and starts again from there. */
+function resize(d: Den, z: number): void {
+  const { sizes: _, ...ground } = groundFor(d, z);
+  Object.assign(d, ground, { z, flood: null });
+  calm(d);
+}
+
+export function createDen(o: {
+  panes: Box[]; films: number; closed: Box[]; world: WorldRect; ring: Den['ring'];
+  len: Den['len']; ready?: Den['ready']; rand: () => number; senses: BearSenses; opening?: Act; gait?: (typeof GAITS)[number];
+}): Den | null {
+  const z = sizeOf(o.senses), { grid, blocked, area, sizes } = groundFor(o, z), n = blocked.length;
   // where he is first seen: whole, in the middle of things, on ground wide enough to wander
   let best = -1, score = 0;
   const m = toFloor(o.senses.view.x + o.senses.view.w / 2, o.senses.view.y + o.senses.view.h / 2);
@@ -163,7 +189,7 @@ export function createDen(o: {
   const at = mid(grid, best);
   return {
     bear: { ...at, sunk: 0, clip: 'rest', frame: 0, flip: false, pose: 'sit', queue: [], at: 0, fx: noFx(), startle: null, act: 'rest', done: [] },
-    panes: o.panes, films: o.films, closed: o.closed, world: o.world, grid, blocked, area, ring: o.ring, len: o.len, ready: o.ready ?? (() => true), rand: o.rand,
+    z, panes: o.panes, films: o.films, closed: o.closed, world: o.world, grid, blocked, area, ring: o.ring, len: o.len, ready: o.ready ?? (() => true), rand: o.rand,
     deck: [], last: '', opening: o.opening ?? null, patience: 60, flood: null, gait: o.gait ?? null, cool: { pointer: 60, film: 0, chase: 0 }, still: 0, was: null, woke: 0, awake: null, roused: null,
   };
 }
@@ -287,7 +313,7 @@ function somewhere(d: Den, n: number): P[] {
 /** Points a step apart along a film's side, past its corners by none, clear by `off` beyond (or short of) it. */
 interface Edge { i: number; axis: 'u' | 'v'; side: 'far' | 'near'; edge: P; p: P }
 function along(d: Den, axis: 'u' | 'v', side: 'far' | 'near', films = false, hides = false): Edge[] {
-  const out: Edge[] = [], off = side === 'far' ? BACK : FRONT;
+  const out: Edge[] = [], r = reach(d.z), off = (r.half / 1.6 + 20) + (side === 'far' ? 0 : r.up / 0.8);
   d.panes.forEach((b, i) => {
     if (films && i >= d.films) return;
     const at = side === 'far' ? (axis === 'v' ? b.v0 : b.u0) : (axis === 'v' ? b.v1 : b.u1), dir = side === 'far' ? -1 : 1;
@@ -303,21 +329,20 @@ function along(d: Den, axis: 'u' | 'v', side: 'far' | 'near', films = false, hid
   });
   return out;
 }
-const BACK = REACH.half / 1.6 + 20, FRONT = REACH.half / 1.6 + REACH.up / 0.8 + 20;
 /** Is a film's side unbroken as wide as he is? Where he goes behind the line, a film must do the hiding. */
 function whole(d: Den, axis: 'u' | 'v', side: 'far' | 'near', edge: P): boolean {
-  const w = toWorld(edge.u, edge.v), dir = side === 'near' ? -1 : 1, body = 58 * K;
+  const w = toWorld(edge.u, edge.v), dir = side === 'near' ? -1 : 1, body = 58 * K * d.z;
   for (let x = -body; x <= body; x += body / 6) for (const y of [16, 60]) {
     const f = toFloor(w.x + x, w.y + (axis === 'v' ? x / 2 : -x / 2) + dir * y);
     if (!d.panes.some((p) => f.u > p.u0 - 14 && f.u < p.u1 + 14 && f.v > p.v0 - 14 && f.v < p.v1 + 14)) return false;
   }
   return true;
 }
-/** How far from the water's edge he sits, floor units: his paw just reaches the water. */
+/** How far from the water's edge he sits, floor units (at size 1): his paw just reaches the water. */
 const SHORE = 440;
 /** Is his picture there clear of every film? By his own outline, broad below and his head above, where the grid keeps the
  *  whole box of his widest frame away: for the few places (the ring, the water) that lie closer in than that. */
-const fits = (d: Den, p: P): boolean => clearOf(d.panes, { up: 90 * K, down: 4 * K, half: 48 * K }, p) && clearOf(d.panes, { up: 155 * K, down: 0, half: 30 * K }, p);
+const fits = (d: Den, p: P): boolean => clearOf(d.panes, by(d.z, { up: 90 * K, down: 4 * K, half: 48 * K }), p) && clearOf(d.panes, by(d.z, { up: 155 * K, down: 0, half: 30 * K }), p);
 /** The free ground nearest to such a place, when it is near enough to step in from. */
 function door(d: Den, at: P, cells: number): P | null {
   const i = nearest(d, at), p = i < 0 ? null : mid(d.grid, i);
@@ -330,21 +355,21 @@ const past = (e: Edge, far: number): P => { const by = e.side === 'near' ? -far 
 const step = (e: Edge): P => (e.axis === 'v' ? { u: e.edge.u, v: e.p.v } : { u: e.p.u, v: e.edge.v });
 const maskOf = (e: Edge): Mask => ({ axis: e.axis, at: e.edge[e.axis], sign: e.side === 'near' ? 1 : -1 });
 /** How far beyond the edge he is out of sight on all fours: in from the front his feet go first, from behind his head goes last. */
-const deep = (e: Edge): P => past(e, e.side === 'near' ? 320 : 840);
+const deep = (e: Edge, z: number): P => past(e, (e.side === 'near' ? 320 : 840) * z);
 
 /** One act, from where he is: the way to its place and what he does there; false when this floor has no place for it. */
 export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean {
-  const b = d.bear, q = new Script(d, b.pose, { u: b.u, v: b.v });
+  const b = d.bear, z = d.z, q = new Script(d, b.pose, { u: b.u, v: b.v });
   const begin = (legs: P[]): void => journey(d, q, gaitFor(d, s, legs), legs);
   const ok = (): boolean => { take(b, q, act); d.last = act; b.done.push(act); return true; };
   switch (act) {
     case 'under': { // in under a film on all fours, out from under another stretch, before the films or behind them
       const gates = [...both(d, 'near', false, true), ...both(d, 'far', false, true)], way = pick(d, reachable(d, s, gates));
       if (!way) return false;
-      const outs = gates.filter((o) => Math.hypot(o.edge.u - way.edge.u, o.edge.v - way.edge.v) > 420 && shown(s, o.p) > 0.7);
+      const outs = gates.filter((o) => Math.hypot(o.edge.u - way.edge.u, o.edge.v - way.edge.v) > 420 * z && shown(s, o.p) > 0.7);
       const across = outs.filter((o) => o.side !== way.side), out = pick(d, across.length && d.rand() < 0.7 ? across : outs) ?? way;
       begin(way.legs);
-      q.to('four').go('cub', [step(way)], false).fx({ mask: maskOf(way) }).go('cub', [deep(way)], false).play('cub', { n: 8 }).put(deep(out)).fx({ mask: maskOf(out) });
+      q.to('four').go('cub', [step(way)], false).fx({ mask: maskOf(way) }).go('cub', [deep(way, z)], false).play('cub', { n: 8 }).put(deep(out, z)).fx({ mask: maskOf(out) });
       q.go('cub', [step(out)], false).fx({ mask: null }).to('sit').play('wave');
       return ok();
     }
@@ -353,10 +378,10 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       if (!way) return false;
       const same = all.filter((o) => shown(s, o.p) > 0.7), others = [pick(d, same) ?? way, pick(d, same) ?? way];
       begin(way.legs);
-      q.go('waddle', [step(way), past(way, -24)], false).to('sit').fx({ mask: maskOf(way) });
+      q.go('waddle', [step(way), past(way, -24 * z)], false).to('sit').fx({ mask: maskOf(way) });
       q.beats.push({ k: 'sink', clip: 'rest', from: 0, to: GONE, n: 9 }, { k: 'sink', clip: 'rest', from: GONE, to: GONE, n: 8 });
       for (const [i, o] of others.entries()) {
-        q.put(past(o, -24)).fx({ mask: maskOf(o) });
+        q.put(past(o, -24 * z)).fx({ mask: maskOf(o) });
         q.beats.push({ k: 'sink', clip: 'pop', from: GONE, to: 96, n: 5, frame: 0 }, { k: 'sink', clip: 'pop', from: 96, to: 96, n: 12, frame: 0 });
         q.beats.push({ k: 'sink', clip: 'pop', from: 96, to: i ? 0 : 60, n: 4, frame: 12 }, { k: 'sink', clip: 'pop', from: i ? 0 : 60, to: i ? 0 : 60, n: 12, frame: 12 });
         if (!i) q.beats.push({ k: 'sink', clip: 'pop', from: 60, to: GONE, n: 4, frame: 12 }, { k: 'sink', clip: 'pop', from: GONE, to: GONE, n: 9 });
@@ -369,12 +394,12 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       if (!way) return false;
       const { axis, i } = way;
       begin(way.legs);
-      q.go('waddle', [step(way), past(way, -16)], false).to('stand').play('tug', {
+      q.go('waddle', [step(way), past(way, -16 * z)], false).to('stand').play('tug', {
         flip: axis === 'u',
-        each: (x, n) => { x.fx.pane = n < 50 ? { i, axis, d: -36 * pull(n) } : null; if (n === 44) x[axis] -= 40; },
+        each: (x, n) => { x.fx.pane = n < 50 ? { i, axis, d: -36 * z * pull(n) } : null; if (n === 44) x[axis] -= 40 * z; },
       });
       q.pose = 'sit';
-      q.p = past(way, -56);
+      q.p = past(way, -56 * z);
       q.go('waddle', [step(way)], false).to('sit');
       return ok();
     }
@@ -382,11 +407,11 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       const way = pick(d, reachable(d, s, both(d, 'far', true)));
       if (!way) return false;
       begin(way.legs);
-      q.go('waddle', [step(way), past(way, -140)], false).to('sit').play('film', { flip: way.axis === 'v', calm: true }).go('waddle', [step(way)], false).to('sit');
+      q.go('waddle', [step(way), past(way, -140 * z)], false).to('sit').play('film', { flip: way.axis === 'v', calm: true }).go('waddle', [step(way)], false).to('sit');
       return ok();
     }
     case 'line': { // the lime ring is his tightrope
-      const r = d.ring, on = (a: number): P => ({ u: r.u + Math.cos(a) * r.r, v: r.v + Math.sin(a) * r.r }), span = (56 * PACE.tight * U) / r.r;
+      const r = d.ring, on = (a: number): P => ({ u: r.u + Math.cos(a) * r.r, v: r.v + Math.sin(a) * r.r }), span = (56 * PACE.tight * U * z) / r.r;
       const starts: { a: number; p: P; on: P }[] = [];
       for (let i = 0; i < 48; i++) {
         const a = (i / 48) * Math.PI * 2;
@@ -410,9 +435,10 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
     }
     case 'hug': { // a robot in his arms, squeezed, let go
       const i = s.toys.findIndex((t) => t.figure === 'sheep' && shown(s, t) > 0.6), w = i < 0 ? null : toWorld(s.toys[i].u, s.toys[i].v);
-      if (!w) return false;
+      const toy = (s.toyDot ?? K) / K; // (the one in his arms is drawn in his own dots: only while theirs are about as large)
+      if (!w || toy / z > 1.55 || z / toy > 1.55) return false;
       for (const right of [true, false]) { // (it stands beside him, on either hand)
-        const p = toFloor(w.x - (right ? 66 : -66) * K, w.y - 8 * K), from = shown(s, p) > 0.8 && fits(d, p) ? door(d, p, 10) : null, legs = from && route(d, b, from);
+        const p = toFloor(w.x - (right ? 1 : -1) * (46 * z + 20 * toy) * K, w.y - 8 * K * z), from = shown(s, p) > 0.8 && fits(d, p) ? door(d, p, 10) : null, legs = from && route(d, b, from);
         if (!from || !legs || length(b, legs) > 60 * CELL) continue;
         q.fx({ hold: i });
         begin(legs);
@@ -427,7 +453,7 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       if (!c) return false;
       const all: { p: P; at: P; flip: boolean }[] = [];
       const seat = (at: P, flip: boolean): void => { const p = shown(s, at) > 0.6 && fits(d, at) ? door(d, at, 12) : null; if (p) all.push({ p, at, flip }); };
-      for (const off of [320, SHORE]) {
+      for (const off of [320 * z, SHORE * z]) {
         for (let u = c.u0 + 200; u < c.u1; u += CELL) seat({ u, v: c.v1 + off }, false);
         for (let v = c.v1; v > (c.v0 + c.v1) / 2; v -= CELL) seat({ u: c.u1 + off, v }, true);
       }
@@ -463,16 +489,16 @@ const same = (a: Box, b: Box): boolean => Math.abs(a.u0 - b.u0) < 1 && Math.abs(
 
 /** The end of a play: wiggle, leap, land; what he was after gets away, and he watches where it went. */
 function pounce(q: Script, axis: 'u' | 'v', from: P, prey: P | null): void {
-  const to = axis === 'u' ? { u: from.u + LEAP, v: from.v } : { u: from.u, v: from.v + LEAP };
+  const far = LEAP * q.d.z, to = axis === 'u' ? { u: from.u + far, v: from.v } : { u: from.u, v: from.v + far };
   q.to('four').play('wiggle', { flip: axis === 'v' }).beats.push({ k: 'leap', to });
   q.p = to;
   q.set((x) => { x.startle = prey; x.fx.hold = -1; }).play('land', { flip: axis === 'v' }).to('sit').beats.push({ k: 'watch', n: 40 });
 }
 /** A robot near by: he follows it on all fours and pounces; it gets away. */
 export function chase(d: Den, s: BearSenses): boolean {
-  const b = d.bear, near = s.toys.map((t, i) => ({ t, i, f: Math.hypot(t.u - b.u, t.v - b.v) })).filter((o) => o.t.walks && o.f < 30 * CELL && shown(s, o.t) > 0.4).sort((x, y) => x.f - y.f).slice(0, 6);
+  const b = d.bear, far = LEAP * d.z, near = s.toys.map((t, i) => ({ t, i, f: Math.hypot(t.u - b.u, t.v - b.v) })).filter((o) => o.t.walks && o.f < 30 * CELL && shown(s, o.t) > 0.4).sort((x, y) => x.f - y.f).slice(0, 6);
   for (const { t, i } of near) for (const axis of ['u', 'v'] as const) {
-    const back = LEAP + 170, from = axis === 'u' ? { u: t.u - back, v: t.v } : { u: t.u, v: t.v - back }, to = axis === 'u' ? { u: from.u + LEAP, v: from.v } : { u: from.u, v: from.v + LEAP };
+    const back = far + 60 + 110 * d.z, from = axis === 'u' ? { u: t.u - back, v: t.v } : { u: t.u, v: t.v - back }, to = axis === 'u' ? { u: from.u + far, v: from.v } : { u: from.u, v: from.v + far };
     if (shown(s, from) < 0.8 || shown(s, to) < 0.8 || !clear(d, from, to) || !fits(d, to)) continue;
     const start = door(d, from, 9), legs = start && route(d, b, start);
     if (!start || !legs || length(b, legs) > 40 * CELL) continue;
@@ -486,7 +512,7 @@ export function chase(d: Den, s: BearSenses): boolean {
   return false;
 }
 /** On all fours he is low and long: he may spring closer to a film than he may stand. */
-const low = (d: Den, p: P): boolean => clearOf(d.panes, { up: 134 * K, down: 8 * K, half: 74 * K }, p) && !d.closed.some((c) => within(keepOut(c, FEET), p));
+const low = (d: Den, p: P): boolean => clearOf(d.panes, by(d.z, { up: 134 * K, down: 8 * K, half: 74 * K }), p) && !d.closed.some((c) => within(keepOut(c, by(d.z, FEET)), p));
 const clear = (d: Den, a: P, b: P): boolean => [0, 0.25, 0.5, 0.75, 1].every((t) => low(d, { u: a.u + (b.u - a.u) * t, v: a.v + (b.v - a.v) * t }));
 
 /** Everything put back as it was: the lights, the film, the robot, his place on free ground. */
@@ -507,8 +533,8 @@ const idle = (b: Bear): boolean => { const n = b.queue[0]; return !n || n.k === 
 
 /** A press at this world point: when it is on him he answers. */
 export function poke(d: Den, x: number, y: number): boolean {
-  const b = d.bear, w = toWorld(b.u, b.v), tall = b.pose === 'four' ? 105 : 165;
-  if (b.sunk > 0 || Math.abs(x - w.x) > 55 * K || y > w.y + 6 * K || y < w.y - tall * K) return false;
+  const b = d.bear, w = toWorld(b.u, b.v), tall = b.pose === 'four' ? 105 : 165, dot = K * d.z;
+  if (b.sunk > 0 || Math.abs(x - w.x) > 55 * dot || y > w.y + 6 * dot || y < w.y - tall * dot) return false;
   if (!idle(b)) return true;
   const act = pick(d, (['wave', 'peek', 'roll', 'nose'] as const).filter((a) => d.ready(a) && a !== d.last));
   if (!act) return true;
@@ -540,6 +566,7 @@ function decide(d: Den, s: BearSenses): void {
 
 /** One step of the 12-step clock. */
 export function stepBear(d: Den, s: BearSenses): void {
+  if (Math.abs(sizeOf(s) - d.z) > 0.01) resize(d, sizeOf(s));
   const b = d.bear, c = d.cool;
   if (c.pointer > 0) c.pointer--;
   if (c.film > 0) c.film--;
@@ -561,9 +588,9 @@ export function stepBear(d: Den, s: BearSenses): void {
         take(b, q, 'film'); b.done.push('run', 'film'); c.film = 240; d.roused = s.awake;
       } else c.film = 36;
     } else if (s.pointer && !s.awake && d.still > 9 && c.pointer === 0) { // the pointer lies still near him: he has to have it
-      const w = toWorld(b.u, b.v), dx = s.pointer.x - w.x, dy = s.pointer.y - (w.y - 40 * K);
-      if (Math.abs(dx) > 40 * K && Math.abs(dx) < 190 * K && dy > -90 * K && dy < 130 * K) {
-        const axis = dx > 0 ? 'u' : 'v', from = { u: b.u, v: b.v }, to = axis === 'u' ? { u: b.u + LEAP, v: b.v } : { u: b.u, v: b.v + LEAP };
+      const w = toWorld(b.u, b.v), dx = s.pointer.x - w.x, dot = K * d.z, dy = s.pointer.y - (w.y - 40 * dot), far = LEAP * d.z;
+      if (Math.abs(dx) > 40 * dot && Math.abs(dx) < 190 * dot && dy > -90 * dot && dy < 130 * dot) {
+        const axis = dx > 0 ? 'u' : 'v', from = { u: b.u, v: b.v }, to = axis === 'u' ? { u: b.u + far, v: b.v } : { u: b.u, v: b.v + far };
         c.pointer = 200;
         const q = new Script(d, b.pose, from);
         if (clear(d, from, to) && fits(d, to) && shown(s, to) > 0.8) { pounce(q, axis, from, null); take(b, q, 'pounce'); b.done.push('pounce'); } else { q.to('sit').play(dx > 0 ? 'gaze.r' : 'gaze.l', { n: 24 }).play('wave'); take(b, q, 'poke'); }
@@ -598,14 +625,14 @@ function beat(d: Den, s: BearSenses, n: Exclude<Beat, { k: 'set' }>): boolean {
       const du = n.to.u - b.u, dv = n.to.v - b.v, far = Math.hypot(du, dv), x = du - dv, back = du + dv < -1e-6 && n.gait !== 'creep';
       if (Math.abs(x) > 1e-6) b.flip = x < 0;
       b.pose = POSE[n.gait];
-      const clip = n.gait + (back ? '.b' : ''), f = at % d.len(clip), stride = (n.gait === 'bounce' ? HOP[f] : PACE[n.gait]) * U;
+      const clip = n.gait + (back ? '.b' : ''), f = at % d.len(clip), stride = (n.gait === 'bounce' ? HOP[f] : PACE[n.gait]) * U * d.z;
       show(b, clip, f);
       if (far > stride) { b.u += (du / far) * stride; b.v += (dv / far) * stride; return false; }
       b.u = n.to.u; b.v = n.to.v;
       return n.gait !== 'bounce' || f > 8 || f < 3; // (he lands before he stops)
     }
     case 'ring': {
-      const r = d.ring, turn = (PACE.tight * U) / r.r, a = n.from + Math.sign(n.to - n.from) * Math.min(Math.abs(n.to - n.from), turn * (at + 1));
+      const r = d.ring, turn = (PACE.tight * U * d.z) / r.r, a = n.from + Math.sign(n.to - n.from) * Math.min(Math.abs(n.to - n.from), turn * (at + 1));
       const p = { u: r.u + Math.cos(a) * r.r, v: r.v + Math.sin(a) * r.r }, du = p.u - b.u, dv = p.v - b.v;
       if (Math.abs(du - dv) > 1e-6) b.flip = du - dv < 0;
       show(b, du + dv < 0 ? 'tight.b' : 'tight', at % 10);

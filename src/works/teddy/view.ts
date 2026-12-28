@@ -5,15 +5,19 @@
  *  for two acts on `front`, over the meadow; both lie under the films, so no act of his can cover one.
  *
  *  THE SHEETS COME AS HE NEEDS THEM: the first (how he gets about) and the opening act's at once, the others when the
- *  plan first asks for one. WHOLE PIXELS, as the cast (works/life.ts). MOTION OFF: he sits, one picture. */
-import { Assets, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+ *  plan first asks for one. MOTION OFF: he sits, one picture.
+ *
+ *  ONE SIZE (`dotFor` in plan.ts), never rounded to the canvas's pixels: at rest a dot of his may be one and a half of
+ *  them. Then his picture is drawn first with its dots a whole number of pixels larger (`big`) and that is drawn down to
+ *  his size, so every dot keeps its edges and none is wider than its neighbour. A whole dot is drawn as it is. */
+import { Assets, Container, Graphics, Rectangle, RenderTexture, Sprite, Texture } from 'pixi.js';
 import type { Application } from 'pixi.js';
 import { reducedMotion } from '../../lib/env';
 import { K } from '../life-cast';
 import { stream, STEPS, toFloor, toWorld, type Box, type Senses, type WorldRect } from '../life-plan';
 import type { FloorLife } from '../life';
 import { radiusOf } from '../slab';
-import { before, calm, chase, createDen, GAITS, NEEDS, OPENINGS, perform, poke, relight, stepBear, type Act, type BearSenses, type Den, type Mask } from './plan';
+import { before, calm, chase, createDen, dotFor, GAITS, NEEDS, OPENINGS, perform, poke, relight, stepBear, type Act, type BearSenses, type Den, type Mask } from './plan';
 import sheet from './sheet.json';
 
 const clips = sheet.clips as Record<string, number[]>;
@@ -34,6 +38,8 @@ export interface TeddyOptions {
   tug(i: number, by: { x: number; y: number } | null): void;
   /** the floor's lights, films excepted */
   lights(on: boolean): void;
+  /** the scale this window opens the floor at: his size is measured there */
+  opened(): number;
 }
 export interface FloorTeddy {
   /** over the meadow, under the films */
@@ -43,14 +49,16 @@ export interface FloorTeddy {
   poke(x: number, y: number): boolean;
   /** the lights he put out come on at once: a film wakes, the floor leaves */
   letGo(): void;
-  /** what he is doing, and where the middle of his picture stands on the screen (the proofs' probe) */
-  who(): { act: string; clip: string; frame: number; x: number; y: number; dark: boolean; tugging: boolean; done: string[] } | null;
+  /** what he is doing, where the middle of his picture stands on the screen, and how tall he sits there (the proofs' probe) */
+  who(): { act: string; clip: string; frame: number; x: number; y: number; dark: boolean; tugging: boolean; done: string[]; tall: number } | null;
   /** has him do this next (the proofs' handle); false when this floor has no place for it now */
   play(act: Act | 'chase'): boolean;
 }
 
 const STEP_MS = 1000 / STEPS;
 const SETTLE_MS = 140;
+/** The room a picture of his takes about his foot, dots: to either side, up, down; one dot of air round it. */
+const ROOM = frames.reduce((r, f) => ({ side: Math.max(r.side, f[5] + 1, f[3] - f[5] + 1), up: Math.max(r.up, f[6] + 1), down: Math.max(r.down, f[4] - f[6] + 1) }), { side: 0, up: 0, down: 0 });
 /** Which sheet a clip's frames lie on. */
 const sheetOf = (clip: string): number => frames[clips[clip][0]][0];
 const cuts = new Map<number, Texture>();
@@ -79,10 +87,30 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       .catch(() => { /* no sheet: what is on it is left out; without the first there is no teddy, and the floor is whole */ });
   };
   const ready = (clip: string): boolean => { const i = sheetOf(clip); fetchSheet(i); return bases.has(i); };
-  /** A dot of his, world px: at rest a whole number of the screen's own pixels, as the cast's (works/life.ts). */
-  const dotAt = (settled: boolean): number => { const dev = (worldC.scale.x || 1) * app.renderer.resolution; return (settled ? Math.max(1, Math.round(K * dev)) : K * dev) / dev; };
-  const senses = (): BearSenses => ({ ...o.senses(), toys: o.life.toys(), dot: dotAt(true) });
+  /** A dot of the robots', world px: at rest a whole number of the canvas's pixels (works/life.ts `place`). */
+  const toyDot = (): number => { const dev = (worldC.scale.x || 1) * app.renderer.resolution; return Math.max(1, Math.round(K * dev)) / dev; };
+  const senses = (): BearSenses => ({ ...o.senses(), toys: o.life.toys(), dot: dotFor(o.opened()), toyDot: toyDot() });
+  /** His picture with dots of `n` pixels, his foot always at one place in it. */
+  const pen = new Sprite();
+  let large: RenderTexture | null = null, inked = '';
+  function big(i: number, cut: Texture, f: number[], n: number): RenderTexture {
+    const w = 2 * ROOM.side * n, h = (ROOM.up + ROOM.down) * n;
+    if (!large || large.width !== w || large.height !== h) {
+      large?.destroy(true);
+      large = RenderTexture.create({ width: w, height: h, resolution: 1, scaleMode: 'linear' });
+      inked = '';
+    }
+    if (inked !== `${i} ${n}`) {
+      inked = `${i} ${n}`;
+      pen.texture = cut;
+      pen.scale.set(n);
+      pen.position.set((ROOM.side - f[5]) * n, (ROOM.up - f[6]) * n);
+      app.renderer.render({ container: pen, target: large, clear: true, clearColor: [0, 0, 0, 0] });
+    }
+    return large;
+  }
   const n = turn(), opening = OPENINGS[n % OPENINGS.length];
+  front.once('destroyed', () => { large?.destroy(true); large = null; pen.destroy(); });
   fetchSheet(0);
   if (!reducedMotion()) fetchSheet(sheetOf(NEEDS[opening] ?? opening));
 
@@ -119,17 +147,24 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
     const b = den.bear, home = before(den) || b.clip === 'dark' ? front : o.life.layer;
     if (sprite.parent !== home) home.addChild(sprite);
     const i = clips[b.clip][b.frame % clips[b.clip].length], f = frames[i], base = bases.get(f[0]);
+    const s = worldC.scale.x || 1, res = app.renderer.resolution, dot = den.z * K, px = dot * s * res, whole = px > 4 || Math.abs(px - Math.round(px)) < 0.02;
+    let n = 1; // (how many times larger than its dots the picture he wears is)
     if (base) {
       let t = cuts.get(i);
       if (!t) { t = new Texture({ source: base.source, frame: new Rectangle(f[1], f[2], f[3], f[4]) }); cuts.set(i, t); }
-      sprite.texture = t;
-      sprite.anchor.set(f[5] / f[3], f[6] / f[4]);
+      if (whole) {
+        sprite.texture = t;
+        sprite.anchor.set(f[5] / f[3], f[6] / f[4]);
+      } else { // (between one and two of its pixels to one of the canvas's: what a linear look takes in whole)
+        n = Math.max(1, Math.floor(2 * px));
+        sprite.texture = big(i, t, f, n);
+        sprite.anchor.set(0.5, ROOM.up / (ROOM.up + ROOM.down));
+      }
+      sprite.scale.set((b.flip ? -dot : dot) / n, dot / n);
     } else fetchSheet(f[0]); // (he holds his last picture for the moment it takes)
-    const s = worldC.scale.x || 1, res = app.renderer.resolution, dot = dotAt(settled);
     const ox = worldC.x + home.x * s, oy = worldC.y + home.y * s, w = toWorld(b.u, b.v);
     let x = w.x, y = w.y + b.sunk * dot;
     if (settled) { x = (Math.round((ox + x * s) * res) / res - ox) / s; y = (Math.round((oy + y * s) * res) / res - oy) / s; }
-    sprite.scale.set(b.flip ? -dot : dot, dot);
     sprite.position.set(x, y);
     sprite.zIndex = w.y;
     cord.visible = b.fx.cord > 0;
@@ -170,7 +205,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
     who() {
       if (!den) return null;
       const b = den.bear, s = worldC.scale.x || 1, w = toWorld(b.u, b.v);
-      return { act: b.act, clip: b.clip, frame: b.frame, x: Math.round(worldC.x + (sprite.parent!.x + w.x) * s), y: Math.round(worldC.y + (sprite.parent!.y + w.y - 80 * K) * s), dark, tugging: tugging >= 0, done: b.done.slice(-40) };
+      return { act: b.act, clip: b.clip, frame: b.frame, x: Math.round(worldC.x + (sprite.parent!.x + w.x) * s), y: Math.round(worldC.y + (sprite.parent!.y + w.y - 80 * den.z * K) * s), dark, tugging: tugging >= 0, done: b.done.slice(-40), tall: 157 * den.z * K * s };
     },
     play(act) {
       if (!den) return false;

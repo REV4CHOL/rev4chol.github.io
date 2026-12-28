@@ -405,12 +405,15 @@ export class WorksWorld {
     // THE TEDDY (works/teddy/; owner 2026-12-28: "super cute, curious like a baby bear cub", "a kinda small giant"): he
     // stands among the cast, on its layer; `front`, over the meadow and still under every pane, is where he sits at the
     // water's edge and where his eyes show with the lights out.
+    /** how far out the wall may go, and the scale this window opens it at (the opening, further down) */
+    let openedAt = Infinity, opensAt = 0;
     w.teddy = mountTeddy(app, w.worldC, {
       panes: ground.panes, films: w.tiles.size, closed: ground.closed, carpet, world: ground.world, life: w.life,
       seed: (Math.random() * 0xffffffff) >>> 0,
       senses: () => w.senses(),
       tug: (i, by) => w.tug(i, by),
       lights: (on) => { w.dark = !on; w.lightGround(on ? 0.3 : 0.09); },
+      opened: () => opensAt || w.worldC.scale.x || 1,
     });
     w.worldC.addChildAt(w.teddy.front, 4);
     app.stage.addChild(w.worldC);
@@ -420,7 +423,6 @@ export class WorksWorld {
     const minZoom = () => Math.max(0.16, Math.min(0.5, app.screen.width / 1920));
     // the opening shows the whole chapter (works/opening.ts `tabletOpening`; a PC's `wholeOpening`), which may lie
     // further out than that floor: the pinch and the wheel can always get back out to where the floor opened, no further
-    let openedAt = Infinity;
     const zoomFloor = () => Math.min(minZoom(), openedAt);
     w.pan = new PanController(
       host,
@@ -457,7 +459,7 @@ export class WorksWorld {
     );
     const frame = opening();
     if (frame) {
-      openedAt = frame.scale;
+      openedAt = opensAt = frame.scale;
       w.worldC.scale.set(frame.scale);
       w.pan.panTo(frame.x, frame.y);
     }
@@ -479,6 +481,7 @@ export class WorksWorld {
       const asOpened = Math.abs(s - opened.scale) < 1e-6
         && (!finePointer() || Math.hypot(w.pan.pos.x - opened.x, w.pan.pos.y - opened.y) < 1);
       opened = next;
+      opensAt = next.scale;
       if (asOpened && !w.hoveredSlug && !w.entering && !w.pan.dragging) {
         openedAt = next.scale;
         gsap.killTweensOf(w.pan.pos);
