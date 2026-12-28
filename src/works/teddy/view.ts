@@ -17,7 +17,7 @@ import { K } from '../life-cast';
 import { stream, STEPS, toFloor, toWorld, type Box, type Senses, type WorldRect } from '../life-plan';
 import type { FloorLife } from '../life';
 import { radiusOf } from '../slab';
-import { before, calm, chase, createDen, dotFor, GAITS, NEEDS, OPENINGS, perform, poke, relight, stepBear, type Act, type BearSenses, type Den, type Mask } from './plan';
+import { before, calm, chase, createDen, dotFor, GAITS, NEEDS, OPENINGS, perform, poke, relight, sized, stepBear, type Act, type BearSenses, type Den, type Mask } from './plan';
 import sheet from './sheet.json';
 
 const clips = sheet.clips as Record<string, number[]>;
@@ -190,7 +190,10 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       if (!den) return;
       const s = worldC.scale.x || 1;
       if (s !== zoomWas) { zoomWas = s; moving = SETTLE_MS; } else if (moving > 0) moving -= dtMs;
-      if (reducedMotion()) { if (den.bear.clip !== 'rest' || den.bear.frame) { calm(den); touch(); } } else {
+      if (reducedMotion()) {
+        if (sized(den, dotFor(o.opened()))) touch();
+        if (den.bear.clip !== 'rest' || den.bear.frame) { calm(den); touch(); }
+      } else {
         clock += Math.min(dtMs, 250);
         if (clock >= STEP_MS) {
           const now = senses();

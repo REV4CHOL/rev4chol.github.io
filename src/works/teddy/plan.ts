@@ -165,11 +165,15 @@ function groundFor(o: { panes: Box[]; closed: Box[]; world: WorldRect }, z: numb
   }
   return { grid, blocked, area, sizes };
 }
-/** The floor opened afresh at another scale (the window's new size): he is another size to it, and starts again from there. */
-function resize(d: Den, z: number): void {
+/** The floor opens at another scale (the window's new size): he is another size to it, and starts again from where he is.
+ *  True when he had to; asked at every step, and with the motion off too. */
+export function sized(d: Den, dot = K): boolean {
+  const z = dot / K;
+  if (Math.abs(z - d.z) < 0.001) return false;
   const { sizes: _, ...ground } = groundFor(d, z);
   Object.assign(d, ground, { z, flood: null });
   calm(d);
+  return true;
 }
 
 export function createDen(o: {
@@ -566,7 +570,7 @@ function decide(d: Den, s: BearSenses): void {
 
 /** One step of the 12-step clock. */
 export function stepBear(d: Den, s: BearSenses): void {
-  if (Math.abs(sizeOf(s) - d.z) > 0.01) resize(d, sizeOf(s));
+  sized(d, s.dot);
   const b = d.bear, c = d.cool;
   if (c.pointer > 0) c.pointer--;
   if (c.film > 0) c.film--;

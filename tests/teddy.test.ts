@@ -6,7 +6,7 @@ import { K } from '../src/works/life-cast';
 import { createLife, keep, startle, stepLife, stream, toFloor, toWorld, type Kind } from '../src/works/life-plan';
 import { radiusOf, slabBox } from '../src/works/slab';
 import {
-  ACTS, calm, chase, clearOf, createDen, dotFor, GAITS, LEAP, NEEDS, OPENINGS, perform, poke, pull, REACH, relight, route, shown, stepBear,
+  ACTS, calm, chase, clearOf, createDen, dotFor, GAITS, LEAP, NEEDS, OPENINGS, perform, poke, pull, REACH, relight, route, shown, sized, stepBear,
   type Act, type BearSenses, type Den, type Toy,
 } from '../src/works/teddy/plan';
 import sheet from '../src/works/teddy/sheet.json';
@@ -104,6 +104,8 @@ describe('he is always as large (owner 2026-12-28: "I want the bear size to alwa
       for (let i = 0; i < 200 * seed; i++) stepBear(d, look({ toys: near(d), view: viewOf(f), dot: K * 0.6 }));
       stepBear(d, look({ toys: [], view: viewOf(f), dot: K }));
       expect(d.z).toBe(1);
+      expect([sized(d, K), sized(d, K * 0.7), d.z]).toEqual([false, true, 0.7]); // (the motion off: the view asks by itself)
+      sized(d, K);
       expect(clearOf(d.panes, { up: REACH.up - 90, down: 0, half: REACH.half - 90 }, d.bear), `${f.key} ${seed}`).toBe(true);
     }
   });
