@@ -43,7 +43,11 @@ export const LEAP = 320;
 const GONE = 222;
 
 export interface Toy { figure: string; u: number; v: number; walks: boolean }
-export interface BearSenses extends Senses { toys: Toy[] }
+export interface BearSenses extends Senses {
+  toys: Toy[];
+  /** how large a dot of his is drawn at this zoom, world px (about K) */
+  dot?: number;
+}
 /** The half of the floor he is drawn on: `axis` beyond `at` (sign 1) or short of it (sign -1). */
 export interface Mask { axis: 'u' | 'v'; at: number; sign: 1 | -1 }
 export interface Fx {
@@ -118,13 +122,12 @@ const cell = (g: Grid, u: number, v: number): number => {
 const mid = (g: Grid, i: number): P => ({ u: g.u0 + ((i % g.cols) + 0.5) * CELL, v: g.v0 + (Math.floor(i / g.cols) + 0.5) * CELL });
 const free = (d: Den, p: P): boolean => { const i = cell(d.grid, p.u, p.v); return i >= 0 && d.blocked[i] === 0; };
 
-/** How much of his picture, standing at p, the visitor sees: 1 all, 0 none; next to nothing behind the page's type. */
-export function shown(s: Pick<Senses, 'view' | 'avoid'>, p: P): number {
-  const w = toWorld(p.u, p.v), up = 165 * K, half = 55 * K, v = s.view;
+/** How much of his picture, standing at p, the visitor sees clear of the page's type: 1 all, 0 none. */
+export function shown(s: { view: Senses['view']; dot?: number }, p: P): number {
+  const w = toWorld(p.u, p.v), dot = s.dot ?? K, up = 165 * dot, half = 55 * dot, v = s.view;
   const x = Math.max(0, Math.min(w.x + half, v.x + v.w) - Math.max(w.x - half, v.x)) / (2 * half);
   const y = Math.max(0, Math.min(w.y, v.y + v.h) - Math.max(w.y - up, v.y)) / up;
-  const type = (s.avoid ?? []).some((r) => w.x + half > r.x && w.x - half < r.x + r.w && w.y > r.y && w.y - up < r.y + r.h);
-  return x * y * (type ? 0.15 : 1);
+  return x * y;
 }
 
 export function createDen(o: {
@@ -335,7 +338,7 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
     case 'under': { // in under a film on all fours, out from under another stretch, before the films or behind them
       const gates = [...both(d, 'near', false, true), ...both(d, 'far', false, true)], way = pick(d, reachable(d, s, gates));
       if (!way) return false;
-      const outs = gates.filter((o) => Math.hypot(o.edge.u - way.edge.u, o.edge.v - way.edge.v) > 420 && shown(s, o.p) > 0.5);
+      const outs = gates.filter((o) => Math.hypot(o.edge.u - way.edge.u, o.edge.v - way.edge.v) > 420 && shown(s, o.p) > 0.7);
       const across = outs.filter((o) => o.side !== way.side), out = pick(d, across.length && d.rand() < 0.7 ? across : outs) ?? way;
       begin(way.legs);
       q.to('four').go('cub', [step(way)], false).fx({ mask: maskOf(way) }).go('cub', [deep(way)], false).play('cub', { n: 8 }).put(deep(out)).fx({ mask: maskOf(out) });
@@ -345,7 +348,7 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
     case 'pop': { // behind a film's far edge: down, eyes, down, up somewhere else, a wave
       const all = both(d, 'far', false, true), way = pick(d, reachable(d, s, all));
       if (!way) return false;
-      const same = all.filter((o) => shown(s, o.p) > 0.5), others = [pick(d, same) ?? way, pick(d, same) ?? way];
+      const same = all.filter((o) => shown(s, o.p) > 0.7), others = [pick(d, same) ?? way, pick(d, same) ?? way];
       begin(way.legs);
       q.go('waddle', [step(way), past(way, -24)], false).to('sit').fx({ mask: maskOf(way) });
       q.beats.push({ k: 'sink', clip: 'rest', from: 0, to: GONE, n: 9 }, { k: 'sink', clip: 'rest', from: GONE, to: GONE, n: 8 });
@@ -376,7 +379,7 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       const way = pick(d, reachable(d, s, both(d, 'far', true)));
       if (!way) return false;
       begin(way.legs);
-      q.to('sit').play('film', { flip: way.axis === 'v', calm: true });
+      q.go('waddle', [step(way), past(way, -140)], false).to('sit').play('film', { flip: way.axis === 'v', calm: true }).go('waddle', [step(way)], false).to('sit');
       return ok();
     }
     case 'line': { // the lime ring is his tightrope

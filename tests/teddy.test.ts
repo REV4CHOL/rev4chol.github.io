@@ -59,7 +59,7 @@ describe('the teddy keeps off the films (owner 2026-12-28: "make sure the panes 
         stepBear(d, look({ toys, view: viewOf(f) }));
         const b = d.bear;
         // (at a film's edge for a mischief the panes lie over him: only then may his place be off the free ground)
-        const atEdge = b.fx.mask !== null || ['under', 'pop', 'tug', 'lake', 'line', 'hug'].includes(b.act);
+        const atEdge = b.fx.mask !== null || ['under', 'pop', 'tug', 'lake', 'line', 'hug', 'film'].includes(b.act);
         if (!atEdge && !(b.fx.lent >= 0)) expect(clearOf(d.panes, { up: 165 * K, down: 4 * K, half: 40 * K }, b), `${f.key} ${seed} step ${i}: ${b.act} ${b.clip}`).toBe(true);
         if (!atEdge && showsThrough(d)) throw new Error(`${f.key} ${seed} step ${i}: ${b.act} ${b.clip} over a film`);
         if (b.startle) b.startle = null;

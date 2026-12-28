@@ -79,7 +79,9 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       .catch(() => { /* no sheet: what is on it is left out; without the first there is no teddy, and the floor is whole */ });
   };
   const ready = (clip: string): boolean => { const i = sheetOf(clip); fetchSheet(i); return bases.has(i); };
-  const senses = (): BearSenses => ({ ...o.senses(), toys: o.life.toys() });
+  /** A dot of his, world px: at rest a whole number of the screen's own pixels, as the cast's (works/life.ts). */
+  const dotAt = (settled: boolean): number => { const dev = (worldC.scale.x || 1) * app.renderer.resolution; return (settled ? Math.max(1, Math.round(K * dev)) : K * dev) / dev; };
+  const senses = (): BearSenses => ({ ...o.senses(), toys: o.life.toys(), dot: dotAt(true) });
   const n = turn(), opening = OPENINGS[n % OPENINGS.length];
   fetchSheet(0);
   if (!reducedMotion()) fetchSheet(sheetOf(NEEDS[opening] ?? opening));
@@ -123,8 +125,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       sprite.texture = t;
       sprite.anchor.set(f[5] / f[3], f[6] / f[4]);
     }
-    const s = worldC.scale.x || 1, res = app.renderer.resolution, dev = s * res;
-    const dot = (settled ? Math.max(1, Math.round(K * dev)) : K * dev) / dev;
+    const s = worldC.scale.x || 1, res = app.renderer.resolution, dot = dotAt(settled);
     const ox = worldC.x + home.x * s, oy = worldC.y + home.y * s, w = toWorld(b.u, b.v);
     let x = w.x, y = w.y + b.sunk * dot;
     if (settled) { x = (Math.round((ox + x * s) * res) / res - ox) / s; y = (Math.round((oy + y * s) * res) / res - oy) / s; }
