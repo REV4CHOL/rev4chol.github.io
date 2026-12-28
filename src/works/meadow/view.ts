@@ -15,7 +15,7 @@ import { quality } from '../../lib/quality';
 import type { WorldRect } from '../life-plan';
 import { slabPlace } from '../slab';
 import { groundShader, quadShader, setUniform } from './light';
-import { DAY, FPS, H, LP, movers, OX, OY, standing, STILL, W, type Loop, type Mover } from './plan';
+import { DAY, FPS, H, LP, MARK, movers, OX, OY, standing, STILL, W, type Loop, type Mover } from './plan';
 import scene from './scene.json';
 
 /** On a machine at LITE (lib/quality.ts) every second picture of the day is left out: six a second. 1 plays it whole. */
@@ -93,7 +93,10 @@ export function mountMeadow(app: Application, worldC: Container, carpet: WorldRe
   const again = (): void => { shown = -1; }; // (a lost graphics context comes back empty)
   app.canvas.addEventListener('webglcontextrestored', again);
 
-  const file = (name: string): Promise<Texture> => Assets.load<Texture>(`/content/meadow/${name}.png?v=${scene.v}`);
+  const address = (name: string): string => `/content/meadow/${name}.png?v=${scene.v}`;
+  const file = (name: string): Promise<Texture> => Assets.load<Texture>(address(name));
+  // (a flip of the tab has them already: the scene then stands from the floor's first frame, and no blue shows)
+  const atHand = ['cast', 'ground', 'light'].every((name) => Assets.cache.has(address(name)));
   if (app.renderer.type === RendererType.WEBGL && (app.renderer as WebGLRenderer).context.webGLVersion === 2) {
     void Promise.all([file('cast'), file('ground'), file('light')]).then(([sheet, ground, light]) => {
       if (gone) return;
@@ -157,22 +160,31 @@ export function mountMeadow(app: Application, worldC: Container, carpet: WorldRe
     loose.push({ destroy: () => { root.destroy({ children: true }); geometry.destroy(); bed.destroy(); top.destroy(); picture?.destroy(true); } });
 
     draw(shown = frameNow());
-    if (!looksRight(picture)) { draw = null; return; }
-    quad = quadShader(picture);
-    const g = plate(), mesh = new Mesh({ geometry: g, shader: quad });
+    const g = plate(), shader = quadShader(picture), mesh = new Mesh({ geometry: g, shader });
+    loose.push({ destroy: () => { g.destroy(); shader.destroy(); } });
+    if (!looksRight(picture, lightT, mesh)) { draw = null; mesh.destroy(); return; }
+    quad = shader;
     mesh.pivot.set(OX, OY);
     mesh.scale.set(unit);
-    loose.push({ destroy: () => { g.destroy(); quad?.destroy(); } });
     layer.addChild(mesh);
+    if (atHand) { slab.visible = false; return; }
     mesh.alpha = 0;
     gsap.to(mesh, { alpha: 1, duration: reducedMotion() ? 0 : 0.35, onComplete: () => { if (!gone) slab.visible = false; } });
   }
 
-  /** The first picture, looked at: grass where the grass is and water where the lake is, both solid. */
-  function looksRight(t: RenderTexture): boolean {
-    const px = app.renderer.extract.pixels({ target: t }).pixels, at = (x: number, y: number): number[] => [...px.slice((y * W + x) * 4, (y * W + x) * 4 + 4)];
-    const grass = at(OX, OY + 40), lake = at(OX - 100, OY + 270), sky = at(4, 4);
-    return grass[3] === 255 && grass[1] > grass[2] && lake[3] === 255 && lake[2] > lake[0] && sky[3] === 0;
+  /** The first picture, looked at before the slab goes: the baker's numbers came through to the last bit (a browser that
+   *  corrects the colours of pictures would shift them); grass where the grass is, water where the lake is, the cottage's
+   *  blue roof over the grass, nothing in the sky; and the quad draws. */
+  function looksRight(t: RenderTexture, numbers: Texture, mesh: Mesh<Geometry, Shader>): boolean {
+    const read = (target: Texture | Container, x: number, y: number): number[] => {
+      const frame = new Rectangle(x, y, 1, 1), of = target instanceof Texture ? new Texture({ source: target.source, frame }) : target;
+      const { pixels } = app.renderer.extract.pixels({ target: of, frame, resolution: 1 });
+      if (of instanceof Texture) of.destroy();
+      return [...pixels.slice(0, 4)];
+    };
+    const mark = read(numbers, 0, 0), grass = read(t, OX, OY + 40), lake = read(t, OX - 100, OY + 270), roof = read(t, 518, 199), sky = read(t, 4, 4), laid = read(mesh, OX, OY + 40);
+    return MARK.every((v, i) => mark[i] === v) && grass[3] === 255 && grass[1] > grass[2] && lake[3] === 255 && lake[2] > lake[0]
+      && roof[3] === 255 && roof[2] > roof[1] && sky[3] === 0 && laid[3] === 255 && laid[1] > laid[2];
   }
 
   function frameNow(): number {

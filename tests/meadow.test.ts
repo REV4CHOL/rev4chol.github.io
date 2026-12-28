@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+// @ts-expect-error (the baker's own reader: plain JavaScript)
+import { readPng } from '../scripts/meadow/png.mjs';
 import { toFloor } from '../src/works/life-plan';
 import {
-  BOAT_AT, DAY, FISHING, FPS, H, HOOK, LP, LQ, movers, OUT, OX, OY, playing, shore, standing, STILL, W, type Loop, type Pose,
+  BOAT_AT, DAY, FISHING, FPS, H, HOOK, LP, LQ, MARK, movers, OUT, OX, OY, playing, shore, standing, STILL, W, type Loop, type Pose,
 } from '../src/works/meadow/plan';
 import scene from '../src/works/meadow/scene.json';
 import { radiusOf, SLAB, slabBox, slabPlace } from '../src/works/slab';
@@ -84,6 +86,12 @@ describe('the files', () => {
     const sum = createHash('sha256');
     for (const name of ['cast', 'ground', 'light']) sum.update(readFileSync(new URL(`../public/content/meadow/${name}.png`, import.meta.url)));
     expect(sum.digest('hex').slice(0, 10)).toBe(scene.v);
+  });
+
+  it('open the sheet of numbers with the mark the page reads back before it trusts them', () => {
+    const { data } = readPng(readFileSync(new URL('../public/content/meadow/light.png', import.meta.url)));
+    expect([...data.slice(0, 3)]).toEqual([...MARK]);
+    expect(MARK[0] & 7).toBe(0); // (nothing lies there: the shader draws nothing)
   });
 });
 

@@ -112,5 +112,6 @@ export function layGround(M) {
     light.set([flags, turn, more, 255], i * 4);
     light.set([Math.max(0, Math.min(255, Math.round(depth[i] * 255))), Math.min(255, Math.round(off[i] * 8)), 0, 255], low);
   }
+  light.set(M.MARK, 0);
   return { ground: { w: W, h: H, data: ground }, light: { w: W, h: H * 2, data: light }, kind };
 }

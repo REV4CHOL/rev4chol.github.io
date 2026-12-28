@@ -2,7 +2,7 @@
  *  with what moves on it: the net of light on the lake's bed, the glints, the foam at the shore, the wind over the
  *  grass. It reads the baker's sheet of numbers (scripts/meadow/ground.mjs: the two lists of bits are one). `quad`: the
  *  finished picture on the floor, every art pixel the same size at any zoom. WebGL 2 only; without it, or if a machine
- *  will not build them, the floor keeps its slab (view.ts looks at the first picture before it shows it). */
+ *  will not build them, the floor keeps its slab (view.ts looks at what both have drawn before it shows it). */
 import { GlProgram, Shader, UniformGroup, type Texture } from 'pixi.js';
 import { DAY, H, LIP, LP, LQ, OX, OY, W } from './plan';
 
