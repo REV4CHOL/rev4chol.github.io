@@ -523,7 +523,7 @@ function decide(d: Den, s: BearSenses): void {
   const b = d.bear;
   if (d.opening) { // the first thing he is seen to do, another at every load
     const act = d.opening;
-    if (!can(d, act) && d.patience-- > 0) { b.queue = [{ k: 'play', clip: 'rest', n: 1 }]; return; }
+    if (!can(d, act) && d.patience > 0) { b.queue = [{ k: 'play', clip: 'rest', calm: true }]; b.at = 0; return; } // (he sits and breathes until it is here)
     d.opening = null;
     if (can(d, act) && perform(d, s, act, true)) return;
   }
@@ -550,6 +550,7 @@ export function stepBear(d: Den, s: BearSenses): void {
   d.woke = s.awake && d.awake && same(s.awake, d.awake) ? d.woke + 1 : 0;
   d.awake = s.awake;
   if (s.awake) relight(d);
+  if (d.opening && b.queue.length && (can(d, d.opening) || --d.patience <= 0)) { b.queue = []; b.at = 0; }
   if (idle(b) && !d.opening) {
     if (d.woke >= 9 && c.film === 0 && !(d.roused && same(d.roused, s.awake!)) && d.ready('film')) { // a film plays: he runs to watch it
       const i = d.panes.findIndex((p) => same(p, s.awake!));

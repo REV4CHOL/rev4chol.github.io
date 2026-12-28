@@ -103,10 +103,20 @@ describe('he is never the same twice', () => {
     expect(acts.length).toBeGreaterThan(40);
     acts.forEach((a, i) => { if (i) expect(a, `at ${i}`).not.toBe(acts[i - 1]); });
   });
+  it('opens with his act the moment its sheet is in', () => {
+    let here = false;
+    const d = den(floors[0], 2, { opening: 'wave', ready: () => here });
+    for (let i = 0; i < 20; i++) stepBear(d, look());
+    expect(d.bear.clip).toBe('rest');
+    here = true;
+    stepBear(d, look());
+    expect([d.bear.act, d.bear.clip, d.bear.frame]).toEqual(['wave', 'wave', 0]);
+  });
   it('waits for a sheet still on its way, and goes on without one that never comes', () => {
     const d = den(floors[0], 2, { opening: 'wave', ready: (c) => !['wave', 'roll', 'doze', 'film', 'nose'].includes(c) });
-    stepBear(d, look());
-    expect(d.bear.clip).toBe('rest');
+    const breaths = new Set<number>();
+    for (let i = 0; i < 40; i++) { stepBear(d, look()); expect(d.bear.clip).toBe('rest'); breaths.add(clips.rest[d.bear.frame]); }
+    expect(breaths.size, 'he breathes while he waits').toBeGreaterThan(2);
     for (let i = 0; i < 3000; i++) stepBear(d, look({ toys: [] }));
     expect(d.opening).toBe(null);
     expect(d.bear.done.length).toBeGreaterThan(3);
