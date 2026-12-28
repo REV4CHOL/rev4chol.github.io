@@ -13,15 +13,16 @@ export interface CardFit { w: number; h: number; dx: number; dy: number }
 export interface BakedFigure { w: number; h: number; anchor: [number, number]; clips: Record<string, Frame[]>; card?: CardFit }
 export interface Baked { size: [number, number]; fps: number; figures: Record<string, BakedFigure> }
 
-const STAGE = 320, CX = 160, CY = 200, PAD = 1, MAX_W = 2048, SHEET_K = 3;
+/** `?stage=480`: a larger square to stand a tall figure in (the sets here fit 320) */
+const STAGE = Number(new URLSearchParams(location.search).get('stage')) || 320, CX = STAGE / 2, CY = Math.round(STAGE * 0.625), PAD = 1, MAX_W = 2048, SHEET_K = 3;
 
 type RigFile = { figure?: FigureDef; figures?: FigureDef[] };
-/** `?set=loader`: the loading screen's own sheet (loader/, every figure marked `loader`); otherwise the floor's cast
- *  (rigs/, never a figure marked `loader`) */
-const LOADER = new URLSearchParams(location.search).get('set') === 'loader';
-const found: Record<string, RigFile> = LOADER
-  ? import.meta.glob<RigFile>('./loader/*.ts', { eager: true })
-  : import.meta.glob<RigFile>('./rigs/*.ts', { eager: true });
+/** `?set=<folder>`: which folder's figures are baked, each folder its own sheet: `loader` (the loading screen's, every
+ *  figure marked `loader`), or any other beside it; unset, the floor's cast (rigs/, never a figure marked `loader`) */
+const SET = new URLSearchParams(location.search).get('set') || 'rigs', LOADER = SET === 'loader';
+const files = import.meta.glob<RigFile>('./*/*.ts');
+const found: Record<string, RigFile> = {};
+for (const k of Object.keys(files)) if (k.startsWith(`./${SET}/`)) found[k] = await files[k]();
 const onlyList = new URLSearchParams(location.search).get('only')?.split(',').filter(Boolean) ?? [];
 const only = onlyList.length ? onlyList : null; // (an empty ?only= is the whole set)
 /** `?scale=1`: every figure at this many picture pixels a rig unit, whatever its own file says (a trial bake only) */
@@ -115,7 +116,7 @@ async function fitCard(c: Cut): Promise<CardFit | undefined> {
 }
 
 async function bake(): Promise<void> {
-  if (!DEFS.length) throw new Error(only ? `no figure is named ${only.join(', ')}` : 'rigs/ holds no figure');
+  if (!DEFS.length) throw new Error(only ? `no figure is named ${only.join(', ')}` : `${SET}/ holds no figure`);
   const names = DEFS.map((d) => d.name);
   const twice = names.find((n, i) => names.indexOf(n) !== i);
   if (twice) throw new Error(`two figures are named ${twice}`);

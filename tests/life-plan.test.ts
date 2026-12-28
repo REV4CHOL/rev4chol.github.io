@@ -1,10 +1,16 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import cast from '../src/lib/cast.json';
+import { aspectRatio, isBlank, parseFloor, parseJson } from '../src/lib/content';
+import { channelProjects, CHANNELS, type ChannelKey } from '../src/works/channels';
+import { CARD_H, CARD_W, cardSize, ISO, rowAxisWorld, SEAM, SIZE_MUL_LARGE, STEP_W, WORLD_PAD } from '../src/works/constants';
+import { floorLayout, packRows, rowsOf } from '../src/works/layout';
 import { castFor, K, MANNERS, spotsFor, type BakedFigure } from '../src/works/life-cast';
 import {
-  clipOf, createLife, keepOut, mayStand, NEAR, paneBox, poke, stepLife, STEPS, toFloor, toWorld,
+  CELL, clipOf, createLife, keepOut, mayStand, NEAR, paneBox, poke, stepLife, STEPS, toFloor, toWorld,
   type Box, type Kind, type Life, type Senses, type WorldRect,
 } from '../src/works/life-plan';
+import { slabBox } from '../src/works/slab';
 
 /** A floor like a chapter's: five featured panes by two rows, seamed, one place left open; the halo the real floor
  *  gives it (works/world.ts). */
@@ -232,5 +238,120 @@ describe('the cast as baked (npm run figures)', () => {
     const life = createLife(PANES, WORLD, kinds, counts, VIEW, 1, spotsFor(CARPET));
     expect(life.actors.length).toBe(counts.reduce((a, b) => a + b, 0));
     expect(K).toBe(4);
+  });
+});
+
+/** A chapter's floor as works/world.ts builds it from the shipped films: its panes, its carpet (the open gaps measured
+ *  with them) and the floor's bounds round it. */
+function chapterFloor(key: ChannelKey): { panes: Box[]; carpet: WorldRect; world: WorldRect } {
+  const stream = channelProjects(parseFloor(parseJson(readFileSync('public/content/projects.json', 'utf8'), 'projects.json')), key);
+  const placed = floorLayout(stream, key);
+  const bySlug = new Map(placed.map((p) => [p.slug, p]));
+  const cards = new Map(stream.map((it) => [it.slug, isBlank(it) ? { cw: CARD_W, ch: CARD_H } : cardSize(aspectRatio(it.aspect), bySlug.get(it.slug)!.tall === true)]));
+  const packedU = packRows(placed, (p) => cards.get(p.slug)!.cw, SEAM, STEP_W);
+  const panes: Box[] = [];
+  const carpet: WorldRect = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+  for (const it of stream) {
+    const pl = bySlug.get(it.slug)!, at = rowAxisWorld(packedU.get(it.slug)!, pl.row + (rowsOf(pl) - 1) / 2);
+    const { cw, ch } = cards.get(it.slug)!, mul = pl.span === 2 ? SIZE_MUL_LARGE : 1;
+    const ex = ((Math.abs(ISO.a) * cw + Math.abs(ISO.c) * ch) / 2) * mul, ey = ((Math.abs(ISO.b) * cw + Math.abs(ISO.d) * ch) / 2) * mul;
+    carpet.minX = Math.min(carpet.minX, at.x - ex); carpet.maxX = Math.max(carpet.maxX, at.x + ex);
+    carpet.minY = Math.min(carpet.minY, at.y - ey); carpet.maxY = Math.max(carpet.maxY, at.y + ey);
+    if (!(isBlank(it) && it.gap)) panes.push(paneBox(at.x, at.y, cw, ch, mul));
+  }
+  const halo = Math.max(WORLD_PAD, (carpet.maxX - carpet.minX) * 0.3, (carpet.maxY - carpet.minY) * 0.45);
+  return { panes, carpet, world: { minX: carpet.minX - halo, maxX: carpet.maxX + halo, minY: carpet.minY - halo, maxY: carpet.maxY + halo } };
+}
+/** A 1920 px screen at the floor's opening (half scale, on the world's origin), and the page's type over it. */
+const PAGE = { x: -1920, y: -1080, w: 3840, h: 2160 };
+const BANDS = [{ x: PAGE.x, y: PAGE.y, w: PAGE.w, h: 472 }, { x: PAGE.x, y: PAGE.y + PAGE.h - 300, w: PAGE.w, h: 300 }];
+const OPEN = { x: PAGE.x, y: PAGE.y + 472, w: PAGE.w, h: PAGE.h - 772 };
+const overRect = (r: { x: number; y: number; w: number; h: number }, k: Kind, w: { x: number; y: number }): boolean =>
+  w.x + k.half > r.x && w.x - k.half < r.x + r.w && w.y + k.down > r.y && w.y - k.up < r.y + r.h;
+const usual = () => castFor(cast.figures as unknown as Record<string, BakedFigure>, 1);
+
+describe('the meadow on the slab is no one\'s ground', () => {
+  // In sight and clear of the page's type at the opening, of 18, over 40 seeds (EDITOR, COLORIST, AI): 11.1, 5.9, 13.2
+  // while the slab was ground the sheep and the crab liked; 11.4, 6.7, 12.3 with the meadow closed (2026-12-28).
+  it('leaves the cast its room on every chapter\'s floor, and the opening as full', () => {
+    const { kinds, counts } = usual();
+    for (const { key } of CHANNELS) {
+      const { panes, carpet, world } = chapterFloor(key);
+      const begin = (closed: Box[]): number => {
+        let clear = 0;
+        for (let seed = 1; seed <= 40; seed++) {
+          const life = createLife(panes, world, kinds, counts, OPEN, seed, spotsFor(carpet), BANDS, closed);
+          expect(life.actors.length, `${key}, seed ${seed}`).toBe(18);
+          for (const a of life.actors) {
+            const k = kinds[a.kind], w = toWorld(a.u, a.v);
+            if (overRect(PAGE, k, w) && !BANDS.some((r) => overRect(r, k, w))) clear++;
+          }
+        }
+        return clear / 40;
+      };
+      const open = begin([]), shut = begin([slabBox(carpet)]);
+      expect(shut, `${key}: ${shut} in sight (${open} with nothing closed)`).toBeGreaterThanOrEqual(open - 2);
+    }
+  }, 60_000);
+  it('refuses a figure the ground in front of it as far as a film does, and lets one stand close behind', () => {
+    const box = { u0: 1000, v0: -1400, u1: 2600, v1: 200 }, wide: WorldRect = { minX: -1e6, maxX: 1e6, minY: -1e6, maxY: 1e6 };
+    const k = kind(), out = keepOut(box, k);
+    let stood = 0;
+    for (let u = 200; u < 3600; u += 37) for (let v = -2100; v < 1100; v += 41) {
+      const may = mayStand([], wide, k, u, v, [box]);
+      expect(may, `at ${u}, ${v}`).toBe(!(u > out.u0 && u < out.u1 && v > out.v0 && v < out.v1));
+      if (!may) continue;
+      stood++;
+      const w = toWorld(u, v); // (no pixel of its picture lies on the meadow)
+      for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+        const f = toFloor(w.x - k.half + (i / 8) * 2 * k.half, w.y - k.up + (j / 8) * (k.up + k.down));
+        if (f.u > box.u0 && f.u < box.u1 && f.v > box.v0 && f.v < box.v1) throw new Error(`at ${u}, ${v}: over the meadow`);
+      }
+    }
+    expect(stood).toBeGreaterThan(400);
+    expect(mayStand([], wide, k, box.u0 - 80, -600, [box])).toBe(true);
+    expect(mayStand([], wide, k, box.u1 + 80, -600, [box])).toBe(false);
+  });
+  it('is no film: closed ground changes nothing where no figure could reach it', () => {
+    const far = { u0: 90_000, v0: 90_000, u1: 91_000, v1: 91_000 };
+    const run = (closed: Box[]) => {
+      const l = createLife(PANES, WORLD, [kind(), kind({ gait: 'float' })], [4, 3], VIEW, 77, spotsFor(CARPET), [], closed);
+      everyStep(l, 600, () => quiet, () => undefined);
+      return l.actors.map((a) => [a.u, a.v, a.state, a.frame]);
+    };
+    expect(run([far])).toEqual(run([]));
+    expect(createLife(PANES, WORLD, [kind()], [1], VIEW, 1, [], [], [far]).panes).toEqual(PANES);
+  });
+  it('through forty visits of wandering, pointer and waking films and all, no figure ever stands on it', () => {
+    const { kinds, counts } = usual();
+    const floors = CHANNELS.map((c) => chapterFloor(c.key));
+    const near = floors.map(() => 0); // (steps a figure spent within a cell of where it may not go: it did come by)
+    for (let seed = 1; seed <= 40; seed++) {
+      const at = seed % floors.length, { panes, carpet, world } = floors[at], box = slabBox(carpet);
+      // (the whole floor in view: a narrower one draws the cast away from the meadow)
+      const view = { x: world.minX, y: world.minY, w: world.maxX - world.minX, h: world.maxY - world.minY };
+      const life = createLife(panes, world, kinds, counts, view, seed, spotsFor(carpet), [], [box]);
+      everyStep(life, 3000, (i) => {
+        const a = life.actors[i % life.actors.length], w = toWorld(a.u, a.v);
+        return { pointer: i % 90 < 30 ? { x: w.x, y: w.y - 40 } : null, awake: i % 400 < 200 ? panes[(i / 400 | 0) % panes.length] : null, view };
+      }, (i) => {
+        for (const a of life.actors) {
+          const k = life.kinds[a.kind], out = keepOut(box, k);
+          if (a.u > out.u0 - CELL && a.u < out.u1 + CELL && a.v > out.v0 - CELL && a.v < out.v1 + CELL) near[at]++;
+          if (a.u > out.u0 && a.u < out.u1 && a.v > out.v0 && a.v < out.v1) throw new Error(`seed ${seed}, step ${i}: a ${k.figure} stands on the meadow at ${a.u}, ${a.v}`);
+        }
+      });
+    }
+    near.forEach((n, i) => expect(n, CHANNELS[i].name).toBeGreaterThan(0));
+  }, 240_000);
+  it('is no longer a place any figure likes: the sheep takes the ring, the crab the arc', () => {
+    const names = new Set(spotsFor(CARPET).map((s) => s.name));
+    expect(names.has('slab')).toBe(false);
+    expect(MANNERS.sheep.likes).toEqual(['ring']);
+    expect(MANNERS.ballcrab.likes).toEqual(['arc']);
+    for (const [figure, m] of Object.entries(MANNERS)) for (const like of m.likes ?? []) expect(names.has(like), `${figure} likes the ${like}`).toBe(true);
+  });
+  it('is what the floor closes to them (works/world.ts)', () => {
+    expect(readFileSync('src/works/world.ts', 'utf8')).toContain('closed: [slabBox(carpet)],');
   });
 });

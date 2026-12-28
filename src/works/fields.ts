@@ -1,10 +1,14 @@
 import { Container, Graphics, Matrix } from 'pixi.js';
+import { radiusOf, SLAB } from './slab';
 
 const SIGNAL = 0xc8ff00;
 const FIELD = 0x2418ff;
 const ALERT = 0xff2e63;
 const FLOURISH = 0xb79cff;
 const BONE = 0xedede6;
+
+/** The slab's name among the furniture. */
+export const SLAB_LABEL = 'slab';
 
 export interface CarpetBounds { minX: number; maxX: number; minY: number; maxY: number }
 
@@ -29,17 +33,19 @@ export function buildFields(b: CarpetBounds): Container {
   const cx = (b.minX + b.maxX) / 2;
   const cy = (b.minY + b.maxY) / 2;
   // radius of the carpet expressed in floor units: (u,v) -> (u - v, (u + v)/2)
-  const R = Math.max((b.maxX - b.minX) / 4, (b.maxY - b.minY) / 2);
+  const R = radiusOf(b);
 
   const c = new Container();
   c.setFromMatrix(new Matrix(1, 0.5, -1, 0.5, cx, cy));
 
   const g = new Graphics();
 
-  // --- 1. flat ultramarine slab, upper right. one committed plane, hard edges.
-  g.rect(0.62 * R, -2.15 * R, 1.45 * R, 1.62 * R).fill({ color: FIELD, alpha: 1 });
-  g.rect(0.62 * R, -0.57 * R, 1.45 * R, 7).fill({ color: BONE, alpha: 0.9 });
-  g.rect(0.62 * R, -2.15 * R, 7, 1.62 * R).fill({ color: SIGNAL, alpha: 0.9 });
+  // --- 1. flat ultramarine slab, upper right. one committed plane, hard edges. A piece of its own: the living meadow
+  // (works/meadow/) lies in its place once it stands, and where it cannot, this is what the floor has.
+  const slab = new Graphics({ label: SLAB_LABEL });
+  slab.rect(SLAB.p * R, SLAB.q * R, SLAB.w * R, SLAB.h * R).fill({ color: FIELD, alpha: 1 });
+  slab.rect(SLAB.p * R, -0.57 * R, SLAB.w * R, 7).fill({ color: BONE, alpha: 0.9 });
+  slab.rect(SLAB.p * R, SLAB.q * R, 7, SLAB.h * R).fill({ color: SIGNAL, alpha: 0.9 });
 
   // --- 2. HUD rings. hairlines, not atmosphere.
   g.ellipse(0, 0, 1.58 * R, 1.58 * R).stroke({ color: SIGNAL, alpha: 0.8, width: 3 });
@@ -81,6 +87,6 @@ export function buildFields(b: CarpetBounds): Container {
   }
   g.fill({ color: ALERT, alpha: 0.85 });
 
-  c.addChild(g);
+  c.addChild(slab, g);
   return c;
 }

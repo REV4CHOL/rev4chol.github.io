@@ -26,7 +26,7 @@ interface Manner {
 /** In the order they are drawn into the plan (no meaning beyond that). */
 export const MANNERS: Record<string, Manner> = {
   // the electric sheep: it trots a long way, stops to graze, comes to see what the pointer is
-  sheep: { gait: 'walk', temper: 'curious', speed: 150, rest: [2.5, 6], legs: [2, 6], count: [1, 2, 3], likes: ['slab'] },
+  sheep: { gait: 'walk', temper: 'curious', speed: 150, rest: [2.5, 6], legs: [2, 6], count: [1, 2, 3], likes: ['ring'] },
   // the chip beetles: the smallest, in numbers, along the tick rail and the chevrons; they scatter
   beetle: { gait: 'walk', temper: 'shy', speed: 110, rest: [0.8, 3], legs: [1, 5], count: [2, 3, 5], likes: ['rail'] },
   // the fliers
@@ -35,7 +35,7 @@ export const MANNERS: Record<string, Manner> = {
   dronefly: { gait: 'float', temper: 'curious', speed: 260, rest: [1, 3], legs: [3, 8], count: [1, 1, 2], likes: ['ring'] },
   // the walkers (their speeds are their strides: a rig's px a frame along the floor is 42.4 floor units a second)
   camheron: { gait: 'walk', temper: 'calm', speed: 89, rest: [3, 8], legs: [2, 5], count: [1, 1, 1] },
-  ballcrab: { gait: 'walk', temper: 'shy', speed: 83, rest: [1.5, 4], legs: [1, 4], count: [1, 1, 2], likes: ['slab'] },
+  ballcrab: { gait: 'walk', temper: 'shy', speed: 83, rest: [1.5, 4], legs: [1, 4], count: [1, 1, 2], likes: ['arc'] },
   scopeturtle: { gait: 'walk', temper: 'calm', speed: 38, rest: [3, 7], legs: [1, 3], count: [0, 1, 1], likes: ['arc'] },
   // the crawlers (the frog covers ground only while it is in the air: frames 2 to 6 of its ten)
   reelsnail: { gait: 'walk', temper: 'calm', speed: 45, rest: [2, 6], legs: [1, 3], count: [1, 1, 2], likes: ['arc'] },
@@ -71,8 +71,9 @@ export function castFor(figures: Record<string, BakedFigure>, density: Density):
   return { kinds, counts };
 }
 
-/** The furniture as places (works/fields.ts draws it ringing the carpet, in a basis 0.8 of the floor's): the
- *  ultramarine slab, the lime ring, the two arcs, the chevron track and the tick rail. */
+/** The furniture as places (works/fields.ts draws it ringing the carpet, in a basis 0.8 of the floor's): the lime
+ *  ring, the two arcs, the chevron track and the tick rail. The ultramarine slab is not one: the meadow lies on it
+ *  (works/slab.ts), and it is closed to the cast. */
 export function spotsFor(carpet: WorldRect): Spot[] {
   const mid = toFloor((carpet.minX + carpet.maxX) / 2, (carpet.minY + carpet.maxY) / 2);
   const R = Math.max((carpet.maxX - carpet.minX) / 4, (carpet.maxY - carpet.minY) / 2);
@@ -80,7 +81,6 @@ export function spotsFor(carpet: WorldRect): Spot[] {
   const round = (name: string, radius: number, from: number, to: number, n: number, r: number): Spot[] =>
     Array.from({ length: n }, (_, i) => { const a = (from + ((to - from) * i) / Math.max(1, n - 1)) * Math.PI; return at(name, Math.cos(a) * radius, Math.sin(a) * radius, r); });
   return [
-    at('slab', 1.345, -1.34, 0.8),
     ...round('ring', 1.62, 0, 1.8, 10, 0.2),
     ...round('arc', 1.3, 0.62, 1.18, 3, 0.22),
     ...round('arc', 2.05, 1.22, 1.86, 3, 0.22),

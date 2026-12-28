@@ -24,6 +24,8 @@ Assets.setPreferences({ preferWorkers: false });
 
 export interface LifeOptions {
   panes: Box[];
+  /** ground no figure stands on: the meadow's (works/slab.ts) */
+  closed?: Box[];
   /** the carpet's box and the floor's whole bounds, world px */
   carpet: WorldRect;
   world: WorldRect;
@@ -74,7 +76,7 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
     base.source.scaleMode = 'nearest';
     const { kinds, counts } = castFor(figures, o.density);
     const first = o.senses();
-    life = createLife(o.panes, o.world, kinds, counts, first.view, o.seed, spotsFor(o.carpet), first.avoid ?? []);
+    life = createLife(o.panes, o.world, kinds, counts, first.view, o.seed, spotsFor(o.carpet), first.avoid ?? [], o.closed);
     frames = kinds.map((k) => framesOf(k.figure, base));
     const tint = Math.round(255 * o.light) * 0x010101;
     sprites = life.actors.map((a) => {

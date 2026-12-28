@@ -621,6 +621,16 @@
 }
 @media (hover: hover) { .ch-switch button:not(.is-on):hover .ch-name { text-decoration-color: var(--signal); } }
 
+/* THE MEADOW PASSES BEHIND THE CHROME (works/meadow/, 2026-12-28): its bright lake and grass took the words of every
+   line that lies over the floor. A hard void edge round each letter, then the halo: ink alone, no plates (owner decree,
+   above). On the floor's own black it cannot be seen. A phone has no floor and keeps its own halos. */
+:where(:root:not(.rvl-reel) .page-work) :is(.nav-links a, .hud-tr, .hud-bl, .hud-br, .floor-hint, .view-toggle, .ch-switch) {
+  --e: calc(1.5px * var(--uiz)); --d: calc(1.1px * var(--uiz));
+  text-shadow: var(--e) 0 var(--void), calc(-1 * var(--e)) 0 var(--void), 0 var(--e) var(--void), 0 calc(-1 * var(--e)) var(--void),
+    var(--d) var(--d) var(--void), calc(-1 * var(--d)) var(--d) var(--void), var(--d) calc(-1 * var(--d)) var(--void), calc(-1 * var(--d)) calc(-1 * var(--d)) var(--void),
+    0 0 4px var(--void), 0 0 7px var(--void), 0 2px 16px rgba(6, 6, 6, 0.8);
+}
+
 /* THE FLOOR'S LEGEND (owner's testers, 2026-09-27: "not knowing what to do … what to click on"): the controls in one
    line — the STORY page's idiom — top centre under the nav; lit in the signal colour until the visitor has opened a
    pane once, then a quiet reminder */

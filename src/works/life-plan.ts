@@ -10,7 +10,11 @@
  *  THE ONE RULE OF PLACE: no figure's picture ever stands over a film. A figure's picture rises from its ground point,
  *  so in front of a pane (toward the eye) it keeps its own height away; behind a pane it may come right up to the
  *  edge, which is where it perches. The floor's layer for them lies under the panes, so even a mistake here hides a
- *  figure and never a film. */
+ *  figure and never a film.
+ *
+ *  CLOSED GROUND (the meadow, works/meadow/) is kept the same way but is no film: the scene is drawn over the cast, and
+ *  a sheep on its lake would look wrong. It stands apart from `panes`, which also score where a figure likes to be
+ *  (near a film) and count what lies over one: the meadow changes neither. */
 import { ISO } from './constants';
 
 export interface P { u: number; v: number }
@@ -55,7 +59,7 @@ export interface Kind {
   frames: { idle: number; move: number; act: number };
   /** drawn to a film that wakes (the moth to the light) */
   drawn?: boolean;
-  /** the furniture it likes to be on or by (works/fields.ts: 'slab', 'ring', 'rail', 'arc') */
+  /** the furniture it likes to be on or by (works/fields.ts: 'ring', 'rail', 'arc') */
   likes?: string[];
   /** the part of each stride in which it covers ground (a hopper is in the air for it); all of it when unset */
   travel?: [number, number];
@@ -87,6 +91,8 @@ export type Reach = Pick<Kind, 'up' | 'down' | 'half'>;
 export interface Grid { u0: number; v0: number; cols: number; rows: number }
 export interface Life {
   panes: Box[];
+  /** ground no figure stands on (the meadow) */
+  closed: Box[];
   world: WorldRect;
   spots: Spot[];
   view: Senses['view'];
@@ -140,11 +146,13 @@ export function paneBox(x: number, y: number, cw: number, ch: number, mul: numbe
   return { u0: m.u - hu, v0: m.v - hv, u1: m.u + hu, v1: m.v + hv };
 }
 
-/** May a figure of this kind stand at (u, v)? Clear of every film, and its whole picture inside the floor's bounds. */
-export function mayStand(panes: Box[], world: WorldRect, k: Reach, u: number, v: number): boolean {
+/** May a figure of this kind stand at (u, v)? Clear of every film and of the closed ground, and its whole picture
+ *  inside the floor's bounds. */
+export function mayStand(panes: Box[], world: WorldRect, k: Reach, u: number, v: number, closed: Box[] = []): boolean {
   const { x, y } = toWorld(u, v);
   if (x - k.half < world.minX || x + k.half > world.maxX || y - k.up < world.minY || y + k.down > world.maxY) return false;
   for (const p of panes) if (inside(keepOut(p, k), u, v)) return false;
+  for (const c of closed) if (inside(keepOut(c, k), u, v)) return false;
   return true;
 }
 
@@ -157,11 +165,11 @@ export function gridFor(world: WorldRect): Grid {
 const centre = (g: Grid, col: number, row: number): P => ({ u: g.u0 + (col + 0.5) * CELL, v: g.v0 + (row + 0.5) * CELL });
 const cellAt = (g: Grid, u: number, v: number): [number, number] => [Math.floor((u - g.u0) / CELL), Math.floor((v - g.v0) / CELL)];
 
-function blockedFor(g: Grid, panes: Box[], world: WorldRect, k: Reach): Uint8Array {
+function blockedFor(g: Grid, panes: Box[], world: WorldRect, k: Reach, closed: Box[]): Uint8Array {
   const out = new Uint8Array(g.cols * g.rows);
   for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
     const p = centre(g, c, r);
-    if (!mayStand(panes, world, k, p.u, p.v)) out[r * g.cols + c] = 1;
+    if (!mayStand(panes, world, k, p.u, p.v, closed)) out[r * g.cols + c] = 1;
   }
   return out;
 }
@@ -210,10 +218,11 @@ function behindType(avoid: Life['avoid'], k: Kind, p: P): boolean {
  *  floater that began behind the header's line took twelve seconds to drift out from under it). */
 export function createLife(
   panes: Box[], world: WorldRect, kinds: Kind[], counts: number[], view: Senses['view'], seed: number, spots: Spot[] = [], avoid: Life['avoid'] = [],
+  closed: Box[] = [],
 ): Life {
   const grid = gridFor(world);
   const life: Life = {
-    panes, world, spots, view, avoid, grid, kinds, blocked: kinds.map((k) => blockedFor(grid, panes, world, k)), actors: [], step: 0, rand: stream(seed), awake: null,
+    panes, closed, world, spots, view, avoid, grid, kinds, blocked: kinds.map((k) => blockedFor(grid, panes, world, k, closed)), actors: [], step: 0, rand: stream(seed), awake: null,
   };
   kinds.forEach((k, kind) => {
     const cells: { p: P; score: number }[] = [];

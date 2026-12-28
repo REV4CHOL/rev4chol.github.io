@@ -29,7 +29,8 @@ import {
   CARD_H, CARD_W, HOVER_LIFT, HOVER_M, ISO, SEAM, STEP_W, WORLD_PAD, cardSize, hoverFit, hoverFitIn, onRestingPane, previewBox, previewLift, previewNudge, rowAxisWorld, tabsOver,
 } from './constants';
 import { buildDebris } from './debris';
-import { buildFields } from './fields';
+import { buildFields, SLAB_LABEL } from './fields';
+import { mountMeadow, type Meadow } from './meadow/view';
 import { GRAIN, joltCamera, misregister, streakBurst, type Burst, type Misreg } from './flipfx';
 import { paneToWake } from './hover';
 import { PanController } from './input';
@@ -39,6 +40,7 @@ import { floorLayout, packRows, paneBand, rowsOf, type Placed } from './layout';
 import { mountLife, type FloorLife } from './life';
 import { CAST_LIGHT, FEW, USUAL } from './life-cast';
 import { paneBox, type Senses } from './life-plan';
+import { slabBox } from './slab';
 import { LoopHealth, type HealthReading, type LoopSample } from './loop-health';
 import { PlaybackManager, releaseAfterMs } from './playback';
 import { inTime } from './in-time';
@@ -140,6 +142,8 @@ export class WorksWorld {
   /** the floor's held places — unlit screens keeping spots for films to come */
   protected blanks: BlankPane[] = [];
   life: FloorLife | null = null;
+  /** the living scene on the floor's slab (works/meadow/) */
+  meadow: Meadow | null = null;
   /** the floor's open gaps — measured like held places, never put on the floor: nothing drawn, nothing to hover */
   protected gaps: BlankPane[] = [];
 
@@ -373,6 +377,7 @@ export class WorksWorld {
         ...[...w.tiles.values()].map((t) => paneBox(t.x, t.y, t.cw, t.ch, t.sizeMul)),
         ...w.blanks.map((b) => paneBox(b.x, b.y, CARD_W, CARD_H, b.sizeMul)),
       ],
+      closed: [slabBox(carpet)],
       carpet,
       world: { minX, maxX, minY, maxY },
       seed: (Math.random() * 0xffffffff) >>> 0,
@@ -381,6 +386,11 @@ export class WorksWorld {
       senses: () => w.senses(),
     });
     w.worldC.addChildAt(w.life.layer, 2);
+    // THE MEADOW (works/meadow/; owner 2026-12-27: a steampunk house, a meadow and a lake with a robot who fishes, where
+    // the flat slab was): over the furniture and the cast, whose figures never stand on it and pass behind its trees,
+    // and under every pane.
+    w.meadow = mountMeadow(app, w.worldC, carpet, w.fieldsC.getChildByLabel(SLAB_LABEL)!);
+    w.worldC.addChildAt(w.meadow.layer, 3);
     app.stage.addChild(w.worldC);
 
     // full pinch-out on any device reveals what a ~1920px desktop sees —
@@ -465,6 +475,7 @@ export class WorksWorld {
         w.hooks.onCoords(-w.pan.pos.x, -w.pan.pos.y);
       }
       w.life?.tick(tk.deltaMS);
+      w.meadow?.tick(tk.deltaMS, w.viewRect());
       w.afterTick(tk.deltaMS);
     });
     // THE FLOOR'S VIDEO, from the machine's class and the tier (lib/quality.ts)
@@ -728,6 +739,11 @@ export class WorksWorld {
     this.pan.panBy(dx, dy);
   }
 
+  /** What lives on the ground, dimmer while a film is awake. */
+  private dimGround(alpha: number, duration: number): void {
+    for (const l of [this.life?.layer, this.meadow?.layer]) if (l) gsap.to(l, { alpha, duration, overwrite: 'auto' });
+  }
+
   /** `byKey`: the keyboard's focus woke it, not the pointer */
   hover(slug: string, byKey = false): void {
     if (this.entering || this.exiting || this.paused) return; // panes flying out under a still pointer must not wake
@@ -743,7 +759,7 @@ export class WorksWorld {
     this.tilesLayer.filters = quality.tier() > 0 ? [this.desat] : [];
     gsap.killTweensOf(this.tilesLayer);
     gsap.to(this.tilesLayer, { alpha: 0.62, duration: 0.35 });
-    if (this.life) gsap.to(this.life.layer, { alpha: 0.62, duration: 0.35, overwrite: 'auto' }); // (the cast stands back with the carpet)
+    this.dimGround(0.62, 0.35); // (the cast and the meadow stand back with the carpet)
     tile.wake();
     tile.swapToMontage();
     // THE PREVIEW FITS THE SCREEN. A tall pane (a vertical film's) stands up twice a landscape pane's height: its hover
@@ -834,7 +850,7 @@ export class WorksWorld {
     this.tilesLayer.filters = [];
     gsap.killTweensOf(this.tilesLayer);
     gsap.to(this.tilesLayer, { alpha: 1, duration: 0.3 });
-    if (this.life) gsap.to(this.life.layer, { alpha: 1, duration: 0.3, overwrite: 'auto' });
+    this.dimGround(1, 0.3);
     if (tile) {
       tile.restorePreview();
       tile.exitHover();
@@ -1048,6 +1064,7 @@ export class WorksWorld {
     }
     tweens.push(pull(this.fieldsC, 1, 0.02, 'power2.in', span * 1.9));
     if (this.life) tweens.push(pull(this.life.layer, 1, 0.02, 'power2.in', span * 1.9)); // (the cast leaves with the furniture it stands on)
+    if (this.meadow) tweens.push(pull(this.meadow.layer, 1, 0.02, 'power2.in', span * 1.9));
     tweens.push(pull(this.debrisC, -1, 0.05, 'power2.in', span * 1.9));
     return Promise.all(tweens).then(() => undefined);
   }
@@ -1079,6 +1096,7 @@ export class WorksWorld {
     }
     drop(this.fieldsC, -1, 0.03, 'power3.out', span * 1.6);
     if (this.life) drop(this.life.layer, -1, 0.03, 'power3.out', span * 1.6);
+    if (this.meadow) drop(this.meadow.layer, -1, 0.03, 'power3.out', span * 1.6);
     drop(this.debrisC, 1, 0.06, 'power3.out', span * 1.6);
   }
 
@@ -1098,7 +1116,8 @@ export class WorksWorld {
     this.bursts = [];
     gsap.killTweensOf(this.pan.pos);
     gsap.killTweensOf(this.app.stage.position);
-    gsap.killTweensOf([this.tilesLayer, this.fieldsC, this.debrisC, ...this.blanks, ...(this.life ? [this.life.layer] : [])]);
+    gsap.killTweensOf([this.tilesLayer, this.fieldsC, this.debrisC, ...this.blanks, ...(this.life ? [this.life.layer] : []), ...(this.meadow ? [this.meadow.layer] : [])]);
+    this.meadow?.destroy();
     this.dropWall();
     for (const tile of this.tiles.values()) {
       gsap.killTweensOf(tile.pivot);

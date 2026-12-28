@@ -502,6 +502,25 @@ the two files it writes: the sheet and `src/lib/cast.json`. To look at
 every figure by name, start the site locally and open
 `/scripts/figures/gallery.html`.
 
+## The meadow on WORK's floor
+
+The green meadow with the steampunk cottage and the lake lies on the
+floor of all three tabs, on a computer and a tablet. A phone has no
+floor, so it is not there. It lives a day of 24 seconds: the robot
+catches one fish in it. MOTION OFF holds it still.
+
+Who stands where is in `src/works/meadow/plan.ts`: each line has a name
+and two numbers from 0 to 1 (toward the lower right, toward the films).
+After any change there, run one command and publish the files it writes
+(three pictures in `public/content/meadow/` and
+`src/works/meadow/scene.json`):
+
+    npm run meadow
+
+It needs Chrome on the computer, opens no window, and takes a few
+minutes. On a weak computer the scene moves at half the pictures a
+second: `LITE_EVERY = 2` in `src/works/meadow/view.ts` (1 is full).
+
 ## STORY without graphics acceleration
 
 The live city needs a graphics chip. A browser drawing without one (graphics

@@ -12,6 +12,8 @@
 //   npm run figures:loader                           the loading screen's own small sheet (scripts/figures/loader/):
 //                                                    public/content/loader/cast.png and src/shell/loader/cast.json;
 //                                                    it never touches the floor's two files
+//   ... --set patchlake                              the figures of scripts/figures/<name>/ instead of rigs/ (with --out)
+//   ... --stage 480                                  a larger stage for a tall figure (with --out)
 // Chrome is found through the CHROME environment variable, else in its usual places.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -28,8 +30,10 @@ const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? pro
 const outDir = arg('--out') ? resolve(arg('--out')) : null;
 const only = arg('--only');
 const scale = arg('--scale');
+const set = arg('--set'), stage = arg('--stage');
 const loader = process.argv.includes('--loader');
 const stop = (msg) => { console.error(`make-figures: ${msg} Nothing was written.`); process.exit(1); };
+if ((set || stage) && !outDir) stop('--set and --stage need --out.');
 if ((only || scale) && !outDir && !loader) stop('--only and --scale need --out (the repo\'s files hold the whole cast at its own sizes).');
 
 function findChrome() {
@@ -56,7 +60,7 @@ const got = new Promise((res) => { taken = res; });
 const server = await createServer({
   // (its own cache of prepared packages, one a checkout: the bake brings three.js in, and sharing the dev server's
   // cache made that server's packages stale; two checkouts baking at once must not share one either)
-  root: repo, cacheDir: `node_modules/.vite-figures-${basename(resolve(repo))}`, logLevel: 'error', server: { host: '127.0.0.1', port: 5391, strictPort: false },
+  root: repo, cacheDir: `node_modules/.vite-figures-${basename(resolve(repo))}${set ? `-${set}` : ''}`, logLevel: 'error', server: { host: '127.0.0.1', port: 5391, strictPort: false },
   plugins: [{
     name: 'rvl-baked',
     configureServer(s) {
@@ -76,7 +80,7 @@ const child = spawn(chrome, [
   '--headless=new', '--mute-audio', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
   `--user-data-dir=${join(tmp, 'profile')}`, '--window-size=1280,800', '--force-device-scale-factor=1',
   '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
-  `http://127.0.0.1:${port}/scripts/figures/bake.html?only=${encodeURIComponent(only ?? '')}&scale=${encodeURIComponent(scale ?? '')}${loader ? '&set=loader' : ''}`,
+  `http://127.0.0.1:${port}/scripts/figures/bake.html?only=${encodeURIComponent(only ?? '')}&scale=${encodeURIComponent(scale ?? '')}${loader ? '&set=loader' : set ? `&set=${encodeURIComponent(set)}` : ''}${stage ? `&stage=${encodeURIComponent(stage)}` : ''}`,
 ], { stdio: 'ignore', windowsHide: true });
 const hard = setTimeout(() => taken({ error: `Chrome did not finish within ${LIMIT_MS / 1000} s.` }), LIMIT_MS);
 const result = await got;

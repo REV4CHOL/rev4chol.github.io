@@ -97,3 +97,12 @@ totem, the flatbed, three loose sets), each marked `loader: true` and naming its
 `scripts/og/art/`). `npm run figures:loader` bakes them alone into `public/content/loader/cast.png` and
 `src/shell/loader/cast.json`; `npm run figures` never reads `loader/` and the loader's bake never writes the floor's
 two files. Commit both after a change there.
+
+## The meadow's own cast
+
+`patchhouse/`, `patchlake/` and `patchmeadow/` hold everything that stands, swims or flies in the living scene on
+WORK's floor (`src/works/meadow/`). `npm run meadow` (`scripts/make-meadow.mjs`) bakes the three folders with
+`make-figures.mjs --set <folder>`, takes the sheep from the floor's sheet, finds the swimmers' loops, paints the ground
+(`scripts/meadow/`), and writes `public/content/meadow/{cast,ground,light}.png` and `src/works/meadow/scene.json`: commit
+all four. To try one folder: `node scripts/make-figures.mjs --set patchlake --out <a scratch folder>`. Who stands and
+swims where is `src/works/meadow/plan.ts`, read by the baker and the site alike; `tests/meadow.test.ts` holds it.
