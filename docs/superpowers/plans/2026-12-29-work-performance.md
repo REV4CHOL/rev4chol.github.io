@@ -63,8 +63,8 @@
 
 ## Merge and proof (the orchestrator)
 
-- [ ] 4.1 Lanes into `lane/perf`, conflicts by hand, then `npm run check`, the whole suite in shards, the build, phone-check, the privacy sweep.
+- [x] 4.1 Lanes into `lane/perf`, conflicts by hand, then `npm run check`, the whole suite in shards, the build, phone-check, the privacy sweep.
 - [x] 4.2 THE OTHER TABS: `works.ts` calls `readyPosters` with the other tabs' films once the first floor stands.
-- [ ] 4.3 Before against after with the harness's `floor/` tools, and the picture px by px.
+- [x] 4.3 Before against after with the harness's `floor/` tools, and the picture px by px.
 - [x] 4.4 A second reader over the whole diff; every finding closed.
-- [ ] 4.5 Published, read live, cleaned up, records.
+- [x] 4.5 Published, read live, cleaned up, records.
