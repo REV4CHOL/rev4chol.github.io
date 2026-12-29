@@ -112,6 +112,6 @@ describe('a page restored from the back cache (Back or Forward)', () => {
   it('the page sends a restore to the music, and only a restore', () => {
     const page = readFileSync('src/shell/page.ts', 'utf8');
     expect(page).toContain("window.addEventListener('pageshow', (e) => { if (e.persisted) music.restored(); });");
-    expect(page.indexOf("'pageshow'")).toBeLessThan(page.indexOf('runBoot(tasks)')); // (before the shell mounts: the HUD's own listener reads the choice after it)
+    expect(page.indexOf("'pageshow'")).toBeLessThan(page.indexOf('runBoot(tasks')); // (before the shell mounts: the HUD's own listener reads the choice after it)
   });
 });

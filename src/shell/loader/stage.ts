@@ -10,7 +10,8 @@ import type { SceneKey } from '../boot-plan';
 export interface Feed { t: number; S: Sched; arrive?: number }
 export interface Picture { draw(f: Feed): void; destroy(): void }
 
-export function mountStage(root: HTMLElement, scene: SceneKey, nameImg: HTMLElement | null, base: string): Picture {
+/** `alone`: nothing on this page draws from the loader's figures after it (engine.ts releaseName). */
+export function mountStage(root: HTMLElement, scene: SceneKey, nameImg: HTMLElement | null, base: string, alone = false): Picture {
   const canvas = document.createElement('canvas');
   canvas.className = 'boot-stage';
   root.prepend(canvas);
@@ -50,6 +51,6 @@ export function mountStage(root: HTMLElement, scene: SceneKey, nameImg: HTMLElem
       // the picture draws the name itself once the inlined one can be read: the standing picture steps aside
       if (!shown && nameReady()) { shown = true; canvas.classList.add('is-on'); if (nameImg) nameImg.style.visibility = 'hidden'; }
     },
-    destroy() { setOnAsset(() => {}); canvas.remove(); canvas.width = 0; canvas.height = 0; releaseName(); },
+    destroy() { setOnAsset(() => {}); canvas.remove(); canvas.width = 0; canvas.height = 0; releaseName(alone); },
   };
 }

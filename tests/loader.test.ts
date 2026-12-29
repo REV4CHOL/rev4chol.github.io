@@ -583,7 +583,7 @@ describe('the loader gives back its own pictures when it closes, never the ones 
     let drawn = 0, now = 0;
     return {
       E,
-      loader: () => mountStage(el() as unknown as HTMLElement, 'A', null, '/x/'),
+      loader: (alone?: boolean) => mountStage(el() as unknown as HTMLElement, 'A', null, '/x/', alone),
       cast: () => { mountPixelStage(el() as unknown as HTMLElement, { cast: true, spec: () => ({ w: 10, h: 10 }), draw: () => { drawn += 1; } }); seen.forEach((f) => f([{ isIntersecting: true }])); },
       arrive: async () => { waiting.splice(0).forEach((r) => r()); for (let i = 0; i < 5; i++) await Promise.resolve(); },
       /** a second of frames: how many were drawn */
@@ -611,6 +611,20 @@ describe('the loader gives back its own pictures when it closes, never the ones 
     await o.arrive();
     expect(o.E.nameReady()).toBe(false);
     expect(o.second()).toBeGreaterThan(0);
+  });
+  it('on a page with no pixel art of its own (WORK) the figures go too, and one still decoding is dropped', async () => {
+    let o = await both(), loader = o.loader(true);
+    await o.arrive();
+    expect([o.E.sheetReady(), o.E.figReady('moon'), o.E.figReady('plus')]).toEqual([true, true, true]);
+    loader.destroy();
+    expect([o.E.sheetReady(), o.E.figReady('moon'), o.E.figReady('plus')]).toEqual([false, false, false]);
+    o = await both(); loader = o.loader(true);
+    loader.destroy();
+    await o.arrive();
+    expect([o.E.sheetReady(), o.E.figReady('moon'), o.E.figReady('plus')]).toEqual([false, false, false]);
+    const page = readFileSync('src/shell/page.ts', 'utf8');
+    expect(page).toContain("runBoot(tasks, undefined, active === 'work')");
+    expect(readFileSync('src/pages/works.ts', 'utf8')).not.toMatch(/pixel-stage|loader\/engine/);
   });
   it('the art mounted after the loader has gone draws from the sheet it left', async () => {
     const o = await both(), loader = o.loader();

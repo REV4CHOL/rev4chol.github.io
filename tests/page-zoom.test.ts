@@ -96,7 +96,7 @@ describe('is the page zoomed (lib/page-zoom.ts)', () => {
     const page = read('src/shell/page.ts');
     const start = page.indexOf('export function startPage(');
     expect(page.indexOf('armPageZoom();', start)).toBeGreaterThan(start);
-    expect(page.indexOf('armPageZoom();', start)).toBeLessThan(page.indexOf('runBoot(tasks)', start));
+    expect(page.indexOf('armPageZoom();', start)).toBeLessThan(page.indexOf('runBoot(tasks', start));
   });
 });
 

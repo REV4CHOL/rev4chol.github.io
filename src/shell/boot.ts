@@ -20,7 +20,7 @@ export interface BootTask {
 
 /** The lazy picture, as boot.ts sees it (src/shell/loader/stage.ts) */
 interface Picture { draw(f: { t: number; S: { first: boolean; tasks: { start: number; ok: number; fail: boolean }[]; failAt: number | null }; arrive: number }): void; destroy(): void }
-type StageModule = { mountStage(root: HTMLElement, scene: SceneKey, nameImg: HTMLElement | null, base: string): Picture };
+type StageModule = { mountStage(root: HTMLElement, scene: SceneKey, nameImg: HTMLElement | null, base: string, alone?: boolean): Picture };
 /** How the picture's code is fetched (a test hands in its own: one that never comes, one that fails). */
 export type StageLoader = () => Promise<StageModule>;
 const loadStage: StageLoader = () => import('./loader/stage');
@@ -74,8 +74,9 @@ function settleHeld(came: boolean): void {
  * that failed shows it, with the error. With the log unseen the name and the picture stand lower, at the screen's
  * middle (owner, the same day: "Centre the group"; loader/layout.ts `drop`).
  * The screen hangs on <html>, outside the body's zoom (the poster lock), so it never jumps in size when that lands.
+ * `alone`: the page has no pixel art of its own, so the loader's figures go when the screen closes (WORK: loader/engine.ts).
  */
-export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Promise<void> {
+export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage, alone = false): Promise<void> {
   // every new page plays the whole picture for at least 4 s and waits for its preload; Back, Forward and ?boot=quick
   // pass in 250 ms (boot-plan.ts bootMode; owner, 2026-12-09)
   const navType = (() => {
@@ -166,7 +167,7 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage): Prom
     setTimeout(() => { if (gen === holdGen && stagePending) settleHeld(true); }, STAGE_HOLD_MS);
     stage().then((m) => { settleHeld(!!m); return m; }, (e: unknown) => { settleHeld(false); throw e; }).then((m) => {
       if (ended || !el.isConnected) return;
-      picture = m.mountStage(el, scene, nameEl, `${import.meta.env.BASE_URL}content/loader/`);
+      picture = m.mountStage(el, scene, nameEl, `${import.meta.env.BASE_URL}content/loader/`, alone);
       arrive = now();
       handle.picture = true;
       tick();

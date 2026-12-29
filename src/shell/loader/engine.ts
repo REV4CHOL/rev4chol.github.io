@@ -50,13 +50,16 @@ function dimmed(img: CanvasImageSource, w: number, h: number, k: number): HTMLCa
 /** Raised by releaseName: a picture of the name that decodes after its loader has gone is dropped, not kept. */
 let gen = 0;
 let BASE = '/content/loader/';
+/** Raised by releaseName with `all`: a sheet that decodes after its page has let go of the cast is dropped too. */
+let castGen = 0;
 export function loadAssets(base: string): void {
   BASE = base;
+  const mine = castGen;
   const img = new Image(); img.src = `${base}${MAP.file}?v=${MAP.v}`;
-  decode(img).then(() => { sheet = { lit: img, dim: dimmed(img, img.naturalWidth, img.naturalHeight, 0.6) }; onAsset(); }).catch(() => {});
+  decode(img).then(() => { if (mine !== castGen) return; sheet = { lit: img, dim: dimmed(img, img.naturalWidth, img.naturalHeight, 0.6) }; onAsset(); }).catch(() => {});
   for (const name of ['moon', 'plus']) {
     const im = new Image(); im.src = `${base}${name}.png`;
-    decode(im).then(() => { extra[name] = { img: im, dim: dimmed(im, im.naturalWidth, im.naturalHeight, 0.6) }; onAsset(); }).catch(() => {});
+    decode(im).then(() => { if (mine !== castGen) return; extra[name] = { img: im, dim: dimmed(im, im.naturalWidth, im.naturalHeight, 0.6) }; onAsset(); }).catch(() => {});
   }
   readMask();
 }
@@ -217,11 +220,16 @@ export function orbit(o: Orbit, gap = 3.5): OPt[] {
 }
 /** The loader has closed (stage.ts destroy): the name's pictures and its mask are the loader's alone, and it plays once
  *  a page, so they do not stay in memory for the page's life. The sheet and the small pictures STAY, and a load of them
- *  still on its way is kept: the pages' own pixel art (src/lib/pixel-stage.ts) draws from them and asks for them once. */
-export function releaseName(): void {
+ *  still on its way is kept: the pages' own pixel art (src/lib/pixel-stage.ts) draws from them and asks for them once.
+ *  `all`: this page has no such art (WORK), so they go too: 10 MB of decoded pictures that nothing would look at again. */
+export function releaseName(all = false): void {
   gen += 1;
   limeAlpha = null;
   for (const key of Object.keys(IMG)) delete IMG[key];
+  if (!all) return;
+  castGen += 1;
+  sheet = null;
+  for (const key of Object.keys(extra)) delete extra[key];
 }
 /** A point on an orbit at fraction u (0..1) of its turn. */
 export function onOrbit(o: Orbit, u: number): { x: number; y: number; far: boolean } {
