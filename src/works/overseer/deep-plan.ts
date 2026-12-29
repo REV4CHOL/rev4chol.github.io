@@ -3,7 +3,8 @@
  *  looks shown they took all in one, round him only): a black hole behind his head, clouds he rises out of, blocks nearer than
  *  he is and out of focus, stars, tiny ships, a comet. Here is where each stands and how far it is; overseer/deep.ts draws it.
  *  The hole (owner, the same day: "design the black hole to be more like a black hole. And the comet cannot be seen through
- *  the black hole"; of four they took "Huge, violet") is traced light by light in scripts/overseer/hole.py.
+ *  the black hole"; of four they took "Huge, violet") is traced light by light in scripts/overseer/hole.py, and drawn in his
+ *  dots, whole tones only (owner: "I want the black hole to be pixelated").
  *  Pure; no Pixi.
  *
  *  Depth is one number, `follows`: how far a thing moves for a floor that moves by one. The stars hardly do, he does by half,
@@ -21,7 +22,7 @@ export interface Layer {
   tier: 0 | 1 | 2;
   /** before him, not behind */
   front?: true;
-  /** in his dots, on whole ones; else it is out of focus, or light */
+  /** drawn in his dots, on whole ones; else it is out of focus, or light */
   dots?: true;
   add?: true;
   alpha?: number;
@@ -38,7 +39,7 @@ export interface Layer {
 /** From the farthest to the nearest. */
 export const LAYERS: readonly Layer[] = [
   { pic: 'haze', at: [40, -330], follows: 0.24, size: 4.4, tier: 1, add: true, grows: 0.35 },
-  { pic: 'hole', at: [128, -322], follows: 0.44, size: 1.35, tier: 0 },
+  { pic: 'hole', at: [128, -322], follows: 0.44, size: 1, tier: 0, dots: true },
   { pic: 'bank', at: [20, -134], follows: 0.46, size: 1, tier: 0, dots: true, sway: [14, 0, 120, 0.3] },
   { pic: 'dark', at: [-10, 92], follows: 0.55, size: 4.6, tier: 0, front: true },
   { pic: 'lap', at: [-10, -66], follows: 0.56, size: 1, tier: 0, dots: true, front: true, sway: [18, 0, 100, 0.6] },
@@ -115,15 +116,23 @@ export function shipAt(i: number, t: number): { x: number; y: number; back: bool
   return { x: Math.round(-560 + 980 * (back ? 1 - p : p)), y: Math.round(-196 + 62 * i - 26 * Math.sin(p * 4)), back };
 }
 
-/** THE COMET: the first a while after the floor stands, then one about every minute; how long it takes to cross, s. */
-const COMET = { first: 16, every: 64, takes: 9 };
-/** The comet now: its head from the window's upper left corner, in heights of the window, how it lies (radians) and how bright
- *  it is; null: none. It crosses the upper left, the one stretch of sky neither he nor the black hole takes from the visitor
- *  who stands before him (from the upper right it went along behind the hole's disc and then behind him, and was never seen). */
-export function cometAt(t: number): { x: number; y: number; lies: number; light: number; nth: number } | null {
+/** THE COMET, as far off as the black hole and behind it. Its way is one line through that sky, in dots from his middle, and
+ *  stays there: the visitor looks elsewhere or comes nearer, and it goes by with the hole (owner, 2026-12-29: "the comet
+ *  should not move with the camera, but rather stay fixed to its movement and trajectory in the background"; it was given in
+ *  heights of the window until then, and hung in it). From past the right edge of the farthest look at him, over the hole, down
+ *  through the open sky at his left, and on behind the films until its tail too is past the left edge of the floor. The first
+ *  sets out a little after the floor stands, then one about every minute; `takes` s for the whole way. */
+export const COMET = { first: 5, every: 64, takes: 30, from: [560, -740], by: [-1800, 792], size: 0.72 } as const;
+/** The comet now: its head, dots from his middle, how it lies (radians) and how bright it is; null: none. */
+export function cometAt(t: number): { x: number; y: number; lies: number; light: number } | null {
   const since = t - COMET.first, nth = Math.floor(since / COMET.every), p = (since - nth * COMET.every) / COMET.takes;
   if (since < 0 || p >= 1) return null;
-  // (in over the top, down and out at the left, each a little higher or lower than the last)
-  const drop = 0.06 * ((nth * 0.618) % 1) - 0.02;
-  return { x: 0.80 - 1.44 * p, y: -0.07 + drop + 0.634 * p, lies: Math.PI - Math.atan2(0.634, 1.44), light: Math.min(1, 6 * p, 3 * (1 - p)), nth };
+  const { from: [x, y], by: [along, down] } = COMET;
+  // (each a little lower than the line, never by as much as the last)
+  return { x: x + along * p, y: y + down * p + 25 * ((nth * 0.618) % 1), lies: Math.atan2(down, along), light: Math.min(1, 20 * p, 20 * (1 - p)) };
+}
+/** ...and where that is on the floor, world px, for a visitor who sees this much of it. */
+export function cometIn(s: Seat, view: ViewRect, scale: number, open: number, t: number): (Point & { by: number; lies: number; light: number }) | null {
+  const c = cometAt(t), hole = LAYERS.find((l) => l.pic === 'hole')!;
+  return c && { ...placeOf(s, view, scale, open, [c.x, c.y], hole.follows, hole.grows), lies: c.lies, light: c.light };
 }

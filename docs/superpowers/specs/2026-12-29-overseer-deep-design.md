@@ -12,16 +12,16 @@ a comet now and then, the focus comes to him.**
 | | follows the floor by | |
 |---|---|---|
 | stars | .05 to .22 | whole px, over the whole floor, faint far from him |
-| a comet | none: it crosses the window's upper left, the one open sky before him; never behind the hole | crosses once a minute or so, in 9 s |
+| a comet | .44, with the black hole | one fixed line through the sky behind the hole, from past the right edge to past the left; once a minute or so, 30 s for the whole way, some 4 to 9 s of it through a window. The camera goes by it, it never hangs in the window (owner: "the comet should not move with the camera, but rather stay fixed to its movement and trajectory in the background") |
 | haze, small lights out of focus | .14 to .34 | on his side of the floor only |
-| the black hole | .44 | behind his head, as large as he is; light traced round it (`scripts/overseer/hole.py`), and nothing seen through it |
+| the black hole | .44 | behind his head, as large as he is; light traced round it (`scripts/overseer/hole.py`), drawn in his dots and ten flat tones (owner: "I want the black hole to be pixelated"), and nothing seen through it |
 | a bank of clouds | .46 | in dots |
 | **he** | .50 | as he was approved: not a dot of him changes |
 | the dark under the clouds, the clouds at his lap, tiny ships | .55 to .56 | in dots; the ships say how large he is, and under the clouds he goes down into the dark |
 | blocks out of focus | .70 to .76 | nearer than he is |
 
 - Depth is what follows how far. A near thing also grows more than a far one when the visitor zooms.
-- What is in his plane is drawn in his dots; what is nearer or farther is out of focus. The blur is baked (a small picture
+- What is in his plane is drawn in his dots, and so is the black hole; what is nearer or farther is out of focus. The blur is baked (a small picture
   drawn large), so it costs a sprite.
 - THE FOCUS is the one live filter (`BlurFilter` over him and the deep together): a film that is awake takes it (9 px), and as
   WORK opens it rests on the films and he is a little soft (2 px), sharp by the time the house is in the middle. FULL only.

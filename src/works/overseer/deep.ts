@@ -10,7 +10,7 @@ import { quality } from '../../lib/quality';
 import type { ViewRect } from '../priority';
 import deep from './deep.json';
 import { fineOf } from './fine';
-import { awayFrom, cometAt, COUNT, HIS_LIGHT, LAYERS, lensesOf, placeOf, shipAt, SOFT, starAt, starsOf, swayAt, type Layer, type Star } from './deep-plan';
+import { awayFrom, COMET, cometIn, COUNT, HIS_LIGHT, LAYERS, lensesOf, placeOf, shipAt, SOFT, starAt, starsOf, swayAt, type Layer, type Star } from './deep-plan';
 import { DOT, grey, type Seat } from './plan';
 
 export interface Deep {
@@ -135,7 +135,7 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
     get his() { return 1 - (1 - HIS_LIGHT) * there; },
     tick(dtMs, view, scale, light, film) {
       if (!stands) return;
-      const calm = reducedMotion(), tier = quality.tier(), dt = Math.min(dtMs, 100), at = open(), W = view.w * scale, H = view.h * scale;
+      const calm = reducedMotion(), tier = quality.tier(), dt = Math.min(dtMs, 100), at = open(), W = view.w * scale;
       if (!calm) { clock += dt / 1000; if (!film) round += dt / 1000; }
       there = calm ? 1 : Math.min(1, there + dt / 900);
       back.alpha = front.alpha = there;
@@ -168,12 +168,12 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
         s.position.set(q.x, q.y);
         s.scale.set((p.back ? -1 : 1) * dot, dot);
       });
-      const c = calm || !tier ? null : cometAt(clock);
+      const c = calm || !tier ? null : cometIn(seat, view, scale, at, clock);
       comet!.visible = c !== null;
       if (c) {
-        comet!.position.set(view.x + (c.x * H) / scale, view.y + (c.y * H) / scale);
+        comet!.position.set(c.x, c.y);
         comet!.rotation = c.lies;
-        comet!.scale.set((1.7 * H) / 900 / scale);
+        comet!.scale.set(COMET.size * dot * c.by);
         comet!.alpha = c.light;
       }
       pull(dt, view, scale, film, calm);

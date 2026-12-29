@@ -1,7 +1,8 @@
 """THE DEEP round the overseer, baked: npm run overseer:deep (Python with numpy and Pillow).
 
 Two sheets and their map (src/works/overseer/deep.json): soft.webp holds what is out of focus or made of light, small and
-drawn large; dots.png holds what stands in his own plane, in his dots. What is light is added: its strength is its alpha."""
+drawn large; dots.png holds what is drawn in his dots: his own
+plane, and the black hole. What is light is added: its strength is its alpha."""
 import hashlib, io, json
 from pathlib import Path
 import numpy as np
@@ -68,10 +69,16 @@ def solid(name, rgb, a, sheet):
     sheet[name] = q
 
 
-# --- the black hole: what comes out of it is light, and nothing is seen through its shadow (so not `light`, which is added)
-c, a = black_hole(gauss, ramp, ((0, '#000000'), (.05, '#0b082c'), (.16, '#2a2186'), (.34, '#5b49dc'), (.56, '#a58df8'), (.78, '#eadcff'), (1, '#ffffff')))
-a = np.maximum(a, c.max(-1) / 255)
-solid('hole', c / np.maximum(a, 1e-3)[..., None], a, soft)
+# --- the black hole, in his dots and in whole tones (owner: "I want the black hole to be pixelated"). What is its own is solid
+# to the last dot and nothing is seen through it; the glow round that thins out, dot by dot
+AT = (0, .07, .12, .18, .27, .38, .50, .63, .77, .90)
+HOLE = ramp(np.array(AT), ((0, '#040309'), (.05, '#0b082c'), (.16, '#2a2186'), (.34, '#5b49dc'), (.56, '#a58df8'), (.78, '#eadcff'), (.9, '#ffffff')))
+v, hides = black_hole(gauss)
+yy, xx = np.mgrid[0:v.shape[0], 0:v.shape[1]]
+d, own = BAYER[yy % 4, xx % 4] + .47, hides > .3
+t = np.interp(v, AT, range(len(AT)))
+t = np.floor(t + .5 + .56 * np.clip(t - 1, 0, 1) * (d - .5)).astype(int)  # (no dots between the two darkest: the dark is clean)
+solid('hole', HOLE[np.where(own, t, np.maximum(t, 1)).clip(0, len(AT) - 1)], np.where(own, 1, np.floor(np.clip(v / .12, 0, 1) * 5 + d) / 5 * .8), dots)
 
 # --- the haze far behind
 H, W = 420, 620
@@ -180,7 +187,7 @@ for n, q in soft.items():
     if max(q[0, :, 3].max(), q[-1, :, 3].max(), q[:, 0, 3].max(), q[:, -1, 3].max()) > 1:
         raise SystemExit(f'{n} is cut off at its edge')
 made, total = {}, 0
-for name, pics, w2, gap, ext in (('soft', soft, 1100, 4, 'webp'), ('dots', dots, 764, 2, 'png')):
+for name, pics, w2, gap, ext in (('soft', soft, 1100, 4, 'webp'), ('dots', dots, 894, 2, 'png')):
     img, spots = sheet(pics, w2, gap)
     buf = io.BytesIO()
     if ext == 'webp':

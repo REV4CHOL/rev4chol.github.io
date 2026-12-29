@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { readPng } from '../scripts/meadow/png.mjs';
 import { CHANNELS } from '../src/works/channels';
 import deep from '../src/works/overseer/deep.json';
-import { awayFrom, cometAt, COUNT, HIS_LIGHT, LAYERS, lensesOf, placeOf, shipAt, starAt, starsOf, swayAt } from '../src/works/overseer/deep-plan';
+import { awayFrom, COMET, cometAt, cometIn, COUNT, HIS_LIGHT, LAYERS, lensesOf, placeOf, shipAt, starAt, starsOf, swayAt } from '../src/works/overseer/deep-plan';
 import { fineOf } from '../src/works/overseer/fine';
 import { DOT, FOLLOWS, MID, PARTS, seatOf, standAt } from '../src/works/overseer/plan';
 import { chapterFloor } from './chapter-floor';
@@ -67,7 +67,7 @@ describe('how deep it is', () => {
     const s = seatOf(floor.carpet), { scale } = opened(floor, w, h, fine), v = seen(s.far, s.from.y, scale, w, h), he = standAt(s, v), d = DOT * s.k;
     const head = PARTS.filter((p) => /head/.test(p.name)), x0 = Math.min(...head.map((p) => p.pic[4] - MID.x)), x1 = Math.max(...head.map((p) => p.pic[4] + p.pic[2] - MID.x)), y0 = Math.min(...head.map((p) => p.pic[5] - MID.y)), y1 = Math.max(...head.map((p) => p.pic[5] + p.pic[3] - MID.y));
     const of = (pic: string): { x: number; y: number } => { const l = layer(pic), p = placeOf(s, v, scale, scale, l.at, l.follows); return { x: (p.x - he.x) / d, y: (p.y - he.y) / d }; };
-    const hole = of('hole'), r = 40 * ((3 * Math.sqrt(3)) / 2) * layer('hole').size; // (40 px a radius: scripts/overseer/hole.py)
+    const hole = of('hole'), r = 54 * ((3 * Math.sqrt(3)) / 2) * layer('hole').size; // (54 dots a radius: scripts/overseer/hole.py)
     expect(hole.x - r).toBeGreaterThan(x0); expect(hole.x - r).toBeLessThan(x1); expect(hole.y).toBeGreaterThan(y0); expect(hole.y).toBeLessThan(y1);
     expect(hole.x + r).toBeGreaterThan(x1 + 60);
     for (const n of ['blockA', 'blockB', 'blockC']) { const p = of(n), half = 50 * layer(n).size; expect(p.x + half < x0 || p.x - half > x1 || p.y - half > y1 || p.y + half < y0, n).toBe(true); }
@@ -75,6 +75,17 @@ describe('how deep it is', () => {
 });
 
 describe('the black hole', () => {
+  it('is pixel art: his own dots, one for one, a handful of flat tones, solid or not there but for its thin glow', () => {
+    // (owner 2026-12-29: "I want the black hole to be pixelated")
+    expect(layer('hole').dots).toBe(true); expect(layer('hole').size).toBe(layer('bank').size); expect(layer('hole').grows ?? 1).toBe(1);
+    expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain("dots.source.scaleMode = 'nearest';");
+    const png = readPng(readFileSync('public/content/overseer/dots.png')) as { w: number; data: Uint8Array }, [x, y, w, h] = deep.dots.pics.hole, tones = new Set<string>(), veils = new Set<number>();
+    let solid = 0, glow = 0;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = ((y + j) * png.w + x + i) * 4, a = png.data[o + 3]; if (a === 255) { solid++; tones.add(png.data.subarray(o, o + 3).join()); } else if (a) { glow++; veils.add(a); } }
+    expect(tones.size).toBeLessThanOrEqual(10); expect(tones.size).toBeGreaterThan(6); expect(veils.size).toBeLessThanOrEqual(5); expect(solid).toBeGreaterThan(200_000); expect(glow).toBeLessThan(solid);
+    // (its shadow whole, black and flat)
+    for (let q = 0; q < 360; q += 3) for (const r of [20, 60, 100]) { const i = Math.round(w / 2 + r * Math.cos(q)), j = Math.round(h / 2 + r * Math.sin(q)); expect(png.data[((y + j) * png.w + x + i) * 4 + 3]).toBe(255); }
+  });
   it('hides what is behind it: it is no light laid over the stars and the comet, and it lies over both', () => {
     // (owner 2026-12-29: "the comet cannot be seen through the black hole")
     expect(layer('hole').add).toBeUndefined(); expect(layer('hole').alpha).toBeUndefined(); expect(layer('hole').breath).toBeUndefined();
@@ -103,13 +114,40 @@ describe('what moves in it', () => {
     }
     expect(COUNT.stars[0]).toBeLessThan(COUNT.stars[1]); expect(COUNT.stars[1]).toBeLessThan(COUNT.stars[2]);
   });
-  it('a comet comes about once a minute, crosses the window in under ten seconds, and is never all at once there or gone', () => {
-    let seconds = 0, came = 0, was = false;
-    for (let t = 0; t < 1200; t += 0.05) { const c = cometAt(t); if (c) { seconds += 0.05; if (!was) { came++; expect(c.light).toBeLessThan(0.1); expect(c.y).toBeLessThan(0); } } was = c !== null; }
-    expect(cometAt(10)).toBe(null);
+  it('a comet comes about once a minute, on one line through the sky, and is never all at once there or gone', () => {
+    let came = 0, was = cometAt(0), first: { x: number; y: number } | null = null;
+    for (let t = 0; t < 1200; t += 0.05) {
+      const c = cometAt(t);
+      if (c && !was) { came++; first = c; expect(c.light).toBeLessThan(0.1); }
+      if (!c && was) expect(was.light).toBeLessThan(0.1);
+      if (c && first && c.x < first.x - 1) expect((c.y - first.y) / (first.x - c.x)).toBeCloseTo(Math.tan(Math.PI - c.lies), 3); // (it flies the way it lies)
+      was = c;
+    }
     expect(came).toBeGreaterThan(15); expect(came).toBeLessThan(22);
-    expect(seconds / came).toBeLessThan(10);
-    expect(cometAt(16 + 8.99)!.light).toBeLessThan(0.05); expect(cometAt(16 + 8.99)!.x).toBeLessThan(-281 * 1.7 / 900); // (its tail out of the window too)
+  });
+  // (owner 2026-12-29: "the comet should not move with the camera, but rather stay fixed to its movement and trajectory in the background")
+  it.each(views)('$name: the comet keeps to its way behind him wherever the visitor looks and however near', ({ floor, w, h, fine }) => {
+    const s = seatOf(floor.carpet), { scale } = opened(floor, w, h, fine), hole = layer('hole'), { minX, minY, maxY } = floor.carpet;
+    for (const t of [12, 18, 24, 30]) {
+      const place = (x: number, y: number, z: number): number[] => { const v = seen(x, y, z, w, h), c = cometIn(s, v, z, scale, t)!, o = placeOf(s, v, z, scale, hole.at, hole.follows, hole.grows); return [c.x - o.x, c.y - o.y, c.by]; };
+      const [dx, dy, by] = place(s.far, s.from.y, scale);
+      for (const [x, y] of [[s.from.x, s.from.y], [0, 0], [minX, minY], [s.far, maxY]]) for (const z of [scale, scale * 1.7, scale * 3]) { const p = place(x, y, z); expect(p[0]).toBeCloseTo(dx, 4); expect(p[1]).toBeCloseTo(dy, 4); expect(p[2]).toBe(by); }
+    }
+    // (and on the screen it goes by as the camera goes: it does not hang in the window)
+    const on = (x: number): number => { const v = seen(x, s.from.y, scale, w, h); return (cometIn(s, v, scale, scale, 20)!.x - v.x) * scale; };
+    expect(on(s.far - 1000) - on(s.far)).toBeCloseTo(1000 * hole.follows * scale, 4);
+  });
+  it.each(views)('$name: it comes in and goes out past the edge of the window, tail and all, and crosses the open sky by him', ({ floor, w, h, fine }) => {
+    const s = seatOf(floor.carpet), { scale } = opened(floor, w, h, fine), { minX, minY, maxY } = floor.carpet, d = DOT * s.k, tail = 281 * COMET.size;
+    const inside = (v: ReturnType<typeof seen>, c: { x: number; y: number }, past = 0): boolean => c.x > v.x - past && c.x < v.x + v.w + past && c.y > v.y - past && c.y < v.y + v.h + past;
+    for (const [x, y] of [[s.far, s.from.y], [s.far, minY], [s.far, maxY], [s.from.x, s.from.y], [0, 0], [minX, minY], [minX, maxY]]) for (const nth of [0, 1, 2, 3, 4]) {
+      const v = seen(x, y, scale, w, h), from = COMET.first + nth * COMET.every;
+      expect(inside(v, cometIn(s, v, scale, scale, from + 0.01)!)).toBe(false);
+      expect(inside(v, cometIn(s, v, scale, scale, from + COMET.takes - 0.01)!, tail * d * 0.98)).toBe(false);
+    }
+    // before him: how long its head stands in the window, out to the left of the black hole's rim
+    const v = seen(s.far, s.from.y, scale, w, h), hole = layer('hole'), o = placeOf(s, v, scale, scale, hole.at, hole.follows);
+    for (const nth of [0, 1, 2, 3, 4]) { let there = 0; for (let t = 0; t < COMET.takes; t += 0.05) { const c = cometIn(s, v, scale, scale, COMET.first + nth * COMET.every + t); if (c && c.light === 1 && inside(v, c) && c.x < o.x - 330 * d) there += 0.05; } expect(there).toBeGreaterThan(1.8); }
   });
   it('clouds and ships go by whole dots at their own slow pace', () => {
     for (let i = 0; i < 3; i++) { const p = shipAt(i, 12.34); expect(Number.isInteger(p.x) && Number.isInteger(p.y)).toBe(true); }
@@ -119,6 +157,10 @@ describe('what moves in it', () => {
 
 describe('its place on the floor', () => {
   const world = readFileSync('src/works/world.ts', 'utf8'), view = readFileSync('src/works/overseer/view.ts', 'utf8'), draws = readFileSync('src/works/overseer/deep.ts', 'utf8');
+  it('has the comet placed by the sky alone, never by the window', () => {
+    const at = draws.slice(draws.indexOf('cometIn(seat'), draws.indexOf('pull(dt, view'));
+    expect(at).toContain('comet!.position.set(c.x, c.y);'); expect(at).not.toMatch(/view\.[xywh]|\bH\b|\bW\b/);
+  });
   it('is round him and with him: under his shade, the lake, the cast and the films, gone when he goes', () => {
     expect(view).toContain('plane.addChild(deep.back, layer, deep.front);');
     expect(view).toContain('space.addChild(deep.sky, plane);'); // (the stars out of the blur: it would leave nothing of them)

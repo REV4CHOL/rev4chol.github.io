@@ -1,11 +1,12 @@
 """THE BLACK HOLE behind the overseer: light traced round it as it goes round a real one that does not turn (Schwarzschild; its
 radius is 1). For every px the ray that ends there is followed back: into the hole, or through its disc once, twice, three
 times. So the disc crosses before the shadow, stands over it and hangs under it though it is flat, and a thin ring of light
-that went round lies about the dark. deep.py bakes it."""
+that went round lies about the dark. deep.py draws it in
+his dots."""
 import math
 import numpy as np
 
-UNIT, W, H = 80, 1320, 1000          # px a radius of the hole; twice the picture that is baked
+UNIT, W, H = 108, 1780, 1350         # px a radius of the hole; two px a dot of the picture that is baked
 TILT, ROLL = 83.5, 13                # how far over the disc's axis the visitor looks from, and how it lies in the picture, degrees
 IN, OUT = 2.9, 11.5                  # the disc, from here to there
 SHADOW = 3 * math.sqrt(3) / 2        # what no light comes from, as it is seen
@@ -64,8 +65,8 @@ def half(a):
     return a.reshape(H // 2, 2, W // 2, 2).mean((1, 3))
 
 
-def black_hole(gauss, ramp, stops):
-    """its light, 0..255, and how much of what lies behind it hides, 0..1"""
+def black_hole(gauss):
+    """how light it is, a dot, and how much of what lies behind it hides, both 0..1"""
     hit, fell, along = trace()
     light, left, disc = np.zeros((H, W)), np.ones((H, W)), np.zeros((H, W))
     for r, side in hit:
@@ -88,10 +89,10 @@ def black_hole(gauss, ramp, stops):
     # included, but at its thin rim (owner: "the comet cannot be seen through the black hole")
     inner = np.clip((3.62 - r) / .2, 0, 1)
     light, hides, dark = half(np.clip(light, 0, 1.6)), half(np.maximum(np.maximum(fell, inner), np.maximum(disc * disc * (3 - 2 * disc), 1 - left))), half(fell * 1.)
-    glow = .30 * gauss(light, 5) + .26 * gauss(light, 16) + .24 * gauss(light, 42)
+    glow = .30 * gauss(light, 7) + .26 * gauss(light, 22) + .24 * gauss(light, 57)
     v = 1.02 * (1 - np.exp(-1.25 * (light + glow * np.where(dark > .5, .55, 1))))
     h, w = v.shape
     y, x = np.mgrid[0:h, 0:w]
     e = np.clip(np.minimum(np.minimum(x, w - 1 - x) / (w * .16), np.minimum(y, h - 1 - y) / (h * .16)), 0, 1)
     e = e * e * (3 - 2 * e)
-    return ramp(v, stops) * e[..., None], np.clip(hides, 0, 1) * e
+    return v * e, np.clip(hides, 0, 1) * e
