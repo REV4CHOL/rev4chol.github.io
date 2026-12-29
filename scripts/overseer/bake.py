@@ -12,7 +12,8 @@ from blocks import LAMP, METAL, NIGHT, Scene, noise, rot
 ROOT = Path(__file__).resolve().parents[2]
 DOT = 6                 # world px a dot
 K = 4.2 / DOT           # dots a unit of the model
-W, H, CX, CY = 1130, 1120, 600, 690
+AIR = 160               # dots round him for his light to fade out in
+W, H, CX, CY = 1130 + 2 * AIR, 1120 + 2 * AIR, 600 + AIR, 690 + AIR
 hx = lambda s: np.array([int(s[i:i + 2], 16) for i in (1, 3, 5)], float)
 RAMP = np.array([hx(c) for c in ('#060606', '#0a0a14', '#0f0e2b', '#17164a', '#221f6b', '#352f8f', '#5147b0', '#7665d6', '#9a86f0', '#bba9fb', '#d9cbff', '#f1ebff')])
 INK = (6, 6, 10)
@@ -47,6 +48,7 @@ def plates(seed, cell=74, vents=.86):
 
 def night():
     """one sky through all the blocks of his other half: soft clouds in whole tones, and stars"""
+    H, W = 1120, 1130 # (the sky is behind him alone, none of it in the air round him)
     n = .55 * noise(H, W, 105, 4) + .30 * noise(H, W, 42, 5) + .15 * noise(H, W, 17, 6)
     tones = np.array([hx(c) for c in ('#0a0a14', '#0f0e2b', '#17164a', '#201d66', '#2c2683', '#3a329a', '#4f45b4')])
     sky = tones[np.floor(np.clip((n - .42) * 3.3, 0, .999) * len(tones)).astype(int)].copy()
@@ -58,7 +60,7 @@ def night():
         else:
             sky[y, x - 1:x + 2] = sky[y - 1:y + 2, x] = hx('#8a73e6')
             sky[y, x] = 255
-    return sky
+    return np.pad(sky, ((AIR, AIR), (AIR, AIR), (0, 0)))
 
 
 SKY = night()
@@ -283,6 +285,8 @@ light = np.round(light * 24) / 24
 aura = np.zeros((H, W, 4), np.uint8)
 aura[light > 0] = (100, 84, 255, 0)
 aura[..., 3] = (light * 178).astype(np.uint8)
+if max(aura[0, :, 3].max(), aura[-1, :, 3].max(), aura[:, 0, 3].max(), aura[:, -1, 3].max()):
+    raise SystemExit('his light is cut off: more AIR')
 
 # --- the sheet
 W2, todo = 2048, []

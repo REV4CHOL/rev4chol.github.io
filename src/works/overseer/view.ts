@@ -120,11 +120,12 @@ export function mountOverseer(worldC: Container, seat: Seat, wall: Point[]): Ove
       swell += ((s.dark ? 1 : 0) - swell) * (calm ? 1 : 1 - Math.exp(-dt / 400));
       aura!.alpha = rise.v * (0.86 + 0.14 * swell + (calm ? 0 : 0.08 * (1 - swell) * Math.sin((2 * Math.PI * clock) / 11)));
       if (!calm || first) {
-        for (const f of floats) f.box.y = calm ? 0 : driftOf(f.name, clock);
+        // (whole dots, all on his one grid: a dot between two would change its width as it goes)
+        for (const f of floats) f.box.y = calm ? 0 : Math.round(driftOf(f.name, clock));
         ring.forEach((b, i) => {
           const r = ringAt(i, clock), roll = god.ring.rolls[r.roll], bright = Math.max(r.bright, swell * 0.6);
           b.texture = rolls[r.roll];
-          b.position.set(r.x + roll[4] - MID.x, r.y + roll[5] - MID.y);
+          b.position.set(Math.round(r.x) + roll[4] - MID.x, Math.round(r.y) + roll[5] - MID.y);
           b.tint = DIM.reduce((c, d) => c * 256 + Math.round(d + (255 - d) * bright), 0);
         });
       }
@@ -134,7 +135,7 @@ export function mountOverseer(worldC: Container, seat: Seat, wall: Point[]): Ove
         const by = calm || first ? 1 : 1 - Math.exp(-dt / y.slow);
         y.now.x += (want.x - y.now.x) * by;
         y.now.y += (want.y - y.now.y) * by;
-        y.iris.position.set(y.e.iris[4] - MID.x + y.now.x, y.e.iris[5] - MID.y + y.now.y);
+        y.iris.position.set(y.e.iris[4] - MID.x + Math.round(y.now.x), y.e.iris[5] - MID.y + Math.round(y.now.y));
       }
       first = false;
       // the shade stands in the window, whatever the floor does

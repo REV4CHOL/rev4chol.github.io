@@ -13,8 +13,11 @@ import { opened } from './floor-view';
 
 const eyes = PARTS.flatMap((p) => p.eyes ?? []), lens = eyes.find((e) => e.lens && e.rx > 30)!;
 const floors = CHANNELS.map((c) => ({ key: c.key, floor: chapterFloor(c.key) }));
-/** what a window of 1440 x 790 shows with this point in its middle, at the scale it opens with */
-const seen = (x: number, y: number, scale: number): { x: number; y: number; w: number; h: number } => ({ x: x - 720 / scale, y: y - 395 / scale, w: 1440 / scale, h: 790 / scale });
+const WINDOWS: [number, number, boolean][] = [[1366, 768, true], [1440, 790, true], [1600, 900, true], [1920, 1080, true], [2560, 1300, true], [1180, 820, false], [1024, 1366, false], [820, 1180, false]];
+/** every chapter in every window: a mouse's, a tablet's */
+const views = floors.flatMap(({ key, floor }) => WINDOWS.map(([w, h, fine]) => ({ name: `${key} ${w} x ${h}`, floor, w, h, fine })));
+/** what a window shows with this point in its middle, at the scale it opens with */
+const seen = (x: number, y: number, scale: number, w = 1440, h = 790): { x: number; y: number; w: number; h: number } => ({ x: x - w / 2 / scale, y: y - h / 2 / scale, w: w / scale, h: h / scale });
 
 describe('the overseer\'s picture', () => {
   it('is the sheet its map was made with', () => {
@@ -22,6 +25,13 @@ describe('the overseer\'s picture', () => {
     expect(createHash('sha256').update(file).digest('hex').slice(0, 10)).toBe(god.v);
     expect([png.w, png.h]).toEqual(god.size);
     expect(file.length).toBeLessThan(200 * 1024);
+  });
+
+  it('has light that fades out before it ends', () => {
+    const png = readPng(readFileSync('public/content/overseer/god.png')) as { w: number; data: Uint8Array }, [x, y, w, h] = god.aura;
+    const edge = (at: (i: number) => [number, number], n: number): number => { let lit = 0; for (let i = 0; i < n; i++) { const [a, b] = at(i); if (png.data[((y + b) * png.w + x + a) * 4 + 3]) lit++; } return lit / n; };
+    // (cut to its own size, so a few dots touch the edge; a light cut off would touch it along a stretch)
+    for (const side of [edge((i) => [0, i], h), edge((i) => [w - 1, i], h), edge((i) => [i, 0], w), edge((i) => [i, h - 1], w)]) expect(side).toBeLessThan(0.03);
   });
 
   it('has a hole where an eye looks out, its white under the whole of it, and an iris smaller than its eye', () => {
@@ -41,19 +51,19 @@ describe('the overseer\'s picture', () => {
 });
 
 describe('where he sits', () => {
-  it.each(floors)('$key: right of the house with air between them, and off the films as the page opens', ({ floor }) => {
-    const s = seatOf(floor.carpet), { scale } = opened(floor, 1440, 790), d = DOT * s.k, at = standAt(s, seen(s.from.x, s.from.y, scale));
+  it.each(views)('$name: right of the house with air between them, and off the films as the page opens', ({ floor, w, h, fine }) => {
+    const s = seatOf(floor.carpet), { scale, view: open } = opened(floor, w, h, fine), d = DOT * s.k, at = standAt(s, seen(s.from.x, s.from.y, scale, w, h));
     const head = PARTS.filter((p) => /head/.test(p.name)), left = Math.min(...head.map((p) => at.x + (p.pic[4] - MID.x) * d)), house = 240 * s.k; // (the house's half width with its mill, about)
     expect(left).toBeGreaterThan(s.house.x + house + 80 * s.k);
-    expect((left - s.house.x) * scale).toBeLessThan(720); // (and still in the window)
-    const open = opened(floor, 1440, 790).view, from = standAt(s, { x: open.x, y: open.y, w: open.w, h: open.h });
+    expect((left - s.house.x) * scale).toBeLessThan(w * 0.6); // (with the house a little left of the middle, he is in the window)
+    const from = standAt(s, open);
     expect(Math.min(...head.map((p) => from.x + (p.pic[4] - MID.x) * d))).toBeGreaterThan(floor.carpet.maxX);
   });
 
-  it.each(floors)('$key: as far right as the floor goes, his face and his shoulder are all in the window', ({ floor }) => {
-    const s = seatOf(floor.carpet), { scale } = opened(floor, 1440, 790), view = seen(s.far, s.from.y, scale), at = standAt(s, view), d = DOT * s.k;
+  it.each(views)('$name: as far right as the floor goes, his face is all in the window, and on a window wider than tall his shoulder too', ({ floor, w, h, fine }) => {
+    const s = seatOf(floor.carpet), { scale } = opened(floor, w, h, fine), view = seen(s.far, s.from.y, scale, w, h), at = standAt(s, view), d = DOT * s.k;
     expect(s.far).toBeGreaterThan(floor.world.maxX);
-    for (const p of PARTS.filter((q) => /head|machinearm/.test(q.name))) {
+    for (const p of PARTS.filter((q) => (w > h ? /head|machinearm/ : /head/).test(q.name))) {
       expect(at.x + (p.pic[4] - MID.x) * d, p.name).toBeGreaterThan(view.x);
       expect(at.x + (p.pic[4] + p.pic[2] - MID.x) * d, p.name).toBeLessThan(view.x + view.w);
     }
