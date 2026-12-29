@@ -16,6 +16,6 @@ it('the name still exists in the Pixi installed, and its teardown minds a button
   expect(pixi).toMatch(/_destroyTouchHook\(\) \{\s*if \(!this\._hookDiv\) \{\s*return;/);
 });
 
-it('the floor drops it as soon as Pixi has started', () => {
-  expect(readFileSync('src/works/world.ts', 'utf8')).toMatch(/dropPixiTouchHook\(app\);\s*host\.append\(app\.canvas\);/);
+it('the floor\'s engine drops it as soon as Pixi has started', () => {
+  expect(readFileSync('src/works/engine.ts', 'utf8')).toMatch(/dropPixiTouchHook\(app\);\s*host\.append\(app\.canvas\);/);
 });

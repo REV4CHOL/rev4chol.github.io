@@ -3,12 +3,34 @@
  *  A blur that has gone from the screen's whole resolution to half of it left three of 4096 x 2048 behind (96 MB, 2026-12-29).
  *
  *  Only what lies idle is given back. NEVER `TexturePool.clear()`: it forgets the buffers that are out on loan too (every
- *  text on the floor holds one), and the next of them to come home throws. Never call this from inside a render. */
-import { TexturePool, type Texture } from 'pixi.js';
+ *  text on the floor holds one), and the next of them to come home throws. Never call this from inside a render.
+ *
+ *  Pixi's filters still point at the last buffers they used: they are told to forget them first (`minds`). Untold, they warn
+ *  of a picture destroyed while a shader held it, and one filter inside another's (the overseer's blur inside a flip's) reads
+ *  the size of a buffer that is no more, and that frame is lost. */
+import { Texture, TexturePool, type FilterSystem } from 'pixi.js';
+
+/** What Pixi's filters remember (private fields, as the pool's: tests/spare.test.ts). */
+interface Memory {
+  _filterStack: { inputTexture: Texture | null; backTexture: Texture | null; filters: unknown; container: unknown }[];
+  _globalFilterBindGroup: { resources: Record<number, unknown>; setResource(r: unknown, i: number): void };
+}
+let filters: Memory | null = null;
+
+/** The filters of the renderer that draws the floors now; null when it goes. */
+export function minds(system: FilterSystem | null): void { filters = system as unknown as Memory | null; }
+
+function forget({ _filterStack: stack, _globalFilterBindGroup: held }: Memory): void {
+  for (const f of stack) f.inputTexture = f.backTexture = f.filters = f.container = null;
+  const none = Texture.EMPTY.source;
+  if (held.resources[1]) { held.setResource(none, 1); held.setResource(none.style, 2); }
+  if (held.resources[3]) held.setResource(none, 3);
+}
 
 /** Gives every idle buffer back to the card; how many there were. */
 export function dropSpare(): number {
   // (a private field: tests/spare.test.ts holds its shape, so a new Pixi that keeps them elsewhere fails there)
+  if (filters) forget(filters);
   const lists = Object.values((TexturePool as unknown as { _texturePool: Record<string, Texture[]> })._texturePool);
   let n = 0;
   for (const list of lists) for (const t of list.splice(0)) { t.destroy(true); n++; }

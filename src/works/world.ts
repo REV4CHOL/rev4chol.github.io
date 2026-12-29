@@ -1,13 +1,12 @@
 // PixiJS without eval, before any renderer starts: the site's Content-Security-Policy allows none (src/lib/csp.ts)
 import 'pixi.js/unsafe-eval';
-import { Application, ColorMatrixFilter, Container, Texture } from 'pixi.js';
+import { ColorMatrixFilter, Container, Texture, type Application, type Ticker } from 'pixi.js';
 import gsap from 'gsap';
 import { GlitchFilter, RGBSplitFilter } from 'pixi-filters';
 import type { FloorItem, Project } from '../lib/content';
 import { isBlank, wallFor } from '../lib/content';
 import { dprCap, finePointer, isMobile, reducedMotion } from '../lib/env';
 import { textureBytes } from '../lib/meter';
-import { dropPixiTouchHook } from '../lib/pixi-touch-hook';
 import { posterZoom } from '../lib/poster-lock';
 import {
   floorMode, maxFpsFor, modeAfterTierChange, ownLoopCap, quality, type FloorFacts, type FloorMode,
@@ -29,12 +28,13 @@ import {
   CARD_H, CARD_W, floorToWorld, HOVER_LIFT, HOVER_M, ISO, WORLD_PAD, hoverFit, hoverFitIn, onRestingPane, previewBox, previewLift, previewNudge, tabsOver,
 } from './constants';
 import { buildDebris } from './debris';
+import { clearEngine, dropEngine, takeEngine } from './engine';
 import { buildFields, SLAB_LABEL } from './fields';
 import { mountMeadow, type Meadow } from './meadow/view';
 import { grey, restsOf, seatOf, type Seat } from './overseer/plan';
 import { mountOverseer, type Overseer, type Sight } from './overseer/view';
 import { mountTeddy, type FloorTeddy } from './teddy/view';
-import { GRAIN, joltCamera, misregister, streakBurst, type Burst, type Misreg } from './flipfx';
+import { endFilters, GRAIN, joltCamera, misregister, streakBurst, type Burst, type Misreg } from './flipfx';
 import { paneToWake } from './hover';
 import { PanController } from './input';
 import { BlankPane } from './blank';
@@ -83,8 +83,9 @@ const HEAD = 96, FOOT = 40;
 
 export class WorksWorld {
   tiles = new Map<string, ProjectTile>();
+  /** the page's one engine and its camera (works/engine.ts): this floor's while it stands, never its to destroy */
   protected app!: Application;
-  protected worldC = new Container();
+  protected worldC!: Container;
   protected tilesLayer = new Container();
   protected fxLayer = new Container();
   protected fieldsC!: Container;
@@ -116,6 +117,8 @@ export class WorksWorld {
   /** enter()'s Back-restore listener and its 4 s failsafe — disarmed in destroy(): a chapter flip can tear the floor
    *  down while its film is opening, and a dead floor's restore threw on the Back (Pixi has let go of its ticker) */
   private offEnter: Array<() => void> = [];
+  /** what the floor has put on the engine (its ticker, its renderer, its canvas), each with its way off again */
+  private offEngine: Array<() => void> = [];
   /** the page's last lifecycle event, for the readout (`?stats=1`) */
   private pageEvent: { name: string; at: number } | null = null;
 
@@ -272,24 +275,30 @@ export class WorksWorld {
     return [...this.tiles.values(), ...this.blanks];
   }
 
+  /** A floor on the page's engine. One that fails half-way takes itself down again, and the engine with it: the next try
+   *  starts from nothing. */
   static async create(host: HTMLElement, stream: FloorItem[], hooks: WorldHooks, chapter: string): Promise<WorksWorld> {
     const w = new WorksWorld();
     w.hooks = hooks;
     w.chapter = chapter;
     w.wallMem = readWallMemory(sessionStore());
+    try {
+      await w.build(host, stream);
+      return w;
+    } catch (e) {
+      if (w.app) w.destroy();
+      dropEngine();
+      throw e;
+    }
+  }
+
+  private async build(host: HTMLElement, stream: FloorItem[]): Promise<void> {
+    const w = this;
     quality.floorBuilt(); // (the long frames of a build are its own work, not stalls: lib/quality.ts)
 
-    const app = new Application();
-    await app.init({
-      backgroundAlpha: 0,
-      antialias: true,
-      resolution: dprCap(),
-      autoDensity: true,
-      resizeTo: host,
-    });
-    dropPixiTouchHook(app);
-    host.append(app.canvas);
+    const { app, camera } = await takeEngine(host);
     w.app = app;
+    w.worldC = camera;
     app.ticker.maxFPS = maxFpsFor(quality.tier()); // (lib/quality.ts: the display's rate at FULL, 60 at BALANCED, 30 at LITE)
 
     // the layout runs on the whole stream (held places and open gaps keep their spots); only films get posters
@@ -367,7 +376,9 @@ export class WorksWorld {
     }
     app.stage.eventMode = 'static';
     app.stage.hitArea = app.screen;
-    app.renderer.on('resize', () => { app.stage.hitArea = app.screen; w.measureTabs(); w.refit?.(); });
+    const onSize = () => { app.stage.hitArea = app.screen; w.measureTabs(); w.refit?.(); };
+    app.renderer.on('resize', onSize);
+    w.offEngine.push(() => app.renderer.off('resize', onSize));
     w.measureTabs();
     app.stage.on('pointertap', (e) => {
       // (the main button only: a right or a middle click on the dark floor is the browser's, as on a pane)
@@ -398,8 +409,12 @@ export class WorksWorld {
       w.followPointer(next);
     });
     // the pointer left the floor's canvas, for the page's chrome or out of the window: no pane stays awake
-    app.canvas.addEventListener('pointerleave', () => { if (finePointer()) w.unhover(); });
-    app.canvas.addEventListener('pointerleave', () => { w.pointerAt = w.handAt = null; }); // (and the cast loses sight of it)
+    const onLeave = () => {
+      if (finePointer()) w.unhover();
+      w.pointerAt = w.handAt = null; // (and the cast loses sight of it)
+    };
+    app.canvas.addEventListener('pointerleave', onLeave);
+    w.offEngine.push(() => app.canvas.removeEventListener('pointerleave', onLeave));
 
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const t of [...w.panes(), ...w.gaps]) {
@@ -547,7 +562,7 @@ export class WorksWorld {
     };
 
     let coordsClock = 0;
-    app.ticker.add((tk) => {
+    const tick = (tk: Ticker): void => {
       w.pan.tick(tk.deltaMS);
       w.worldC.position.set(app.screen.width / 2 + w.pan.pos.x, app.screen.height / 2 + w.pan.pos.y);
       coordsClock += tk.deltaMS;
@@ -561,13 +576,14 @@ export class WorksWorld {
       w.overseer?.tick(tk.deltaMS, w.sight());
       if (finePointer()) setCursorHand(w.handAt !== null && (!w.pan.dragging || w.pan.held !== null) && w.onTeddy(w.handAt.x, w.handAt.y)); // (he moves under a resting mouse too)
       w.afterTick(tk.deltaMS);
-    });
+    };
+    app.ticker.add(tick);
+    w.offEngine.push(() => app.ticker.remove(tick));
     // THE FLOOR'S VIDEO, from the machine's class and the tier (lib/quality.ts)
     w.takeMode(w.modeNow());
     quality.floorBuilt();
     w.watchPage();
     offerFloorReadings(() => w.readings()); // (the readout, ?stats=1: lib/readout.ts)
-    return w;
   }
 
   /** THE PAGE SHOWS AGAIN (owner, on the iPad: "after a while on tablet, the work section got frozen (no panes playing
@@ -1021,14 +1037,15 @@ export class WorksWorld {
     // `entering` would deaden every hover until a manual reload — self-heal
     const armFailsafe = (reset: () => void) => {
       const t = window.setTimeout(() => { if (!document.hidden) reset(); }, 4000);
-      window.addEventListener('pagehide', () => clearTimeout(t), { once: true });
-      this.offEnter.push(() => clearTimeout(t));
+      const gone = () => clearTimeout(t);
+      window.addEventListener('pagehide', gone, { once: true });
+      this.offEnter.push(() => { gone(); window.removeEventListener('pagehide', gone); });
     };
     if (reducedMotion()) {
       // no burst runs on this path, but `entering` still must not survive a bfcache
       // Back-restore — otherwise hover/unhover/focusProject stay guarded off forever.
-      this.armRestore(() => { this.entering = false; this.unhover(); });
-      armFailsafe(() => { this.entering = false; this.unhover(); });
+      this.armRestore(() => { this.disarm(); this.entering = false; this.unhover(); });
+      armFailsafe(() => { this.disarm(); this.entering = false; this.unhover(); });
       leaveTo(dest);
       return;
     }
@@ -1063,20 +1080,25 @@ export class WorksWorld {
       glitch.offset = 30 + Math.random() * 90;
     };
     this.app.ticker.add(jitter);
+    this.offEnter.push(() => { this.app.ticker.remove(jitter); endFilters(this.worldC); });
     // bfcache restore (Back from the project page) resumes this exact tab with `entering`
     // still true and the burst never torn down — undo it so the floor comes back sane.
-    this.armRestore(() => this.resetBurst(tile, jitter, stood));
-    armFailsafe(() => this.resetBurst(tile, jitter, stood));
+    this.armRestore(() => this.resetBurst(tile, stood));
+    armFailsafe(() => this.resetBurst(tile, stood));
     window.setTimeout(() => leaveTo(dest), 500);
+  }
+
+  /** What enter() armed and put on the engine, off again: the restore, the failsafe, the burst's filters and their jitter. */
+  private disarm(): void {
+    for (const off of this.offEnter.splice(0)) off();
   }
 
   /** Undo enter()'s burst (filters, jitter ticker, camera/tile/layer tweens, reparent; the camera back where it
    *  stood before the burst moved it) and
    *  any pre-burst hover residue (desat filter, hovered slug, glow, montage src) — only
    *  reachable via bfcache restore, since a fresh load never has a burst in flight. */
-  private resetBurst(tile: ProjectTile, jitter: () => void, stood: { x: number; y: number }): void {
-    this.app.ticker.remove(jitter);
-    this.worldC.filters = [];
+  private resetBurst(tile: ProjectTile, stood: { x: number; y: number }): void {
+    this.disarm();
     gsap.killTweensOf(this.pan.pos);
     this.pan.panTo(stood.x, stood.y); // (the wall as the visitor left it: whole, if it stood fully zoomed out)
     gsap.killTweensOf(tile.m);
@@ -1239,23 +1261,24 @@ export class WorksWorld {
     drop(this.debrisC, 1, 0.06, 'power3.out', span * 1.6);
   }
 
-  /** Full teardown so another world can mount on the same host (channel flip):
-   *  release every tile's video element, drop the pan listeners, hide the
-   *  floating label, then let Pixi destroy the app, canvas and scene graph. */
+  /** Full teardown, so that another floor can take the engine (a change of tab): every listener, tween and video of this one
+   *  gone, the label hidden, then the engine emptied (works/engine.ts), which destroys the scene that stood on the camera.
+   *  A floor whose building failed half-way goes the same way: it has no pan yet, or no furniture. */
   destroy(): void {
     offerFloorReadings(null);
     this.offQuality?.();
     this.offQuality = null;
     this.offPage?.();
     this.offPage = null;
-    for (const off of this.offEnter) off(); // (a film opening as the floor goes: no Back restores it, no failsafe resets it)
-    this.offEnter = [];
+    this.disarm(); // (a film opening as the floor goes: no Back restores it, no failsafe resets it)
+    for (const off of this.offEngine.splice(0)) off();
     this.misreg?.dispose();
+    this.misreg = null;
     for (const b of this.bursts) b.kill();
     this.bursts = [];
-    gsap.killTweensOf(this.pan.pos);
+    if (this.pan) gsap.killTweensOf(this.pan.pos);
     gsap.killTweensOf(this.app.stage.position);
-    gsap.killTweensOf([this.tilesLayer, this.fieldsC, this.debrisC, ...this.blanks, ...(this.life ? [this.life.layer] : []), ...(this.meadow ? [this.meadow.layer] : []), ...(this.teddy ? [this.teddy.front] : [])]);
+    gsap.killTweensOf([this.tilesLayer, this.fieldsC, this.debrisC, ...this.blanks, this.life?.layer, this.meadow?.layer, this.teddy?.front].filter(Boolean));
     gsap.killTweensOf(this.lit);
     this.overseer?.destroy();
     this.meadow?.destroy();
@@ -1264,13 +1287,15 @@ export class WorksWorld {
       gsap.killTweensOf(tile.pivot);
       tile.killTweens(); // no tween may outlive the scene graph it writes into
       tile.releaseVideo();
-      tile.destroyPoster(); // (the app's teardown below leaves textures: works/tile.ts)
+      tile.destroyPoster(); // (the engine's clearing below leaves textures: works/tile.ts)
     }
-    this.pan.dispose();
+    this.pan?.dispose();
     this.hideLabel();
     document.getElementById('app')?.classList.remove('is-awake');
-    for (const g of this.gaps) g.destroy({ children: true }); // (never on the scene graph, so the app's teardown misses them)
-    this.app.destroy(true, { children: true });
+    for (const g of this.gaps) g.destroy({ children: true, context: true }); // (never on the scene graph: the clearing misses them)
+    this.tilesLayer.filters = [];
+    this.desat?.destroy();
+    clearEngine();
   }
 
   /** The awake pane's caption: its words, then its place (`cx`, `cy`: where the lifted card's centre will stand on the

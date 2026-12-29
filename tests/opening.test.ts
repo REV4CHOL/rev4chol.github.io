@@ -189,7 +189,7 @@ describe('a tablet turned over a floor that stands', () => {
   });
   it('world.ts opens an unmoved wall again, and lets the zoom reach the new opening either way', () => {
     const world = readFileSync('src/works/world.ts', 'utf8');
-    expect(world).toContain('w.measureTabs(); w.refit?.(); });');
+    expect(world).toMatch(/const onSize = [^;]*; w\.measureTabs\(\); w\.refit\?\.\(\); \};\s+app\.renderer\.on\('resize', onSize\);/);
     expect(world).toContain('if (asOpened && !w.hoveredSlug && !w.entering && !w.pan.dragging) {');
     expect(world).toContain('openedAt = Math.min(next.scale, s);');
     expect(world).toMatch(/resume\(\): void \{[\s\S]{0,240}?this\.refit\?\.\(\);/); // (THE LIST hides the tabs: fitted as it closes)
@@ -212,8 +212,8 @@ describe('Back from a film returns the wall as the visitor left it', () => {
     expect(world).toMatch(/const stood = \{ x: this\.pan\.pos\.x, y: this\.pan\.pos\.y \};/);
   });
   it('the restore (Back, or a navigation that stalled) puts the camera back there', () => {
-    expect(world).toMatch(/this\.armRestore\(\(\) => this\.resetBurst\(tile, jitter, stood\)\);/);
-    expect(world).toMatch(/armFailsafe\(\(\) => this\.resetBurst\(tile, jitter, stood\)\);/);
+    expect(world).toMatch(/this\.armRestore\(\(\) => this\.resetBurst\(tile, stood\)\);/);
+    expect(world).toMatch(/armFailsafe\(\(\) => this\.resetBurst\(tile, stood\)\);/);
     expect(world).toMatch(/gsap\.killTweensOf\(this\.pan\.pos\);\s*this\.pan\.panTo\(stood\.x, stood\.y\);/);
   });
 });
