@@ -13,7 +13,6 @@ vi.mock('../src/lib/sound', () => ({ sound: { click: vi.fn(), hover: vi.fn() } }
 vi.mock('../src/shell/cursor', () => ({ setCursorHand: vi.fn(), setCursorLabel: vi.fn() }));
 
 import { Assets, TexturePool } from 'pixi.js';
-import { GOD } from '../src/works/designs';
 import { WorksWorld } from '../src/works/world';
 import { ProjectTile } from '../src/works/tile';
 
@@ -176,13 +175,13 @@ describe('a floor on its way into the back cache gives the card its pictures bac
     expect(a.video.play).toHaveBeenCalledTimes(1);
   });
 
-  it('the sheets go too, those alone that have come', () => {
-    const come = { unload: vi.fn() };
-    vi.spyOn(Assets.cache, 'has').mockImplementation((k) => k === GOD);
-    vi.spyOn(Assets, 'get').mockImplementation(((k: string) => ({ source: k === GOD ? come : null })) as never);
-    drawing(floor([]));
+  it('the sheets stay: sent to the card again they would hold the first frame after a Back', () => {
+    const sheet = { unload: vi.fn() };
+    vi.spyOn(Assets.cache, 'has').mockReturnValue(true);
+    vi.spyOn(Assets, 'get').mockReturnValue({ source: sheet } as never);
+    drawing(floor([pictured()]));
     fire(winH, 'pagehide', { persisted: true });
-    expect(come.unload).toHaveBeenCalledTimes(1);
+    expect(sheet.unload).not.toHaveBeenCalled();
     vi.restoreAllMocks();
   });
 

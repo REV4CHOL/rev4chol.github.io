@@ -101,7 +101,8 @@ describe('the signposts are wired (pins)', () => {
     // …decided on every pointer move from what is under the pointer; and leaving the canvas puts the pane to sleep
     ['src/works/world.ts', "app.stage.on('globalpointermove', (e) => {"],
     ['src/works/world.ts', 'paneToWake(hit, onFloor, w.hoveredSlug, w.pan.dragging)'],
-    ['src/works/world.ts', "app.canvas.addEventListener('pointerleave', () => { if (finePointer()) w.unhover(); });"],
+    ['src/works/world.ts', "app.canvas.addEventListener('pointerleave', onLeave);"],
+    ['src/works/world.ts', 'if (finePointer()) w.unhover();'],
     // a mouse press on the pane the keyboard woke opens it, and a pointer moving onto that pane makes it the pointer's
     ['src/works/world.ts', 'w.watchPress(tile, slug);'],
     ['src/works/world.ts', 'w.followPointer(next);'],
