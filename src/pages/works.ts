@@ -6,6 +6,7 @@ import { softBreaks } from '../lib/escape';
 import { within } from '../lib/list-wait';
 import { settleAll, titleSpan } from '../lib/title';
 import { armPosterLock, NARROW_EVENT, posterZoom } from '../lib/poster-lock';
+import { quality } from '../lib/quality';
 import { scrambleEl } from '../lib/scramble';
 import { sound } from '../lib/sound';
 import { CAP_MS, FINALE_MS } from '../shell/boot-plan';
@@ -344,6 +345,7 @@ startPage(
       if (next && !broken) void flip(next); // (the tab now showing: flip ignores it)
     };
     const tuneTo = async (key: ChannelKey) => {
+      quality.floorBuilt(); // (from the press on, the page's own work: it says nothing about the machine)
       active = key;
       paint();
       // (the entry keeps what it shows: works/back-state.ts; the address keeps its other parameters: works/channels.ts)

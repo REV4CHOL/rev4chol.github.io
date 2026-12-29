@@ -10,7 +10,7 @@ import { textureBytes } from '../lib/meter';
 import { dropPixiTouchHook } from '../lib/pixi-touch-hook';
 import { posterZoom } from '../lib/poster-lock';
 import {
-  floorMode, maxFpsFor, modeAfterTierChange, ownLoopCap, quality, type FloorFacts, type FloorMode,
+  floorMode, maxFpsFor, modeAfterTierChange, ownLoopCap, quality, tickFps, type FloorFacts, type FloorMode,
 } from '../lib/quality';
 import { offerFloorReadings, type FloorReadings } from '../lib/readout';
 import type { WallEntry } from '../lib/wall-files';
@@ -50,6 +50,7 @@ import { PlaybackManager, releaseAfterMs } from './playback';
 import { inTime } from './in-time';
 import { loadPosterCanvas, type PosterResult } from './poster';
 import type { TileRect, ViewRect } from './priority';
+import { FloorRest } from './rest';
 import { nearestPane, strayed } from './stray';
 import { ProjectTile } from './tile';
 import { WallVideo } from './wall';
@@ -157,6 +158,8 @@ export class WorksWorld {
   private caption: { dx: number; dy: number; zs: number; left: number; top: number } | null = null;
   /** ms before the floor may be judged strayed (a chapter's panes are still flying in) */
   private strayHold = 0;
+  /** a weak device draws less often while nothing is touched (works/rest.ts) */
+  private rest = new FloorRest();
 
   /** the floor's held places — unlit screens keeping spots for films to come */
   protected blanks: BlankPane[] = [];
@@ -298,7 +301,7 @@ export class WorksWorld {
     dropPixiTouchHook(app);
     host.append(app.canvas);
     w.app = app;
-    app.ticker.maxFPS = maxFpsFor(quality.tier()); // (lib/quality.ts: the display's rate at FULL, 60 at BALANCED, 30 at LITE)
+    app.ticker.maxFPS = tickFps(maxFpsFor(quality.tier())); // (lib/quality.ts: the display's rate at FULL, 60 at BALANCED, 30 at LITE)
 
     // the layout runs on the whole stream (held places and open gaps keep their spots); only films get posters
     const projects = stream.filter((it): it is Project => !isBlank(it));
@@ -342,7 +345,7 @@ export class WorksWorld {
     let tierWas = quality.tier();
     w.offQuality = quality.on((t) => {
       app.renderer.resize(app.screen.width, app.screen.height, dprCap());
-      app.ticker.maxFPS = maxFpsFor(t);
+      app.ticker.maxFPS = tickFps(maxFpsFor(t));
       if (w.hoveredSlug) w.tilesLayer.filters = t > 0 ? [w.desat] : [];
       for (const tile of w.tiles.values()) tile.retune();
       // THE FLOOR'S VIDEO: a step down switches at once; a step up waits for the next build, so no machine downloads
@@ -569,6 +572,7 @@ export class WorksWorld {
       w.overseer?.tick(tk.deltaMS, w.sight());
       if (finePointer()) setCursorHand(w.handAt !== null && (!w.pan.dragging || w.pan.held !== null) && w.onTeddy(w.handAt.x, w.handAt.y)); // (he moves under a resting mouse too)
       w.afterTick(tk.deltaMS);
+      w.rest.tick(app.ticker, { x: w.worldC.x, y: w.worldC.y, scale: w.worldC.scale.x, seen: w.seen, busy: w.pan.dragging || w.hoveredSlug !== null || w.entering || w.exiting || w.strayHold > 0 });
     });
     // THE FLOOR'S VIDEO, from the machine's class and the tier (lib/quality.ts). Where the loading screen's ceiling came
     // before the floor's designs, the films leave them the line a little longer (works/designs.ts)

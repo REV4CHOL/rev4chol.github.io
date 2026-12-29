@@ -113,6 +113,11 @@ describe('what moves in it', () => {
       expect(p.x).toBeGreaterThanOrEqual(-24); expect(p.x).toBeLessThanOrEqual(1624); expect(p.y).toBeGreaterThanOrEqual(-24); expect(p.y).toBeLessThanOrEqual(924);
     }
     expect(COUNT.stars[0]).toBeLessThan(COUNT.stars[1]); expect(COUNT.stars[1]).toBeLessThan(COUNT.stars[2]);
+    // (made as a quality first shows them: the few are the first of the many, so that none moves when the rest come)
+    for (const n of COUNT.stars) expect(starsOf(n)).toEqual(starsOf(COUNT.stars[2]).slice(0, n));
+    expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('sky.addChildAt(s, stars.length);'); // (under the comet)
+    expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('if (stars.length < shown) starsFor(shown);'); // (worked out once, not at every frame of a drag)
+    expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('moved = looked(view.x, view.y, view.w, view.h, scale, at, tier, calm)'); // (motion switched off stills them at once)
   });
   it('a comet comes about once a minute, on one line through the sky, and is never all at once there or gone', () => {
     let came = 0, was = cometAt(0), first: { x: number; y: number } | null = null;
@@ -158,14 +163,14 @@ describe('what moves in it', () => {
 describe('its place on the floor', () => {
   const world = readFileSync('src/works/world.ts', 'utf8'), view = readFileSync('src/works/overseer/view.ts', 'utf8'), draws = readFileSync('src/works/overseer/deep.ts', 'utf8');
   it('has the comet placed by the sky alone, never by the window', () => {
-    const at = draws.slice(draws.indexOf('cometIn(seat'), draws.indexOf('pull(dt, view'));
+    const at = draws.slice(draws.indexOf('cometIn(seat'), draws.lastIndexOf('pull(dt, view'));
     expect(at).toContain('comet!.position.set(c.x, c.y);'); expect(at).not.toMatch(/view\.[xywh]|\bH\b|\bW\b/);
   });
   it('is round him and with him: under his shade, the lake, the cast and the films, gone when he goes', () => {
     expect(view).toContain('plane.addChild(deep.back, layer, deep.front);');
     expect(view).toContain('space.addChild(deep.sky, plane);'); // (the stars out of the blur: it would leave nothing of them)
     expect(world).toContain('w.worldC.addChildAt(w.overseer.space, 2);\r\n    w.worldC.addChildAt(w.overseer.shade, 3);'.replace('\r\n', world.includes('\r\n') ? '\r\n' : '\n'));
-    expect(view).toContain('deep.tick(dtMs, s.view, worldC.scale.x || 1, light * rise.v, s.film);');
+    expect(view).toContain('deep.tick(dtMs, s.view, z, light * rise.v, s.film, out);');
     expect(view).toContain('deep.destroy();');
   });
   it('does not shake him as a film wakes: one hem, whatever the blur, and px he always falls on whole', () => {
@@ -176,6 +181,12 @@ describe('its place on the floor', () => {
     // he and what is round him hold still while it is awake; the sky goes on
     expect(view).toContain('if (!calm && !s.film) clock += dt / 1000;');
     expect(draws).toContain('if (!calm) { clock += dt / 1000; if (!film) round += dt / 1000; }');
+  });
+  it('gives back what the blur left behind once it has settled, and one blur does for every floor of a visit', () => {
+    // (2026-12-29: on a wide screen it went from the screen's own fineness to half of it, and three buffers of 4096 x 2048 stayed)
+    expect(draws).toMatch(/if \(fine !== fineness\) \{ if \(fineness\) idle = SETTLED; fineness = fine; \} else if \(idle > 0 && \(idle -= dt\) <= 0\) dropSpare\(\);/);
+    expect(draws).toMatch(/\nlet focus: BlurFilter \| null = null;/);
+    expect(draws).not.toContain('focus?.destroy()');
   });
   it('blurs live at FULL alone, never on a machine that struggles; without its sheets he keeps all his light', () => {
     expect(draws).toMatch(/const full = quality\.tier\(\) === 2;/);

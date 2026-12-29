@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { dprCap, isMobile, liveVideoCap } from '../src/lib/env';
+import { dprCap, finePointer, isMobile, liveVideoCap } from '../src/lib/env';
 import { armPosterLock, POSTER_W } from '../src/lib/poster-lock';
 import { ownLoopCap, quality, resolutionFor, videoCapFor } from '../src/lib/quality';
 import { NARROW_CLASS, narrowFloor } from '../src/lib/window-fit';
@@ -208,5 +208,28 @@ describe("one stateless rule, and it is the lock's own", () => {
     w.resize(1920);
     expect(isMobile(), 'wide again').toBe(false);
     expect(w.classes.size, 'nothing on <html>').toBe(0);
+  });
+});
+
+describe('a media query is asked for once', () => {
+  it("the browser's own is kept and still answers for the page as it is now; another matchMedia is heard at once", () => {
+    let made = 0, coarse = false;
+    class Query { get matches(): boolean { return coarse; } }
+    vi.stubGlobal('MediaQueryList', Query);
+    vi.stubGlobal('window', { matchMedia: () => { made++; return new Query(); } });
+    expect([finePointer(), finePointer(), finePointer()]).toEqual([false, false, false]);
+    expect(made).toBe(1);
+    coarse = true;
+    expect(finePointer()).toBe(true);
+    expect(made).toBe(1);
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+    expect(finePointer()).toBe(false);
+  });
+  it("a stand-in's answer, which may be that moment's alone, is never kept", () => {
+    let fine = true;
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: fine }) });
+    expect(finePointer()).toBe(true);
+    fine = false;
+    expect(finePointer()).toBe(false);
   });
 });

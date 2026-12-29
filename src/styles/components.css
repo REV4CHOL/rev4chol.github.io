@@ -91,6 +91,15 @@
 .hud-bl { left: 28px; bottom: 22px; }
 .hud-br { right: 28px; bottom: 22px; }
 .hud-tr { right: 28px; top: 64px; z-index: 951; } /* above the header's veil (.nav: 950), never dimmed by it */
+/* THE FOOT'S TWO READOUTS ARE BOXES OF THEIR OWN (2026-12-29): the timecode is written 24 times a second, and each writing
+   had the browser lay the whole page out again. An unseen line of the same letters (the face is a mono) keeps each one's
+   place, and what is written lies over it in a box whose size nothing in it can change, so a writing is measured inside it
+   and nowhere else. Every letter stands to the hundredth of a px where it stood, under its neighbours' halo as before
+   (z-index). `size` and `layout` are what that takes: `paint` would cut its own halo, and `style` beside `layout` has
+   Chrome set the box on whole px, a part of a px off its place. */
+.hud-bl::before { content: 'X:0000 Y:0000'; visibility: hidden; }
+.hud-br::before { content: '00:00:00:00'; visibility: hidden; }
+#hud-coords, #hud-tc { position: absolute; inset: 0; z-index: -1; contain: size layout; white-space: nowrap; }
 /* THE SWITCH ROW OVER A PICTURE (the review's walkthroughs, 2026-11-25): an OFF word is 10 to 11 px of half-strength
    bone, and MUSIC is off by default, so over the homepage's bright loop and a film's hero on a phone it nearly vanished
    with the halo alone. A veil of the page's own black under the row (STORY's hint and the header's grammar: a fade,
@@ -1060,14 +1069,18 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
   line-height: 0.9; text-transform: uppercase; color: var(--bone); white-space: nowrap;
   text-shadow: -4px 0 rgba(255, 46, 99, 0.75), 4px 0 rgba(36, 24, 255, 0.75);
 }
-/* misregistered plate copies of the name — slivers jumping in steps */
+/* misregistered plate copies of the name — slivers jumping in steps, only while the ident is on the screen (hidden they
+   ran for the whole visit, a style pass at every frame of the page). As it goes each takes the other's steps once: a new
+   name starts anew and ends by itself, a little after the fade (0.34 s), on the step the plate rests on */
 .ch-ident-name::before,
 .ch-ident-name::after {
   content: attr(data-text); position: absolute; inset: 0;
   text-shadow: none; pointer-events: none;
 }
-.ch-ident-name::before { color: var(--alert); animation: ch-slice-a 0.46s steps(1) infinite; }
-.ch-ident-name::after { color: var(--field); animation: ch-slice-b 0.58s steps(1) infinite; }
+.ch-ident-name::before { color: var(--alert); clip-path: inset(8% 0 80% 0); translate: 5px -2px; animation: ch-slice-b 0.46s steps(1); }
+.ch-ident-name::after { color: var(--field); clip-path: inset(70% 0 12% 0); translate: -6px 2px; animation: ch-slice-a 0.58s steps(1); }
+.ch-static.on .ch-ident-name::before { animation: ch-slice-a 0.46s steps(1) infinite; }
+.ch-static.on .ch-ident-name::after { animation: ch-slice-b 0.58s steps(1) infinite; }
 .ch-static.on .ch-ident {
   opacity: 1; filter: blur(0); transform: scale(1);
   transition-duration: 0.26s;
