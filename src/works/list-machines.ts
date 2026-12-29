@@ -13,6 +13,7 @@ import {
 } from 'three';
 import type { Material } from 'three';
 import { projectAssetUrl } from '../lib/content';
+import { inTurn } from '../lib/turns';
 import {
   atlasCell, atlasSize, bladeAt, blinkAt, bobAt, CALLOUTS, ditherRGB, driftAt, filmRunAt, fillCallout, fitAspect, FRAME_H, FRAME_W,
   Ink, ISO, LIGHT, lookAt, lutColor, OPEN_HELD, openAt, orbitAt, OUTLINE, project, pulseAt, RAMPS, scanAt, sheepAt, snap, unproject, Vec,
@@ -550,16 +551,14 @@ export function createMachines(canvas: HTMLCanvasElement, films: MachineFilm[], 
   const atlas = tex(atlasC);
   const SW = FRAME_W + 4, SH = FRAME_H + 8;
   const [stripC, stripG] = canvas2d(Math.max(1, n) * SW, SH);
-  const paintStrip = () => {
-    stripG.fillStyle = '#0b0b14'; stripG.fillRect(0, 0, stripC.width, SH);
-    for (let i = 0; i < Math.max(1, n); i++) {
-      const c = atlasCell(n ? i : n);
-      stripG.drawImage(atlasC, c.x, c.y, FRAME_W, FRAME_H, i * SW + 2, 4, FRAME_W, FRAME_H);
-      stripG.fillStyle = '#5f63a8';
-      for (let x = i * SW + 1; x < (i + 1) * SW; x += 4) { stripG.fillRect(x, 1, 2, 2); stripG.fillRect(x, SH - 3, 2, 2); }
-    }
+  const paintFrame = (i: number) => {
+    const c = atlasCell(n ? i : n);
+    stripG.fillStyle = '#0b0b14'; stripG.fillRect(i * SW, 0, SW, SH);
+    stripG.drawImage(atlasC, c.x, c.y, FRAME_W, FRAME_H, i * SW + 2, 4, FRAME_W, FRAME_H);
+    stripG.fillStyle = '#5f63a8';
+    for (let x = i * SW + 1; x < (i + 1) * SW; x += 4) { stripG.fillRect(x, 1, 2, 2); stripG.fillRect(x, SH - 3, 2, 2); }
   };
-  paintStrip();
+  for (let i = 0; i < Math.max(1, n); i++) paintFrame(i);
   const strip = tex(stripC);
   const [reelC, reelG] = canvas2d(24, 24);
   for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
@@ -604,13 +603,13 @@ export function createMachines(canvas: HTMLCanvasElement, films: MachineFilm[], 
   const conduitCall = new Object3D();
   scene.add(conduitCall);
 
-  // the posters, as they land
+  // the posters, as they land, each in a turn of its own (lib/turns.ts: all of them came in one long frame)
   let alive = true;
   films.forEach((film, i) => {
     const img = new Image();
     img.decoding = 'async';
     img.src = projectAssetUrl(film.slug, 'poster.jpg');
-    img.decode().then(() => {
+    img.decode().then(() => inTurn(() => {
       if (!alive) return;
       const [, g] = canvas2d(FRAME_W, FRAME_H);
       g.fillStyle = '#060606'; g.fillRect(0, 0, FRAME_W, FRAME_H);
@@ -622,8 +621,8 @@ export function createMachines(canvas: HTMLCanvasElement, films: MachineFilm[], 
       const cell = atlasCell(i);
       atlasG.putImageData(d, cell.x, cell.y);
       atlas.needsUpdate = true;
-      paintStrip(); strip.needsUpdate = true;
-    }).catch(() => { /* the cell keeps NO SIGNAL */ });
+      paintFrame(i); strip.needsUpdate = true;
+    })).catch(() => { /* the cell keeps NO SIGNAL */ });
   });
 
   // the camera: the 2:1 isometric angle; a world point's pixel is its dot with ISO.right and -ISO.up
