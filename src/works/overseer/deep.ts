@@ -168,7 +168,7 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
       // (the stars stand still for a visitor who does, and what drifts round him holds still while a film is awake)
       const shown = COUNT.stars[tier], moved = looked(view.x, view.y, view.w, view.h, scale, at, tier), drifts = went(round);
       if (moved) {
-        starsFor(shown);
+        if (stars.length < shown) starsFor(shown); // (not at every frame of a drag: each star is worked out for it)
         const him = (placeOf(seat, view, scale, at, [60, 0], 0.3).x - view.x) * scale, px = Math.max(1, Math.round(dot * at * 0.8));
         stars.forEach((star, i) => {
           const { s, q } = star;
