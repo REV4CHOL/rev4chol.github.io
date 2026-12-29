@@ -117,6 +117,7 @@ describe('what moves in it', () => {
     for (const n of COUNT.stars) expect(starsOf(n)).toEqual(starsOf(COUNT.stars[2]).slice(0, n));
     expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('sky.addChildAt(s, stars.length);'); // (under the comet)
     expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('if (stars.length < shown) starsFor(shown);'); // (worked out once, not at every frame of a drag)
+    expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('moved = looked(view.x, view.y, view.w, view.h, scale, at, tier, calm)'); // (motion switched off stills them at once)
   });
   it('a comet comes about once a minute, on one line through the sky, and is never all at once there or gone', () => {
     let came = 0, was = cometAt(0), first: { x: number; y: number } | null = null;

@@ -93,14 +93,16 @@ describe('he is left undrawn only where the films fill the window', () => {
     const { scale, view } = opened(floor, w, h, fine), mid = floorToWorld((u0 + u1) / 2, (v0 + v1) / 2);
     expect(hiddenBy(wall, view, 3 / scale)).toBe(false);
     let hid = 0, seenHim = 0;
-    for (let z = scale; z < 2; z *= 1.13) for (let i = 0; i < 40; i++) {
-      const v = seen(mid.x + 90 * i * Math.cos(i), mid.y + 60 * i * Math.sin(i), z, w, h), by = 3 / z, out = hiddenBy(wall, v, by);
-      // (the same asked in the floor's own measure: how far each corner lies inside the wall's box; u and v run 1.6 and 0.8 to a px along)
-      const inside = [[v.x, v.y], [v.x + v.w, v.y], [v.x, v.y + v.h], [v.x + v.w, v.y + v.h]].map(([x, y]) => { const p = toFloor(x, y); return Math.min(p.u - u0, u1 - p.u, p.v - v0, v1 - p.v); });
-      if (out) { hid++; expect(Math.min(...inside)).toBeGreaterThan(by); } else { seenHim++; expect(Math.min(...inside)).toBeLessThan(2 * by); }
+    // (the same asked in the floor's own measure: how far the window's worst corner lies inside the wall's box; u and v run 1.6 and 0.8 to a px along)
+    const inside = (v: typeof view): number => Math.min(...[[v.x, v.y], [v.x + v.w, v.y], [v.x, v.y + v.h], [v.x + v.w, v.y + v.h]].map(([x, y]) => { const p = toFloor(x, y); return Math.min(p.u - u0, u1 - p.u, p.v - v0, v1 - p.v); }));
+    const NEAREST = 2; // (input.ts MAX_SCALE: no one comes nearer)
+    for (let k = 0; k <= 24; k++) for (let i = 0; i < 40; i++) {
+      const z = scale * (NEAREST / scale) ** (k / 24), v = seen(mid.x + 9 * i * Math.cos(i), mid.y + 6 * i * Math.sin(i), z, w, h), by = 3 / z;
+      if (hiddenBy(wall, v, by)) { hid++; expect(inside(v)).toBeGreaterThan(by); } else { seenHim++; expect(inside(v)).toBeLessThan(2 * by); }
     }
     expect(seenHim).toBeGreaterThan(20);
-    if (w > h && w <= 1600) expect(hid).toBeGreaterThan(3); // (on the largest screens a small wall never fills the window)
+    // he is hidden somewhere on every screen whose window this wall can fill at all, from its middle and as near as one comes
+    expect(hid > 0).toBe(inside(seen(mid.x, mid.y, NEAREST, w, h)) > 6 / NEAREST);
     // whichever way round its corners are told
     expect(hiddenBy([...wall].reverse(), seen(mid.x, mid.y, 2, 300, 200), 1)).toBe(true);
   });
