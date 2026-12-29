@@ -11,6 +11,7 @@ import { sound } from '../lib/sound';
 import { CAP_MS, FINALE_MS } from '../shell/boot-plan';
 import { startPage } from '../shell/page';
 import { preloadTask } from '../shell/preload';
+import { oneFloor } from '../lib/one-floor';
 import { CHANNELS, ChannelKey, channelFromSearch, channelProjects, searchForChannel } from '../works/channels';
 import { entryOf, listStartTop, restoredTop, returning, rowLeft, viewOnLoad, wallByBack, type ReelPlace } from '../works/back-state';
 import { floorKey } from '../works/floor-keys';
@@ -52,6 +53,7 @@ const timeLeft = (): number => {
   return Math.max(0, CAP_MS - FINALE_MS - (performance.now() - start));
 };
 
+oneFloor();
 startPage(
   'work',
   async ({ hud }) => {
