@@ -311,7 +311,7 @@ function around(g: Grid, i: number): number[] {
 function taken(d: Den, from: P, still: number): Uint8Array {
   const g = d.grid, out = new Uint8Array(g.cols * g.rows), h = held(d.bear), here = solid(d, [stretch(d, from, from)]);
   d.toys.forEach((t, k) => {
-    if (k === h || (k !== still && Math.hypot(t.u - from.u, t.v - from.v) > 16 * CELL)) return;
+    if (k !== still && (k === h || Math.hypot(t.u - from.u, t.v - from.v) > 16 * CELL)) return;
     const kind = kindOf(t), now = airTo(here, kind, t), wide = here.r + girth(kind.half * d.toy) + SPARE + CELL, c = core(d, { u: 0, v: 0 });
     const c0 = Math.max(0, Math.floor((t.u - c.u - wide - g.u0) / CELL)), c1 = Math.min(g.cols - 1, Math.floor((t.u - c.u + wide - g.u0) / CELL));
     const r0 = Math.max(0, Math.floor((t.v - c.v - wide - g.v0) / CELL)), r1 = Math.min(g.rows - 1, Math.floor((t.v - c.v + wide - g.v0) / CELL));
@@ -558,6 +558,7 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
         const a = (i / 48) * Math.PI * 2;
         for (const to of [a + span, a - span]) {
           if (shown(s, on(to)) < 0.4 || ![0, 0.2, 0.4, 0.6, 0.8, 1].every((t) => fits(d, on(a + (to - a) * t)))) continue;
+          if (nearestToy(d, [stretch(d, on(a), on((a + to) / 2)), stretch(d, on((a + to) / 2), on(to))]).air < 0) continue; // (a robot stands on it)
           const p = door(d, on(a), 6);
           if (p && door(d, on(to), 6)) starts.push({ a: to > a ? a : -a - 1e-9, p, on: on(a) });
         }
@@ -586,7 +587,8 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
         // (his way out leads past it nowhere: with a film behind it the two stood there, each in the other's way)
         const near = (a: P, c: P): number => airTo(solid(d, [stretch(d, a, c)]), kindOf(t), t), clear = near(p, p) - 0.01;
         const ways = [p, { u: p.u + side, v: p.v - side }, { u: p.u + side, v: p.v }, { u: p.u, v: p.v - side }].flatMap((o) => { const from = door(d, o, 10); return from ? [{ from, turn: { u: p.u, v: from.v } }, { from, turn: { u: from.u, v: p.v } }] : []; });
-        const way = ways.find((o) => Math.min(near(p, o.turn), near(o.turn, o.from)) >= clear), legs = way && route(d, b, way.from);
+        // (and his way there goes round it: it waits for him)
+        const way = ways.filter((o) => Math.min(near(p, o.turn), near(o.turn, o.from)) >= clear).find((o) => route(d, b, o.from, i)), legs = way && route(d, b, way.from, i);
         if (!way || !legs || length(b, legs) > 60 * CELL) continue;
         q.fx({ hold: i });
         begin(legs);
@@ -879,7 +881,7 @@ function detour(d: Den): void {
   if (way.air > 4 || way.air >= nearestToy(d).air - 1) return; // (nothing nearer on the way than where he is)
   let k = 1;
   while (b.queue[k]?.k === 'go' && (b.queue[k] as { way?: boolean }).way) k++;
-  const end = (b.queue[k - 1] as { to: P }).to, legs = route(d, b, end);
+  const end = (b.queue[k - 1] as { to: P }).to, legs = route(d, b, end, b.fx.hold); // (round the one that waits for him too)
   if (!legs) return; // (no way round: he goes on, and it makes way)
   const next = legs.filter((p, i) => i === legs.length - 1 || Math.hypot(p.u - b.u, p.v - b.v) > 2).map((to) => ({ ...n, to }));
   if (next.length === k && next.every((q, i) => Math.hypot(q.to.u - (b.queue[i] as { to: P }).to.u, q.to.v - (b.queue[i] as { to: P }).to.v) < 2)) return;
@@ -926,13 +928,19 @@ const WAITS = 36;
  *  it, waves now and then, and thinks of something else; off his free ground (at a film's edge, on the ring) he steps back onto it first,
  *  and shut in there he sits where he is until the box takes him out of it. */
 function giveWay(d: Den): void {
-  const b = d.bear, bar = d.bar!, ground = free(d, b), times = ++bar.times;
+  // (on free ground and clear of the films, both: a few units short of a cell's middle an ear of his may still lie over one, and the mask
+  // that hides it there comes off only where he is clear)
+  const b = d.bear, bar = d.bar!, stands = (): boolean => free(d, b) && clearOf(d.panes, by(d.z, { up: 165 * K, down: 4 * K, half: 40 * K }), b), ground = stands(), times = ++bar.times;
   d.wait = 0; bar.toy = -1; bar.at = { u: b.u, v: b.v };
   b.done.push('gave way');
   if (b.fx.mask && d.lair) { b.queue = [{ k: 'go', gait: 'cub', to: d.lair.p }, d.lair.out]; b.at = 0; d.claims = []; bar.n = 0; return; }
   if (times > (ground ? 1 : 3) && d.cool.box < 360) d.cool.box = 0; // (shut in: the box takes him out of it)
-  if (times > 3 && !ground) calm(d);
-  const q = new Script(d, b.pose, { u: b.u, v: b.v }), back = free(d, b) ? null : door(d, b, 12), open = back && !blocks(d, b, back);
+  if (!ground && (times > 3 || !door(d, b, 12))) { // (no ground of his near by: he is in under a film)
+    const out = b.queue.findIndex((q) => q.k === 'out');
+    if (b.fx.mask && out > 0) { b.queue = b.queue.slice(out); b.at = 0; bar.n = 0; return; } // (hidden there: he comes out elsewhere, as he was about to)
+    calm(d);
+  }
+  const q = new Script(d, b.pose, { u: b.u, v: b.v }), back = stands() ? null : door(d, b, 12), open = back && !blocks(d, b, back);
   const home = (): void => { if (back) q.go(q.pose === 'four' ? 'cub' : 'waddle', [back], false).fx({ mask: null }); else q.fx({ mask: null }); };
   if (open || !back) home();
   q.to('sit').beats.push({ k: 'watch', n: 16 + Math.floor(d.rand() * 16) });

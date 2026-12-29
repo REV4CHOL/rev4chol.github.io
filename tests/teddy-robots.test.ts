@@ -64,6 +64,26 @@ describe('he and the robots are solid to each other', () => {
   it('and he still does all he did', () => {
     expect([...ACTS, 'chase'].filter((a) => a !== 'lake' && !SHELVED.has(a as Act) && !seen.has(a))).toEqual([]); // (the lake lies past the screen's edge at the opening: tests/teddy.test.ts)
   });
+  it('goes round the sheep he is about to hug, not through it', () => {
+    // (it stands and waits for him, so nothing told his way of it: one hug in five began with him walking through it)
+    let hugs = 0;
+    for (const { key } of CHANNELS) for (let seed = 1; seed <= 12; seed++) {
+      const s = stage(key, 1600, 900, true, seed), d = s.bear;
+      for (let i = 0; i < 40 && d.bear.act !== 'hug'; i++) { for (let n = 0; n < 60; n++) s.step(); if (!d.bear.sunk && !d.bear.fx.mask && !d.bear.fx.pane) perform(d, s.senses(), 'hug'); }
+      if (d.bear.act !== 'hug') continue;
+      hugs++;
+      let least = Infinity, there = Infinity;
+      for (let n = 0; n < 1200 && d.bear.act === 'hug' && d.bear.fx.lent < 0; n++) {
+        s.step();
+        const { bear: b } = d, t = b.fx.hold >= 0 ? d.toys[b.fx.hold] : null;
+        if (!t) continue;
+        const { air } = nearestToy({ ...d, toys: [t], bear: { ...b, fx: { ...b.fx, hold: -1, lent: -1 } } });
+        there = air; least = Math.min(least, air);
+      }
+      if (d.bear.fx.lent >= 0) expect(least, `${key} ${seed}: nowhere nearer to it than at its side`).toBeGreaterThan(there - 3); // (there they touch: it is about to be in his arms)
+    }
+    expect(hugs).toBeGreaterThan(8);
+  }, 60_000);
   it('one that stands where he sits down leaves, and not through him', () => {
     const slow: string[] = [];
     let met = 0, penned = 0;
