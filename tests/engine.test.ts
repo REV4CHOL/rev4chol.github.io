@@ -185,3 +185,13 @@ it('the floor takes its engine from here and never makes one', () => {
   expect(world).not.toMatch(/new Application\(/);
   expect(world).toMatch(/await takeEngine\(host\)/);
 });
+
+it('a floor half built is neither seen nor touched: it goes onto the stage, listens and plays after its last pause', () => {
+  const world = readFileSync('src/works/world.ts', 'utf8');
+  const build = world.slice(world.indexOf('private async build('), world.indexOf('THE PAGE SHOWS AGAIN'));
+  const last = build.lastIndexOf('await ');
+  expect(build.match(/await breath\(\)/g)).toHaveLength(5);
+  for (const act of ['app.stage.addChild(w.worldC)', "app.stage.eventMode = 'static'", 'quality.on(onTier)', 'app.ticker.add(tick)', 'w.takeMode(w.modeNow());\n    w.offQuality', 'w.watchPage()', 'offerFloorReadings(']) {
+    expect(build.replace(/\r/g, '').indexOf(act), act).toBeGreaterThan(build.slice(0, last).replace(/\r/g, '').length);
+  }
+});

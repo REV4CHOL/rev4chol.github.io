@@ -11,6 +11,7 @@ import { posterZoom } from '../lib/poster-lock';
 import {
   floorMode, maxFpsFor, modeAfterTierChange, ownLoopCap, quality, type FloorFacts, type FloorMode,
 } from '../lib/quality';
+import type { Tier } from '../lib/quality';
 import { offerFloorReadings, type FloorReadings } from '../lib/readout';
 import type { WallEntry } from '../lib/wall-files';
 import { fillCrossed } from '../lib/cross';
@@ -20,6 +21,7 @@ import { fillTitle, settleLockup } from '../lib/title';
 import { scrambleEl } from '../lib/scramble';
 import { sound } from '../lib/sound';
 import { leaveTo } from '../lib/transitions';
+import { breath, inTurn } from '../lib/turns';
 import { setCursorHand, setCursorLabel } from '../shell/cursor';
 import { captionSpot } from './caption';
 import { captionMeta, markFloorOpened } from './legend';
@@ -123,6 +125,8 @@ export class WorksWorld {
   /** enter()'s Back-restore listener and its 4 s failsafe — disarmed in destroy(): a chapter flip can tear the floor
    *  down while its film is opening, and a dead floor's restore threw on the Back (Pixi has let go of its ticker) */
   private offEnter: Array<() => void> = [];
+  /** the floor has been taken down, whole or half built */
+  private gone = false;
   /** what the floor has put on the engine (its ticker, its renderer, its canvas), each with its way off again */
   private offEngine: Array<() => void> = [];
   /** the page's last lifecycle event, for the readout (`?stats=1`) */
@@ -320,14 +324,20 @@ export class WorksWorld {
     const placed = floorLayout(stream);
     const placedBySlug = new Map(placed.map((pl) => [pl.slug, pl]));
 
+    // THE FLOOR IS BUILT IN SLICES (lib/turns.ts): in one piece it stopped a slow laptop's page, and the static over it, for
+    // more than a second at every change of tab. The panes come as many a frame as fit, each poster handed to the card in its
+    // pane's own turn; then the furniture, the cast, the meadow, the teddy and the overseer, a frame to breathe after each.
+    // The camera stays off the stage meanwhile and the stage hears nobody, so a floor half built is neither seen nor touched.
     w.tilesLayer.sortableChildren = true;
-    projects.forEach((p, i) => {
+    await Promise.all(projects.map((p, i) => inTurn(() => {
+      if (w.gone) return; // (another pane's turn failed, and took the floor down)
       const pl = placedBySlug.get(p.slug)!;
       const tile = new ProjectTile(p, pl, posters[i] ?? waitingPoster());
       if (!posters[i]) void loads[i].then((r) => w.takePoster(tile, r));
       w.tiles.set(p.slug, tile);
       w.tilesLayer.addChild(tile);
-    });
+      app.renderer.texture.initSource(tile.posterSprite.texture.source);
+    })));
     for (const it of stream) {
       if (!isBlank(it)) continue;
       const pane = new BlankPane(placedBySlug.get(it.slug)!);
@@ -351,7 +361,7 @@ export class WorksWorld {
     // on a change the canvas re-sizes at the tier's resolution, the ticker takes its cap, the carpet's hover filter
     // comes or goes, the glows follow, and the loops re-count on the next playback pass. Nothing reloads.
     let tierWas = quality.tier();
-    w.offQuality = quality.on((t) => {
+    const onTier = (t: Tier): void => {
       app.renderer.resize(app.screen.width, app.screen.height, dprCap());
       app.ticker.maxFPS = maxFpsFor(t);
       if (w.hoveredSlug) w.tilesLayer.filters = t > 0 ? [w.desat] : [];
@@ -362,7 +372,7 @@ export class WorksWorld {
       tierWas = t;
       if (mode !== w.mode) w.takeMode(mode);
       else w.playback.update(w.viewRect(), w.hoveredSlug);
-    });
+    };
 
     w.desat.saturate(-0.35, false);
     for (const tile of w.tiles.values()) {
@@ -384,8 +394,6 @@ export class WorksWorld {
       });
       w.watchPress(tile, slug);
     }
-    app.stage.eventMode = 'static';
-    app.stage.hitArea = app.screen;
     const onSize = () => { app.stage.hitArea = app.screen; w.measureTabs(); w.refit?.(); };
     app.renderer.on('resize', onSize);
     w.offEngine.push(() => app.renderer.off('resize', onSize));
@@ -443,6 +451,7 @@ export class WorksWorld {
     w.fieldsC = buildFields(carpet);
     w.debrisC = buildDebris(placed);
     w.worldC.addChild(w.fieldsC, w.debrisC, w.tilesLayer, w.fxLayer);
+    await breath();
     w.seat = { carpet, at: seatOf(carpet) };
     /** how far out the wall may go, and the scale this window opens it at (the opening, just below) */
     let openedAt = Infinity, opensAt = 0;
@@ -543,11 +552,13 @@ export class WorksWorld {
       dot: () => castDot(opensAt || 0.5, finePointer()),
     });
     w.worldC.addChildAt(w.life.layer, 2);
+    await breath();
     // THE MEADOW (works/meadow/; owner 2026-12-27: a steampunk house, a meadow and a lake with a robot who fishes, where
     // the flat slab was): over the furniture and the cast, whose figures never stand on it and pass behind its trees,
     // and under every pane.
     w.meadow = mountMeadow(app, w.worldC, carpet, w.fieldsC.getChildByLabel(SLAB_LABEL)!);
     w.worldC.addChildAt(w.meadow.layer, 3);
+    await breath();
     // THE TEDDY (works/teddy/; owner 2026-12-28: "super cute, curious like a baby bear cub", "a kinda small giant"): he
     // stands among the cast, on its layer; `front`, over the meadow and still under every pane, is where he sits at the
     // water's edge and where his eyes show with the lights out.
@@ -561,6 +572,7 @@ export class WorksWorld {
       opened: () => opensAt || w.worldC.scale.x || 1,
     });
     w.worldC.addChildAt(w.teddy.front, 4);
+    await breath();
     // THE OVERSEER (works/overseer/; owner 2026-12-29: "an impossible giant ... looking down on the panes and everything
     // we've built"): far beyond the house in a deep of his own, over the furniture and under all who live here; the shade under the page's words
     // over him alone; a dark plate the size of the wall right under the films.
@@ -569,7 +581,13 @@ export class WorksWorld {
     w.worldC.addChildAt(w.overseer.space, 2);
     w.worldC.addChildAt(w.overseer.shade, 3);
     w.worldC.addChildAt(w.overseer.plate, w.worldC.getChildIndex(w.tilesLayer));
+    await breath();
+
+    // FROM HERE IN ONE PIECE: the floor goes onto the stage whole, and from now on it moves, plays and answers. Whoever asked
+    // for it flies it in before the next frame is drawn (pages/works.ts).
     app.stage.addChild(w.worldC);
+    app.stage.eventMode = 'static';
+    app.stage.hitArea = app.screen;
 
     let coordsClock = 0;
     const tick = (tk: Ticker): void => {
@@ -599,6 +617,8 @@ export class WorksWorld {
       });
     }
     w.takeMode(w.modeNow());
+    w.offQuality = quality.on(onTier);
+    if (quality.tier() !== tierWas) onTier(quality.tier()); // (it changed while the floor was being built)
     quality.floorBuilt();
     w.watchPage();
     offerFloorReadings(() => w.readings()); // (the readout, ?stats=1: lib/readout.ts)
@@ -1337,6 +1357,7 @@ export class WorksWorld {
    *  A floor whose building failed half-way goes the same way: it has no pan yet, or no furniture. */
   destroy(): void {
     offerFloorReadings(null);
+    this.gone = true;
     this.offQuality?.();
     this.offQuality = null;
     this.offPage?.();
