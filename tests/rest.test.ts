@@ -32,6 +32,31 @@ describe('what has changed since it was last asked', () => {
   });
 });
 
+// (they step twelve times a second and were placed sixty)
+describe('the cast and the teddy are placed again only when they or the view moved', () => {
+  const life = readFileSync('src/works/life.ts', 'utf8'), teddy = readFileSync('src/works/teddy/view.ts', 'utf8');
+  const guard = (s: string): string => { const at = s.indexOf('if (!moved('); expect(at).toBeGreaterThan(s.indexOf('function place(settled')); return s.slice(at, s.indexOf('stepped = false;', at)); };
+  it('by everything they are placed from', () => {
+    for (const what of ['settled', 's, res', 'worldC.x, worldC.y', 'layer.x, layer.y', 'over, over?.x, over?.y', 'by.x, by.y', ') && !stepped) return;']) expect(guard(life), what).toContain(what);
+    for (const what of ['settled', 'worldC.scale.x', 'renderer.resolution', 'worldC.x, worldC.y', 'layer.x, layer.y', 'front.x, front.y', "desk.inked === ''", ') && !stepped) return;']) expect(guard(teddy), what).toContain(what);
+  });
+  it('and at once after a step, and after anything else that changes how they stand', () => {
+    for (const change of ['stepLife(life, senses);', 'startle(life, at, from);', 'keep(a);']) expect(life).toContain(`${change} stepped = true;`);
+    expect(life).toMatch(/poke: \(x, y\) => \{ stepped = true;/);
+    expect(teddy).toMatch(/poke: \(x, y\) => \{ stepped = true;/);
+    expect(teddy).toMatch(/bases\.set\(i, t\); stepped = true;/);
+    expect(teddy).toMatch(/function touch\(\): void \{\s+if \(!den\) return;\s+stepped = true;/); // (every step of his, his lights, his size)
+    expect(teddy).toMatch(/den\.opening = null;\s+stepped = true;/);
+  });
+  it('his larger picture is drawn at one desk for each renderer, and drawn again when the card has lost it', () => {
+    // (Pixi keeps the buffers of whatever a renderer has drawn for as long as that renderer lives, and it outlives the floors)
+    expect(teddy.match(/new Sprite\(\)/g)).toHaveLength(2); // (himself, and the pen of the desk)
+    expect(teddy).toMatch(/const desks = new WeakMap<Renderer, Desk>\(\);/);
+    expect(teddy).toMatch(/front\.once\('destroyed', \(\) => \{ desk\.pen\.texture = Texture\.EMPTY; desk\.inked = ''; \}\);/);
+    for (const lost of ["on('unload', () => { desk.inked = ''; }", "'webglcontextrestored', () => { made.inked = ''; }"]) expect(teddy).toContain(lost);
+  });
+});
+
 describe('a floor that rests and is stirred', () => {
   afterEach(() => { vi.restoreAllMocks(); });
   /** a floor ticked every 16 ms for `ms`, then its cap and what the level was told */

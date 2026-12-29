@@ -113,6 +113,9 @@ describe('what moves in it', () => {
       expect(p.x).toBeGreaterThanOrEqual(-24); expect(p.x).toBeLessThanOrEqual(1624); expect(p.y).toBeGreaterThanOrEqual(-24); expect(p.y).toBeLessThanOrEqual(924);
     }
     expect(COUNT.stars[0]).toBeLessThan(COUNT.stars[1]); expect(COUNT.stars[1]).toBeLessThan(COUNT.stars[2]);
+    // (made as a quality first shows them: the few are the first of the many, so that none moves when the rest come)
+    for (const n of COUNT.stars) expect(starsOf(n)).toEqual(starsOf(COUNT.stars[2]).slice(0, n));
+    expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('sky.addChildAt(s, stars.length);'); // (under the comet)
   });
   it('a comet comes about once a minute, on one line through the sky, and is never all at once there or gone', () => {
     let came = 0, was = cometAt(0), first: { x: number; y: number } | null = null;
