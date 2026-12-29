@@ -411,8 +411,6 @@ export class WorksWorld {
       w.watchPress(tile, slug);
     }
     const onSize = () => { app.stage.hitArea = app.screen; w.measureTabs(); w.refit?.(); };
-    app.renderer.on('resize', onSize);
-    w.offEngine.push(() => app.renderer.off('resize', onSize));
     w.measureTabs();
     app.stage.on('pointertap', (e) => {
       // (the main button only: a right or a middle click on the dark floor is the browser's, as on a pane)
@@ -447,8 +445,6 @@ export class WorksWorld {
       if (finePointer()) w.unhover();
       w.pointerAt = w.handAt = null; // (and the cast loses sight of it)
     };
-    app.canvas.addEventListener('pointerleave', onLeave);
-    w.offEngine.push(() => app.canvas.removeEventListener('pointerleave', onLeave));
 
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const t of [...w.panes(), ...w.gaps]) {
@@ -525,8 +521,8 @@ export class WorksWorld {
     // standing where it opened opens again. A wall the visitor has moved, a film awake or opening, stays as it is.
     // Under THE LIST the page's chrome is not where the wall has it: the wall is fitted as it comes back (resume), a
     // floor built under the list too.
-    const underList = document.getElementById('app')?.classList.contains('is-list') === true;
-    let opened = frame, size = underList ? { w: 0, h: 0 } : { w: app.screen.width, h: app.screen.height };
+    const underList = () => document.getElementById('app')?.classList.contains('is-list') === true;
+    let opened = frame, size = underList() ? { w: 0, h: 0 } : { w: app.screen.width, h: app.screen.height };
     w.refit = () => {
       if (w.paused) return;
       const now = { w: app.screen.width, h: app.screen.height }, was = size;
@@ -604,6 +600,13 @@ export class WorksWorld {
     app.stage.addChild(w.worldC);
     app.stage.eventMode = 'static';
     app.stage.hitArea = app.screen;
+    app.canvas.addEventListener('pointerleave', onLeave);
+    app.renderer.on('resize', onSize);
+    w.offEngine.push(() => {
+      app.canvas.removeEventListener('pointerleave', onLeave);
+      app.renderer.off('resize', onSize);
+    });
+    if (!underList()) onSize(); // (the window may have changed, or THE LIST closed, since the opening was measured)
 
     let coordsClock = 0;
     const tick = (tk: Ticker): void => {

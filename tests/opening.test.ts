@@ -189,7 +189,9 @@ describe('a tablet turned over a floor that stands', () => {
   });
   it('world.ts opens an unmoved wall again, and lets the zoom reach the new opening either way', () => {
     const world = readFileSync('src/works/world.ts', 'utf8');
-    expect(world).toMatch(/const onSize = [^;]*; w\.measureTabs\(\); w\.refit\?\.\(\); \};\s+app\.renderer\.on\('resize', onSize\);/);
+    expect(world).toMatch(/const onSize = [^;]*; w\.measureTabs\(\); w\.refit\?\.\(\); \};/);
+    // (heard from the moment the floor stands, and once then: the window may have changed while it was being built)
+    expect(world).toMatch(/app\.renderer\.on\('resize', onSize\);[\s\S]{0,260}?if \(!underList\(\)\) onSize\(\);/);
     expect(world).toContain('if (asOpened && !w.hoveredSlug && !w.entering && !w.pan.dragging) {');
     expect(world).toContain('openedAt = Math.min(next.scale, s);');
     expect(world).toMatch(/resume\(\): void \{[\s\S]{0,240}?this\.refit\?\.\(\);/); // (THE LIST hides the tabs: fitted as it closes)
