@@ -1,6 +1,6 @@
 // PixiJS without eval, before any renderer starts: the site's Content-Security-Policy allows none (src/lib/csp.ts)
 import 'pixi.js/unsafe-eval';
-import { Assets, ColorMatrixFilter, Container, Text, Texture, type Application, type TextureSource, type Ticker } from 'pixi.js';
+import { ColorMatrixFilter, Container, Text, Texture, type Application, type TextureSource, type Ticker } from 'pixi.js';
 import gsap from 'gsap';
 import { GlitchFilter, RGBSplitFilter } from 'pixi-filters';
 import type { FloorItem, Project } from '../lib/content';
@@ -30,7 +30,7 @@ import {
   CARD_H, CARD_W, floorToWorld, HOVER_LIFT, HOVER_M, ISO, WORLD_PAD, hoverFit, hoverFitIn, onRestingPane, previewBox, previewLift, previewNudge, tabsOver,
 } from './constants';
 import { buildDebris } from './debris';
-import { BEAR, designsCome, OPENING, readyDesigns } from './designs';
+import { designsCome, readyDesigns } from './designs';
 import { clearEngine, dropEngine, takeEngine } from './engine';
 import { buildFields, SLAB_LABEL } from './fields';
 import { mountMeadow, type Meadow } from './meadow/view';
@@ -683,9 +683,10 @@ export class WorksWorld {
   }
 
   /** THE PAGE GOES INTO THE BACK CACHE, where the browser may keep it for ten minutes behind the film the visitor opened, with
-   *  everything the card holds for it. What the card can have again from the page at any time is given back: the sheets, the
-   *  posters, the films' frames, the idle buffers. Nothing is drawn meanwhile, or the next frame would ask for it all again;
-   *  the canvas keeps its last picture. */
+   *  everything the card holds for it. What the card can have again from the page at once is given back: the posters, the
+   *  films' frames, the idle buffers. Nothing is drawn meanwhile, or the next frame would ask for it all again; the canvas
+   *  keeps its last picture. The sheets of the cast, the teddy and the overseer stay (95 MB): sent to the card again they
+   *  held the first frame after a Back for a quarter of a second on a slow laptop, and Back must be instant. */
   private goAway(): void {
     this.away = true;
     this.app.stop();
@@ -702,10 +703,9 @@ export class WorksWorld {
     this.drawOn();
   }
 
-  /** The pictures the page can hand the card again. Never a text's: Pixi draws the next text on the same canvas. */
+  /** The panes' pictures, which the page can hand the card again. Never a text's: Pixi draws the next text on its canvas. */
   private lent(): Set<TextureSource> {
     const out = new Set<TextureSource>();
-    for (const address of [...OPENING, ...BEAR]) if (Assets.cache.has(address)) out.add(Assets.get<Texture>(address).source);
     for (const tile of this.tiles.values()) {
       out.add(tile.posterSprite.texture.source);
       if (tile.videoSprite) out.add(tile.videoSprite.texture.source);
