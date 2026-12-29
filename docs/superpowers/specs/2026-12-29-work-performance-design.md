@@ -62,3 +62,22 @@ Against c2371a3, with the same tools, one browser at a time where time is read: 
 frame of a tab change; the level's path over a load and four tab changes; pictures and buffers held; nine tab changes, six
 lists, four films and Back; and the picture itself, both builds with motion off and chance fixed, compared px by px on every
 tab. Safari, a real tablet and an old graphics chip cannot be run here.
+
+## As built: where it left the design, and why
+
+- THE CAMERA IS NO RENDER GROUP (plan 1.1). As one, the card rounded the floor's places instead of the page's, and the
+  posters' dots and the hairlines came out otherwise on up to 2 % of the pixels. The look comes first.
+- A PAGE KEPT FOR BACK KEEPS ITS SHEETS on the card, about 95 MB (item 4 had them let go). Sent up again they held the
+  first frame after a Back for a quarter of a second on a slowed laptop. Its posters, films and buffers do go.
+- ONE FLOOR IS KEPT FOR BACK, NOT ONE FOR EVERY VISIT (`src/lib/one-floor.ts`, found in this round): WORK, a film, ALL
+  FILMS, a film... left a whole floor behind each time, 0.8 GB of the card's memory to 2.7 GB after three rounds. A WORK
+  page that opens asks the older ones of its own tab to go. Chrome and Edge only: there is no such rule elsewhere.
+- THE BLUR KEEPS ITS FULL RESOLUTION WHILE WORK OPENS: at half, the god stood up to 7 levels softer for a quarter of a second.
+- THE STARS TWINKLE TEN TIMES A SECOND, not with every picture: up to about 4 levels on at most a few hundred pixels.
+- WITH MOTION OFF, THE LIST'S MACHINES SHOW THE FILMS' FRAMES. They had kept their test bars for good: the frames came
+  after the one picture that was drawn. The only thing in this round an eye will see, and only with that switch.
+- A SOLID CANVAS (one blend less for the screen's compositor) was thought of and left: the lights that are added to the dark
+  would come out a few levels otherwise, and what it saves cannot be read without an old graphics chip.
+- A second reader found six things, all closed: a browser with neither WebGL nor WebGPU stopped the floor for good; the cure
+  above reached into other tabs, and into phones; a browser that cannot say when a frame is shown could leave a pane on its
+  poster; the god's sheets went up again in one frame after a minute out of sight; a burst's filters were left by a tab.
