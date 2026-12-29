@@ -38,7 +38,7 @@ describe('ABOUT: the hosts of the pictures', () => {
   });
   it('the worded elements of the hero ask the orrery to keep clear', () => {
     const hero = html.slice(html.indexOf('<section class="a-hero">'), html.indexOf('</section>'));
-    expect(hero.split(ART_KEEP).length - 1).toBe(5); // the status line, the name, the plate, the statement, the side tag
+    expect(hero.split(ART_KEEP).length - 1).toBe(4); // the status line, the name, the statement, the side tag
     expect(page).toContain('class="a-callout" data-art-keep');
     expect(page).toContain("cap.dataset.artKeep = ''");
   });

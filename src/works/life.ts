@@ -9,18 +9,13 @@
  *  WHOLE PIXELS: the figures are pixel art in a world that zooms. At rest every art pixel is a whole number of the
  *  screen's own pixels and every figure stands on a whole one, so the art stays even at any zoom; while the zoom is
  *  moving they scale with the floor, and settle when it stops. */
-import { Assets, Container, Rectangle, Sprite, Texture } from 'pixi.js';
+import { Container, Rectangle, Sprite, Texture } from 'pixi.js';
 import type { Application } from 'pixi.js';
 import cast from '../lib/cast.json';
 import { reducedMotion } from '../lib/env';
+import { CAST, design } from './designs';
 import { castFor, K, spotsFor, type BakedFigure, type Density } from './life-cast';
 import { clipOf, createLife, keep, poke, startle, stepLife, STEPS, toWorld, type Box, type Giant, type Life, type P, type Senses, type WorldRect } from './life-plan';
-
-// The sheet is fetched and decoded on the page, never on Pixi's image worker. Before using a worker, Pixi starts a
-// small one that fetches a data: picture to see whether workers can decode; the site's policy allows connections to
-// the site only (connect-src 'self', lib/csp.ts), so that fetch was refused with two console errors on every floor,
-// and Pixi then fell back to this same path on the page. Asking for it directly skips the check and keeps the policy.
-Assets.setPreferences({ preferWorkers: false });
 
 export interface LifeOptions {
   panes: Box[];
@@ -85,7 +80,7 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
   let frames: Map<string, Texture[]>[] = [];
   let clock = 0, zoomWas = 0, moving = 0, dot = K, giant: Giant | null = null, over: Container | null = null, by = { x: 0, y: 0 };
 
-  void Assets.load<Texture>(`/content/figures/${cast.file}?v=${cast.v}`).then((base) => {
+  void design(CAST).then((base) => {
     if (layer.destroyed) return;
     base.source.scaleMode = 'nearest';
     dot = o.dot();
