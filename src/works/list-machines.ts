@@ -8,7 +8,7 @@
  *  (the orrery's arms, the platters, the LUT cube, the loose parts) turns in 3D. */
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, CylinderGeometry, DepthTexture, DoubleSide,
-  Group, Mesh, NearestFilter, Object3D, OrthographicCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, SphereGeometry,
+  DynamicDrawUsage, Group, Mesh, NearestFilter, Object3D, OrthographicCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, SphereGeometry,
   TorusGeometry, TubeGeometry, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import type { Material } from 'three';
@@ -421,30 +421,35 @@ export function buildFlatbed(k: Kit, nFilms: number): Rig {
   const screen = k.skinned(boxG(13, 8.5, 1), 'rubber', F.pz, { map: k.atlas, rect: k.rect(0) });
   r.add(screen, [vAt.x, vAt.y + 0.5, vAt.z + 5.3], [0, 10, 0]);
   r.add(k.solid(boxG(17, 2, 6), 'body'), [vAt.x, vAt.y + 7, vAt.z - 1], [0, 13, 0]);
-  const film = new Mesh(new BufferGeometry(), k.ink('rubber', k.id(), { map: k.strip, scroll: [1 / Math.max(1, nFilms), 0], side: true }));
+  // the strip: M steps along its arch, two corners a step. ONE geometry, its numbers written over as the machine breathes (a
+  // new one was built and thrown away twelve times a second, buffers and all)
+  const M = 120, pos = new BufferAttribute(new Float32Array(M * 2 * 3), 3), uv = new BufferAttribute(new Float32Array(M * 2 * 2), 2), idx: number[] = [];
+  for (let m = 0; m < M - 1; m++) { const a = m * 2, b = a + 2; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const strip = new BufferGeometry();
+  strip.setAttribute('position', pos.setUsage(DynamicDrawUsage));
+  strip.setAttribute('uv', uv.setUsage(DynamicDrawUsage));
+  strip.setAttribute('normal', new BufferAttribute(new Float32Array(M * 2 * 3), 3));
+  strip.setIndex(idx);
+  const film = new Mesh(strip, k.ink('rubber', k.id(), { map: k.strip, scroll: [1 / Math.max(1, nFilms), 0], side: true }));
   r.group.add(film);
   r.calls = [
     { text: CALLOUTS.flatbed[0], obj: platters[2] },
     { text: CALLOUTS.flatbed[1], obj: blade },
     { text: CALLOUTS.flatbed[2], obj: viewer },
   ];
-  let shown = -1;
+  let shown = -1, laidAt = Number.NaN;
   const half = 5, frameLen = 2 * half * ((FRAME_W + 4) / (FRAME_H + 8));
-  const fwd = new Vector3(...ISO.forward);
-  r.motion = ({ t, f, open, still, cue, films }) => {
-    platters.forEach((p, i) => { p.rotation.y = still ? 0.9 * i : t * spin[i]; });
-    const s0 = sAt.clone().setY(sAt.y + 6 * open), v0 = vAt.clone().setY(vAt.y + 10 * open);
-    blade.position.set(s0.x, s0.y + 2 + 3 + bladeAt(still ? 4 : f) * 6, s0.z);
-    const c0 = centre(0, open), c2 = centre(2, open);
+  const fwd = new Vector3(...ISO.forward), tan = new Vector3(), w = new Vector3();
+  /** the strip along its arch, as far open as the machine is */
+  const lay = (open: number, s0: Vector3): void => {
+    const v0 = vAt.clone().setY(vAt.y + 10 * open), c0 = centre(0, open), c2 = centre(2, open);
     const pts = [
       c0.clone().addScaledVector(U, 3.5).setY(c0.y + 1.2), c0.clone().addScaledVector(U, 10).setY(c0.y + 8),
       s0.clone().setY(s0.y + 2.6), v0.clone().addScaledVector(V, -6).setY(v0.y - 7.5), // (behind the viewer: its screen stays clear)
       c2.clone().addScaledVector(U, -10).setY(c2.y + 8), c2.clone().addScaledVector(U, -3.5).setY(c2.y + 1.2),
     ];
     const curve = new CatmullRomCurve3(pts, false, 'centripetal');
-    const M = 120, pos = new Float32Array(M * 2 * 3), uv = new Float32Array(M * 2 * 2), idx: number[] = [];
     let len = 0, prev = curve.getPointAt(0);
-    const tan = new Vector3(), w = new Vector3();
     for (let m = 0; m < M; m++) {
       const u = m / (M - 1), p = curve.getPointAt(u);
       len += p.distanceTo(prev); prev = p;
@@ -452,15 +457,15 @@ export function buildFlatbed(k: Kit, nFilms: number): Rig {
       w.crossVectors(tan, fwd).normalize().multiplyScalar(half); // (the strip turned to the eye: its frames read)
       pos.set([p.x - w.x, p.y - w.y, p.z - w.z, p.x + w.x, p.y + w.y, p.z + w.z], m * 6);
       uv.set([len / frameLen, 0, len / frameLen, 1], m * 4);
-      if (m < M - 1) { const a = m * 2, b = a + 2; idx.push(a, b, a + 1, b, b + 1, a + 1); }
     }
-    film.geometry.dispose();
-    const geo = new BufferGeometry();
-    geo.setAttribute('position', new BufferAttribute(pos, 3));
-    geo.setAttribute('uv', new BufferAttribute(uv, 2));
-    geo.setAttribute('normal', new BufferAttribute(new Float32Array(M * 2 * 3).fill(0), 3));
-    geo.setIndex(idx);
-    film.geometry = geo;
+    pos.needsUpdate = uv.needsUpdate = true;
+    strip.boundingBox = strip.boundingSphere = null; // (what it was measured by belongs to the shape before)
+  };
+  r.motion = ({ t, f, open, still, cue, films }) => {
+    platters.forEach((p, i) => { p.rotation.y = still ? 0.9 * i : t * spin[i]; });
+    const s0 = sAt.clone().setY(sAt.y + 6 * open);
+    blade.position.set(s0.x, s0.y + 2 + 3 + bladeAt(still ? 4 : f) * 6, s0.z);
+    if (open !== laidAt) { laidAt = open; lay(open, s0); }
     (((film.material as ShaderMaterial).uniforms.uScroll.value) as Vector2).set(1 / Math.max(1, nFilms), -((still ? 0 : filmRunAt(f)) / 24) / Math.max(1, nFilms));
     if (cue !== shown) {
       shown = cue;
