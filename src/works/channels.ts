@@ -2,8 +2,7 @@ import { channelsOf, type ChannelKey } from '../lib/roles';
 
 /** WORK'S CATEGORIES (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.). Please
  *  no 1st AD and Sound Designer tho, cuz those are not my mains."; the morning after, of the four tabs: "Also I prefer
- *  archiving \"filmmaker\" instead." / "Go for Editor - Colorist - AI Generalist", with EDITOR first and the site
- *  opening on it; 2026-12-27, of the third: "Rename AI Generalist to AI"). Same floor, different films; a film stands
+ *  archiving \"filmmaker\" instead." / "Go for Editor - Colorist - AI Generalist", with EDITOR first; 2026-12-27, of the third: "Rename AI Generalist to AI"). Same floor, different films; a film stands
  *  in every category it belongs to (lib/roles.ts channelsOf). `human` is COLORIST and `machine` is AI: the two
  *  chapters' old keys, kept so every link shared before still opens the tab it did. (A film's own role line still reads
  *  "AI Generalist": that is a credit, not a category.) */
@@ -18,8 +17,7 @@ export interface Channel {
 /** Every category in the tabs' order. THE ONE PLACE A TAB IS ARCHIVED OR BROUGHT BACK: `archived` takes a tab off
  *  every screen without deleting it (its films, its floor and its wall code stay). To relight FILMMAKER, delete
  *  `archived: true`; its tab returns between COLORIST and AI, the CH·NN codes follow the order by
- *  themselves, and its old addresses open it again (HOW-TO-EDIT.md, "The categories"). The first tab that is not
- *  archived is the one the site opens on. (A fourth tab widens the wall's row: components.css holds the width
+ *  themselves, and its old addresses open it again (HOW-TO-EDIT.md, "The categories"). (A fourth tab widens the wall's row: components.css holds the width
  *  under which the foot readouts leave, measured for three, and a row that fits 641 px only because there are three.) */
 const CATEGORIES: { key: ChannelKey; name: string; archived?: boolean }[] = [
   { key: 'editor', name: 'EDITOR' },
@@ -32,6 +30,11 @@ const CATEGORIES: { key: ChannelKey; name: string; archived?: boolean }[] = [
 export const CHANNELS: Channel[] = CATEGORIES.filter((c) => !c.archived)
   .map(({ key, name }, i) => ({ key, name, index: `CH·0${i + 1}` }));
 
+/** THE CATEGORY THE SITE OPENS ON (owner, 2026-12-29: "The default page when open the website for the first time would
+ *  be the Colorist section"; it was the first tab, EDITOR, since 2026-12-24). It is WORK's own address and carries no
+ *  `ch`; every other tab writes its own. The tabs' order is not touched by it. */
+export const OPENS_ON: ChannelKey = 'human';
+
 /** One category's slice of any list that knows its films — the films, or the
  *  floor's stream with its held places — in json order. */
 export function channelProjects<T extends { role?: string; category: 'human' | 'machine' }>(all: T[], key: ChannelKey): T[] {
@@ -42,25 +45,25 @@ export function channelProjects<T extends { role?: string; category: 'human' | '
 const ALIASES: Record<string, ChannelKey> = { colorist: 'human', ai: 'machine', director: 'filmmaker' };
 
 /** The tab on show that a name (a key or its plain word) stands for. Anything else, nothing, and an ARCHIVED category
- *  is the first tab: an old `?ch=filmmaker` never opens an empty wall. */
+ *  is the one the site opens on: an old `?ch=filmmaker` never opens an empty wall. */
 export function channelNamed(name: string): ChannelKey {
   const key = Object.hasOwn(ALIASES, name) ? ALIASES[name] : name;
-  return (CHANNELS.find((c) => c.key === key) ?? CHANNELS[0]).key;
+  return CHANNELS.find((c) => c.key === key)?.key ?? OPENS_ON;
 }
 
-/** `?ch=editor`, `?ch=human`, `?ch=machine` (or their plain words); anything else, or nothing, is the first tab. */
+/** `?ch=editor`, `?ch=human`, `?ch=machine` (or their plain words); anything else, or nothing, is `OPENS_ON`. */
 export function channelFromSearch(search: string): ChannelKey {
   return channelNamed(new URLSearchParams(search).get('ch') ?? '');
 }
 
 /** The address after a chapter flip: only `ch` changes, as searchForView changes only `view`. The view and the
  *  testers' pins (?stats=1, ?gfx=, ?loops=, ?fx=, ?win=, ?hold=) stay, because each is read from the address when the
- *  page or the wall is built, and a flip that dropped them lost them at the next reload. CH·01 is the page's own
- *  address and carries no `ch`: with nothing else in it the query is '' (the caller then writes the path, since an
+ *  page or the wall is built, and a flip that dropped them lost them at the next reload. The tab the site opens on
+ *  is the page's own address and carries no `ch`: with nothing else in it the query is '' (the caller then writes the path, since an
  *  empty address keeps the old query). */
 export function searchForChannel(search: string, key: ChannelKey): string {
   const q = new URLSearchParams(search);
-  if (key === CHANNELS[0].key) q.delete('ch');
+  if (key === OPENS_ON) q.delete('ch');
   else q.set('ch', key);
   const s = q.toString();
   return s ? `?${s}` : '';

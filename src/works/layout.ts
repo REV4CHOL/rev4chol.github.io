@@ -1,178 +1,125 @@
 import { aspectRatio, isBlank, type FloorItem } from '../lib/content';
+import { CARD_H, CARD_W, cardSize, SEAM, SIZE_MUL_LARGE } from './constants';
 
-/** `tall`: a vertical film's pane, standing two pane rows high (owner 2026-09-28: "The verticle pane must be bigger
-    and larger, as they are allowed to run irregular sizing") — two slots, one over the other. */
-export interface Placed { slug: string; col: number; row: number; span: 1 | 2; tall?: boolean }
+/** A film (or a held place) as the wall takes it: its ratio, and whether it is featured. */
+export interface WallItem { slug: string; ratio: number; large: boolean }
+/** A pane's place on the wall: its middle and its size in floor units (u along the rows, v across them), how many times
+ *  its card (constants.ts `cardSize`) that is, its row from the back, its place in the row, and whether it stands two rows high. */
+export interface Berth { slug: string; u: number; v: number; w: number; h: number; mul: number; row: number; col: number; tall: boolean }
 
-/** The lattice rows a pane covers: its span, twice over for a tall pane. */
-export function rowsOf(p: Pick<Placed, 'span' | 'tall'>): number {
-  return p.span * (p.tall ? 2 : 1);
+/** The air between two panes, floor units. */
+export const AIR = 2 * SEAM;
+/** A 16:9 pane as it always lay: 800 x 450. The wall keeps the panes' area about this on the average. */
+const FULL = CARD_W * CARD_H * SIZE_MUL_LARGE ** 2;
+/** How much more room a wide picture gets than a 4:3 one: 0 gives every film the same area, 1 the same height (which is
+ *  how they stood until 2026-12-29: a 4:3 film had 56% of a scope film's area). */
+const WIDE_GETS = 0.1;
+/** ...and how much worse a film under its share is than one over it. */
+const SMALL_COSTS = 3;
+/** The wall's proportions (along the rows to across them) that fill a computer's screen and a tablet's best between the
+ *  header and the tabs (measured over windows of 1440 to 2560 px and an iPad), and how dearly it leaves them. */
+const SHAPE = 1.45, SHAPE_COSTS = 0.12;
+
+/** The wall's own box, floor units. */
+export function wallBox(placed: readonly Berth[]): { u0: number; u1: number; v0: number; v1: number } {
+  const all = { u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity };
+  for (const b of placed) { all.u0 = Math.min(all.u0, b.u - b.w / 2); all.u1 = Math.max(all.u1, b.u + b.w / 2); all.v0 = Math.min(all.v0, b.v - b.h / 2); all.v1 = Math.max(all.v1, b.v + b.h / 2); }
+  return all;
 }
 
-/** Lego pass: turn the integer grid into packed rows. Each pane advances its
-    row cursor by its own width plus the seam, so a narrower pane (4:3 in a
-    16:9 carpet) pulls every later neighbor in its row(s) tight against it —
-    no air. A 2-row large takes the max cursor of both its rows and advances
-    them together (a tall pane all four of its rows), which keeps the carpet
-    overlap-free by construction.
-    Uniform widths reproduce the classic lattice exactly (centers stepW
-    apart). Returns each slug's u-CENTER in card-space px along the row axis. */
-export function packRows(
-  placed: Placed[],
-  widthOf: (p: Placed) => number,
-  seam: number,
-  stepW: number,
-): Map<string, number> {
-  const rowStart = new Map<number, number>();
-  for (const p of placed) {
-    for (let k = 0; k < rowsOf(p); k++) {
-      const r = p.row + k;
-      rowStart.set(r, Math.min(rowStart.get(r) ?? Infinity, p.col));
+/** Two rows after film `i` of row `a` went to row `b`, in the place of its film `j` (or beside its films, `j` under 0). */
+function trade(rows: readonly number[][], a: number, i: number, b: number, j: number): number[][] {
+  const x = rows[a][i], y = j < 0 ? null : rows[b][j];
+  return rows.map((r, k) => (k === a ? [...r.filter((_, q) => q !== i), ...(y === null ? [] : [y])] : k === b ? [...r.filter((_, q) => q !== j), x] : r));
+}
+
+/** THE WALL (owner, 2026-12-29: "I want all panes' size bigger, cuz right now 4:3 get hit the hardest (too small from the
+ *  other ratios)"). Every row runs from one side of the wall to the other: the films in it share its width by their
+ *  ratios, so a row of 4:3 films stands taller than a row of scope films, no row sticks out (one ran into the lake), and
+ *  no film is cut or stretched. Which films share a row is what brings every film's area nearest to its
+ *  share. The rows with the most featured films lie at the wall's middle, and in its row a featured film
+ *  stands inside. A vertical film stands two rows high at the rows' right end, beside the two with the most featured.
+ *  The wall's middle is the floor's origin. Deterministic. */
+export function wallPlan(items: readonly WallItem[]): Berth[] {
+  const wide = items.filter((it) => it.ratio >= 1), talls = items.filter((it) => it.ratio < 1);
+  if (!items.length) return [];
+  const card = (it: WallItem): { cw: number; ch: number } => cardSize(it.ratio, it.ratio < 1);
+  const sorted = wide.map((it, i) => ({ it, i })).sort((a, b) => b.it.ratio - a.it.ratio || a.i - b.i).map(({ it }) => it), n = sorted.length;
+  /** how well a wall of these rows shares its room, at the width where the films come out at their usual size */
+  const judge = (rows: readonly number[][]): { total: number; w: number; hs: number[] } => {
+    const sums = rows.map((r) => r.reduce((t, k) => t + shape[k], 0));
+    let w = 2600, hs: number[] = [], off: number[] = [];
+    for (let turn = 0; turn < 4; turn++) {
+      hs = rows.map((r, i) => Math.max(1, w - AIR * (r.length - 1)) / sums[i]);
+      off = rows.flatMap((r, i) => r.map((k) => Math.log((shape[k] * hs[i] ** 2) / FULL) - WIDE_GETS * Math.log(shape[k] / (16 / 9))));
+      if (turn < 3) w *= Math.exp(-off.reduce((t, x) => t + x, 0) / n / 2);
     }
-  }
-  const cursor = new Map<number, number>();
-  const out = new Map<string, number>();
-  const items = [...placed].sort((a, b) => a.col - b.col || a.row - b.row);
-  for (const p of items) {
-    const w = widthOf(p) * p.span + seam * (p.span - 1);
-    const myRows = Array.from({ length: rowsOf(p) }, (_, k) => p.row + k);
-    const start = Math.max(...myRows.map((r) => cursor.get(r) ?? (rowStart.get(r) ?? 0) * stepW));
-    for (const r of myRows) cursor.set(r, start + w + seam);
-    out.set(p.slug, start + w / 2);
-  }
-  return out;
-}
-
-interface LayoutInput {
-  slug: string;
-  tileSize: 'normal' | 'large';
-  position: { col: number; row: number } | null;
-  tall?: boolean;
-}
-
-/** Contiguous carpet of EQUAL panes (owner 2026-09-26: "all panes outside the
-    FEATURED must have the similar sizes as their FEATURED counterparts").
-    Every pane is a 2×2 block of lattice cells — the size a featured pane
-    always had — on a centered, landscape band of pane slots. Featured stays a
-    dress, not a size: the featured still gather as one solid cluster at the
-    heart of the band, reserved before anything else places, and every other
-    pane fills around them first-fit, row-major (always rescanning from the
-    top), so the band has no holes. The cluster's centre lands on the world
-    origin, where the camera opens. Explicit positions pin a pane's SLOT on the
-    band and are placed first. A tall pane takes two slots, one over the other:
-    a featured one a right-hand column of the cluster, top to bottom; any other
-    the first column with two free slots stacked. Deterministic. */
-export function layoutProjects(items: LayoutInput[]): Placed[] {
-  const slotsOf = (it: LayoutInput) => (it.tall ? 2 : 1);
-  const n = items.reduce((s, it) => s + slotsOf(it), 0);
-  const cluster = items.filter((it) => !it.position && it.tileSize === 'large');
-  const featured = cluster.reduce((s, it) => s + slotsOf(it), 0);
-  const tallFeatured = cluster.filter((it) => it.tall).length;
-  let clusterCols = featured > 0 ? Math.ceil(Math.sqrt(featured)) : 0;
-  let clusterRows = clusterCols > 0 ? Math.ceil(featured / clusterCols) : 0;
-  if (tallFeatured > 0 && clusterRows < 2) {
-    clusterRows = 2; // a tall pane needs two rows to stand in
-    clusterCols = Math.ceil(featured / 2);
-  }
-  // the band: of the landscape shapes (square to 2.2:1, in panes) the one that
-  // leaves the fewest empty slots, nearest the classic 1.6 on a tie — so twenty
-  // panes lie as a clean 5 × 4 block, six featured framed by a one-pane ring
-  const waste = (c: number) => c * Math.ceil(n / c) - n;
-  const lo = Math.max(2, clusterCols, Math.ceil(Math.sqrt(n)));
-  const hi = Math.max(lo, Math.round(Math.sqrt(n * 2.2)));
-  let cols = lo;
-  for (let c = lo + 1; c <= hi; c++) {
-    const better = waste(c) < waste(cols) ||
-      (waste(c) === waste(cols) && Math.abs(c - Math.sqrt(n * 1.6)) < Math.abs(cols - Math.sqrt(n * 1.6)));
-    if (better) cols = c;
-  }
-  const rows = Math.max(1, Math.ceil(n / cols), clusterRows);
-  const c0 = -Math.floor(cols / 2);
-  const r0 = -Math.floor(rows / 2);
-
-  const occupied = new Set<string>();
-  const key = (c: number, r: number) => `${c},${r}`;
-  const slot = new Map<string, { c: number; r: number }>();
-  const free = (c: number, r: number, tall?: boolean) => !occupied.has(key(c, r)) && !(tall && occupied.has(key(c, r + 1)));
-  const take = (it: LayoutInput, c: number, r: number) => {
-    occupied.add(key(c, r));
-    if (it.tall) occupied.add(key(c, r + 1));
-    slot.set(it.slug, { c, r });
+    const v = hs.reduce((t, h) => t + h, 0) + AIR * (hs.length - 1), tall = hs.length > 1 ? (2 * v) / hs.length : v;
+    const u = w + talls.reduce((t, it) => t + AIR + tall * it.ratio, 0);
+    const total = off.reduce((t, x) => t + (x < 0 ? SMALL_COSTS : 1) * x * x, 0) / n + SHAPE_COSTS * Math.log(u / v / SHAPE) ** 2 + (talls.length && hs.length < 2 ? 9 : 0);
+    return { total, w, hs };
   };
-
-  // pins first, so nothing auto-placed can squat on them
-  for (const it of items) if (it.position) take(it, it.position.col, it.position.row);
-
-  // the featured cluster at the band's heart: each tall pane a right-hand column of it, top to bottom (the first the
-  // rightmost), the other featured in the slots left, row by row
-  const cc0 = c0 + Math.floor((cols - clusterCols) / 2);
-  const rr0 = r0 + Math.floor((rows - clusterRows) / 2);
-  const tallSlots: { c: number; r: number }[] = [];
-  for (let t = 0; t < Math.min(tallFeatured, clusterCols); t++) {
-    const c = cc0 + clusterCols - 1 - t;
-    if (!free(c, rr0, true)) continue;
-    tallSlots.push({ c, r: rr0 });
-    occupied.add(key(c, rr0)).add(key(c, rr0 + 1));
-  }
-  const clusterSlots: { c: number; r: number }[] = [];
-  for (let ri = 0; ri < clusterRows; ri++)
-    for (let ci = 0; ci < clusterCols; ci++)
-      if (clusterSlots.length < cluster.length - tallFeatured && free(cc0 + ci, rr0 + ri))
-        clusterSlots.push({ c: cc0 + ci, r: rr0 + ri });
-  for (const s of clusterSlots) occupied.add(key(s.c, s.r));
-  let next = 0;
-  let nextTall = 0;
-
-  const firstFit = (it: LayoutInput): void => {
-    for (let r = r0; ; r++) {
-      for (let c = c0; c < c0 + cols; c++) {
-        if (free(c, r, it.tall)) {
-          take(it, c, r);
-          return;
-        }
+  // for every count of rows: the films dealt out by shape, then moved and swapped between rows while that makes it fairer
+  const shape = sorted.map((it) => card(it).cw / CARD_H);
+  let best: { rows: number[][]; total: number; w: number; hs: number[] } | null = null;
+  for (let m = 1; m <= Math.min(n, Math.ceil(Math.sqrt(n)) + 2); m++) {
+    const rows: number[][] = Array.from({ length: m }, () => []), full = shape.reduce((t, x) => t + x, 0) / m;
+    let sum = 0;
+    for (let k = 0; k < n; k++) { rows[Math.min(m - 1, Math.floor((sum + shape[k] / 2) / full))].push(k); sum += shape[k]; }
+    if (rows.some((r) => !r.length)) continue;
+    let now = judge(rows);
+    for (let better = true, turn = 0; better && turn < 60; turn++) {
+      better = false;
+      let pick: { a: number; i: number; b: number; j: number; total: number } | null = null;
+      for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) for (let i = 0; a !== b && i < rows[a].length; i++) for (let j = -1; j < rows[b].length; j++) {
+        if (j < 0 ? rows[a].length < 2 : b < a || shape[rows[a][i]] === shape[rows[b][j]]) continue;
+        const next = trade(rows, a, i, b, j), t = judge(next).total;
+        if (t < (pick?.total ?? now.total) - 1e-9) pick = { a, i, b, j, total: t };
       }
-      if (r > r0 + rows + 1000) throw new Error(`layout overflow placing "${it.slug}"`);
+      if (pick) { const next = trade(rows, pick.a, pick.i, pick.b, pick.j); rows.splice(0, m, ...next); now = judge(rows); better = true; }
     }
-  };
-
-  for (const it of items) {
-    if (it.position) continue;
-    if (it.tileSize === 'large' && it.tall && nextTall < tallSlots.length) {
-      slot.set(it.slug, tallSlots[nextTall++]);
-      continue;
-    }
-    if (it.tileSize === 'large' && !it.tall && next < clusterSlots.length) {
-      slot.set(it.slug, clusterSlots[next++]);
-      continue;
-    }
-    firstFit(it);
+    if (!best || now.total < best.total) best = { rows: rows.map((r) => [...r].sort((x, y) => x - y)), ...now };
   }
-
-  // slots → lattice cells: every pane a 2×2 block; shift the whole band so the
-  // featured cluster (or, with none, the band) is centred on the origin
-  const [mc0, mcols, mr0, mrows] = clusterCols ? [cc0, clusterCols, rr0, clusterRows] : [c0, cols, r0, rows];
-  const dx = -Math.round(2 * mc0 + mcols - 0.5);
-  const dy = -Math.round(2 * mr0 + mrows - 0.5);
-  return items.map((it) => {
-    const s = slot.get(it.slug)!;
-    return { slug: it.slug, col: 2 * s.c + dx, row: 2 * s.r + dy, span: 2 as const, ...(it.tall ? { tall: true } : {}) };
+  // the rows from the back of the wall to its front: the most featured in the middle, the least at the ends, front first
+  const rows = (best?.hs ?? []).map((h, i) => ({ h, films: best!.rows[i].map((k) => sorted[k]) })), order: typeof rows = [];
+  const featured = (r: (typeof rows)[number]): number => r.films.filter((it) => it.large).length;
+  const byFew = [...rows].sort((a, b) => featured(a) - featured(b)), front: typeof rows = [];
+  byFew.forEach((r, k) => (k % 2 ? order : front).push(r));
+  order.push(...front.reverse());
+  const out: Berth[] = [], tops: number[] = [];
+  let v = 0;
+  order.forEach((r, row) => {
+    tops.push(v);
+    // (the featured inside: the others stand by turns at the row's ends)
+    const plain = r.films.filter((it) => !it.large), line = [...plain.filter((_, k) => k % 2 === 0), ...r.films.filter((it) => it.large), ...plain.filter((_, k) => k % 2 === 1)];
+    const mul = r.h / CARD_H;
+    let u = 0;
+    line.forEach((it, col) => {
+      const w = card(it).cw * mul;
+      out.push({ slug: it.slug, u: u + w / 2, v: v + r.h / 2, w, h: r.h, mul, row, col, tall: false });
+      u += w + AIR;
+    });
+    v += r.h + AIR;
   });
+  const deep = v - (order.length ? AIR : 0);
+  if (talls.length) { // two rows high, beside the two rows (one behind the other) with the most featured
+    let at = 0;
+    for (let k = 1; k + 1 < order.length; k++) if (featured(order[k]) + featured(order[k + 1]) > featured(order[at]) + featured(order[at + 1])) at = k;
+    const h = order.length > 1 ? order[at].h + AIR + order[at + 1].h : order.length ? deep : FULL ** 0.5, top = order.length ? tops[at] : 0;
+    let u = order.length ? best!.w + AIR : 0;
+    talls.forEach((it, k) => {
+      const c = card(it), mul = h / c.ch, w = c.cw * mul;
+      out.push({ slug: it.slug, u: u + w / 2, v: top + h / 2, w, h, mul, row: at, col: 90 + k, tall: true });
+      u += w + AIR;
+    });
+  }
+  // the wall's middle on the floor's origin, in the films' own order
+  const { u0, u1, v0, v1 } = wallBox(out);
+  const place = new Map(out.map((b) => [b.slug, { ...b, u: b.u - (u0 + u1) / 2, v: b.v - (v0 + v1) / 2 }]));
+  return items.map((it) => place.get(it.slug)!);
 }
 
-/** A floor's stream (the films and the held places, in json order) as the layout takes it. A vertical film's pane stands
-    tall (owner 2026-09-28: "The verticle pane must be bigger and larger, as they are allowed to run irregular sizing").
-    A `position` pin counts on the AI floor only (`chapter` machine): every pin was made on that band, and since a film
-    stands in several categories (owner, 2026-12-23) the same slot is another place on COLORIST's, EDITOR's or
-    FILMMAKER's. */
-export function floorLayout(stream: readonly FloorItem[], chapter: string): Placed[] {
-  return layoutProjects(stream.map((it) => ({
-    slug: it.slug, tileSize: it.tileSize, position: chapter === 'machine' ? it.position : null,
-    tall: !isBlank(it) && aspectRatio(it.aspect) < 1,
-  })));
-}
-
-/** The pane's row on the band (a 2×2 pane covers two lattice rows) — what the
-    floor's flights alternate and stagger by. A 1×1 is its own band. */
-export function paneBand(p: Placed): number {
-  return Math.floor(p.row / p.span);
+/** A category's films (and held places) on its wall. A held place stands as a 16:9 pane. */
+export function floorLayout(stream: readonly FloorItem[]): Berth[] {
+  return wallPlan(stream.map((it) => ({ slug: it.slug, ratio: isBlank(it) ? 16 / 9 : aspectRatio(it.aspect), large: it.tileSize === 'large' })));
 }

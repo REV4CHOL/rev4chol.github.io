@@ -8,8 +8,15 @@
  *
  *  THE FILMS ARE NEVER COVERED. He walks only where his whole picture is clear of every pane (`mayStand`, the cast's own
  *  rule). Four mischiefs bring him to a film's edge: there the panes lie over him, so what would cover a film is hidden
- *  by it, and `mask` keeps him out of the seams between two panes. */
-import { CELL, gridFor, keepOut, mayStand, toFloor, toWorld, type Box, type Grid, type P, type Senses, type WorldRect } from '../life-plan';
+ *  by it, and `mask` keeps him out of the seams between two panes.
+ *
+ *  THE ROBOTS ARE SOLID TO HIM, AND HE TO THEM (owner, 2026-12-29: "make the bear have a hitbox detection, so he would
+ *  automatically avoid colliding and phasing through the robots"). He takes up a disc of the floor as wide as he sits,
+ *  each of them one as wide as it is drawn; `airTo` (works/life-plan.ts) measures between them, for both sides. His way
+ *  goes round them and is laid anew when one steps into it (`detour`); they keep off him, his next steps and the places
+ *  his act needs (`giant`), and one that stands there leaves. A stride that would still take him into one waits
+ *  (`barred`). In his arms, or about to be, a robot is let through: the hug. */
+import { airTo, CELL, girth, gridFor, keepOut, mayStand, SPARE, toFloor, toWorld, type Box, type Giant, type Grid, type P, type Senses, type Stretch, type WorldRect } from '../life-plan';
 import { K } from '../life-cast';
 
 /** His dots are the floor figures' own; he was drawn small and grown by this much (scripts/teddy/bake.py). */
@@ -51,7 +58,7 @@ export const LEAP = 320;
 /** How far down he has to sink to be gone behind an edge, dots: his height, and what the edge falls away by across him. */
 const GONE = 222;
 
-export interface Toy { figure: string; u: number; v: number; walks: boolean }
+export interface Toy { figure: string; u: number; v: number; walks: boolean; /** how wide it is drawn to either side, world px at a dot of K */ body?: number }
 export interface BearSenses extends Senses {
   toys: Toy[];
   /** how large a dot of his is, world px (`dotFor`; K when it is not said) */
@@ -76,13 +83,16 @@ const noFx = (): Fx => ({ mask: null, cord: 0, dark: false, pane: null, hold: -1
 
 type Beat =
   | { k: 'play'; clip: string; n?: number; flip?: boolean; calm?: boolean; each?: (b: Bear, n: number) => void }
-  | { k: 'go'; gait: Gait; to: P; calm?: boolean }
+  | { k: 'go'; gait: Gait; to: P; calm?: boolean; way?: boolean }
   | { k: 'ring'; from: number; to: number }
   | { k: 'leap'; to: P }
   | { k: 'sink'; clip: string; from: number; to: number; n: number; frame?: number }
   | { k: 'watch'; n: number }
+  | Out
   | { k: 'set'; run: (b: Bear, s: BearSenses) => void };
 
+/** Out of sight at a film's edge: he comes out at one of these, the first where no robot stands on the ground `way` names. */
+interface Out { k: 'out'; among: Edge[]; way: (e: Edge) => P[]; then: (q: Script, e: Edge) => void }
 export interface Bear {
   u: number; v: number;
   /** dots sunk below his place (behind an edge) */
@@ -111,11 +121,44 @@ export interface Den {
   deck: Act[]; last: string;
   opening: Act | null; patience: number; gait: (typeof GAITS)[number] | null;
   /** how far every cell is from the one he last set out from */
-  flood: { from: number; far: Int32Array } | null;
+  flood: { from: number; toys: Toy[]; clear?: Int32Array; any?: Int32Array } | null;
   cool: { pointer: number; film: number; chase: number };
   still: number; was: { x: number; y: number } | null;
   woke: number; awake: Box | null; roused: Box | null;
+  /** the robots as they stand at this step, a dot of theirs over K, the ground his act needs, steps he has waited for one */
+  toys: Toy[]; toy: number; claims: Stretch[]; wait: number;
+  /** where he was hidden last, and how he came out from there: he goes back when a robot stands in the way */
+  lair: { p: P; out: Out } | null;
 }
+
+/** Half his width as he sits, and how far behind his foot the middle of his body is, dots (measured on his pictures). */
+const BODY = 54, BACK = 16;
+/** The middle of his body when his foot is at p. */
+const core = (d: Den, p: P): P => { const by = (BACK * K * d.z) / 0.8; return { u: p.u - by, v: p.v - by }; };
+const stretch = (d: Den, a: P, b: P): Stretch => [core(d, a), core(d, b)];
+/** ...`half` dots wider to either side than he sits (he lies down, or puts his nose to the ground). */
+const broad = (d: Den, p: P, half: number): Stretch => { const by = (half * K * d.z) / 1.6; return stretch(d, { u: p.u - by, v: p.v + by }, { u: p.u + by, v: p.v - by }); };
+const held = (b: Bear): number => (b.fx.hold >= 0 ? b.fx.hold : b.fx.lent);
+const kindOf = (t: Toy): { half: number } => ({ half: t.body ?? 24 * K });
+const solid = (d: Den, at: Stretch[]): Giant => ({ r: girth(BODY * K * d.z), at, toy: d.toy, held: held(d.bear) });
+/** Where the beat takes him in a while (a hop, a leap: all of it): the robots make room for that too. */
+function ahead(d: Den): P {
+  const b = d.bear, n = b.queue[0];
+  if (n?.k === 'leap') return n.to;
+  if (n?.k !== 'go') return b;
+  const du = n.to.u - b.u, dv = n.to.v - b.v, far = Math.hypot(du, dv), t = far ? Math.min(1, (30 * U * d.z) / far) : 0;
+  return { u: b.u + du * t, v: b.v + dv * t };
+}
+/** What of the floor is his just now: where he is, his next steps, and the ground his act needs. */
+export const giant = (d: Den): Giant => solid(d, [stretch(d, d.bear, d.bear), stretch(d, d.bear, ahead(d)), ...d.claims]);
+/** The air between him and the nearest robot (none in his arms), were he on this stretch; and which one it is. */
+export function nearestToy(d: Den, at: Stretch[] = [stretch(d, d.bear, d.bear)]): { i: number; air: number } {
+  const g = solid(d, at);
+  let i = -1, air = Infinity;
+  d.toys.forEach((t, k) => { if (k !== g.held) { const a = airTo(g, kindOf(t), t); if (a < air) { air = a; i = k; } } });
+  return { i, air };
+}
+const roomy = (d: Den, a: P, b: P = a): boolean => nearestToy(d, [stretch(d, a, b)]).air > 0;
 
 const within = (b: Box, p: P): boolean => p.u > b.u0 && p.u < b.u1 && p.v > b.v0 && p.v < b.v1;
 /** Is an upright picture of this reach, standing at p, clear of every film? The cast's rule (`keepOut`) and one more
@@ -136,11 +179,13 @@ const mid = (g: Grid, i: number): P => ({ u: g.u0 + ((i % g.cols) + 0.5) * CELL,
 const free = (d: Den, p: P): boolean => { const i = cell(d.grid, p.u, p.v); return i >= 0 && d.blocked[i] === 0; };
 
 /** How much of his picture, standing at p, the visitor sees clear of the page's type: 1 all, 0 none. */
-export function shown(s: { view: Senses['view']; dot?: number }, p: P): number {
+export function shown(s: { view: Senses['view']; avoid?: Senses['avoid']; dot?: number }, p: P): number {
   const w = toWorld(p.u, p.v), dot = s.dot ?? K, up = 165 * dot, half = 55 * dot, v = s.view;
-  const x = Math.max(0, Math.min(w.x + half, v.x + v.w) - Math.max(w.x - half, v.x)) / (2 * half);
-  const y = Math.max(0, Math.min(w.y, v.y + v.h) - Math.max(w.y - up, v.y)) / up;
-  return x * y;
+  const x0 = Math.max(w.x - half, v.x), x1 = Math.min(w.x + half, v.x + v.w), y0 = Math.max(w.y - up, v.y), y1 = Math.min(w.y, v.y + v.h);
+  if (x1 <= x0 || y1 <= y0) return 0;
+  let seen = (x1 - x0) * (y1 - y0);
+  for (const r of s.avoid ?? []) seen -= Math.max(0, Math.min(x1, r.x + r.w) - Math.max(x0, r.x)) * Math.max(0, Math.min(y1, r.y + r.h) - Math.max(y0, r.y));
+  return Math.max(0, seen / (2 * half * up));
 }
 
 const sizeOf = (s: BearSenses): number => (s.dot ?? K) / K;
@@ -183,10 +228,13 @@ export function createDen(o: {
   const z = sizeOf(o.senses), { grid, blocked, area, sizes } = groundFor(o, z), n = blocked.length;
   // where he is first seen: whole, in the middle of things, on ground wide enough to wander
   let best = -1, score = 0;
+  const seat = { z, toys: o.senses.toys, toy: (o.senses.toyDot ?? K) / K, bear: { fx: noFx() } } as unknown as Den; // (what `roomy` reads)
   const m = toFloor(o.senses.view.x + o.senses.view.w / 2, o.senses.view.y + o.senses.view.h / 2);
   for (let i = 0; i < n; i++) {
     if (blocked[i]) continue;
-    const p = mid(grid, i), w = (0.03 + shown(o.senses, p) ** 3) * Math.sqrt(sizes[area[i]]) * (0.7 + 0.6 * o.rand()) / (1 + Math.hypot(p.u - m.u, p.v - m.v) / 2500);
+    const p = mid(grid, i);
+    if (!roomy(seat, p)) continue;
+    const w = (0.03 + shown(o.senses, p) ** 3) * Math.sqrt(sizes[area[i]]) * (0.7 + 0.6 * o.rand()) / (1 + Math.hypot(p.u - m.u, p.v - m.v) / 2500);
     if (w > score) { score = w; best = i; }
   }
   if (best < 0) return null; // (a floor with no room for him goes without)
@@ -195,6 +243,7 @@ export function createDen(o: {
     bear: { ...at, sunk: 0, clip: 'rest', frame: 0, flip: false, pose: 'sit', queue: [], at: 0, fx: noFx(), startle: null, act: 'rest', done: [] },
     z, panes: o.panes, films: o.films, closed: o.closed, world: o.world, grid, blocked, area, ring: o.ring, len: o.len, ready: o.ready ?? (() => true), rand: o.rand,
     deck: [], last: '', opening: o.opening ?? null, patience: 60, flood: null, gait: o.gait ?? null, cool: { pointer: 60, film: 0, chase: 0 }, still: 0, was: null, woke: 0, awake: null, roused: null,
+    toys: o.senses.toys, toy: (o.senses.toyDot ?? K) / K, claims: [], wait: 0, lair: null,
   };
 }
 function around(g: Grid, i: number): number[] {
@@ -206,17 +255,35 @@ function around(g: Grid, i: number): number[] {
   return out;
 }
 
-/** The way from where he is to p over free ground, as straight legs along the grain; null when there is none. */
-export function route(d: Den, from: P, to: P): P[] | null {
+/** The cells a robot near him has: no way of his goes through them. (Further off they will have moved by the time.) */
+function taken(d: Den, from: P): Uint8Array {
+  const g = d.grid, out = new Uint8Array(g.cols * g.rows), h = held(d.bear), here = solid(d, [stretch(d, from, from)]);
+  d.toys.forEach((t, k) => {
+    if (k === h || Math.hypot(t.u - from.u, t.v - from.v) > 16 * CELL) return;
+    const kind = kindOf(t), now = airTo(here, kind, t), wide = here.r + girth(kind.half * d.toy) + SPARE + CELL, c = core(d, { u: 0, v: 0 });
+    const c0 = Math.max(0, Math.floor((t.u - c.u - wide - g.u0) / CELL)), c1 = Math.min(g.cols - 1, Math.floor((t.u - c.u + wide - g.u0) / CELL));
+    const r0 = Math.max(0, Math.floor((t.v - c.v - wide - g.v0) / CELL)), r1 = Math.min(g.rows - 1, Math.floor((t.v - c.v + wide - g.v0) / CELL));
+    for (let r = r0; r <= r1; r++) for (let q = c0; q <= c1; q++) {
+      const i = r * g.cols + q, p = mid(g, i), air = airTo(solid(d, [stretch(d, p, p)]), kind, t);
+      if (air < SPARE && air <= now) out[i] = 1; // (one he stands too near already: only ways further off)
+    }
+  });
+  return out;
+}
+/** The way from where he is to p over free ground, round the robots near him, as straight legs along the grain; null when
+ *  there is none. `through`: as if there were no robots (they make way). */
+export function route(d: Den, from: P, to: P, through = false): P[] | null {
   const g = d.grid, a = nearest(d, from), b = cell(g, to.u, to.v);
   if (a < 0 || b < 0 || d.blocked[b] || d.area[a] !== d.area[b]) return null;
-  if (d.flood?.from !== a) { // one flood over the free ground answers every way out of this cell
+  if (d.flood?.from !== a || d.flood.toys !== d.toys) d.flood = { from: a, toys: d.toys };
+  const spread = (shut: Uint8Array | null): Int32Array => { // one flood over the free ground answers every way out of this cell
     const far = new Int32Array(g.cols * g.rows).fill(-1), queue = [a];
     far[a] = 0;
-    for (let h = 0; h < queue.length; h++) for (const q of around(g, queue[h])) if (!d.blocked[q] && far[q] < 0) { far[q] = far[queue[h]] + 1; queue.push(q); }
-    d.flood = { from: a, far };
-  }
-  const far = d.flood.far, cells = [b];
+    for (let h = 0; h < queue.length; h++) for (const q of around(g, queue[h])) if (!d.blocked[q] && !shut?.[q] && far[q] < 0) { far[q] = far[queue[h]] + 1; queue.push(q); }
+    return far;
+  };
+  const far = through ? (d.flood.any ??= spread(null)) : (d.flood.clear ??= spread(taken(d, from))), cells = [b];
+  if (far[b] < 0) return through ? null : route(d, from, to, true);
   for (let c = b, was = 0; c !== a;) { // back along it, straight on wherever it can
     const next = around(g, c).filter((q) => far[q] === far[c] - 1), on = next.find((q) => q - c === was) ?? next[0];
     was = on - c; c = on; cells.unshift(c);
@@ -230,14 +297,14 @@ export function route(d: Den, from: P, to: P): P[] | null {
   return legs;
 }
 /** The free cell he is on, or the nearest to it (he may stand off the grid after a leap or at a film's edge). */
-function nearest(d: Den, p: P): number {
+function nearest(d: Den, p: P, clear = false): number {
   const at = cell(d.grid, p.u, p.v);
-  if (at >= 0 && !d.blocked[at]) return at;
+  if (at >= 0 && !d.blocked[at] && !clear) return at;
   let best = -1, far = Infinity;
   for (let i = 0; i < d.blocked.length; i++) {
     if (d.blocked[i]) continue;
     const q = mid(d.grid, i), f = Math.hypot(q.u - p.u, q.v - p.v);
-    if (f < far) { far = f; best = i; }
+    if (f < far && (!clear || roomy(d, q))) { far = f; best = i; }
   }
   return far < 26 * CELL ? best : -1;
 }
@@ -246,6 +313,8 @@ const length = (from: P, legs: P[]): number => { let n = 0, a = from; for (const
 // ---- building a queue
 class Script {
   readonly beats: Beat[] = [];
+  /** the ground this act needs clear of robots: every step of it off the way there */
+  readonly claims: Stretch[] = [];
   constructor(readonly d: Den, public pose: Pose, public p: P) {}
   play(clip: string, o: Partial<Extract<Beat, { k: 'play' }>> = {}): this { this.beats.push({ k: 'play', clip, ...o }); return this; }
   set(run: (b: Bear, s: BearSenses) => void): this { this.beats.push({ k: 'set', run }); return this; }
@@ -257,16 +326,24 @@ class Script {
     this.pose = pose;
     return this;
   }
-  go(gait: Gait, legs: P[], calm = true): this {
-    for (const to of legs) { if (Math.hypot(to.u - this.p.u, to.v - this.p.v) < 2) continue; this.to(POSE[gait]); this.beats.push({ k: 'go', gait, to, calm }); this.p = to; }
+  go(gait: Gait, legs: P[], calm = true, way = calm): this {
+    for (const to of legs) {
+      if (Math.hypot(to.u - this.p.u, to.v - this.p.v) < 2) continue;
+      this.to(POSE[gait]);
+      this.beats.push({ k: 'go', gait, to, calm, way });
+      if (!way) this.claims.push(stretch(this.d, this.p, to));
+      this.p = to;
+    }
     return this;
   }
-  /** at another place without walking there (out of sight, behind an edge) */
-  put(p: P): this { this.p = p; return this.set((b) => { b.u = p.u; b.v = p.v; }); }
+  /** he stays here a while, `half` dots wider to either side than he sits */
+  here(half = 0): this { this.claims.push(broad(this.d, this.p, half)); return this; }
+  /** out of sight behind an edge, he comes out at another */
+  out(among: Edge[], way: Out['way'], then: Out['then']): this { this.beats.push({ k: 'out', among, way, then }); return this; }
 }
 
 /** He turns to something else: what he was on his way to is let go (a robot kept waiting for him walks on). */
-function take(b: Bear, q: Script, act: Bear['act']): void { b.queue = q.beats; b.at = 0; b.act = act; b.fx.hold = -1; }
+function take(b: Bear, q: Script, act: Bear['act']): void { b.queue = q.beats; b.at = 0; b.act = act; b.fx.hold = -1; q.d.claims = q.claims; q.d.lair = null; }
 
 const pick = <T,>(d: Den, list: T[]): T | undefined => list[Math.floor(d.rand() * list.length)];
 function shuffled(d: Den): Act[] {
@@ -300,7 +377,7 @@ function journey(d: Den, q: Script, gait: Gait, legs: P[]): void {
   const long = legs.findIndex((p, i) => { const a = i ? legs[i - 1] : d.bear; return Math.abs(p.u - a.u) + Math.abs(p.v - a.v) > 5 * CELL && p.u + p.v > a.u + a.v; });
   if (long >= 0 && (gait === 'waddle' || gait === 'run') && d.rand() < 0.3) {
     const a = long ? legs[long - 1] : d.bear, b = legs[long], half = { u: (a.u + b.u) / 2, v: (a.v + b.v) / 2 };
-    q.go(gait, [...legs.slice(0, long), half]).play('trip');
+    q.go(gait, [...legs.slice(0, long), half]).here().play('trip');
     q.pose = 'sit';
     q.set((x) => { x.done.push('trip'); }).go(gait, legs.slice(long));
   } else q.go(gait, legs);
@@ -346,7 +423,7 @@ function whole(d: Den, axis: 'u' | 'v', side: 'far' | 'near', edge: P): boolean 
 const SHORE = 440;
 /** Is his picture there clear of every film? By his own outline, broad below and his head above, where the grid keeps the
  *  whole box of his widest frame away: for the few places (the ring, the water) that lie closer in than that. */
-const fits = (d: Den, p: P): boolean => clearOf(d.panes, by(d.z, { up: 90 * K, down: 4 * K, half: 48 * K }), p) && clearOf(d.panes, by(d.z, { up: 155 * K, down: 0, half: 30 * K }), p);
+const fits = (d: Den, p: P): boolean => clearOf(d.panes, by(d.z, { up: 90 * K, down: 4 * K, half: 48 * K }), p) && clearOf(d.panes, by(d.z, { up: 165 * K, down: 4 * K, half: 40 * K }), p);
 /** The free ground nearest to such a place, when it is near enough to step in from. */
 function door(d: Den, at: P, cells: number): P | null {
   const i = nearest(d, at), p = i < 0 ? null : mid(d.grid, i);
@@ -361,6 +438,9 @@ const maskOf = (e: Edge): Mask => ({ axis: e.axis, at: e.edge[e.axis], sign: e.s
 /** How far beyond the edge he is out of sight on all fours: in from the front his feet go first, from behind his head goes last. */
 const deep = (e: Edge, z: number): P => past(e, (e.side === 'near' ? 320 : 840) * z);
 
+/** How much wider than he sits an act of his is, dots to either side. */
+const WIDE: Partial<Record<Act, number>> = { roll: 40, sniff: 47 };
+
 /** One act, from where he is: the way to its place and what he does there; false when this floor has no place for it. */
 export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean {
   const b = d.bear, z = d.z, q = new Script(d, b.pose, { u: b.u, v: b.v });
@@ -370,27 +450,29 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
     case 'under': { // in under a film on all fours, out from under another stretch, before the films or behind them
       const gates = [...both(d, 'near', false, true), ...both(d, 'far', false, true)], way = pick(d, reachable(d, s, gates));
       if (!way) return false;
-      const outs = gates.filter((o) => Math.hypot(o.edge.u - way.edge.u, o.edge.v - way.edge.v) > 420 * z && shown(s, o.p) > 0.7);
-      const across = outs.filter((o) => o.side !== way.side), out = pick(d, across.length && d.rand() < 0.7 ? across : outs) ?? way;
+      const outs = gates.filter((o) => Math.hypot(o.edge.u - way.edge.u, o.edge.v - way.edge.v) > 420 * z), across = outs.filter((o) => o.side !== way.side);
       begin(way.legs);
-      q.to('four').go('cub', [step(way)], false).fx({ mask: maskOf(way) }).go('cub', [deep(way, z)], false).play('cub', { n: 8 }).put(deep(out, z)).fx({ mask: maskOf(out) });
-      q.go('cub', [step(out)], false).fx({ mask: null }).to('sit').play('wave');
+      q.to('four').go('cub', [step(way)], false).fx({ mask: maskOf(way) }).go('cub', [deep(way, z)], false).play('cub', { n: 8 });
+      q.out(d.rand() < 0.7 && across.some((o) => shown(s, o.p) > 0.7) ? [...across, way] : [...outs, way], (o) => [deep(o, z), step(o), o.p], (r, o) => {
+        r.fx({ mask: maskOf(o) }).go('cub', [step(o)], false).fx({ mask: null }).to('sit').play('wave');
+      });
       return ok();
     }
     case 'pop': { // behind a film's far edge: down, eyes, down, up somewhere else, a wave
       const all = both(d, 'far', false, true), way = pick(d, reachable(d, s, all));
       if (!way) return false;
-      const same = all.filter((o) => shown(s, o.p) > 0.7), others = [pick(d, same) ?? way, pick(d, same) ?? way];
       begin(way.legs);
       q.go('waddle', [step(way), past(way, -24 * z)], false).to('sit').fx({ mask: maskOf(way) });
       q.beats.push({ k: 'sink', clip: 'rest', from: 0, to: GONE, n: 9 }, { k: 'sink', clip: 'rest', from: GONE, to: GONE, n: 8 });
-      for (const [i, o] of others.entries()) {
-        q.put(past(o, -24 * z)).fx({ mask: maskOf(o) });
-        q.beats.push({ k: 'sink', clip: 'pop', from: GONE, to: 96, n: 5, frame: 0 }, { k: 'sink', clip: 'pop', from: 96, to: 96, n: 12, frame: 0 });
-        q.beats.push({ k: 'sink', clip: 'pop', from: 96, to: i ? 0 : 60, n: 4, frame: 12 }, { k: 'sink', clip: 'pop', from: i ? 0 : 60, to: i ? 0 : 60, n: 12, frame: 12 });
-        if (!i) q.beats.push({ k: 'sink', clip: 'pop', from: 60, to: GONE, n: 4, frame: 12 }, { k: 'sink', clip: 'pop', from: GONE, to: GONE, n: 9 });
-      }
-      q.fx({ mask: null }).go('waddle', [step(others[1])], false).to('sit');
+      const at = (o: Edge): P[] => [past(o, -24 * z), step(o)], rise = (r: Script, o: Edge, to: number): void => {
+        r.fx({ mask: maskOf(o) }).beats.push({ k: 'sink', clip: 'pop', from: GONE, to: 96, n: 5, frame: 0 }, { k: 'sink', clip: 'pop', from: 96, to: 96, n: 12, frame: 0 });
+        r.beats.push({ k: 'sink', clip: 'pop', from: 96, to, n: 4, frame: 12 }, { k: 'sink', clip: 'pop', from: to, to, n: 12, frame: 12 });
+      };
+      q.out(all, at, (r, o) => {
+        rise(r, o, 60);
+        r.beats.push({ k: 'sink', clip: 'pop', from: 60, to: GONE, n: 4, frame: 12 }, { k: 'sink', clip: 'pop', from: GONE, to: GONE, n: 9 });
+        r.out(all, at, (t, e) => { rise(t, e, 0); t.fx({ mask: null }).go('waddle', [step(e)], false).to('sit'); });
+      });
       return ok();
     }
     case 'tug': { // from behind a film: its edge in both paws; it gives a little, slips back, and down he sits
@@ -432,6 +514,7 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       q.go('waddle', [{ u: way.on.u, v: way.p.v }, way.on], false).to('stand');
       q.beats.push({ k: 'ring', from: a, to: half });
       q.play('wobble').beats.push({ k: 'ring', from: half, to });
+      for (let i = 0; i < 6; i++) q.claims.push(stretch(d, on(a + ((to - a) * i) / 6), on(a + ((to - a) * (i + 1)) / 6)));
       q.p = on(to);
       const off = door(d, on(to), 6) ?? on(to);
       q.play('giggle').go('waddle', [{ u: q.p.u, v: off.v }, off], false).to('sit');
@@ -472,6 +555,7 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       const way = pick(d, reachable(d, s, seen)) ?? pick(d, reachable(d, s, all));
       if (!here && (way ? shown(s, way.p) : shown(s, b)) < 0.7) return false; // (he plays where all of him is seen)
       if (way) begin(way.legs);
+      q.here(WIDE[act] ?? 0);
       if (act === 'light') {
         q.to('stand').fx({ cord: 1 }).play('reach', { flip: false, each: (x, n) => { x.fx.cord = n >= 15 && n <= 18 ? 2 : 1; x.fx.dark = n >= 16; } });
         q.play('dark', { flip: false }).play('reach', { flip: false, each: (x, n) => { x.fx.cord = n >= 15 && n <= 18 ? 2 : 1; x.fx.dark = n < 16; } }).fx({ cord: 0, dark: false }).play('giggle');
@@ -495,6 +579,7 @@ const same = (a: Box, b: Box): boolean => Math.abs(a.u0 - b.u0) < 1 && Math.abs(
 function pounce(q: Script, axis: 'u' | 'v', from: P, prey: P | null): void {
   const far = LEAP * q.d.z, to = axis === 'u' ? { u: from.u + far, v: from.v } : { u: from.u, v: from.v + far };
   q.to('four').play('wiggle', { flip: axis === 'v' }).beats.push({ k: 'leap', to });
+  q.claims.push(stretch(q.d, from, to));
   q.p = to;
   q.set((x) => { x.startle = prey; x.fx.hold = -1; }).play('land', { flip: axis === 'v' }).to('sit').beats.push({ k: 'watch', n: 40 });
 }
@@ -502,13 +587,14 @@ function pounce(q: Script, axis: 'u' | 'v', from: P, prey: P | null): void {
 export function chase(d: Den, s: BearSenses): boolean {
   const b = d.bear, far = LEAP * d.z, near = s.toys.map((t, i) => ({ t, i, f: Math.hypot(t.u - b.u, t.v - b.v) })).filter((o) => o.t.walks && o.f < 30 * CELL && shown(s, o.t) > 0.4).sort((x, y) => x.f - y.f).slice(0, 6);
   for (const { t, i } of near) for (const axis of ['u', 'v'] as const) {
-    const back = far + 60 + 110 * d.z, from = axis === 'u' ? { u: t.u - back, v: t.v } : { u: t.u, v: t.v - back }, to = axis === 'u' ? { u: from.u + far, v: from.v } : { u: from.u, v: from.v + far };
+    const by = (BACK * K * d.z) / 0.8, touch = girth(BODY * K * d.z) + girth(kindOf(t).half * d.toy) + 10; // (he lands with his paws at it, never in it)
+    const back = far + Math.sqrt(Math.max(0, touch * touch - by * by)) - by, from = axis === 'u' ? { u: t.u - back, v: t.v } : { u: t.u, v: t.v - back }, to = axis === 'u' ? { u: from.u + far, v: from.v } : { u: from.u, v: from.v + far };
     if (shown(s, from) < 0.8 || shown(s, to) < 0.8 || !clear(d, from, to) || !fits(d, to)) continue;
     const start = door(d, from, 9), legs = start && route(d, b, start);
     if (!start || !legs || length(b, legs) > 40 * CELL) continue;
     const q = new Script(d, b.pose, { u: b.u, v: b.v });
     const near = axis === 'u' ? { u: start.u, v: from.v } : { u: from.u, v: start.v };
-    q.fx({ hold: i }).go('cub', [...legs, near], false).go('creep', [from], false);
+    q.fx({ hold: i }).go('cub', legs, false, true).go('cub', [near], false).go('creep', [from], false);
     pounce(q, axis, from, { u: t.u, v: t.v });
     take(b, q, 'chase'); b.done.push('chase');
     return true;
@@ -522,8 +608,8 @@ const clear = (d: Den, a: P, b: P): boolean => [0, 0.25, 0.5, 0.75, 1].every((t)
 /** Everything put back as it was: the lights, the film, the robot, his place on free ground. */
 export function calm(d: Den): void {
   const b = d.bear, odd = b.fx.mask !== null || b.fx.pane !== null || b.sunk > 0;
-  b.fx = noFx(); b.queue = []; b.at = 0; b.sunk = 0; b.act = 'rest'; b.pose = 'sit'; b.clip = 'rest'; b.frame = 0;
-  if (odd || !free(d, b)) { const i = nearest(d, b); if (i >= 0) { const p = mid(d.grid, i); b.u = p.u; b.v = p.v; } }
+  b.fx = noFx(); b.queue = []; b.at = 0; b.sunk = 0; b.act = 'rest'; b.pose = 'sit'; b.clip = 'rest'; b.frame = 0; d.claims = []; d.wait = 0; d.lair = null;
+  if (odd || !free(d, b)) { const clear = nearest(d, b, true), i = clear < 0 ? nearest(d, b) : clear; if (i >= 0) { const p = mid(d.grid, i); b.u = p.u; b.v = p.v; } }
 }
 /** A film wakes, or the floor leaves: the lights come on at once, and he is found out. */
 export function relight(d: Den): boolean {
@@ -558,6 +644,7 @@ function decide(d: Den, s: BearSenses): void {
     if (can(d, act) && perform(d, s, act, true)) return;
   }
   const rest = b.act !== 'rest' && b.pose === 'sit' && shown(s, b) > 0.25;
+  d.claims = [];
   if (rest) { b.act = 'rest'; b.queue = [{ k: 'play', clip: 'rest', n: 10 + Math.floor(d.rand() * 34), calm: true }]; b.at = 0; return; }
   if (d.cool.chase === 0 && d.rand() < 0.4 && chase(d, s)) { d.cool.chase = 420; return; }
   for (let t = 0; t < ACTS.length; t++) {
@@ -570,6 +657,7 @@ function decide(d: Den, s: BearSenses): void {
 
 /** One step of the 12-step clock. */
 export function stepBear(d: Den, s: BearSenses): void {
+  d.toys = s.toys; d.toy = (s.toyDot ?? K) / K;
   sized(d, s.dot);
   const b = d.bear, c = d.cool;
   if (c.pointer > 0) c.pointer--;
@@ -588,7 +676,7 @@ export function stepBear(d: Den, s: BearSenses): void {
       const all = both(d, 'far', true).filter((o) => o.i === i), way = pick(d, reachable(d, s, all, 24));
       if (way) {
         const q = new Script(d, b.pose, { u: b.u, v: b.v });
-        q.go('run', way.legs, false).to('sit').play('film', { flip: way.axis === 'v', calm: true });
+        q.go('run', way.legs, false, true).here().to('sit').play('film', { flip: way.axis === 'v', calm: true });
         take(b, q, 'film'); b.done.push('run', 'film'); c.film = 240; d.roused = s.awake;
       } else c.film = 36;
     } else if (s.pointer && !s.awake && d.still > 9 && c.pointer === 0) { // the pointer lies still near him: he has to have it
@@ -597,20 +685,75 @@ export function stepBear(d: Den, s: BearSenses): void {
         const axis = dx > 0 ? 'u' : 'v', from = { u: b.u, v: b.v }, to = axis === 'u' ? { u: b.u + far, v: b.v } : { u: b.u, v: b.v + far };
         c.pointer = 200;
         const q = new Script(d, b.pose, from);
-        if (clear(d, from, to) && fits(d, to) && shown(s, to) > 0.8) { pounce(q, axis, from, null); take(b, q, 'pounce'); b.done.push('pounce'); } else { q.to('sit').play(dx > 0 ? 'gaze.r' : 'gaze.l', { n: 24 }).play('wave'); take(b, q, 'poke'); }
+        if (clear(d, from, to) && fits(d, to) && shown(s, to) > 0.8 && roomy(d, from, to)) { pounce(q, axis, from, null); take(b, q, 'pounce'); b.done.push('pounce'); } else { q.to('sit').play(dx > 0 ? 'gaze.r' : 'gaze.l', { n: 24 }).play('wave'); take(b, q, 'poke'); }
       }
     }
   }
   for (let guard = 0; guard < 60; guard++) {
     if (!b.queue.length) decide(d, s);
+    if (b.queue[0].k !== 'set') detour(d);
     const n = b.queue[0];
     if (n.k === 'set') { n.run(b, s); b.queue.shift(); b.at = 0; continue; } // (takes no time: it belongs to the beat after it)
+    const stop = barred(d);
+    if (stop === 'wait') return;
+    if (stop === 'off') continue;
     if (beat(d, s, n)) { b.queue.shift(); b.at = 0; }
     return;
   }
 }
 const show = (b: Bear, clip: string, frame: number): void => { b.clip = clip; b.frame = frame; };
 const settle: Record<string, Pose> = { up: 'stand', down: 'sit', crouch: 'four', plop: 'sit', trip: 'sit', nose: 'sit', tug: 'sit' };
+
+/** What he covers at this step of a gait, floor units. */
+const strideOf = (d: Den, gait: Gait, f: number): number => (gait === 'bounce' ? HOP[f] : PACE[gait]) * U * d.z;
+/** On his way, a robot has come to stand in it: the rest of the way is laid round it. */
+function detour(d: Den): void {
+  const b = d.bear, n = b.queue[0];
+  if (n.k !== 'go' || !n.way || (d.wait ? d.wait % 6 !== 0 : n.gait === 'bounce' ? b.at % 12 !== 0 : b.at % 6 !== 0)) return;
+  const du = n.to.u - b.u, dv = n.to.v - b.v, far = Math.hypot(du, dv), t = far ? Math.min(1, (6 * CELL) / far) : 0;
+  const way = nearestToy(d, [stretch(d, b, { u: b.u + du * t, v: b.v + dv * t })]);
+  if (way.air > 4 || way.air >= nearestToy(d).air - 1) return; // (nothing nearer on the way than where he is)
+  let k = 1;
+  while (b.queue[k]?.k === 'go' && (b.queue[k] as { way?: boolean }).way) k++;
+  const end = (b.queue[k - 1] as { to: P }).to, legs = route(d, b, end);
+  if (!legs || (d.flood!.clear?.[cell(d.grid, end.u, end.v)] ?? -1) < 0) return; // (no way round: he goes on, and it makes way)
+  const next = legs.filter((p, i) => i === legs.length - 1 || Math.hypot(p.u - b.u, p.v - b.v) > 2).map((to) => ({ ...n, to }));
+  if (next.length === k && next.every((q, i) => Math.hypot(q.to.u - (b.queue[i] as { to: P }).to.u, q.to.v - (b.queue[i] as { to: P }).to.v) < 2)) return;
+  b.queue.splice(0, k, ...next);
+}
+/** Would this stride take him into a robot? Then he waits for it, and tells it so. */
+function barred(d: Den): 'wait' | 'off' | null {
+  const b = d.bear, n = b.queue[0];
+  let to: P | null = null;
+  if (b.sunk === 0 && n.k === 'leap' && b.at === 0) to = n.to;
+  else if (n.k === 'go') {
+    const f = b.at % d.len(n.gait), du = n.to.u - b.u, dv = n.to.v - b.v, far = Math.hypot(du, dv);
+    const stride = n.gait === 'bounce' ? (f === 2 ? 30 * U * d.z : 0) : strideOf(d, n.gait, f), t = far > stride ? stride / far : 1;
+    if (stride) to = { u: b.u + du * t, v: b.v + dv * t };
+  } else if (n.k === 'ring') {
+    const r = d.ring, a = n.from + Math.sign(n.to - n.from) * Math.min(Math.abs(n.to - n.from), ((PACE.tight * U * d.z) / r.r) * (b.at + 1));
+    to = { u: r.u + Math.cos(a) * r.r, v: r.v + Math.sin(a) * r.r };
+  }
+  if (to) {
+    const here = solid(d, [stretch(d, b, b)]), next = solid(d, [n.k === 'leap' ? stretch(d, b, to) : stretch(d, to, to)]);
+    const t = d.toys.find((o, i) => { if (i === here.held) return false; const air = airTo(next, kindOf(o), o); return air < 0 && air < airTo(here, kindOf(o), o) - 0.01; });
+    if (t) {
+      if (d.wait % 12 === 4) b.startle = { u: t.u, v: t.v };
+      const home = free(d, b);
+      if (++d.wait > (idle(b) ? 1 : home || d.lair ? 3 : 9) * WAITS) { // (it will not go: he goes back where he was hidden, or thinks of something else)
+        if (b.fx.mask && d.lair) { d.wait = 0; b.queue = [{ k: 'go', gait: 'cub', to: d.lair.p }, d.lair.out]; b.at = 0; d.claims = []; } else calm(d);
+        return 'off';
+      }
+      const [clip, last] = b.pose === 'sit' ? ['gaze.m', false] : b.pose === 'stand' ? ['up', true] : ['crouch', true];
+      show(b, clip as string, last ? d.len(clip as string) - 1 : d.wait % d.len('gaze.m'));
+      return 'wait';
+    }
+  }
+  d.wait = 0;
+  return null;
+}
+/** How long he waits for a robot before he thinks of something else, steps. */
+const WAITS = 36;
 
 /** One step of one beat; true when it is over. */
 function beat(d: Den, s: BearSenses, n: Exclude<Beat, { k: 'set' }>): boolean {
@@ -629,7 +772,7 @@ function beat(d: Den, s: BearSenses, n: Exclude<Beat, { k: 'set' }>): boolean {
       const du = n.to.u - b.u, dv = n.to.v - b.v, far = Math.hypot(du, dv), x = du - dv, back = du + dv < -1e-6 && n.gait !== 'creep';
       if (Math.abs(x) > 1e-6) b.flip = x < 0;
       b.pose = POSE[n.gait];
-      const clip = n.gait + (back ? '.b' : ''), f = at % d.len(clip), stride = (n.gait === 'bounce' ? HOP[f] : PACE[n.gait]) * U * d.z;
+      const clip = n.gait + (back ? '.b' : ''), f = at % d.len(clip), stride = strideOf(d, n.gait, f);
       show(b, clip, f);
       if (far > stride) { b.u += (du / far) * stride; b.v += (dv / far) * stride; return false; }
       b.u = n.to.u; b.v = n.to.v;
@@ -655,6 +798,17 @@ function beat(d: Den, s: BearSenses, n: Exclude<Beat, { k: 'set' }>): boolean {
       b.sunk = Math.round(n.from + (n.to - n.from) * t * t * (3 - 2 * t));
       show(b, n.clip, ((n.frame ?? 0) + at % 12) % d.len(n.clip));
       return at >= n.n - 1;
+    }
+    case 'out': { // out of sight, he looks where there is room for him to come up
+      if (at % 4) return false;
+      const all = n.among.filter((e) => shown(s, e.p) > 0.7), ways = (e: Edge): Stretch[] => { const w = n.way(e); return w.map((p, i) => stretch(d, i ? w[i - 1] : p, p)); };
+      const e = pick(d, all.filter((o) => nearestToy(d, ways(o)).air > 0)) ?? (at > 4 * WAITS ? pick(d, all) ?? pick(d, n.among) : undefined);
+      if (!e) return false;
+      const p = n.way(e)[0], q = new Script(d, b.pose, p);
+      n.then(q.set((x) => { x.u = p.u; x.v = p.v; }), e);
+      b.queue.splice(1, b.queue.length - 1, ...q.beats);
+      d.claims = [...ways(e), ...q.claims]; d.lair = { p, out: n };
+      return true;
     }
     case 'watch': { // he looks after the nearest robot
       const w = toWorld(b.u, b.v), t = s.toys.map((o) => { const p = toWorld(o.u, o.v); return { x: p.x - w.x, f: Math.hypot(p.x - w.x, p.y - w.y) }; }).sort((x, y) => x.f - y.f)[0];

@@ -11,29 +11,33 @@ import {
 } from '../src/works/teddy/plan';
 import sheet from '../src/works/teddy/sheet.json';
 import { chapterFloor } from './chapter-floor';
+import { opened } from './floor-view';
 
 const clips = sheet.clips as Record<string, number[]>, frames = sheet.frames as number[][];
 const len = (clip: string): number => { if (!clips[clip]) throw new Error(`no clip ${clip}`); return clips[clip].length; };
-/** The opening of a 1600 x 900 screen on EDITOR (measured: a third of full size, the carpet in the middle). */
-const VIEW = { x: -2170, y: -640, w: 4700, h: 1950 };
-/** ...and on any chapter: the carpet and a little round it, under the header. */
-const viewOf = ({ carpet: c }: { carpet: { minX: number; maxX: number; minY: number; maxY: number } }): typeof VIEW => ({ x: c.minX - 0.15 * (c.maxX - c.minX), y: c.minY + 80, w: 1.3 * (c.maxX - c.minX), h: 1.02 * (c.maxY - c.minY) });
 const TOYS: Toy[] = [{ figure: 'sheep', u: 900, v: 2100, walks: true }, { figure: 'crab', u: 1500, v: 2300, walks: true }, { figure: 'moth', u: 0, v: 2000, walks: false }];
 const look = (over: Partial<BearSenses> = {}): BearSenses => ({ pointer: null, awake: null, view: VIEW, avoid: [], toys: TOYS, ...over });
 const floors = CHANNELS.map(({ key }) => ({ key, ...chapterFloor(key) }));
 type Floor = (typeof floors)[number];
+/** The opening of a 1920 px screen on EDITOR; and any chapter's, seen with a little more round it. */
+const VIEW = opened(floors[0], 1920, 950).view;
+const viewOf = ({ carpet: c }: Floor): typeof VIEW => ({ x: c.minX - 0.15 * (c.maxX - c.minX), y: c.minY + 80, w: 1.3 * (c.maxX - c.minX), h: 1.02 * (c.maxY - c.minY) });
 function den(f: Floor, seed: number, over: Partial<Parameters<typeof createDen>[0]> & { dot?: number } = {}): Den {
   const c = f.carpet, m = toFloor((c.minX + c.maxX) / 2, (c.minY + c.maxY) / 2);
   return createDen({ panes: f.panes, films: f.films, closed: [slabBox(c)], world: f.world, ring: { ...m, r: (1.58 * radiusOf(c)) / 0.8 }, len, rand: stream(seed), senses: look({ view: viewOf(f), dot: over.dot }), ...over })!;
 }
-/** The sizes he is drawn at: as large as a dot of K, as on the owner's screen (EDITOR, zoom 0.314), and on a wide one's or AI's (0.5). */
-const SIZES = [1, dotFor(0.314) / K, dotFor(0.5) / K];
+/** The sizes he is drawn at: as large as a dot of K (a tablet), as on a PC's COLORIST (it opens at 0.38), and on the widest screens (0.7). */
+const SIZES = [1, dotFor(0.38) / K, dotFor(0.7) / K];
 /** The toys stand on ground a robot could stand on, near where he is. */
 function near(d: Den): Toy[] {
-  const at = (du: number, dv: number, figure: string): Toy => ({ figure, u: d.bear.u + du, v: d.bear.v + dv, walks: true });
+  const at = (du: number, dv: number, figure: string): Toy => {
+    let best = { u: 0, v: 0 }, far = Infinity;
+    d.blocked.forEach((x, i) => { if (x) return; const p = cellOf(d, i), f = Math.hypot(p.u - d.bear.u - du, p.v - d.bear.v - dv); if (f < far && Math.hypot(p.u - d.bear.u, p.v - d.bear.v) > 450) { far = f; best = p; } });
+    return { figure, ...best, walks: true };
+  };
   return [at(700, -200, 'sheep'), at(-900, 300, 'crab'), at(400, 900, 'spider')];
 }
-const at = (d: Den, i: number): { u: number; v: number } => ({ u: d.grid.u0 + ((i % d.grid.cols) + 0.5) * 80, v: d.grid.v0 + (Math.floor(i / d.grid.cols) + 0.5) * 80 });
+const cellOf = (d: Den, i: number): { u: number; v: number } => ({ u: d.grid.u0 + ((i % d.grid.cols) + 0.5) * 80, v: d.grid.v0 + (Math.floor(i / d.grid.cols) + 0.5) * 80 });
 /** Is any part of him where `test` says, on the side of the mask he is drawn on? */
 const part = (d: Den, test: (p: { u: number; v: number }) => boolean): boolean => {
   const b = d.bear, m = b.fx.mask, dot = K * d.z, w = toWorld(b.u, b.v), [, , , pw, ph, ax, ay] = frames[clips[b.clip][b.frame % clips[b.clip].length]];
@@ -163,29 +167,37 @@ describe('he is never the same twice', () => {
 describe('each mischief', () => {
   it.each(SIZES)('has a place on every chapter\'s floor, before the films or behind them, at size %f', (z) => {
     const none: string[] = [], dot = K * z;
-    for (const f of floors) for (const act of ACTS) {
+    for (const f of floors) {
+      const dens = Array.from({ length: 24 }, (_, i) => den(f, i + 1, { dot }));
+      for (const act of ACTS) {
       let ok = 0;
       for (let seed = 1; seed <= 24; seed++) {
-        const d = den(f, seed, { dot }), spots: number[] = [];
+        const d = dens[seed - 1], spots: number[] = [];
+        calm(d);
         // (from anywhere he may have got to by then, the visitor looking on: from the opening, or moved to where he is)
         const back = seed % 2 === 0, m = f.carpet;
-        d.blocked.forEach((x, i) => { const w = toWorld(at(d, i).u, at(d, i).v); if (!x && (act === 'lake' ? Math.hypot(at(d, i).u - slabBox(m).u1, at(d, i).v - slabBox(m).v1) < 3200 : back ? w.x > m.minX && w.x < m.maxX && w.y > m.minY - 300 && w.y < m.minY + 700 : shown({ view: viewOf(f) }, at(d, i)) > 0.5)) spots.push(i); });
-        Object.assign(d.bear, at(d, spots[(seed * 7919) % spots.length]));
+        d.blocked.forEach((x, i) => { const w = toWorld(cellOf(d, i).u, cellOf(d, i).v); if (!x && (act === 'lake' ? Math.hypot(cellOf(d, i).u - slabBox(m).u1, cellOf(d, i).v - slabBox(m).v1) < 3200 : back ? w.x > m.minX && w.x < m.maxX && w.y > m.minY - 300 && w.y < m.minY + 700 : shown({ view: viewOf(f) }, cellOf(d, i)) > 0.5)) spots.push(i); });
+        Object.assign(d.bear, cellOf(d, spots[(seed * 7919) % spots.length]));
         const water = slabBox(f.carpet), w = act === 'lake' ? toWorld(water.u1, water.v1) : toWorld(d.bear.u, d.bear.v), view = back || act === 'lake' ? { ...VIEW, x: w.x - VIEW.w / 2, y: w.y - VIEW.h / 2 } : viewOf(f);
         if (perform(d, look({ toys: near(d), view, dot, toyDot: dot }), act)) ok++;
       }
       if (ok < 4) none.push(`${f.key} ${act}: ${ok} of 24`);
+      }
     }
     expect(none).toEqual([]);
   });
   it('gives back what it took: the film to its place, the lights, the robot', () => {
     for (const act of ['tug', 'light', 'hug'] as Act[]) {
-      let used = false, d = den(floors[0], 1);
-      for (let seed = 1; seed < 20; seed++) { d = den(floors[0], seed); if (perform(d, look({ toys: near(d) }), act)) break; }
-      const s = look({ toys: near(d) });
-      for (let i = 0; i < 2500 && d.bear.act === act; i++) { stepBear(d, s); if (d.bear.fx.pane || d.bear.fx.dark || d.bear.fx.lent >= 0) used = true; }
-      expect(used, act).toBe(true);
-      expect({ ...d.bear.fx, hold: d.bear.act === 'chase' ? -1 : d.bear.fx.hold }).toEqual({ mask: null, cord: 0, dark: false, pane: null, hold: -1, lent: -1 });
+      let used = 0;
+      for (let seed = 1; seed < 20 && used < 3; seed++) {
+        const d = den(floors[0], seed), s = look({ toys: near(d) });
+        if (!perform(d, s, act)) continue;
+        let did = false;
+        for (let i = 0; i < 2500 && d.bear.act === act; i++) { stepBear(d, s); if (d.bear.fx.pane || d.bear.fx.dark || d.bear.fx.lent >= 0) did = true; }
+        if (did) used++;
+        expect({ ...d.bear.fx, hold: d.bear.act === 'chase' ? -1 : d.bear.fx.hold }, act).toEqual({ mask: null, cord: 0, dark: false, pane: null, hold: -1, lent: -1 });
+      }
+      expect(used, act).toBe(3);
     }
   });
   it('a robot kept waiting walks on when he is called away on the way to it', () => {

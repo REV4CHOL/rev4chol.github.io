@@ -60,13 +60,17 @@ export const DESKTOP_VIEW_W = 1920;
  *  TOO CLOSE to the panes"). Every touch screen used to take the phone's frame above; on a tablet that is scale 1 (the
  *  fit is wider than the screen, so the cap holds it), centred on one pane: a featured pane 73% of an iPad's width, 98%
  *  of a portrait iPad's, wider than a portrait Android tablet. Now:
- *  - a fine pointer: fully zoomed out (`pcOpening`, below), in a wide window and a narrow one alike, and further out
- *    where the category does not stand whole and clear of `chrome` there (`wholeOpening`, since 2026-12-23);
+ *  - a fine pointer: fully zoomed out, in a wide window and a narrow one alike: the whole category, as large as it
+ *    stands whole on the screen (`wholeOpening`);
  *  - a phone-shaped touch screen (the strip's own cut, `reelMode`): the phone's frame, one whole pane. The strip is
  *    decided once, as the page loads, so the floor reaches such a screen only when a tablet narrowed after loading
  *    (split view, multi-window) and builds its next chapter at that size;
- *  - any other touch screen, a tablet: the whole chapter, every pane whole (`tabletOpening`, since 2026-12-17; until
- *    then the desktop's cluster at the origin at `w / 1920`, which cut CH·02's outer panes on an iPad). */
+ *  - any other touch screen, a tablet: the whole chapter too (since 2026-12-17; until then the desktop's cluster at the
+ *    origin at `w / 1920`, which cut CH·02's outer panes on an iPad), and since 2026-12-29 by the PC's own rule, never
+ *    nearer than `desktopOpening`.
+ *  `chrome` is what the films keep clear of (world.ts `chrome`): all of the page's words on a tablet; on a PC only the
+ *  header's corners (owner, 2026-12-29, shown both on both: "B: Fills the window" for the PC and Mac, "A: Whole wall on
+ *  screen" for the tablet, where the wall is as wide as the screen already). */
 export function openingFor(
   panes: FramePane[],
   screen: { w: number; h: number },
@@ -76,13 +80,13 @@ export function openingFor(
 ): OpeningFrame | null {
   if (fine) return wholeOpening(panes, screen, minScale, chrome);
   if (reelMode({ coarse: true, width: screen.w, height: screen.h })) return openingFrame(panes, screen.w, minScale);
-  return tabletOpening(panes, screen, minScale);
+  return wholeOpening(panes, screen, minScale, chrome, 14, desktopOpening(screen.w, minScale).scale);
 }
 
 /** The floor's opening is worked out again for a screen of a new size: a touch screen's when the device was turned
  *  (its browser's bars come and go, and that is no new screen), a PC's window's at any new size. */
 export function reopens(was: { w: number; h: number }, now: { w: number; h: number }, fine: boolean): boolean {
-  return fine ? was.w !== now.w || was.h !== now.h : turned(was, now);
+  return fine || was.w === 0 ? was.w !== now.w || was.h !== now.h : turned(was, now);
 }
 
 /** The furthest out a tablet's opening may go. It stood at 0.16, the pinch's own lowest floor, until COLORIST grew to
@@ -126,10 +130,6 @@ export function pcOpening(minScale: number): OpeningFrame {
   return { x: 0, y: 0, scale: minScale };
 }
 
-/** How far a pane's tip may reach under a line of the chrome before the PC's old opening gives way: on a full-HD
- *  screen the AI floor's top corner crosses the legend's line (by 9 to 26 px, with the browser's bookmarks bar shown or
- *  not), and that opening stays as it was. */
-const GRAZE = 28;
 /** The air kept round the chrome by an opening that is fitted. */
 const AIR = 10;
 
@@ -157,17 +157,18 @@ export function standsClear(
   return true;
 }
 
-/** A PC OPENS ON THE WHOLE CATEGORY (2026-12-23: with four categories COLORIST holds twenty films, and at the wheel's
- *  0.5 they ran under the header, the legend, the list button and the tabs, and off the screen). Where every pane
- *  stands whole and clear at `pcOpening`, that is the opening, to the pixel. Else the panes are centred across the
- *  screen and stand as large as they can, whole and clear of the chrome, as near the middle as that allows, never
- *  under `TABLET_FLOOR`; world.ts lets the wheel back out to this scale. A window too small for even that shows the
- *  category as a tablet does, the chrome over it. */
+/** No opening comes nearer than this: a pane at its own card's size. */
+const NEAREST = 1;
+/** THE WHOLE CATEGORY, AS LARGE AS THE SCREEN HOLDS IT (2026-12-23: every pane whole and clear of the page's chrome;
+ *  owner, 2026-12-29: "I want all panes' size bigger"). The wall goes wherever on the screen it can stand largest, as
+ *  near the middle as that allows. Until 2026-12-29 it moved up and down alone, and a PC's stopped at the wheel's 0.5
+ *  however large the screen. Never under `TABLET_FLOOR`: a screen too small for even that shows the category over
+ *  its whole width, the chrome over it. */
 export function wholeOpening(
-  panes: FramePane[], screen: { w: number; h: number }, minScale: number, chrome: Box[], margin = 18,
+  panes: FramePane[], screen: { w: number; h: number }, minScale: number, chrome: Box[], margin = 14, nearest = NEAREST,
 ): OpeningFrame {
   const pc = pcOpening(minScale);
-  if (standsClear(panes, pc, screen, chrome, 0, -GRAZE)) return pc;
+  if (!panes.length) return pc;
   let L = Infinity, R = -Infinity, T = Infinity, B = -Infinity;
   for (const p of panes) {
     const hh = p.halfH ?? p.halfW * 0.5625;
@@ -176,17 +177,20 @@ export function wholeOpening(
     T = Math.min(T, p.y - hh);
     B = Math.max(B, p.y + hh);
   }
-  const fit = Math.min(minScale, (screen.w - 2 * margin) / (R - L), (screen.h - 2 * margin) / (B - T));
+  /** the place nearest the middle where it stands clear at this scale, looked for every `step` px */
+  const stand = (scale: number, step: number): OpeningFrame | null => {
+    const sx = (screen.w - 2 * margin - (R - L) * scale) / 2, sy = (screen.h - 2 * margin - (B - T) * scale) / 2;
+    if (sx < -1e-6 || sy < -1e-6) return null;
+    const x = 0 - ((L + R) / 2) * scale, y = 0 - ((T + B) / 2) * scale, places: { dx: number; dy: number }[] = [];
+    for (let i = -Math.floor(sx / step); i <= sx / step; i++) for (let k = -Math.floor((2 * sy) / step); k <= (2 * sy) / step; k++) places.push({ dx: i * step, dy: (k * step) / 2 });
+    places.sort((a, b) => Math.hypot(a.dx, 2 * a.dy) - Math.hypot(b.dx, 2 * b.dy));
+    for (const { dx, dy } of places) { const f = { x: x + dx, y: y + dy, scale }; if (standsClear(panes, f, screen, chrome, margin, AIR)) return f; }
+    return null;
+  };
+  const fit = Math.min(nearest, (screen.w - 2 * margin) / (R - L), (screen.h - 2 * margin) / (B - T));
   for (let scale = fit; scale >= TABLET_FLOOR; scale *= 0.985) {
-    // the room the panes' box has to move up and down on the screen, tried from its middle outwards
-    const spare = Math.max(0, (screen.h - 2 * margin - (B - T) * scale) / 2);
-    const x = 0 - ((L + R) / 2) * scale, y = 0 - ((T + B) / 2) * scale;
-    for (let off = 0; off <= spare; off += 4) {
-      for (const at of off ? [y + off, y - off] : [y]) {
-        const f = { x, y: at, scale };
-        if (standsClear(panes, f, screen, chrome, margin, AIR)) return f;
-      }
-    }
+    if (!stand(scale, 16)) continue;
+    return stand(scale, 8) ?? stand(scale, 16)!;
   }
   const small = tabletOpening(panes, screen, minScale, margin);
   return small.scale < minScale ? small : pc;

@@ -5,10 +5,10 @@ import { aspectRatio, hasHoverClip, isPlaceholder, loopSrcChain, projectAssetUrl
 import { reducedMotion } from '../lib/env';
 import { quality } from '../lib/quality';
 import { videoTexture } from '../lib/video-texture';
-import { HOVER_LIFT, HOVER_M, ISO, SIZE_MUL_LARGE, cardSize, cellToWorld } from './constants';
+import { HOVER_LIFT, HOVER_M, ISO, cardSize, floorToWorld } from './constants';
 import { PaneGlow } from './glow';
 import type { LoopSample } from './loop-health';
-import { rowsOf, type Placed } from './layout';
+import type { Berth } from './layout';
 import { stripName } from './legend';
 import { loadPosterCanvas, type PosterResult } from './poster';
 import { spineFit } from './spine';
@@ -20,7 +20,7 @@ export type TileMode = 'sleep' | 'live' | 'hover';
 
 export class ProjectTile extends Container {
   readonly project: Project;
-  readonly placed: Placed;
+  readonly placed: Berth;
   readonly card = new Container();
   readonly m = { ...ISO }; // live matrix state — tweened for hover/enter
   readonly sizeMul: number;
@@ -355,18 +355,17 @@ export class ProjectTile extends Container {
     this.glow?.kill();
   }
 
-  constructor(project: Project, placed: Placed, poster: PosterResult) {
+  constructor(project: Project, placed: Berth, poster: PosterResult) {
     super();
     this.project = project;
     this.placed = placed;
-    const { cw, ch } = cardSize(aspectRatio(project.aspect), placed.tall === true);
+    const { cw, ch } = cardSize(aspectRatio(project.aspect), placed.tall);
     this.cw = cw;
     this.ch = ch;
     this.srcChain = loopSrcChain(project.slug);
     this.posterDegraded = poster.degraded;
-    this.sizeMul = placed.span === 2 ? SIZE_MUL_LARGE : 1;
-    // a span-2 tile is centered over its 2×2 cell block (a tall one over its 2×4) so the carpet stays seamless
-    const { x, y } = cellToWorld(placed.col + (placed.span - 1) / 2, placed.row + (rowsOf(placed) - 1) / 2);
+    this.sizeMul = placed.mul;
+    const { x, y } = floorToWorld(placed.u, placed.v);
     this.position.set(x, y);
     this.zIndex = placed.col + placed.row;
 

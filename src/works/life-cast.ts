@@ -64,6 +64,7 @@ export function castFor(figures: Record<string, BakedFigure>, density: Density):
     kinds.push({
       figure, gait: m.gait, temper: m.temper, speed: m.speed, rest: m.rest, legs: m.legs, drawn: m.drawn, likes: m.likes, travel: m.travel,
       up: ay * K * DRAWN, down: (f.h - ay) * K * (f.h > ay ? DRAWN : 1), half: Math.max(ax, f.w - ax) * K * DRAWN,
+      body: Math.max(ax, f.w - ax) * K,
       frames: { idle: f.clips.idle.length, move: (f.clips['move.sw'] ?? f.clips.move ?? []).length, act: (f.clips.act ?? f.clips.turn ?? []).length },
     });
     counts.push(m.count[density]);

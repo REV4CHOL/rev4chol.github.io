@@ -1,5 +1,5 @@
 import { Container, Graphics, Matrix } from 'pixi.js';
-import { radiusOf, SLAB } from './slab';
+import { radiusOf, slabAt, type Carpet } from './slab';
 
 const SIGNAL = 0xc8ff00;
 const FIELD = 0x2418ff;
@@ -9,8 +9,6 @@ const BONE = 0xedede6;
 
 /** The slab's name among the furniture. */
 export const SLAB_LABEL = 'slab';
-
-export interface CarpetBounds { minX: number; maxX: number; minY: number; maxY: number }
 
 /** Chevron: a solid arrow with a notched tail, pointing +x. */
 function chevron(g: Graphics, x: number, y: number, w: number, h: number, t: number): void {
@@ -29,7 +27,7 @@ function cross(g: Graphics, x: number, y: number, r: number, t: number): void {
  *  here is a committed shape at full alpha with a hard edge, sized and placed to
  *  RING the carpet — never a large translucent wash, which is what turned the
  *  whole viewport ultramarine and left the palette nowhere to sit. */
-export function buildFields(b: CarpetBounds): Container {
+export function buildFields(b: Carpet): Container {
   const cx = (b.minX + b.maxX) / 2;
   const cy = (b.minY + b.maxY) / 2;
   // radius of the carpet expressed in floor units: (u,v) -> (u - v, (u + v)/2)
@@ -43,9 +41,10 @@ export function buildFields(b: CarpetBounds): Container {
   // --- 1. flat ultramarine slab, upper right. one committed plane, hard edges. A piece of its own: the living meadow
   // (works/meadow/) lies in its place once it stands, and where it cannot, this is what the floor has.
   const slab = new Graphics({ label: SLAB_LABEL });
-  slab.rect(SLAB.p * R, SLAB.q * R, SLAB.w * R, SLAB.h * R).fill({ color: FIELD, alpha: 1 });
-  slab.rect(SLAB.p * R, -0.57 * R, SLAB.w * R, 7).fill({ color: BONE, alpha: 0.9 });
-  slab.rect(SLAB.p * R, SLAB.q * R, 7, SLAB.h * R).fill({ color: SIGNAL, alpha: 0.9 });
+  const at = slabAt(b);
+  slab.rect(at.p, at.q, at.w, at.h).fill({ color: FIELD, alpha: 1 });
+  slab.rect(at.p, at.q + at.h - 0.04 * R, at.w, 7).fill({ color: BONE, alpha: 0.9 });
+  slab.rect(at.p, at.q, 7, at.h).fill({ color: SIGNAL, alpha: 0.9 });
 
   // --- 2. HUD rings. hairlines, not atmosphere.
   g.ellipse(0, 0, 1.58 * R, 1.58 * R).stroke({ color: SIGNAL, alpha: 0.8, width: 3 });

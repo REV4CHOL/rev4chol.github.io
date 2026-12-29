@@ -12,8 +12,7 @@ import type { Application, Shader, WebGLRenderer } from 'pixi.js';
 import { gsap } from 'gsap';
 import { reducedMotion } from '../../lib/env';
 import { quality } from '../../lib/quality';
-import type { WorldRect } from '../life-plan';
-import { slabPlace } from '../slab';
+import { slabPlace, type Carpet } from '../slab';
 import { groundShader, quadShader, setUniform } from './light';
 import { DAY, FPS, H, LP, MARK, movers, OX, OY, standing, STILL, W, type Loop, type Mover } from './plan';
 import scene from './scene.json';
@@ -80,7 +79,7 @@ const plate = (): Geometry => new Geometry({
 });
 
 /** `slab`: the flat plane it takes the place of. */
-export function mountMeadow(app: Application, worldC: Container, carpet: WorldRect, slab: Container): Meadow {
+export function mountMeadow(app: Application, worldC: Container, carpet: Carpet, slab: Container): Meadow {
   const layer = new Container();
   layer.eventMode = 'none';
   const place = slabPlace(carpet), unit = place.w / LP;

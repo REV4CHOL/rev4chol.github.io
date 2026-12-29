@@ -1,6 +1,6 @@
 import { Container, Graphics, Matrix } from 'pixi.js';
-import { CARD_H, CARD_W, ISO, SIZE_MUL_LARGE } from './constants';
-import type { Placed } from './layout';
+import { CARD_H, CARD_W, floorToWorld, ISO } from './constants';
+import type { Berth } from './layout';
 
 const BONE = 0xedede6;
 
@@ -10,13 +10,15 @@ const BONE = 0xedede6;
  *  black glass, a faint frame, dim corner brackets, and nothing else — no poster,
  *  no loop, no label, no tag, and it never takes the pointer. */
 export class BlankPane extends Container {
-  readonly placed: Placed;
+  readonly placed: Berth;
   readonly sizeMul: number;
 
-  constructor(placed: Placed) {
+  constructor(placed: Berth) {
     super();
     this.placed = placed;
-    this.sizeMul = placed.span === 2 ? SIZE_MUL_LARGE : 1;
+    this.sizeMul = placed.mul;
+    const { x, y } = floorToWorld(placed.u, placed.v);
+    this.position.set(x, y);
     const hw = CARD_W / 2;
     const hh = CARD_H / 2;
     const g = new Graphics();

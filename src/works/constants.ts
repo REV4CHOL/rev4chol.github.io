@@ -5,16 +5,16 @@ export const CARD_H = 225;
 export const ISO = { a: 0.8, b: 0.4, c: -0.8, d: 0.4 }; // TUNE — resting 2:1 shear
 export const HOVER_M = { a: 1.18, b: 0, c: 0, d: 1.18 }; // upright, magnified
 export const HOVER_LIFT = 26; // the awake card rises this far off the floor (card units)
-export const SIZE_MUL_LARGE = 2; // every pane = exactly 2×2 cells (the featured size, for all since the owner's equal-panes rule) so the carpet stays seamless
+export const SIZE_MUL_LARGE = 2; // a pane's card lies about this many times its size on the wall (layout.ts `wallPlan` sets each row's own)
 export const SEAM = 8; // TUNE — card-space gap between tiles (the only air in the carpet)
 export const WORLD_PAD = 220;
 
 export const STEP_W = CARD_W + SEAM;
 export const STEP_H = CARD_H + SEAM;
 
-/** A pane's card: the carpet's row height, the width its film's ratio gives (400 for 16:9, 300 for 4:3, 538 for
-    scope); a tall pane (a vertical film's, layout.ts) is two rows and the seam between them high — 258 × 458 at 9:16, 366 × 458 at 4:5 (owner 2026-12-17: "A: 4:5 whole"):
-    a portrait picture whole, narrower than a 16:9 pane, so a tall pane of either keeps one column of the carpet. */
+/** A pane's card, before the wall lays it larger (layout.ts): 225 high, the width its film's ratio gives (400 for 16:9,
+    300 for 4:3, 538 for scope); a tall pane (a vertical film's) is two of them and a seam high: 258 × 458 at 9:16,
+    366 × 458 at 4:5 (owner 2026-12-17: "A: 4:5 whole"): a portrait picture whole. */
 export function cardSize(ratio: number, tall: boolean): { cw: number; ch: number } {
   const ch = tall ? 2 * CARD_H + SEAM : CARD_H;
   return { cw: Math.round(ch * ratio), ch };
@@ -93,12 +93,7 @@ export function cellToWorld(col: number, row: number): { x: number; y: number } 
   };
 }
 
-/** World position from a continuous u-offset (card-space px along the row
-    axis) and a row index — the packed-carpet mapping, where mixed-width
-    panes (4:3 beside 16:9) sit brick-tight instead of on fixed columns. */
-export function rowAxisWorld(u: number, vRow: number): { x: number; y: number } {
-  return {
-    x: ISO.a * u + ISO.c * STEP_H * vRow,
-    y: ISO.b * u + ISO.d * STEP_H * vRow,
-  };
+/** A point of the floor (u along the panes' long edges, v across them, in card px) in world px. */
+export function floorToWorld(u: number, v: number): { x: number; y: number } {
+  return { x: ISO.a * u + ISO.c * v, y: ISO.b * u + ISO.d * v };
 }

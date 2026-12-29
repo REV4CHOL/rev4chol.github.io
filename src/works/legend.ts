@@ -4,10 +4,12 @@ import { rolesShown } from '../lib/roles';
 /** THE FLOOR'S SIGNPOSTS (owner's testers, 2026-09-27: "confused, not knowing what to do, where to go … what to
  *  click on, like completely lost"; owner, 2026-09-28: "still unclear … imagine a not so tech-savvy person read
  *  it"). The floor's controls in one line, and the hover caption ends with what opens the pane. PLAIN WORDS: an
- *  instruction is a sentence a stranger can follow — the house's arrow-between-verb-and-noun code read as code. */
+ *  instruction is a sentence a stranger can follow — the house's arrow-between-verb-and-noun code read as code.
+ *  (Owner, 2026-12-29: "DRAG TO MOVE AROUND" is "LEFT-CLICK DRAG TO MOVE"; a finger has no left button, so a touch
+ *  screen reads DRAG TO MOVE.) */
 export const FLOOR_LEGEND = {
-  fine: 'DRAG TO MOVE AROUND ▪ SCROLL TO ZOOM ▪ HOVER A FILM TO PREVIEW IT ▪ CLICK IT TO OPEN',
-  coarse: 'DRAG TO MOVE AROUND ▪ PINCH TO ZOOM ▪ TAP A FILM TO PREVIEW IT ▪ TAP IT AGAIN TO OPEN',
+  fine: 'LEFT-CLICK DRAG TO MOVE ▪ SCROLL TO ZOOM ▪ HOVER A FILM TO PREVIEW IT ▪ CLICK IT TO OPEN',
+  coarse: 'DRAG TO MOVE ▪ PINCH TO ZOOM ▪ TAP A FILM TO PREVIEW IT ▪ TAP IT AGAIN TO OPEN',
 } as const;
 
 /** On a touch screen the first tap only selects (wakes and captions) a pane; the caption says what the second does. */

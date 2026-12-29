@@ -14,7 +14,7 @@ import { preloadTask } from '../shell/preload';
 import { CHANNELS, ChannelKey, channelFromSearch, channelProjects, searchForChannel } from '../works/channels';
 import { entryOf, listStartTop, restoredTop, returning, rowLeft, viewOnLoad, wallByBack, type ReelPlace } from '../works/back-state';
 import { floorKey } from '../works/floor-keys';
-import { chapterTabLabel, listGroups, searchForView, toggleText, type WorkView } from '../works/index-list';
+import { chapterTabLabel, listGroups, searchForView, toggleName, toggleText, type WorkView } from '../works/index-list';
 import { floorOpened, legendText } from '../works/legend';
 import { listPointer, listTight } from '../works/list-art';
 import { mountWorksOverlay } from '../works/overlay';
@@ -185,7 +185,8 @@ startPage(
       if (v === 'list') settleAll(listEl); // (a two-language name's lockup measures itself once it shows: lib/title.ts)
       listDeco(v === 'list');
       document.getElementById('sr-projects')?.toggleAttribute('hidden', v === 'list'); // (the list says it all)
-      toggle.textContent = toggleText(v, projects.length, reelOn);
+      toggle.textContent = toggleText(v, reelOn);
+      toggle.setAttribute('aria-label', toggleName(v, projects.length, reelOn));
       toggle.dataset.cursor = v === 'list' ? 'FILM WALL ◂' : 'LIST ▸';
       if (v === 'list') world?.pause();
       else world?.resume();

@@ -1,19 +1,19 @@
 import { Container, Graphics } from 'pixi.js';
-import { cellToWorld } from './constants';
-import { rowsOf, type Placed } from './layout';
+import { cellToWorld, STEP_H, STEP_W } from './constants';
+import type { Berth } from './layout';
 
 /** Faint sheared cell grid extending a couple of rings past the carpet —
     reads as the station floor the screens are mounted on. No scattered text:
     the carpet itself is the texture. */
-export function buildDebris(placed: Placed[]): Container {
+export function buildDebris(placed: Berth[]): Container {
   const c = new Container();
 
   let minC = 0, maxC = 0, minR = 0, maxR = 0;
   for (const p of placed) {
-    minC = Math.min(minC, p.col - 2);
-    maxC = Math.max(maxC, p.col + p.span + 1);
-    minR = Math.min(minR, p.row - 2);
-    maxR = Math.max(maxR, p.row + rowsOf(p) + 1);
+    minC = Math.min(minC, Math.floor((p.u - p.w / 2) / STEP_W) - 1);
+    maxC = Math.max(maxC, Math.ceil((p.u + p.w / 2) / STEP_W) + 1);
+    minR = Math.min(minR, Math.floor((p.v - p.h / 2) / STEP_H) - 2);
+    maxR = Math.max(maxR, Math.ceil((p.v + p.h / 2) / STEP_H) + 2);
   }
 
   const g = new Graphics();

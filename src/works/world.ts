@@ -4,7 +4,7 @@ import { Application, ColorMatrixFilter, Container, Texture } from 'pixi.js';
 import gsap from 'gsap';
 import { GlitchFilter, RGBSplitFilter } from 'pixi-filters';
 import type { FloorItem, Project } from '../lib/content';
-import { aspectRatio, isBlank, wallFor } from '../lib/content';
+import { isBlank, wallFor } from '../lib/content';
 import { dprCap, finePointer, isMobile, reducedMotion } from '../lib/env';
 import { textureBytes } from '../lib/meter';
 import { dropPixiTouchHook } from '../lib/pixi-touch-hook';
@@ -26,7 +26,7 @@ import { captionSpot } from './caption';
 import { captionMeta, markFloorOpened } from './legend';
 import { openingFor, reopens, type Box } from './opening';
 import {
-  CARD_H, CARD_W, HOVER_LIFT, HOVER_M, ISO, SEAM, STEP_W, WORLD_PAD, cardSize, hoverFit, hoverFitIn, onRestingPane, previewBox, previewLift, previewNudge, rowAxisWorld, tabsOver,
+  CARD_H, CARD_W, HOVER_LIFT, HOVER_M, ISO, WORLD_PAD, hoverFit, hoverFitIn, onRestingPane, previewBox, previewLift, previewNudge, tabsOver,
 } from './constants';
 import { buildDebris } from './debris';
 import { buildFields, SLAB_LABEL } from './fields';
@@ -36,12 +36,12 @@ import { GRAIN, joltCamera, misregister, streakBurst, type Burst, type Misreg } 
 import { paneToWake } from './hover';
 import { PanController } from './input';
 import { BlankPane } from './blank';
-import { floorLayout, packRows, paneBand, rowsOf, type Placed } from './layout';
+import { floorLayout, wallBox, type Berth } from './layout';
 
 import { mountLife, type FloorLife } from './life';
 import { CAST_LIGHT, FEW, USUAL } from './life-cast';
 import { paneBox, type Senses } from './life-plan';
-import { slabBox } from './slab';
+import { slabBox, type Carpet } from './slab';
 import { LoopHealth, type HealthReading, type LoopSample } from './loop-health';
 import { PlaybackManager, releaseAfterMs } from './playback';
 import { inTime } from './in-time';
@@ -70,6 +70,9 @@ function waitingPoster(): PosterResult {
   ctx.fillRect(0, 0, WAITING_W, 9);
   return { canvas, degraded: true };
 }
+
+/** What the header takes at the top of the floor, and the readouts at its foot, screen px: no figure idles there. */
+const HEAD = 96, FOOT = 40;
 
 export class WorksWorld {
   tiles = new Map<string, ProjectTile>();
@@ -169,20 +172,25 @@ export class WorksWorld {
   }
 
   /** the page's chrome that stands over the floor, as it is drawn now, in the canvas's px: the brand, the header's links
-   *  and switches, the legend's words, the list button, the tabs. A PC's opening keeps every pane clear of it
-   *  (opening.ts wholeOpening). Hidden pieces are left out. */
-  private chrome(): Box[] {
+   *  and switches, the legend's words, the list button, the tabs. The opening keeps every pane clear of it
+   *  (opening.ts wholeOpening): of `all` on a tablet, of the header's corners alone on a PC, whose wall fills the window
+   *  behind the rest (a soft shade lies under those words: components.css). Hidden pieces are left out. */
+  private chrome(all: boolean): Box[] {
     const at = this.app.canvas.getBoundingClientRect();
     const out: Box[] = [];
-    for (const el of document.querySelectorAll<HTMLElement>('.brand, .nav-links, .hud-tr, .floor-hint .fh-text, .view-toggle, #ch-switch')) {
+    for (const el of document.querySelectorAll<HTMLElement>(all ? '.brand, .nav-links, .hud-tr, .floor-hint .fh-text, .view-toggle, #ch-switch' : '.brand, .nav-links, .hud-tr')) {
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) continue;
-      // (the list button has no words until the page has named its view, after the floor is built: 245 x 36 with them)
-      const w = el.className === 'view-toggle' ? Math.max(r.width, r.height * 7) : r.width;
+      // (the list button has no words until the page has named its view, after the floor is built: 112 x 36 with them)
+      const w = el.className === 'view-toggle' ? Math.max(r.width, r.height * 3.2) : r.width;
       out.push({ x: r.left + r.width / 2 - w / 2 - at.left, y: r.top - at.top, w, h: r.height });
     }
     return out;
   }
+
+  /** ...and where they stood when they were last looked at, for the cast: every two seconds at most, never per frame */
+  private words: Box[] = [];
+  private wordsAt = -Infinity;
 
   /** The screen changed under the floor: set by create() once the floor has opened */
   private refit: (() => void) | null = null;
@@ -191,17 +199,21 @@ export class WorksWorld {
   private senses(): Senses {
     const s = this.worldC.scale.x || 1;
     const tile = this.hoveredSlug ? this.tiles.get(this.hoveredSlug) : undefined;
-    // (what is in view AND clear of the page's chrome: under the header, its hint and the list button, over the chapter
-    // tabs; the cast keeps to it where it can, so no figure idles behind a line of type)
-    // (a touch screen's hint runs to two lines, so its header stands lower)
-    const v = this.viewRect(), h = this.app.screen.height;
-    const top = Math.min(finePointer() ? 236 : 330, h * 0.3) / s, foot = (Math.min(150, h * 0.16) + this.over) / s;
+    // (what is in view AND clear of the page's chrome: under the header, over the foot's readouts, and off the words
+    // between, each where it stands. Until 2026-12-29 the legend and the tabs closed the whole width beside them, and
+    // the wall that fills the window leaves the cast the corners there)
+    const v = this.viewRect(), top = HEAD / s, foot = FOOT / s, now = performance.now();
+    if (now - this.wordsAt > 2000) { this.wordsAt = now; this.words = this.chrome(true); }
+    const x = this.worldC.x, y = this.worldC.y;
     return {
       pointer: this.pointerAt && !this.pan.dragging
         ? { x: (this.pointerAt.x - this.worldC.x) / s, y: (this.pointerAt.y - this.worldC.y) / s } : null,
       awake: tile ? paneBox(tile.x, tile.y, tile.cw, tile.ch, tile.sizeMul) : null,
       view: { x: v.x, y: v.y + top, w: v.w, h: Math.max(0, v.h - top - foot) },
-      avoid: [{ x: v.x, y: v.y, w: v.w, h: top }, { x: v.x, y: v.y + v.h - foot, w: v.w, h: foot }],
+      avoid: [
+        { x: v.x, y: v.y, w: v.w, h: top }, { x: v.x, y: v.y + v.h - foot, w: v.w, h: foot },
+        ...this.words.map((b) => ({ x: (b.x - 10 - x) / s, y: (b.y - 10 - y) / s, w: (b.w + 20) / s, h: (b.h + 20) / s })),
+      ],
     };
   }
 
@@ -219,7 +231,7 @@ export class WorksWorld {
   }
 
   /** every pane on the floor, lit or not — what the flights and the bounds move over */
-  protected panes(): Array<Container & { placed: Placed; extentX(): number; extentY(): number }> {
+  protected panes(): Array<Container & { placed: Berth; extentX(): number; extentY(): number }> {
     return [...this.tiles.values(), ...this.blanks];
   }
 
@@ -249,31 +261,20 @@ export class WorksWorld {
     // closed): past POSTER_WAIT the floor stands, and a late poster goes onto its pane the moment it comes
     const loads = projects.map((p) => loadPosterCanvas(p));
     const posters = await Promise.all(loads.map((l) => inTime(l, POSTER_WAIT)));
-    const placed = floorLayout(stream, chapter);
+    const placed = floorLayout(stream);
     const placedBySlug = new Map(placed.map((pl) => [pl.slug, pl]));
-    // the lego pass: pack each row by the panes' REAL widths, so a 4:3 card
-    // sits brick-tight against its 16:9 neighbors instead of on fixed columns
-    const widthBySlug = new Map(
-      stream.map((it) => [it.slug, isBlank(it) ? CARD_W : cardSize(aspectRatio(it.aspect), placedBySlug.get(it.slug)!.tall === true).cw]),
-    );
-    const packedU = packRows(placed, (pl) => widthBySlug.get(pl.slug) ?? CARD_W, SEAM, STEP_W);
-    const at = (pl: Placed) => rowAxisWorld(packedU.get(pl.slug)!, pl.row + (rowsOf(pl) - 1) / 2);
 
     w.tilesLayer.sortableChildren = true;
     projects.forEach((p, i) => {
       const pl = placedBySlug.get(p.slug)!;
       const tile = new ProjectTile(p, pl, posters[i] ?? waitingPoster());
       if (!posters[i]) void loads[i].then((r) => w.takePoster(tile, r));
-      const pos = at(pl);
-      tile.position.set(pos.x, pos.y);
       w.tiles.set(p.slug, tile);
       w.tilesLayer.addChild(tile);
     });
     for (const it of stream) {
       if (!isBlank(it)) continue;
       const pane = new BlankPane(placedBySlug.get(it.slug)!);
-      const pos = at(pane.placed);
-      pane.position.set(pos.x, pos.y);
       // an open gap (owner 2026-09-27: "remove the pane where MISTCHILD once stood") is measured but never put on the
       // floor — the cell grid shows through, as all around the carpet; measured, because a corner of the band is an
       // extreme of the carpet: unmeasured, the carpet shrank and the furniture ringing it slid in toward the corner
@@ -366,7 +367,7 @@ export class WorksWorld {
       minY = Math.min(minY, t.y - t.extentY());
       maxY = Math.max(maxY, t.y + t.extentY());
     }
-    const carpet = { minX, maxX, minY, maxY };
+    const carpet: Carpet = { minX, maxX, minY, maxY, wall: wallBox(placed) };
     // the graphic furniture rings the carpet, so the pannable region has to reach
     // past it — but only far enough to frame it, never far enough to get lost in
     // black
@@ -423,7 +424,8 @@ export class WorksWorld {
     const minZoom = () => Math.max(0.16, Math.min(0.5, app.screen.width / 1920));
     // the opening shows the whole chapter (works/opening.ts `tabletOpening`; a PC's `wholeOpening`), which may lie
     // further out than that floor: the pinch and the wheel can always get back out to where the floor opened, no further
-    const zoomFloor = () => Math.min(minZoom(), openedAt);
+    // (a PC opens fully zoomed out: owner, 2026-11-25; on a wide screen that is nearer than 0.5 since 2026-12-29)
+    const zoomFloor = () => (finePointer() && openedAt < Infinity ? openedAt : Math.min(minZoom(), openedAt));
     w.pan = new PanController(
       host,
       { minX: -maxX, maxX: -minX, minY: -maxY, maxY: -minY },
@@ -442,12 +444,10 @@ export class WorksWorld {
     );
 
     // THE FIRST FRAME (works/opening.ts), decided as the floor is built, like the rest: a mouse opens FULLY ZOOMED
-    // OUT, the cluster at the middle (owner, 2026-11-25: "for PC's work section when first booting up, I want the view
-    // to already be maxed zoomed out"), in a wide window and a narrow one alike, and as far out as the whole category
-    // needs to stand clear of the page's chrome (2026-12-23, COLORIST's twenty films); a tablet the cluster as a full-HD
-    // desktop showed it at scale 1 (owner, on an iPad: "zoomed WAY TOO CLOSE"), since 2026-12-17 the whole chapter, every
-    // pane whole (owner: "Zoom out on iPad"); a phone-shaped touch screen one whole
-    // featured pane, fitted and centred, not the seam between two (owner's testers, 2026-09-27).
+    // OUT on the whole category (owner, 2026-11-25: "for PC's work section when first booting up, I want the view to
+    // already be maxed zoomed out"), which fills the window since 2026-12-29 ("I want all panes' size bigger"); a tablet
+    // on the whole category too, clear of every word (owner: "Zoom out on iPad"; "A: Whole wall on screen"); a
+    // phone-shaped touch screen on one whole featured pane (owner's testers, 2026-09-27).
     // (the panes as they rest, measured before any is lifted: the same ones open the floor again when the screen turns)
     const rests = [...w.tiles.values()].map((t) => ({ x: t.x, y: t.y, halfW: t.extentX(), halfH: t.extentY(), card: { w: t.cw * t.sizeMul, h: t.ch * t.sizeMul }, featured: t.project.tileSize === 'large' }));
     const opening = () => openingFor(
@@ -455,7 +455,7 @@ export class WorksWorld {
       { w: app.screen.width, h: app.screen.height },
       finePointer(),
       minZoom(),
-      finePointer() ? w.chrome() : [],
+      w.chrome(!finePointer()),
     );
     const frame = opening();
     if (frame) {
@@ -471,7 +471,7 @@ export class WorksWorld {
     // Under THE LIST the page's chrome is not where the wall has it: the wall is fitted as it comes back (resume), a
     // floor built under the list too.
     const underList = document.getElementById('app')?.classList.contains('is-list') === true;
-    let opened = frame, size = finePointer() && underList ? { w: 0, h: 0 } : { w: app.screen.width, h: app.screen.height };
+    let opened = frame, size = underList ? { w: 0, h: 0 } : { w: app.screen.width, h: app.screen.height };
     w.refit = () => {
       if (w.paused) return;
       const now = { w: app.screen.width, h: app.screen.height }, was = size;
@@ -1114,7 +1114,7 @@ export class WorksWorld {
       });
     const tweens: Promise<void>[] = [];
     for (const tile of this.panes()) {
-      const band = paneBand(tile.placed); // alternate by the pane's row on the band, not the lattice's
+      const band = tile.placed.row; // (row by row, to and fro)
       const dir = band % 2 === 0 ? 1 : -1;
       const ease = Math.random() < 0.35 ? 'steps(6)' : 'power2.in'; // some panes leave "on 2s"
       tweens.push(pull(tile, dir, (Math.abs(band) % 3) * 0.035 + Math.random() * 0.04, ease, span));
@@ -1147,7 +1147,7 @@ export class WorksWorld {
       gsap.to(o, { x: hx, y: hy, duration: 0.44, ease, delay });
     };
     for (const tile of this.panes()) {
-      const band = paneBand(tile.placed);
+      const band = tile.placed.row;
       const dir = band % 2 === 0 ? -1 : 1;
       const ease = Math.random() < 0.25 ? 'steps(5)' : 'power3.out'; // a few land in chunks
       drop(tile, dir, (Math.abs(band) % 3) * 0.045 + Math.random() * 0.05, ease, span);

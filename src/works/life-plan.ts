@@ -14,7 +14,11 @@
  *
  *  CLOSED GROUND (the meadow, works/meadow/) is kept the same way but is no film: the scene is drawn over the cast, and
  *  a sheep on its lake would look wrong. It stands apart from `panes`, which also score where a figure likes to be
- *  (near a film) and count what lies over one: the meadow changes neither. */
+ *  (near a film) and count what lies over one: the meadow changes neither.
+ *
+ *  THE GIANT (the teddy, works/teddy/; owner 2026-12-28: he should "automatically avoid colliding and phasing through the
+ *  robots") is solid: no figure walks into him or onto ground he has laid claim to, and one that finds itself there
+ *  leaves. He keeps off them by the same measure (`airTo`). Without him nothing here changes. */
 import { ISO } from './constants';
 
 export interface P { u: number; v: number }
@@ -55,6 +59,8 @@ export interface Kind {
   up: number;
   down: number;
   half: number;
+  /** how wide it is to either side as it is drawn, world px at a dot of K (`half` allows for the largest it ever is) */
+  body?: number;
   /** frames of each clip; 0 where it has none */
   frames: { idle: number; move: number; act: number };
   /** drawn to a film that wakes (the moth to the light) */
@@ -88,6 +94,28 @@ export interface Actor {
 /** A place on the floor a figure may like: a piece of the furniture, by its name. */
 export interface Spot { name: string; p: P; r: number }
 export type Reach = Pick<Kind, 'up' | 'down' | 'half'>;
+/** A stretch of floor from one point to another (a point, when they are the same). */
+export type Stretch = [P, P];
+/** Someone solid: a disc on the floor of radius `r` (floor units), where he is and along every stretch he is about to
+ *  take. `toy` is how large the figures are drawn now (a dot of theirs over K); `held` is the one he has hold of. */
+export interface Giant { r: number; at: Stretch[]; toy: number; held: number }
+/** The disc on the floor that is seen `half` world px wide to either side of its middle. */
+export const girth = (half: number): number => half / Math.hypot(ISO.a, ISO.c);
+/** The point of a stretch nearest to p. */
+function nearOn([a, b]: Stretch, p: P): P {
+  const du = b.u - a.u, dv = b.v - a.v, n = du * du + dv * dv, t = n ? Math.max(0, Math.min(1, ((p.u - a.u) * du + (p.v - a.v) * dv) / n)) : 0;
+  return { u: a.u + du * t, v: a.v + dv * t };
+}
+const apart = (a: P, b: P): number => Math.hypot(a.u - b.u, a.v - b.v);
+/** THE ONE MEASURE between him and a figure standing at p: floor units of air between their bodies, below 0 when they
+ *  are in each other. */
+export function airTo(g: Giant, k: Pick<Kind, 'half' | 'body'>, p: P): number {
+  let near = Infinity;
+  for (const s of g.at) near = Math.min(near, apart(nearOn(s, p), p));
+  return near - g.r - girth((k.body ?? k.half) * g.toy);
+}
+/** A figure keeps this much further off him than it must, floor units, wherever it goes: room to see both. */
+export const SPARE = 48;
 export interface Grid { u0: number; v0: number; cols: number; rows: number }
 export interface Life {
   panes: Box[];
@@ -105,6 +133,7 @@ export interface Life {
   step: number;
   rand: () => number;
   awake: Box | null;
+  giant: Giant | null;
 }
 export interface Senses {
   /** where the pointer touches the floor, world px; null when there is none */
@@ -116,6 +145,8 @@ export interface Senses {
   /** where the page's own type lies over the floor (the header's lines, the chapter tabs), world px: no figure
    *  chooses to stop there */
   avoid?: { x: number; y: number; w: number; h: number }[];
+  /** the teddy, solid among them */
+  giant?: Giant | null;
 }
 
 /** A small seeded stream (mulberry32): the same visit plays the same way, and a test can hold it. */
@@ -218,17 +249,18 @@ function behindType(avoid: Life['avoid'], k: Kind, p: P): boolean {
  *  floater that began behind the header's line took twelve seconds to drift out from under it). */
 export function createLife(
   panes: Box[], world: WorldRect, kinds: Kind[], counts: number[], view: Senses['view'], seed: number, spots: Spot[] = [], avoid: Life['avoid'] = [],
-  closed: Box[] = [],
+  closed: Box[] = [], giant: Giant | null = null,
 ): Life {
   const grid = gridFor(world);
   const life: Life = {
-    panes, closed, world, spots, view, avoid, grid, kinds, blocked: kinds.map((k) => blockedFor(grid, panes, world, k, closed)), actors: [], step: 0, rand: stream(seed), awake: null,
+    panes, closed, world, spots, view, avoid, grid, kinds, blocked: kinds.map((k) => blockedFor(grid, panes, world, k, closed)), actors: [], step: 0, rand: stream(seed), awake: null, giant,
   };
   kinds.forEach((k, kind) => {
     const cells: { p: P; score: number }[] = [];
     for (let r = 0; r < grid.rows; r++) for (let c = 0; c < grid.cols; c++) {
       if (!free(life, kind, c, r)) continue;
       const p = centre(grid, c, r);
+      if (giant && airTo(giant, k, p) < SPARE) continue;
       const near = toFilms(panes, p.u, p.v);
       const seen = (inView(view, p.u, p.v, 60) ? IN_SIGHT : 1) * (behindType(avoid, k, p) ? 0.04 : 1);
       cells.push({ p, score: seen * (near < 500 ? 3 : near < 1100 ? 1.5 : 0.4) * liking(life, k, p) });
@@ -254,6 +286,25 @@ export function createLife(
   return life;
 }
 
+/** Is the giant in the way at p? (One that stands in him already may go anywhere that is further out.) */
+function shut(life: Life, a: Actor, p: P, spare: number): boolean {
+  if (!life.giant) return false;
+  const k = life.kinds[a.kind], g = life.giant, body = { ...g, at: g.at.slice(0, 1) };
+  const into = (all: Giant, by: number): boolean => { const air = airTo(all, k, p); return air < by && air <= airTo(all, k, a); };
+  return into(g, spare) || into(body, 0); // (on its way out of his way, never across his body)
+}
+
+/** It stands where he is, or where he is about to be: it goes at once, and not back into him. True when it set out. */
+function makeWay(life: Life, a: Actor, i: number): boolean {
+  const g = life.giant, k = life.kinds[a.kind];
+  if (!g || i === g.held || airTo(g, k, a) >= -1 || (a.goal && airTo(g, k, a.goal) >= 0)) return false;
+  let from: P = g.at[0][0], near = Infinity;
+  for (const s of g.at) { const p = nearOn(s, a), f = apart(p, a); if (f < near) { near = f; from = p; } }
+  if (!leg(life, a, { p: from, away: true })) return false;
+  a.hurry = Math.max(a.hurry, 2 * STEPS); a.more = 0; a.mind = null;
+  return true;
+}
+
 /** One leg from where it stands: the best of the four ways along the grain (a walker) or of eight (a floater), as
  *  far as the floor is free. Toward what the visitor sees, near the films, and toward `want` when it has one. */
 function leg(life: Life, a: Actor, want: { p: P; away: boolean } | null): boolean {
@@ -268,7 +319,7 @@ function leg(life: Life, a: Actor, want: { p: P; away: boolean } | null): boolea
     const reach = want ? k.legs[1] + (want.away ? 2 : 0) : Math.round(k.legs[0] + (k.legs[1] - k.legs[0]) * life.rand());
     let n = 0;
     // (a slanting way needs the cells on both sides of each step free too, or it would cut a film's corner)
-    const open = (m: number): boolean => free(life, a.kind, c0 + d.du * m, r0 + d.dv * m)
+    const open = (m: number): boolean => free(life, a.kind, c0 + d.du * m, r0 + d.dv * m) && !shut(life, a, centre(life.grid, c0 + d.du * m, r0 + d.dv * m), SPARE)
       && (d.du === 0 || d.dv === 0 || (free(life, a.kind, c0 + d.du * m, r0 + d.dv * (m - 1)) && free(life, a.kind, c0 + d.du * (m - 1), r0 + d.dv * m)));
     while (n < reach && open(n + 1)) n++;
     if (!n) continue;
@@ -353,6 +404,7 @@ export function stepLife(life: Life, s: Senses): void {
   life.step++;
   life.view = s.view;
   life.avoid = s.avoid ?? [];
+  life.giant = s.giant ?? null;
   // a film wakes: the showmen perform for it, the moths go to its light
   const woke = s.awake && (!life.awake || life.awake.u0 !== s.awake.u0 || life.awake.v0 !== s.awake.v0) ? s.awake : null;
   life.awake = s.awake;
@@ -367,7 +419,7 @@ export function stepLife(life: Life, s: Senses): void {
       else if (k.drawn) { a.hurry = 5 * STEPS; if (leg(life, a, { p: perch, away: false })) a.more = 2; a.mind = perch; }
     }
   }
-  for (const a of life.actors) {
+  for (const [i, a] of life.actors.entries()) {
     const k = life.kinds[a.kind];
     if (a.cool > 0) a.cool--;
     if (a.hurry > 0) a.hurry--;
@@ -385,6 +437,7 @@ export function stepLife(life: Life, s: Senses): void {
       if (a.frame >= k.frames.act) react(life, a);
       continue;
     }
+    if (makeWay(life, a, i)) continue;
     if (a.state === 'idle') {
       a.frame = (a.frame + 1) % Math.max(1, k.frames.idle);
       if (--a.wait > 0) continue;
@@ -404,7 +457,9 @@ export function stepLife(life: Life, s: Senses): void {
       const share = k.travel ? 1 / (k.travel[1] - k.travel[0]) : 1;
       const stride = (k.speed * (a.hurry > 0 ? 1.7 : 1) * share) / STEPS;
       const du = a.goal.u - a.u, dv = a.goal.v - a.v, d = Math.hypot(du, dv);
-      if (d <= stride) { a.u = a.goal.u; a.v = a.goal.v; a.goal = null; } else { a.u += (du / d) * stride; a.v += (dv / d) * stride; }
+      const to: P = d <= stride ? a.goal : { u: a.u + (du / d) * stride, v: a.v + (dv / d) * stride };
+      if (shut(life, a, to, 0)) { a.goal = null; a.more = Math.max(1, a.more); } // (he is in the way: it goes another)
+      else { a.u = to.u; a.v = to.v; if (d <= stride) a.goal = null; }
     }
     if (!a.goal) {
       const want = a.hurry > 0 && a.mind ? { p: a.mind, away: k.temper === 'shy' } : null;

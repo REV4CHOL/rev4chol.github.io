@@ -667,22 +667,24 @@
 /* narrow: touch */
 @media (pointer: coarse) {
   .works-main.is-awake .floor-hint { opacity: 0; visibility: hidden; }
-  /* the floor's white checker strip passes behind the legend and the list button on a tablet: a fade of the page's black
-     lies behind their words, as behind the header's switches (the art itself stays as it is; no veil on a PC) */
-  .floor-hint .fh-text { position: relative; isolation: isolate; }
-  .floor-hint .fh-text::before {
-    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: 999px;
-    background: rgba(6, 6, 6, 0.75); box-shadow: 0 0 14px 8px rgba(6, 6, 6, 0.75);
-  }
-  .view-toggle { background: rgba(6, 6, 6, 0.75); }
 }
+/* A SOFT SHADE UNDER THE WORDS THE FILMS PASS BEHIND: a fade of the page's black behind the legend, the list button and
+   the tabs. On a tablet since 2026-11 (the white checker strip passes there); on a PC too since the wall fills the window
+   (owner, 2026-12-29, of the way shown with "a soft dark backing so they stay readable": "B: Fills the window"). On the
+   floor's own black it cannot be seen. */
+.floor-hint .fh-text { position: relative; isolation: isolate; }
+.floor-hint .fh-text::before, .ch-switch::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: 999px;
+  background: rgba(6, 6, 6, 0.75); box-shadow: 0 0 14px 8px rgba(6, 6, 6, 0.75);
+}
+.ch-switch::before { inset: 0 -10px; background: rgba(6, 6, 6, 0.62); box-shadow: 0 0 22px 14px rgba(6, 6, 6, 0.62); }
 
 /* THE WAY TO THE LIST (works/index-list.ts): under the legend's words, a button in the site's button shape (the pill:
    CONTACT's COPY) that says what it gives. In the list it stands alone and says where it leads back to. */
 .view-toggle {
   display: block; margin: calc(10px * var(--uiz)) auto 0; padding: 9px 20px 8px; min-height: 36px;
   pointer-events: auto; cursor: pointer; white-space: nowrap; letter-spacing: 0.2em; line-height: 1.4;
-  color: var(--bone); border: 1px solid color-mix(in srgb, var(--bone) 70%, transparent); border-radius: 999px;
+  background: rgba(6, 6, 6, 0.75); color: var(--bone); border: 1px solid color-mix(in srgb, var(--bone) 70%, transparent); border-radius: 999px;
   text-shadow: 0 0 4px rgba(6, 6, 6, 0.95), 0 1px 2px rgba(6, 6, 6, 0.9), 0 2px 16px rgba(6, 6, 6, 0.8);
 }
 /* (the fill under a pointer that hovers, a key's focus or a press: a touch screen keeps :hover after a tap, and the

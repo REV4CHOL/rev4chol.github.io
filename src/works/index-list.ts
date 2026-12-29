@@ -36,11 +36,15 @@ export function chapterTabLabel(index: string, count: number): string {
   return `${index} ▪ ${films(count)}`;
 }
 
-/** The control that changes the view says what it gives; the way back says where it leads — on a phone, the reel
+/** The control that changes the view says what it gives (owner, 2026-12-29: "LIST ALL 23 FILMS" is "LIST"); the way back says where it leads — on a phone, the reel
  *  (works/reel.ts). */
-export function toggleText(view: WorkView, total: number, reel = false): string {
+export function toggleText(view: WorkView, reel = false): string {
   if (view === 'list') return reel ? REEL_WORDS.back : '◂ BACK TO THE FILM WALL';
-  return `LIST ALL ${films(total)} ▸`;
+  return 'LIST ▸';
+}
+/** ...and how a screen reader names it, the count with it. */
+export function toggleName(view: WorkView, total: number, reel = false): string {
+  return view === 'list' ? toggleText(view, reel).replace('◂ ', '') : `LIST of all ${total} ${total === 1 ? 'film' : 'films'}`;
 }
 
 /** A row's thumbnail: the film's own shape inside a 128 × 72 box, never cropped (owner 2026-09-28: vertical footage is
