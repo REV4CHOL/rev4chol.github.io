@@ -62,8 +62,10 @@ describe('the wall', () => {
       const of = (r: string): number[] => wide.filter((b) => (films.find((f) => f.slug === b.slug) as { aspect: string }).aspect === r).map((b) => area(b) / mean);
       const four = of('4:3');
       expect(four.length, key).toBeGreaterThan(0);
-      expect(Math.min(...four), `${key}: the smallest`).toBeGreaterThan(0.68); // (at one height for all it is 0.75 of the others' on a wall without a scope film, 0.62 on EDITOR)
-      expect(four.reduce((t, x) => t + x, 0) / four.length, `${key}: on the average`).toBeGreaterThan(0.79);
+      expect(Math.min(...four), `${key}: the smallest`).toBeGreaterThan(0.68);
+      // (its share if every pane were one height, as they stood until 2026-12-29: 0.62 to 0.75 of the others', by the wall)
+      const shape = wide.map((b) => b.w / b.h), level = (4 / 3) / (shape.reduce((t, x) => t + x, 0) / shape.length);
+      expect(four.reduce((t, x) => t + x, 0) / four.length, `${key}: on the average`).toBeGreaterThan(Math.max(0.76, 1.06 * level));
     }
   });
   it('the featured stand inside: in the rows at the middle, and in from the ends of theirs', () => {

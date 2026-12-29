@@ -134,7 +134,7 @@ describe('a tablet opens on what a desktop shows (owner, on an iPad: "it got zoo
 describe('a PC opens on the whole category, filling the window', () => {
   const SIZES = [[1366, 641], [1366, 768], [1440, 790], [1600, 900], [1920, 911], [1920, 950], [2560, 1305], [3440, 1300]] as const;
   it('every category stands whole on the screen, clear of the header\'s corners', () => {
-    expect(floorOf('human').length).toBeGreaterThanOrEqual(20);
+    expect(floorOf('human').length).toBeGreaterThanOrEqual(15);
     for (const [w, h] of SIZES) for (const key of ['human', 'editor', 'filmmaker', 'machine'] as ChannelKey[]) {
       const panes = floorOf(key), f = openingFor(panes, { w, h }, true, 0.5, chromeOf(w, h, true))!;
       expect(standsClear(panes, f, { w, h }, chromeOf(w, h, true), 14, 10), `${key} ${w} x ${h}`).toBe(true);

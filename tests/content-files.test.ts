@@ -455,10 +455,10 @@ describe('shipped content files', () => {
       ['soft-hours-lonely-lands', 'halide'], ['the-lovers', 'electric-fish', 'deathman'], ['jaecoo-j5', 'mien-vien', 'an-hoi'], ['far-east', 'katara'], ['mistchild', 'soda-coast'],
     ]);
   });
-  it('COLORIST: 20 films in four rows', () => {
+  it('COLORIST: 15 films in four rows, no AI film among them', () => {
     expect(rows('human')).toEqual([
-      ['far-east', 'remnants-of-a-dream', 'katara', 'the-father', 'xieu-long'], ['halide', 'forest-onsen', 'lien-quan', 'jaecoo-j5', 'philia'],
-      ['the-lovers', 'the-garden', 'mien-vien', 'an-hoi', 'electric-fish', 'deathman'], ['mistchild', 'soft-hours-lonely-lands', 'soda-coast', 'mission-impassible'],
+      ['mission-impassible', 'far-east', 'halide'], ['the-lovers', 'mien-vien', 'an-hoi', 'electric-fish', 'the-garden'],
+      ['xieu-long', 'remnants-of-a-dream', 'lien-quan', 'philia'], ['mistchild', 'soft-hours-lonely-lands', 'soda-coast'],
     ]);
   });
   it('AI: 8 films in three rows, DEATHMAN in front of JAECOO J5, the vertical two beside the back rows', () => {
@@ -467,10 +467,10 @@ describe('shipped content files', () => {
     ]);
   });
 
-  it('projects.json is valid: EDITOR holds 12 films (5 featured), COLORIST 20 (10), AI 8 (5); 23 in all', () => {
+  it('projects.json is valid: EDITOR holds 12 films (5 featured), COLORIST 15 (6), AI 8 (5); 23 in all', () => {
     const at = CHANNELS.map((c) => channelProjects(parseProjects(rawProjects()), c.key));
-    expect(at.map((list) => list.length)).toEqual([12, 20, 8]);
-    expect(at.map((list) => list.filter((p) => p.tileSize === 'large').length)).toEqual([5, 10, 5]);
+    expect(at.map((list) => list.length)).toEqual([12, 15, 8]);
+    expect(at.map((list) => list.filter((p) => p.tileSize === 'large').length)).toEqual([5, 6, 5]);
   });
   it('by kind the file holds 15 human films (6 featured) and 8 machine ones (5 featured)', () => {
     const films = parseProjects(rawProjects());

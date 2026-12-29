@@ -54,7 +54,7 @@ describe('the categories', () => {
       { ...proj('c', 'human'), role: 'Editor / 1st AD' }, { ...proj('d', 'machine'), role: 'AI Generalist' },
     ];
     const at = (key: Parameters<typeof channelProjects>[1]) => channelProjects(all, key).map((p) => p.slug);
-    expect(at('human')).toEqual(['a', 'b']);
+    expect(at('human')).toEqual(['a']); // (owner, 2026-12-29: "all the AI Films must not be in Colorist, despite I wrote Colorist in the description. This is my directive")
     expect(at('editor')).toEqual(['b', 'c']);
     expect(at('filmmaker')).toEqual(['b']);
     expect(at('machine')).toEqual(['b', 'd']);

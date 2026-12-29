@@ -76,20 +76,17 @@ describe('`phoneOrder` in projects.json (lib/content.ts)', () => {
 
 describe('the site\'s own films', () => {
   // (THE GARDEN joined at the chapter's end, 2026-12-17, with no place on the strip given: it follows the rest; since
-  //  2026-12-23 COLORIST is every film the owner graded, five of the AI kind among them)
-  const FLOOR = ['remnants-of-a-dream', 'mien-vien', 'katara', 'the-father', 'forest-onsen', 'mistchild', 'an-hoi', 'lien-quan', 'jaecoo-j5',
-    'soda-coast', 'electric-fish', 'soft-hours-lonely-lands', 'philia', 'mission-impassible', 'halide', 'far-east', 'the-lovers', 'xieu-long',
-    'deathman', 'the-garden'];
+  //  2026-12-29 no AI film stands on COLORIST, whatever its role line says)
+  const FLOOR = ['remnants-of-a-dream', 'mien-vien', 'mistchild', 'an-hoi', 'lien-quan', 'soda-coast', 'electric-fish', 'soft-hours-lonely-lands', 'philia',
+    'mission-impassible', 'halide', 'far-east', 'the-lovers', 'xieu-long', 'the-garden'];
   // Temptation, Philia, Miên Viễn, Mr. Purple, The Lovers, The Betrothal, HALIDE, Far East: the owner's eight, by slug
   const FIRST = ['xieu-long', 'philia', 'mien-vien', 'electric-fish', 'the-lovers', 'an-hoi', 'halide', 'far-east'];
 
   it('chapter one\'s strip opens on the owner\'s eight, in their order, then the rest in the file\'s order', () => {
     const strip = slugs(stripFilms(channelProjects(real(), 'human'), 'human'));
     expect(strip.slice(0, 8)).toEqual(FIRST);
-    expect(strip.slice(8, 11)).toEqual(['deathman', 'jaecoo-j5', 'katara']); // (then the AI films the owner numbered, in their order)
-    expect(strip.slice(11)).toEqual(FLOOR.filter((s) => !strip.slice(0, 11).includes(s)));
-    expect(strip.slice(11)).toEqual(['remnants-of-a-dream', 'the-father', 'forest-onsen', 'mistchild', 'lien-quan', 'soda-coast', 'soft-hours-lonely-lands',
-      'mission-impassible', 'the-garden']);
+    expect(strip.slice(8)).toEqual(FLOOR.filter((s) => !FIRST.includes(s)));
+    expect(strip.slice(8)).toEqual(['remnants-of-a-dream', 'mistchild', 'lien-quan', 'soda-coast', 'soft-hours-lonely-lands', 'mission-impassible', 'the-garden']);
   });
   it('EDITOR and FILMMAKER open by the same rule: the owner\'s eight that stand there, then DEATHMAN, JAECOO, KATARA, then the rest', () => {
     const strip = (key: 'editor' | 'filmmaker') => slugs(stripFilms(channelProjects(real(), key), key));
@@ -128,10 +125,9 @@ describe('the site\'s own films', () => {
 
 describe('the strip is built from that order, and only the strip', () => {
   const view = file('src/works/reel-view.ts');
-  it('one helper gives a chapter\'s films to the strip and to its rail', () => {
+  it('one helper gives a chapter\'s films to the strip', () => {
     expect(view).toMatch(/const filmsOf = \(key: ChannelKey\) => stripFilms\(channelProjects\(projects, key\), key\);/);
     expect(view).toMatch(/const films = filmsOf\(ch\.key\);/); // (the panes)
-    expect(view).toMatch(/const films = filmsOf\(active\)/); // (the rail's ticks: one per film, in the panes' order)
     expect(view).not.toMatch(/const films = channelProjects\(/);
   });
   it('no other part of WORK reads the phone\'s order', () => {

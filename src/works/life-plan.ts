@@ -289,11 +289,13 @@ export function createLife(
 /** What is his, from the firmest: his body, his next steps with it, and the ground his act needs with both. One that stands in
  *  the last may cross it on the way out, and none enters a firmer one from outside it. */
 const firm = (g: Giant): Giant[] => [{ ...g, at: g.at.slice(0, 1) }, { ...g, at: g.at.slice(0, 2) }, g];
-/** Is the giant in the way at p, coming from where it stands? (One that stands in him already may go anywhere further out.) */
+/** Is the giant in the way at p, coming from where it stands? One that stands in him already may go anywhere further out,
+ *  and one on the ground his act needs may cross that: penned between it and a film it had no other way, and stood there
+ *  until he gave up, or came up through it. */
 function shut(life: Life, a: Actor, p: P, spare: number): boolean {
   if (!life.giant) return false;
   const k = life.kinds[a.kind];
-  return firm(life.giant).some((g, i) => { const air = airTo(g, k, p); return air < (i === 2 ? spare : 0) && air <= airTo(g, k, a); });
+  return firm(life.giant).some((g, i) => { const air = airTo(g, k, p), here = airTo(g, k, a); return air < (i === 2 ? spare : 0) && (i === 2 ? here >= 0 : true) && air <= here; });
 }
 /** Would this stride toward its goal take it into him? Off a cell's middle the first strides of a way out may lead past him
  *  before they lead away: one that is in him, or on ground he is about to take, is let go on to a goal further out (without
@@ -301,15 +303,16 @@ function shut(life: Life, a: Actor, p: P, spare: number): boolean {
 function stopped(life: Life, a: Actor, to: P): boolean {
   if (!life.giant) return false;
   const k = life.kinds[a.kind], goal = a.goal ?? to;
-  return firm(life.giant).some((g) => { const here = airTo(g, k, a), air = airTo(g, k, to); return air < 0 && air <= here && (here >= 0 || airTo(g, k, goal) <= here); });
+  return firm(life.giant).some((g, i) => { const here = airTo(g, k, a), air = airTo(g, k, to); return air < 0 && air <= here && (here >= 0 || (i < 2 && airTo(g, k, goal) <= here)); });
 }
 
 /** It stands where he is, or where he is about to be: it goes at once, and not back into him. True when it set out. */
 function makeWay(life: Life, a: Actor, i: number): boolean {
   const g = life.giant, k = life.kinds[a.kind];
-  if (!g || i === g.held || airTo(g, k, a) >= -1 || (a.goal && airTo(g, k, a.goal) > airTo(g, k, a) + 1)) return false; // (or it is on its way out)
+  if (!g || i === g.held || airTo(g, k, a) >= -1) return false;
   let from: P = g.at[0][0], near = Infinity;
   for (const s of g.at) { const p = nearOn(s, a), f = apart(p, a); if (f < near) { near = f; from = p; } }
+  if (a.goal && (airTo(g, k, a.goal) > airTo(g, k, a) + 1 || apart(from, a.goal) > near + 1)) return false; // (it is on its way out)
   if (!leg(life, a, { p: from, away: true })) return false;
   a.hurry = Math.max(a.hurry, 2 * STEPS); a.more = 0; a.mind = null;
   return true;
@@ -357,6 +360,7 @@ function leg(life: Life, a: Actor, want: { p: P; away: boolean } | null): boolea
     if (want) {
       const gain = (far(p) - far({ u: a.u, v: a.v })) * (want.away ? 1 : -1);
       score *= gain > 0 ? 6 * (1 + gain / CELL) : 0.15;
+      if (want.away && life.giant && airTo(life.giant, k, p) >= 0) score *= 6; // (clear of him altogether, sooner than along his way)
     }
     if (!best || score > best.score) best = { p, facing: d.facing, score };
   }

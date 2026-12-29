@@ -8,7 +8,7 @@ import { pickLoopFiles } from './loop-files';
 import { wallsOf, type WallKey } from './roles';
 import { wallManifestEntry, type LoopPrint, type WallEntry, type WallMap } from './wall-files';
 
-/** the walls there are: COLORIST's (EDITOR and FILMMAKER borrow it: lib/content.ts wallFor) and AI's */
+/** the walls there are: the one COLORIST, EDITOR and FILMMAKER play (lib/content.ts wallFor) and AI's */
 export const CHAPTERS = ['human', 'machine'] as const satisfies readonly WallKey[];
 
 export interface ChapterFilm { slug: string; walls: WallKey[]; film: string | null }

@@ -36,13 +36,9 @@ describe("a keyboard's focus on the phone strip's pane", () => {
     expect(ring).toContain('box-shadow: inset 0 0 0 2px var(--accent)');
   });
 
-  it("stands over the sprockets and the pane's words, in the frame's own layer", () => {
-    const sprockets = zOf(rule('.rl-frame::before'));
-    expect(sprockets).toBe(3);
-    expect(zOf(ring)).toBeGreaterThan(sprockets);
+  it("stands over the pane's words, inside the pane", () => {
     expect(zOf(ring)).toBeGreaterThan(zOf(rule('.rl-cap')));
-    // (why the ring is inside: the frame clips, and the link fills it)
-    expect(rule('.rl-frame')).toContain('overflow: hidden');
+    // (why the ring is inside: the panes touch, and the next one would cover it)
     expect(rule('.rl-link')).toContain('position: absolute; inset: 0;');
   });
 

@@ -4,9 +4,9 @@ import { aspectRatio, parseJson, parseProjects } from '../src/lib/content';
 import { softBreaks } from '../src/lib/escape';
 import { channelsOf } from '../src/lib/roles';
 import {
-  capKeyframes, capOpacity, coast, COAST_TAU, lapProgress, loopsAllowed, MAX_THROW, offsetFromLap, paneKeyframes, offsetForRail, ONE_LINE_MIN, oneLineSize, paneInView, panePlay, paneTop, railProgress,
+  capKeyframes, capOpacity, coast, COAST_TAU, lapProgress, loopsAllowed, MAX_THROW, offsetFromLap, paneKeyframes, ONE_LINE_MIN, oneLineSize, paneInView, panePlay, paneTop,
   REEL_QUERY, REEL_WORDS, reelMode, releaseSpeed, roleLine, ROLL_SECONDS, shownSize, stripOrder, TITLE_MAX, TITLE_MIN, TITLE_SCALE, wrapStart,
-  lapSeconds, lapUnits, offsetForPane, offsetForPlace, PANE_UNITS, places, railTicks, rollPace, screenUnits, SIDE_QUERY, stripPlace,
+  lapSeconds, lapUnits, offsetForPane, offsetForPlace, PANE_UNITS, places, rollPace, screenUnits, SIDE_QUERY, stripPlace,
   arrivalOffset, lanesToRetime, arrivalFilms, firstPosters, restPosters, stripFilms,
 } from '../src/works/reel';
 import { channelProjects } from '../src/works/channels';
@@ -160,7 +160,7 @@ describe('the rolling strip', () => {
     expect(paneTop(0, 1, 390, 390, 12)).toBe(-390);
   });
 
-  it("knows the film in view, the pane under the screen's middle; the rail's playhead marks that point of the lap", () => {
+  it("knows the film in view, the pane under the screen's middle", () => {
     const twelve = ones(12), ch2 = [1, 1, 1, 1, 2];
     expect(paneInView(-UNIT / 2, UNIT, VIEW, twelve)).toBe(0); // (the first pane's middle on the screen's)
     expect(paneInView(0, UNIT, VIEW, twelve)).toBe(1); // (at rest the middle is the second pane's top)
@@ -170,29 +170,6 @@ describe('the rolling strip', () => {
     expect(paneInView(3 * UNIT, UNIT, VIEW, ch2)).toBe(4); // (the tall pane, from its top …)
     expect(paneInView(5 * UNIT - 1, UNIT, VIEW, ch2)).toBe(4); // (… to its foot)
     expect(paneInView(0, UNIT, VIEW, [])).toBe(0);
-    // the playhead sits on a film's tick when that film's middle is on the screen's
-    const ticks = railTicks(ch2);
-    ch2.forEach((u, i) => expect(railProgress(offsetForPane(places(ch2)[i], u, UNIT, VIEW, 6, 0), UNIT, VIEW, 6)).toBeCloseTo(ticks[i], 9));
-    expect(railProgress(0, UNIT, VIEW, 12)).toBeCloseTo(1 / 12, 9); // (at rest: between the first two films' ticks)
-    expect(railProgress(12 * UNIT, UNIT, VIEW, 12)).toBeCloseTo(1 / 12, 9);
-    for (const i of [0, 4, 11]) expect(railProgress(i * 390, 390, 390, 12)).toBeCloseTo((i + 0.5) / 12, 9); // (on its side, as before: on its tick when it stands square)
-    expect(railProgress(0, 0, VIEW, 12)).toBe(0);
-  });
-
-  it("a touch on the rail brings that point of the lap to the screen's middle, on the lap the strip is already on", () => {
-    const twelve = ones(12), ticks = railTicks(twelve);
-    for (const i of [0, 3, 5, 11]) {
-      const at = offsetForRail(ticks[i], UNIT, VIEW, 12, 0);
-      expect(paneInView(at, UNIT, VIEW, twelve)).toBe(i);
-      expect(railProgress(at, UNIT, VIEW, 12)).toBeCloseTo(ticks[i], 9);
-      expect(Math.abs(at)).toBeLessThanOrEqual(6 * UNIT); // (the short way round)
-    }
-    // the vertical film's tick stands its pane square in the screen
-    expect(paneTop(4, 2, offsetForRail(railTicks([1, 1, 1, 1, 2])[4], UNIT, VIEW, 6, 0), UNIT, 6)).toBeCloseTo(0, 6);
-    const far = 40 * 12 * UNIT; // (forty laps on)
-    expect(Math.abs(offsetForRail(0.5, UNIT, VIEW, 12, far) - far)).toBeLessThanOrEqual(6 * UNIT);
-    expect(offsetForRail(-1, UNIT, VIEW, 12, 0)).toBeCloseTo(-VIEW / 2, 6); // (held to the rail's ends)
-    expect(offsetForRail(11.5 / 12, 390, 390, 12, 0)).toBeCloseTo(-390, 6); // (on its side, as before: the last film is one pane back)
   });
 
   it('a short chapter is laid again until it holds the screen and its tallest pane, and never fewer than three panes', () => {
@@ -349,15 +326,16 @@ describe('the strip, measured in units: two panes on an upright screen', () => {
     expect(REEL_QUERY).toContain(SIDE_QUERY); // (the short screen the page asks about is the sideways one)
   });
 
-  it("a pane's place is the units before it, and a lap is all of them: the four categories hold 20, 12, 11 and 8", () => {
+  it("a pane's place is the units before it, and a lap is all of them: the four categories hold 15, 12, 11 and 8", () => {
     expect(places([1, 1, 1, 1, 2])).toEqual([0, 1, 2, 3, 4]);
     expect(places([2, 1, 1])).toEqual([0, 2, 3]);
     expect(places([])).toEqual([]);
     expect(lapUnits([1, 1, 1, 1, 2])).toBe(6);
     expect(lapUnits([])).toBe(0);
     // (COLORIST: fourteen films since THE LOVERS and XIÊU LÒNG, 2026-11-24; fifteen since THE GARDEN, 2026-12-17; twenty
-    //  since the four categories, 2026-12-23, which put the five AI films the owner graded there too)
-    expect(lapUnits(unitsOf('human'))).toBe(20);
+    //  since the four categories, 2026-12-23, which put the five AI films the owner graded there too; fifteen again
+    //  since 2026-12-29: "all the AI Films must not be in Colorist")
+    expect(lapUnits(unitsOf('human'))).toBe(15);
     expect(lapUnits(unitsOf('editor'))).toBe(12);
     expect(lapUnits(unitsOf('filmmaker'))).toBe(11);
     // (seven films, one unit each since ANESSA, 2026-12-17: GALAXY Z FOLD 8 ULTRA, 9:16, was two units, and the lap of
@@ -376,14 +354,6 @@ describe('the strip, measured in units: two panes on an upright screen', () => {
       expect((total * unit) / lapSeconds(total, unit, view)).toBeCloseTo(rollPace(view), 9); // (a lap's length over its time)
     }
     expect(lapSeconds(12, 422, 0)).toBe(0);
-  });
-
-  it("the rail has one tick a film, at its middle along the lap: a pane twice as tall has a stretch twice as long", () => {
-    const close = (got: number[], want: number[]) => { expect(got).toHaveLength(want.length); got.forEach((g, i) => expect(g).toBeCloseTo(want[i], 9)); };
-    close(railTicks([1, 1, 1, 1, 2]), [0.5 / 6, 1.5 / 6, 2.5 / 6, 3.5 / 6, 5 / 6]);
-    close(railTicks([1, 1, 1, 1, 1]), [0.1, 0.3, 0.5, 0.7, 0.9]); // (on its side: evenly, as before)
-    close(railTicks(Array.from({ length: 12 }, () => 1)), Array.from({ length: 12 }, (_, i) => (i + 0.5) / 12));
-    expect(railTicks([])).toEqual([]);
   });
 
   it("the strip's place is the pane under the screen's middle; it holds through a turn of the phone", () => {
@@ -447,17 +417,13 @@ describe('the strip, measured in units: two panes on an upright screen', () => {
     }
   });
 
-  it("at arrival the screen's middle is the seam between the last film and film 1: the film in view is film 1, the playhead at the rail's top, moving down", () => {
+  it("at arrival the screen's middle is the seam between the last film and film 1: the film in view is film 1", () => {
     const twelve = Array.from({ length: 12 }, () => 1), off = arrivalOffset(twelve, 422, 844);
     expect(stripPlace(off, 422, 844, twelve)).toEqual([0, 0]);
     expect(paneInView(off, 422, 844, twelve)).toBe(0);
-    expect(railProgress(off, 422, 844, 12)).toBe(0);
-    expect(railProgress(off + 1, 422, 844, 12)).toBeCloseTo(1 / (12 * 422), 9); // (a pixel on, a pixel down the rail: no wrap from its end)
-    expect(railProgress(off + 1, 422, 844, 12)).toBeLessThan(railTicks(twelve)[0]); // (above film 1's tick, coming to it)
     const tallLast = [1, 1, 1, 1, 2], o2 = arrivalOffset(tallLast, 422, 844); // (a strip whose last pane is tall: its lower half above film 1)
     expect(paneTop(4, 2, o2, 422, 6)).toBeCloseTo(-422, 9);
     expect(stripPlace(o2, 422, 844, tallLast)).toEqual([0, 0]);
-    expect(railProgress(o2, 422, 844, 6)).toBe(0);
   });
 });
 

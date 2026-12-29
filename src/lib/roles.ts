@@ -38,7 +38,9 @@ export function directedLine(p: { role: string; director: string }): string {
 /** THE CATEGORIES OF WORK (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.).
  *  Please no 1st AD and Sound Designer tho, cuz those are not my mains."). A film stands in every category it belongs
  *  to, and its role line says which: COLORIST for `Colorist`, EDITOR for `Editor`, FILMMAKER for `Director`. AI
- *  GENERALIST is the film's `category`. FILMMAKER is archived since the morning after (no tab; works/channels.ts), and
+ *  is the film's `category`, and AN AI FILM NEVER STANDS ON COLORIST, whatever its role line says (owner, 2026-12-29:
+ *  "all the AI Films must not be in Colorist, despite I wrote Colorist in the description. This is my directive"). It
+ *  keeps its place on EDITOR, and its credit still reads Colorist wherever its roles are shown. FILMMAKER is archived since the morning after (no tab; works/channels.ts), and
  *  is still answered for here so it can be relit. The keys `human` (COLORIST) and `machine` (AI) are the two chapters'
  *  old ones, so every shared link, history entry and wall file keeps working. */
 export type ChannelKey = 'human' | 'editor' | 'filmmaker' | 'machine';
@@ -54,17 +56,17 @@ export function channelsOf(p: { role?: string; category: 'human' | 'machine' }):
   const roles = parts(p.role ?? '');
   if (!roles.length) return [p.category];
   const out = ROLE_OF.filter(([, is]) => roles.some((r) => is.test(r))).map(([key]) => key);
-  return p.category === 'machine' ? [...out, 'machine'] : out;
+  return p.category === 'machine' ? [...out.filter((key) => key !== 'human'), 'machine'] : out;
 }
 
-/** THE WALL VIDEOS A FILM HAS A TILE IN (public/content/walls/): `human` holds the COLORIST films, which are EDITOR's and
- *  FILMMAKER's too, and `machine` the AI ones. It takes a row of projects.json as it is written, so the script that
+/** THE WALL VIDEOS A FILM HAS A TILE IN (public/content/walls/): `human` is the one COLORIST, EDITOR and FILMMAKER
+ *  all play, so it holds the films of the three (an AI film cut by the owner stands on EDITOR), and `machine` the AI ones. It takes a row of projects.json as it is written, so the script that
  *  builds the walls (scripts/make-walls.mjs, run by Node: this file imports nothing) and the manifest that lists them
  *  (lib/wall-scan.ts) hold to this one rule. */
 export type WallKey = 'human' | 'machine';
 export function wallsOf(row: { role?: unknown; category?: unknown }): WallKey[] {
   const at = channelsOf({ role: typeof row.role === 'string' ? row.role : '', category: row.category === 'machine' ? 'machine' : 'human' });
-  return at.filter((key): key is WallKey => key === 'human' || key === 'machine');
+  return [...(at.some((key) => key !== 'machine') ? ['human' as const] : []), ...(at.includes('machine') ? ['machine' as const] : [])];
 }
 
 /** THE PRODUCTION HOUSE, UNDER WHO DIRECTED, IN THE SAME GOLD (owner, 2026-12-17, of the film page's sheet: "I also want

@@ -1,7 +1,8 @@
 import { ISO } from '../src/works/constants';
 import { openingFor, type Box as Chrome } from '../src/works/opening';
-import { castDot, K } from '../src/works/life-cast';
+import { castDot } from '../src/works/life-cast';
 import { toWorld } from '../src/works/life-plan';
+import { dotFor } from '../src/works/teddy/plan';
 import type { chapterFloor } from './chapter-floor';
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -17,5 +18,5 @@ export function opened(f: ReturnType<typeof chapterFloor>, w = 1920, h = 950, fi
   const panes = f.panes.map((p) => ({ ...toWorld((p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2), halfW: (ISO.a * (p.u1 - p.u0 + p.v1 - p.v0)) / 2, halfH: (ISO.b * (p.u1 - p.u0 + p.v1 - p.v0)) / 2, card: { w: p.u1 - p.u0, h: p.v1 - p.v0 }, featured: false }));
   const at = openingFor(panes, { w, h }, fine, Math.max(0.16, Math.min(0.5, w / 1920)), chromeOf(w, h, fine))!, s = at.scale;
   const top = 96, foot = 40, x = -w / 2 - at.x, y = -h / 2 - at.y;
-  return { scale: s, view: { x: x / s, y: (y + top) / s, w: w / s, h: (h - top - foot) / s }, avoid: chromeOf(w, h, false).map((b) => ({ x: (x + b.x - 10) / s, y: (y + b.y - 10) / s, w: (b.w + 20) / s, h: (b.h + 20) / s })), dot: Math.min(K * (4 / 3), 1 / s), toyDot: Math.max(1, Math.round(castDot(s, fine) * s)) / s, castDot: castDot(s, fine) };
+  return { scale: s, view: { x: x / s, y: (y + top) / s, w: w / s, h: (h - top - foot) / s }, avoid: chromeOf(w, h, false).map((b) => ({ x: (x + b.x - 10) / s, y: (y + b.y - 10) / s, w: (b.w + 20) / s, h: (b.h + 20) / s })), dot: dotFor(s), toyDot: Math.max(1, Math.round(castDot(s, fine) * s)) / s, castDot: castDot(s, fine) };
 }

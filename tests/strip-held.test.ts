@@ -10,7 +10,7 @@ import { fingerLands } from '../src/works/reel';
 const view = readFileSync('src/works/reel-view.ts', 'utf8').replace(/\r\n/g, '\n');
 const css = readFileSync('src/styles/components.css', 'utf8').replace(/\r\n/g, '\n');
 
-describe('a finger lands on the strip or its rail (works/reel.ts: fingerLands)', () => {
+describe('a finger lands on the strip (works/reel.ts: fingerLands)', () => {
   it('a first finger starts', () => { expect(fingerLands(false, true)).toBe('start'); });
   it('a first finger while one is on record takes over: the one on record lifted, and the page never heard', () => {
     expect(fingerLands(true, true)).toBe('takeover');
@@ -25,7 +25,6 @@ describe('the strip lets the finger go (works/reel-view.ts)', () => {
   it('in one place: no other line clears what the finger holds', () => {
     expect(view.match(/\bpointer = null;/g)).toHaveLength(1);
     expect(view.match(/\btouching = false;/g)).toHaveLength(1);
-    expect(view.match(/\bscrubbing = false;/g)).toHaveLength(1);
   });
   it('on a lift wherever it arrives, a last finger off the screen, a lost capture, and the page or the strip going', () => {
     for (const t of ['pointerup', 'pointercancel']) expect(view).toContain(`window.addEventListener('${t}', strayLift, true);`);
@@ -41,9 +40,9 @@ describe('the strip lets the finger go (works/reel-view.ts)', () => {
     expect(at).toBeGreaterThan(0);
     expect(view.slice(at, view.indexOf("root.addEventListener('click'", at))).not.toMatch(/setTimeout|setInterval/);
   });
-  it('a finger takes the strip from the keyboard, on the strip and on the rail', () => {
+  it('a finger takes the strip from the keyboard', () => {
     expect(view.match(/pinned = false; \/\/ \(a finger takes the strip from the keyboard/g)).toHaveLength(1);
-    expect(view.match(/if \(!land\(e\)\) return;/g)).toHaveLength(2);
+    expect(view.match(/if \(!land\(e\)\) return;/g)).toHaveLength(1);
   });
   it("a finger's target is the pane, never a picture the plan may take away under it", () => {
     expect(css).toContain('\n.rl-poster, .rl-loop { pointer-events: none; }');

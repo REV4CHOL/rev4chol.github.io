@@ -371,7 +371,7 @@ describe('a phone gets the reel, never the floor (pins)', () => {
   it("the floor's world, legend and tabs leave a phone; the reel's rules come with its class", () => {
     expect(css).toContain('.works-main.is-reel #floor, .works-main.is-reel .ch-switch, .works-main.is-reel #tile-label,');
     expect(css).toContain('.works-main.is-reel:not(.is-list) .floor-hint { display: none; }');
-    expect(css).toContain('.works-main.is-reel.is-list .reel, .works-main.is-reel.is-list .rl-rail, .works-main.is-reel.is-list .rl-foot { display: none; }');
+    expect(css).toContain('.works-main.is-reel.is-list .reel, .works-main.is-reel.is-list .rl-foot { display: none; }');
   });
 
   it('a chapter\'s name stands bigger than its CH·NN line in the foot, upright and on its side', () => {
@@ -440,7 +440,7 @@ describe('a phone gets the reel, never the floor (pins)', () => {
     expect(view).not.toContain('is-tall');
     expect(view).toContain("const li = el('li', 'rl-frame');");
     expect(view).toContain('side = window.matchMedia(SIDE_QUERY).matches;'); // (the view counts units on the styles' own line)
-    expect(css).toContain('.rl-poster, .rl-loop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--focus, 50% 50%); }');
+    expect(css).toContain('.rl-poster, .rl-loop { position: absolute; inset: -2px 0; width: 100%; height: calc(100% + 4px); object-fit: cover; object-position: var(--focus, 50% 50%); }');
     expect(view).toContain("pane.style.setProperty('--focus', p.focus);");
   });
 
@@ -463,17 +463,15 @@ describe('a phone gets the reel, never the floor (pins)', () => {
 
   // (owner, 2026-11-24: "we should be able to see two panes on the phone screen at the same time") the strip is measured
   // in units, with two heights apart: the screen's and a unit's (tests/reel.test.ts holds the rules)
-  it('the strip is measured in units: two heights, its place kept through a turn of the phone, the rail by units', () => {
+  it('the strip is measured in units: two heights, its place kept through a turn of the phone', () => {
     expect(view).toContain('view = strip.ol.clientHeight || window.innerHeight;'); // (no height yet under the LIST: the window's)
     expect(view).toContain('unit = view / screenUnits(side);');
     expect(view).toContain('strip.units = strip.order.map(() => PANE_UNITS);'); // (every pane one unit, a vertical film's too)
     expect(view).toContain('const order = stripOrder(films.map(() => PANE_UNITS), screenUnits(false));');
     expect(view).not.toContain('paneUnits');
     expect(view).toContain('offset = offsetForPlace(pane, part, unit, view, strip.units);');
-    expect(view).toMatch(/remeasure\(\); \/\/ \(the same film stays in view through a turn of the phone\)\s+paintRail\(\);/);
-    expect(view).toMatch(/measure\(\);\s+paintRail\(\);\s+fit\(strip\);/); // (the ticks need the panes' units)
+    expect(view).toMatch(/remeasure\(\); \/\/ \(the same film stays in view through a turn of the phone\)/);
     expect(view).toContain('offset = offsetForPane(strip.at[i], strip.units[i], unit, view, strip.total, offset);');
-    expect(view).toContain('offset = offsetForRail((clientY - r.top) / Math.max(1, r.height), unit, view, strip.chapter, offset);');
   });
 
   it("a vertical film stands vertical: on a phone held on its side it stands whole, never cropped wide", () => {

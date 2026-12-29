@@ -102,7 +102,7 @@ describe('is the page zoomed (lib/page-zoom.ts)', () => {
 
 describe('the styles hand the touches back while the page is zoomed', () => {
   it('every surface that takes them all, in one block with no media query, above the reveal', () => {
-    const rule = 'html.rvl-zoomed-far .rl-strip, html.rvl-zoomed-far .rl-rail, html.rvl-zoomed #floor,\nhtml.rvl-zoomed body.page-about { touch-action: auto; }';
+    const rule = 'html.rvl-zoomed-far .rl-strip, html.rvl-zoomed #floor,\nhtml.rvl-zoomed body.page-about { touch-action: auto; }';
     const at = css.indexOf(rule);
     expect(at).toBeGreaterThan(0);
     expect(at).toBeLessThan(css.lastIndexOf('body { visibility: visible; }'));
@@ -112,22 +112,21 @@ describe('the styles hand the touches back while the page is zoomed', () => {
     expect(bare.split('{').length).toBe(bare.split('}').length); // (outside every @media)
   });
 
-  it("at the page's own size the wall, STORY, the strip and its rail keep every touch: a pinch on the strip does nothing there (owner, 2026-12-23: 'Strip ignores pinch-in')", () => {
+  it("at the page's own size the wall, STORY and the strip keep every touch: a pinch on the strip does nothing there (owner, 2026-12-23: 'Strip ignores pinch-in')", () => {
     expect(css).toMatch(/\n#floor \{[^}]*touch-action: none;/);
     expect(read('src/styles/story.css')).toMatch(/\nbody\.page-about \{[^}]*touch-action: none;/);
     expect(css).toMatch(/\n\.rl-strip \{[^}]*touch-action: none;/);
-    expect(css).toMatch(/\n\.rl-rail \{[^}]*touch-action: none;/);
   });
 
-  it('zoomed from elsewhere, the strip and its rail hand the two fingers back, so the page can always be pinched back; one finger stays theirs until the zoom is worth panning', () => {
-    const back = '\nhtml.rvl-zoomed .rl-strip, html.rvl-zoomed .rl-rail { touch-action: pinch-zoom; }';
+  it('zoomed from elsewhere, the strip hands the two fingers back, so the page can always be pinched back; one finger stays its own until the zoom is worth panning', () => {
+    const back = '\nhtml.rvl-zoomed .rl-strip { touch-action: pinch-zoom; }';
     const at = css.indexOf(back);
-    const far = css.indexOf('html.rvl-zoomed-far .rl-strip, html.rvl-zoomed-far .rl-rail, html.rvl-zoomed #floor,');
+    const far = css.indexOf('html.rvl-zoomed-far .rl-strip, html.rvl-zoomed #floor,');
     expect(at).toBeGreaterThan(0);
     expect(at).toBeLessThan(far); // (equal weight: the later rule wins where the zoom is far)
     const bare = css.slice(0, at).replace(/\/\*[\s\S]*?\*\//g, '');
     expect(bare.split('{').length).toBe(bare.split('}').length); // (outside every @media)
-    expect(css).not.toMatch(/\n\.rl-(strip|rail) \{[^}]*touch-action: pinch-zoom;/); // (never at the page's own size)
+    expect(css).not.toMatch(/\n\.rl-strip \{[^}]*touch-action: pinch-zoom;/); // (never at the page's own size)
   });
 
   it('two quick taps on a control never zoom the page, and the rule outweighs no control that takes its own touches', () => {

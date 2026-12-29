@@ -5,18 +5,20 @@
  *    same time"), a vertical film's too (owner, 2026-11-29); on a phone held on its side every pane is the screen. It arrives
  *    with film 1 at the screen's bottom (owner, 2026-11-24: "Film 1 in the lower half"), and from the first frame it
  *    rolls on, one screen's height every ROLL_SECONDS.
- *  - The roll runs on the compositor: each pane, its words and the rail's playhead run one linear animation a lap,
+ *  - The roll runs on the compositor: each pane and its words run one linear animation a lap,
  *    phased by where they stand, so the screen's own clock moves them and a busy page (a film's video starting) never
  *    stutters the strip (owner, 2026-10-20: "I want the auto scrolling to happen instantly, but slower and smoother").
  *  - A finger takes it: the timelines pause and follow the finger; a release throws the strip, and the throw eases
  *    straight back into the roll, where the clock takes it again. A tap opens the film under it; a drag opens none.
  *    Under CALM it never rolls by itself.
  *  - A pane: the film's poster, then its loop, covering it around the film's focus point; on it only the film's name
- *    and its roles, and the house's hardware without words (the accent tab, the scan lines, the sprockets; no
+ *    and its roles, and the accent tab (no
  *    viewfinder: owner, 2026-11-25, "Remove the camera frame viewfinder in the WORK section scroll"). The words fade as they pass under the header and the foot. A vertical film on a phone held on its
  *    side stands whole in the middle.
- *  - Down the right, the scrub rail: a tick per film, the lime playhead travelling with the strip; a touch along it moves
- *    the strip there. At the foot, the categories in two rows (EDITOR, COLORIST; AI) and LIST.
+ *  - Nothing runs down its sides and nothing lies between two films (owner, 2026-12-29: "REmove the strips on both left
+ *    and right. And also remove the bluish border between films. I want the border to be seamlessly connected together
+ *    instead"; of two joins shown they chose "A: Clean cut"): the sprockets, the scrub rail and the blue hairline are
+ *    gone, and the pictures touch. At the foot, the categories in two rows (EDITOR, COLORIST; AI) and LIST.
  *  - Every pane on the screen plays its loop. The panes within one unit of the screen rest, loaded and paused, so the
  *    next to come in starts the moment it enters (owner, 2026-11-24: three loops decode at most); further off they give
  *    their video back. A refused play() (iOS Low Power Mode) turns the loops into MP4 images (lib/autoplay.ts).
@@ -33,8 +35,8 @@ import { fillTitle, settleLockup } from '../lib/title';
 import { reelReturn, type ReelPlace } from './back-state';
 import { CHANNELS, type ChannelKey, channelProjects } from './channels';
 import {
-  arrivalOffset, capKeyframes, coast, fingerLands, focusCentres, lanesToRetime, lapProgress, lapSeconds, lapUnits, loopKind, loopsAllowed, loopsPin, offsetForPane, offsetForPlace, offsetForRail, offsetFromLap,
-  onePlays, oneLineSize, paneInView, paneKeyframes, panePlay, paneTop, PANE_UNITS, places, railProgress, railTicks, REEL_WORDS, releaseSpeed,
+  arrivalOffset, capKeyframes, coast, fingerLands, focusCentres, lanesToRetime, lapProgress, lapSeconds, lapUnits, loopKind, loopsAllowed, loopsPin, offsetForPane, offsetForPlace, offsetFromLap,
+  onePlays, oneLineSize, paneInView, paneKeyframes, panePlay, paneTop, PANE_UNITS, places, REEL_WORDS, releaseSpeed,
   paneLabel, roleLine, rollPace, screenUnits, shownSize, SIDE_QUERY, stripFilms, stripOrder, stripPlace, TAP_SLOP, TITLE_MAX, TITLE_MIN, wrapStart,
   type LoopKind, type PanePlay,
 } from './reel';
@@ -77,22 +79,19 @@ interface Strip {
   films: number;
   /** the film behind each pane (works/reel.ts: stripOrder) */
   order: number[];
-  /** as the screen stands (measure): each pane's height in units and its place, the strip's lap and the chapter's */
+  /** as the screen stands (measure): each pane's height in units and its place, the strip's lap */
   units: number[];
   at: number[];
   total: number;
-  chapter: number;
 }
 
 export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions): Reel {
   const total = projects.length;
   const root = el('section', 'reel');
   root.setAttribute('aria-label', 'The films, rolling');
-  const rail = el('div', 'rl-rail');
-  rail.setAttribute('aria-hidden', 'true');
   const foot = el('nav', 'rl-foot');
   foot.setAttribute('aria-label', 'Films by role');
-  main.append(root, rail, foot);
+  main.append(root, foot);
 
   /* ------------------------------------------------------------ the strips -- */
 
@@ -133,7 +132,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
   };
 
   // a chapter's films as the strip shows them: the owner's own first films, then the rest (works/reel.ts stripFilms).
-  // The panes and the rail's ticks read this one list; the foot's count, the floor and THE LIST keep the file's order
+  // The panes read this one list; the foot's count, the floor and THE LIST keep the file's order
   const filmsOf = (key: ChannelKey) => stripFilms(channelProjects(projects, key), key);
   /** the panes on the screen as a strip arrives, and the next to come in (works/reel.ts: arrivalFilms) */
   const arrives = (i: number, panes: number): boolean => i < 2 || i === panes - 1;
@@ -159,7 +158,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     ol.append(...panes);
     root.append(ol);
     const caps = panes.map((li) => li.querySelector<HTMLElement>('.rl-cap')!);
-    strips.set(ch.key, { ol, panes, caps, spans: caps.map(() => [0, 0]), films: films.length, order, units: [], at: [], total: 0, chapter: 0 });
+    strips.set(ch.key, { ol, panes, caps, spans: caps.map(() => [0, 0]), films: films.length, order, units: [], at: [], total: 0 });
   }
 
   /** a strip's arrival posters asked for now, hidden or not */
@@ -200,8 +199,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
 
   /* ------------------------------------------------------------- the fit -- */
 
-  // the header's bottom (the menu and the switches, measured): the rail starts under it; between it
-  // and the foot's top lies the clear band a pane's words stand in (the foot by its box: its arrival rise moves it)
+  // the header's bottom (the menu and the switches, measured): between it and the foot's top lies the clear band a pane's words stand in (the foot by its box: its arrival rise moves it)
   let bandTop = 0, bandBottom = 0;
   const measureTop = () => {
     let bottom = 0;
@@ -209,7 +207,6 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
       const e = document.querySelector(sel);
       if (e) bottom = Math.max(bottom, e.getBoundingClientRect().bottom);
     }
-    main.style.setProperty('--reel-top', `${Math.ceil(bottom + 8)}px`);
     bandTop = bottom;
     // (the strip's own height: iOS shrinks the window's while the page is zoomed; none yet under the LIST)
     bandBottom = (strip.ol.clientHeight || window.innerHeight) - foot.offsetHeight;
@@ -250,8 +247,8 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
   let strip = strips.get(active)!;
   // two heights (works/reel.ts): the screen's, and a unit's — the height of a pane of one unit
   let offset = 0, v = 0, view = 1, unit = 1, side = false, raf = 0, last = 0;
-  // the finger's own: `pointer` is the one on record, on the strip or (scrubbing) on the rail; letGo() alone clears them
-  let scrubbing = false, lostLifts = 0;
+  // the finger's own: `pointer` is the one on record, on the strip; letGo() alone clears it
+  let lostLifts = 0;
   let parked = false, pinned = false, touching = false, pointer: number | null = null, startY = 0, startOffset = 0, moved = false, dragged = false;
   let fingerAt = -Infinity; // (when a finger last landed on the strip or left it: a focus just after it is the finger's own)
   const moves: [number, number][] = [];
@@ -264,7 +261,6 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     strip.units = strip.order.map(() => PANE_UNITS);
     strip.at = places(strip.units);
     strip.total = lapUnits(strip.units);
-    strip.chapter = lapUnits(strip.units.slice(0, strip.films));
   };
   /** the heights measured anew, the strip keeping its place: the same film under the screen's middle. A strip still
    *  standing where it arrived (CALM, or under the LIST) arrives again: turned on its side, film 1 fills the screen */
@@ -279,16 +275,13 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
 
   /* ---------------------------------------------- the roll, on the compositor -- */
 
-  // Each pane, its words and the rail's playhead run one linear animation a lap (works/reel.ts), phased by where they
-  // stand. Rolling, the screen's clock moves them; by hand (a finger, a coast, a hold), they pause and their times are
+  // Each pane and its words run one linear animation a lap (works/reel.ts), phased by where they stand. Rolling, the screen's clock moves them; by hand (a finger, a coast, a hold), they pause and their times are
   // set from the strip's offset.
   let lanes: { pane: Animation; cap: Animation }[] = [];
-  let head: Animation | null = null;
   let rolling = false;
-  // a lap's time is its length at the roll's pace: the strip's, and the chapter's for the rail's playhead
+  // a lap's time is its length at the roll's pace
   const lapMs = () => lapSeconds(strip.total, unit, view) * 1000;
-  const headMs = () => lapSeconds(strip.chapter, unit, view) * 1000;
-  const timelines = (): Animation[] => [...lanes.flatMap((l) => [l.pane, l.cap]), ...(head ? [head] : [])];
+  const timelines = (): Animation[] => lanes.flatMap((l) => [l.pane, l.cap]);
   // the offset each pane's timelines were last set from (NaN: not since they last ran or were built)
   let shown: number[] = [];
   /** the timelines set from the strip's offset: every one (`all`), or by hand only the panes near the screen
@@ -303,7 +296,6 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
       l.cap.currentTime = t;
       shown[i] = offset;
     }
-    if (head) head.currentTime = railProgress(offset, unit, view, strip.chapter) * headMs();
   };
   /** the strip's offset now: its own by hand; read from the clock while it rolls */
   const offsetNow = (): number => {
@@ -325,8 +317,6 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
       pane: li.animate(paneKeyframes(strip.units[i], strip.total), lane),
       cap: strip.caps[i].animate(capKeyframes(strip.units[i], unit, strip.total, strip.spans[i], [bandTop, bandBottom]), lane),
     }));
-    const ph = rail.querySelector<HTMLElement>('.rl-play');
-    head = ph ? ph.animate([{ transform: 'translate3d(0, 0%, 0)' }, { transform: 'translate3d(0, 100%, 0)' }], { duration: headMs(), iterations: Infinity, easing: 'linear' }) : null;
     for (const a of timelines()) a.pause();
     rolling = false;
     setTimes(true);
@@ -604,7 +594,6 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     if (e.type !== 'pointerup' && e.type !== 'touchend') moved = false;
     pointer = null;
     touching = false;
-    scrubbing = false;
     dragged = moved;
     v = moved ? releaseSpeed(moves, e.timeStamp) : 0;
     wake();
@@ -615,7 +604,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     lostLifts += 1;
     letGo(e);
   };
-  /** A finger lands on the strip or its rail: is it theirs, the strip stopped under it (works/reel.ts fingerLands)? */
+  /** A finger lands on the strip: is it the strip's own, the strip stopped under it (works/reel.ts fingerLands)? */
   const land = (e: PointerEvent): boolean => {
     const as = fingerLands(pointer !== null, e.isPrimary);
     if (as === 'ignore') return false;
@@ -634,7 +623,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
   // the lift of the finger on record, arriving anywhere but where it landed (its own listeners hear it there)
   const strayLift = (e: PointerEvent) => {
     if (e.pointerId !== pointer) return;
-    if (e.target instanceof Node && (scrubbing ? rail : strip.ol).contains(e.target)) return;
+    if (e.target instanceof Node && strip.ol.contains(e.target)) return;
     heal(e);
   };
   window.addEventListener('pointerup', strayLift, true);
@@ -643,9 +632,8 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
   const lastLift = (e: TouchEvent) => { if (!e.touches.length) heal(e); };
   window.addEventListener('touchend', lastLift, { capture: true, passive: true });
   window.addEventListener('touchcancel', lastLift, { capture: true, passive: true });
-  // the browser stopped following it (told to the document where the touched element has left the page). Not the rail
-  // taking the finger over from one of its own ticks: the rail has it then
-  document.addEventListener('lostpointercapture', (e) => { if (e.pointerId === pointer && !rail.hasPointerCapture(e.pointerId)) heal(e); }, true);
+  // the browser stopped following it (told to the document where the touched element has left the page)
+  document.addEventListener('lostpointercapture', (e) => { if (e.pointerId === pointer) heal(e); }, true);
   window.addEventListener('pagehide', () => heal());
 
   for (const s of strips.values()) {
@@ -657,7 +645,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
       moves.push([e.timeStamp, e.clientY]);
     });
     s.ol.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== pointer || scrubbing) return;
+      if (e.pointerId !== pointer) return;
       const dy = e.clientY - startY;
       if (!moved && Math.abs(dy) > TAP_SLOP) moved = true;
       if (moved) { offset = startOffset - dy; setTimes(); plan(); }
@@ -715,38 +703,6 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     wake();
   });
 
-  /* ------------------------------------------------------------- the rail -- */
-
-  // (after measure: a film's tick stands at its middle along the lap, and a tall pane's stretch is twice as long)
-  const paintRail = () => {
-    rail.replaceChildren();
-    const films = filmsOf(active), ticks = railTicks(strip.units.slice(0, strip.films));
-    films.forEach((p, i) => {
-      const t = el('i', 'rl-tick');
-      t.style.top = `${ticks[i] * 100}%`;
-      t.style.setProperty('--acc', p.accent);
-      rail.append(t);
-    });
-    rail.append(el('b', 'rl-play'));
-  };
-  const scrubTo = (clientY: number) => {
-    const r = rail.getBoundingClientRect();
-    offset = offsetForRail((clientY - r.top) / Math.max(1, r.height), unit, view, strip.chapter, offset);
-    v = 0;
-    setTimes();
-    plan();
-  };
-  rail.addEventListener('pointerdown', (e) => {
-    if (!land(e)) return;
-    scrubbing = true;
-    try { rail.setPointerCapture(e.pointerId); } catch { /* a pointer already gone: its lift is heard at the window */ }
-    scrubTo(e.clientY);
-  });
-  rail.addEventListener('pointermove', (e) => { if (scrubbing && e.pointerId === pointer) scrubTo(e.clientY); });
-  const endScrub = (e: PointerEvent) => { if (e.pointerId === pointer) letGo(e); };
-  rail.addEventListener('pointerup', endScrub);
-  rail.addEventListener('pointercancel', endScrub);
-
   /* ------------------------------------------------------------ the rest -- */
 
   let returnTo: ReelPlace | null = o.start ?? null;
@@ -757,7 +713,6 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     pinned = false;
     for (const a of timelines()) a.cancel();
     lanes = [];
-    head = null;
     rolling = false;
     sleep();
     for (const li of [...loops.keys()]) release(li);
@@ -768,7 +723,6 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     paintFoot();
     measureTop();
     measure();
-    paintRail();
     fit(strip);
     offset = arrivalOffset(strip.units, unit, view); // (film 1's bottom edge at the screen's bottom: upright, the chapter's last film above it)
     // a return by Back, the first show only: the place the strip was left on (works/back-state.ts)
@@ -789,7 +743,6 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
       const wasRolling = rolling;
       hold();
       remeasure(); // (the same film stays in view through a turn of the phone)
-      paintRail();
       fit(strip);
       build();
       replan();
@@ -827,7 +780,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     pin: () => pin,
     refused: () => autoplayRefused(),
     /** what holds the strip, flag by flag, how many lifts had to be healed, and the page's own zoom: lib/readout.ts heldBy, reelLine */
-    held: () => ({ rolling, touching, pointer, pinned, parked, scrubbing, hidden: document.hidden, calm: reducedMotion(), lost: lostLifts, zoom: pageScale() }),
+    held: () => ({ rolling, touching, pointer, pinned, parked, hidden: document.hidden, calm: reducedMotion(), lost: lostLifts, zoom: pageScale() }),
     /** hold the strip at `px` (a screenshot's still frame); null lets it roll again */
     hold: (px: number | null) => {
       if (px === null) { pinned = false; roll(); wake(); return; }

@@ -21,21 +21,23 @@ import { K } from '../life-cast';
 
 /** His dots are the floor figures' own; he was drawn small and grown by this much (scripts/teddy/bake.py). */
 export const GROWN = 1.5;
-/** HIS SIZE (owner, 2026-12-28, of a picture where he sat 157 px tall: "I want the bear size to always be like photo 1").
- *  A dot of his is one px of the page where the floor opened, whatever the chapter, the window or the quality tier, so he
- *  is as large on every one; from there he grows and shrinks with the floor. World px, never over a third past K.
+/** HIS SIZE, px of the page a dot of his covers where the floor opened: 1.2, so he sits 188 px tall (owner, 2026-12-29:
+ *  "since the panes got bigger, the bear should be bigger too"; of 188 and 212 px they chose 188). He was 157 px, 1 px a
+ *  dot, since 2026-12-28 ("I want the bear size to always be like photo 1"), and that still holds: he is as large in every
+ *  chapter, window and quality tier; from there he grows and shrinks with the floor. World px, never past `MOST`.
  *  (Whole pixels of the canvas, the robots' rule, gave him 105 to 314 px: the canvas is finer or coarser by the tier.) */
-export const dotFor = (opened: number): number => Math.min(K * (4 / 3), 1 / opened);
+const DOT = 1.2, MOST = K * 1.6;
+export const dotFor = (opened: number): number => Math.min(MOST, DOT / opened);
 /** World px from a drawn px of his (before the growing), at the size a dot is K. `z` below is his size against that one. */
 const PX = GROWN * K;
 /** Floor units covered by one drawn px along the floor's grain. */
 const U = PX / 0.8;
-/** His picture's reach from his foot, world px, at the largest a dot is ever drawn (a third over, as the cast's). */
+/** His picture's reach from his foot, world px, at a dot of K, with a third to spare. */
 export const REACH = { up: 168 * K * (4 / 3), down: 8 * K * (4 / 3), half: 62 * K * (4 / 3) };
 type Reach = { up: number; down: number; half: number };
 const by = (z: number, r: Reach): Reach => ({ up: r.up * z, down: r.down * z, half: r.half * z });
 /** ...and at his size: smaller, he keeps the same air about him; larger, the third takes it up. */
-export const reach = (z: number): Reach => by(Math.min(1, z), REACH);
+export const reach = (z: number): Reach => by(Math.min(MOST / (K * (4 / 3)), z), REACH);
 
 export type Gait = 'waddle' | 'cub' | 'bounce' | 'run' | 'tight' | 'creep';
 export const GAITS = ['waddle', 'cub', 'bounce'] as const;
@@ -816,7 +818,9 @@ function beat(d: Den, s: BearSenses, n: Exclude<Beat, { k: 'set' }>): boolean {
     case 'out': { // out of sight, he looks where there is room for him to come up
       if (at % 4) return false;
       const all = n.among.filter((e) => shown(s, e.p) > 0.7), ways = (e: Edge): Stretch[] => { const w = n.way(e); return w.map((p, i) => stretch(d, i ? w[i - 1] : p, p)); };
-      const e = pick(d, all.filter((o) => nearestToy(d, ways(o)).air > 0)) ?? (at > 4 * WAITS ? pick(d, all) ?? pick(d, n.among) : undefined);
+      const air = (o: Edge): number => nearestToy(d, ways(o)).air, clear = (o: Edge): boolean => air(o) > 0;
+      // (none free for long: one out of the visitor's sight; none at all for very long: the one with the most room)
+      const e = pick(d, all.filter(clear)) ?? (at > 4 * WAITS ? pick(d, n.among.filter(clear)) : undefined) ?? (at > 12 * WAITS ? [...n.among].sort((x, y) => air(y) - air(x))[0] : undefined);
       if (!e) return false;
       const p = n.way(e)[0], q = new Script(d, b.pose, p);
       n.then(q.set((x) => { x.u = p.u; x.v = p.v; }), e);

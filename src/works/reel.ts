@@ -132,13 +132,6 @@ export const rollPace = (view: number): number => view / ROLL_SECONDS;
 /** How long a lap of `total` units takes at that pace, s. */
 export const lapSeconds = (total: number, unit: number, view: number): number => (view > 0 ? ((total * unit) / view) * ROLL_SECONDS : 0);
 
-/** The rail's ticks, 0..1 down the rail: one a film, at its middle along the chapter's lap, so a tall pane's stretch
- *  is twice as long. `units` are the chapter's films', in order. */
-export function railTicks(units: readonly number[]): number[] {
-  const total = lapUnits(units), at = places(units);
-  return units.map((u, i) => (total > 0 ? (at[i] + u / 2) / total : 0));
-}
-
 /** Where the strip stands: the pane under the screen's middle, and how far down that pane the middle falls (0..1). It
  *  holds through a turn of the phone, when both heights change and a tall pane becomes one unit. */
 export function stripPlace(offset: number, unit: number, view: number, units: readonly number[]): [pane: number, part: number] {
@@ -166,7 +159,7 @@ export const FOCUS_AFTER_FINGER_MS = 700;
 export function focusCentres(shown: boolean, sinceFinger: number): boolean {
   return shown && sinceFinger > FOCUS_AFTER_FINGER_MS;
 }
-/** What a finger landing on the strip or its rail does. A second finger is never the strip's. A FIRST finger lands only
+/** What a finger landing on the strip does. A second finger is never the strip's. A FIRST finger lands only
  *  when no other is down, so one still on record lifted without the page hearing it: the new one takes over (owner,
  *  2026-12-23, on an iPhone: "The conveyor belt freeze", "Dead: no roll, no drag": every new finger was refused for the
  *  one that had gone). */
@@ -252,20 +245,6 @@ export function paneInView(offset: number, unit: number, view: number, units: re
   return stripPlace(offset, unit, view, units)[0];
 }
 
-/** The rail's playhead, 0..1 down the rail: the point of the chapter's lap (`total` units) under the screen's middle.
- *  It sits on a film's tick when that film's middle is on the screen's. */
-export function railProgress(offset: number, unit: number, view: number, total: number): number {
-  return total > 0 && unit > 0 ? mod(offset + view / 2, total * unit) / (total * unit) : 0;
-}
-
-/** Where a touch `p` (0..1) down the rail moves the strip: that point of the chapter's lap to the screen's middle, on
- *  the lap the strip is already on (a scrub never spins it through a whole lap). */
-export function offsetForRail(p: number, unit: number, view: number, total: number, current: number): number {
-  const lap = total * unit;
-  const target = Math.max(0, Math.min(1, p)) * lap - view / 2;
-  return lap > 0 ? target + Math.round((current - target) / lap) * lap : target;
-}
-
 /** The strip's speed, px/s, eased toward `target` over `dt` s: a throw slows to rest, a rest swells into the roll. */
 export function coast(v: number, target: number, dt: number, tau = COAST_TAU): number {
   return target + (v - target) * Math.exp(-Math.max(0, dt) / tau);
@@ -294,7 +273,7 @@ export function capOpacity(top: number, bottom: number, bandTop: number, bandBot
 }
 
 /* ------------------------------------------------------- the roll on the compositor -- */
-// Each pane, its words and the rail's playhead run one linear animation a lap, phased by where they stand: the screen's
+// Each pane and its words run one linear animation a lap, phased by where they stand: the screen's
 // own clock moves them, so a busy page never stutters the strip. A finger takes the timelines by hand.
 
 /** Where a pane stands in its lap, 0..1: the pane at `place`, `u` units tall, the strip (`total` units of `unit` px)

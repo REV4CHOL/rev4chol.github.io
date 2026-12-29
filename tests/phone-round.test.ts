@@ -16,10 +16,31 @@ describe("WORK's phone strip carries no viewfinder (owner)", () => {
     expect(css).not.toContain('rl-marks');
     expect(view).toContain('a.append(pane, cap);');
   });
-  it('the rest of the pane stands as it was: the sprockets, the dark the words stand on (the scan lines left on 2026-12-19, the owner\'s word)', () => {
+  it('the rest of the pane stands as it was: the dark the words stand on (the scan lines left on 2026-12-19, the sprockets on 2026-12-29, the owner\'s words)', () => {
     expect(view).toContain('pane.append(img);');
-    expect(css).toContain('\n.rl-frame::before {');
     expect(css).toMatch(/\n\.rl-pane::after \{[^}]*height: max\(48%, calc\(var\(--reel-foot\) \+ env\(safe-area-inset-bottom\) \+ 226px\)\);/);
+  });
+});
+
+// The owner, 2026-12-29, of WORK on a phone: "REmove the strips on both left and right. And also remove the bluish border
+// between films. I want the border to be seamlessly connected together instead"; of two joins shown, "A: Clean cut".
+describe("WORK's phone strip: nothing down its sides, nothing between two films (owner)", () => {
+  const rule = (sel: string): string => new RegExp(`\\n${sel.replace(/[.:]/g, '\\$&')} \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+  it('no sprockets, no scrub rail: neither built nor styled', () => {
+    for (const gone of ['rl-rail', 'rl-tick', 'rl-play', 'scrubTo']) { expect(view, gone).not.toContain(gone); expect(css, gone).not.toContain(gone); }
+    expect(css).not.toContain('.rl-frame::before');
+  });
+  it('no line between two films: each pane runs a pixel under the next, and its picture past its own edge', () => {
+    expect(rule('.rl-frame')).not.toBe('');
+    expect(rule('.rl-frame')).not.toMatch(/border(-bottom)?:|background|overflow/);
+    expect(rule('.rl-pane')).toContain('inset: 0 0 -1px;');
+    expect(css).toMatch(/\n\.rl-poster, \.rl-loop \{ position: absolute; inset: -2px 0; width: 100%; height: calc\(100% \+ 4px\);/);
+  });
+  it("the words' dark is gone again at the pane's foot, so the picture itself meets the next one", () => {
+    expect(rule('.rl-pane::after')).toContain('linear-gradient(0deg, transparent 0%,');
+  });
+  it("the words stand on the tabs' own edge", () => {
+    expect(rule('.rl-cap')).toContain('left: 18px; right: 18px;');
   });
 });
 

@@ -196,10 +196,10 @@ describe('the knobs by tier', () => {
   //  floor passes. So a 15th film, which the guide adds with "Nothing else to configure", needs no number raised by hand,
   //  and this guard holds the floor's own cap, not the table's 14)
   it("a desktop's FULL and BALANCED cap holds the largest chapter whole: it grows when a chapter does", () => {
-    // (a chapter is a category of the page since 2026-12-23: COLORIST, the page a visitor lands on, holds 20)
+    // (a chapter is a category of the page since 2026-12-23: COLORIST, the page a visitor lands on, holds 15)
     const films = parseProjects(parseJson(readFileSync('public/content/projects.json', 'utf8'), 'projects.json'));
     const largest = Math.max(...CHANNELS.map((c) => channelProjects(films, c.key).length));
-    expect(largest).toBe(20);
+    expect(largest).toBe(15);
     for (const t of [2, 1] as const) expect(ownLoopCap('own', t, false, largest)).toBeGreaterThanOrEqual(largest);
   });
 

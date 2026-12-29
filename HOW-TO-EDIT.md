@@ -235,10 +235,9 @@ build step, no terminal.
   and publish what it writes into `public/content/walls/` (three files for
   each of the two walls). Weaker computers and tablets play ONE combined video
   on the floor instead of every pane's own loop; this command builds it from
-  the loops. `human` holds COLORIST's films, and EDITOR plays it
-  too; `machine` holds AI's. Run it after you add or replace any pane's loop,
-  after a film joins or leaves COLORIST or AI, and after `Colorist` joins or
-  leaves a film's `role`. Reordering panes needs nothing. It needs
+  the loops. `human` holds the films of COLORIST and EDITOR, which both play
+  it; `machine` holds AI's. Run it after you add or replace any pane's loop,
+  and after a film joins or leaves a category. Reordering panes needs nothing. It needs
   ffmpeg (as the preview script does) and takes under a minute. If you
   forget, nothing breaks: the pane with the new loop plays its own file, the
   others keep their place in the combined video, and `npm test` names the
@@ -278,11 +277,14 @@ build step, no terminal.
   | Tab | Who is in it | Its address |
   |---|---|---|
   | `CH·01 EDITOR` | a `role` with `Editor` in it | `works.html?ch=editor` |
-  | `CH·02 COLORIST` | a `role` with `Colorist` in it | `works.html` |
+  | `CH·02 COLORIST` | a `role` with `Colorist` in it, AI films left out | `works.html` |
   | `CH·03 AI` | `"category": "machine"` | `works.html?ch=machine` |
 
   `?ch=human` and `?ch=colorist` open COLORIST too, and `?ch=ai` opens AI.
   A link without `?ch=` opens COLORIST.
+
+  An AI film (`"category": "machine"`) never stands on COLORIST, even with
+  `Colorist` in its `role`: its page and its pane still show the credit.
 
   Only the whole word counts: `AI Lead`, `1st AD`, `VFX Artist`, `Sound
   Designer` and `Art Director` put a film in no category (they still show in

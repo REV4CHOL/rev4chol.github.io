@@ -56,7 +56,8 @@ Owner, with two pictures: "I prefer the bear size like this tho. Other times he 
 
 Measured: the same tab at the same zoom in both; a dot of his was 1.5 screen pixels in photo 1 and 2 in photo 2. His dots were rounded to whole pixels of the canvas, and the canvas is finer or coarser by the quality tier.
 
-- `dotFor(opened)` in `plan.ts`: a dot of his is one px of the page at the scale the floor opened at. He sits 157 px tall on every tab, window and tier. A zoom takes him along with the floor, with no steps.
+- `dotFor(opened)` in `plan.ts`: a dot of his is 1.2 px of the page at the scale the floor opened at (1 px until 2026-12-29). He sits 188 px tall on every tab, window and tier.
+- Owner, 2026-12-29, after the films grew: "since the panes got bigger, the bear should be bigger too". Shown 157, 188 and 212 px on the page, they chose 188. A zoom takes him along with the floor, with no steps.
 - Everything he does is measured by that size (`Den.z`): his step, his leap, how near a film he stands, where a press finds him.
 - Drawn exactly: where a dot is not a whole number of canvas pixels, his picture is drawn larger first and brought down (`big` in `view.ts`).
 - The robots keep their own rule. He takes the sheep in his arms only while it is about as large there as on the floor.
@@ -70,6 +71,9 @@ Measured: the same tab at the same zoom in both; a dot of his was 1.5 screen pix
   three seconds at most, then goes round or does something else. He comes out from under a film only where the way out is free.
 - They go round him (`shut`), stop short of him (`stopped`) and leave the ground he is about to need (`makeWay`), never across him.
 - What is his, from the firmest: his body, his next steps, the ground his act needs. None enters a firmer one from outside it.
+- One that already stands on the ground his act needs may cross that to get out. Without it a robot between a film and his path
+  had no way out: it stood there, he waited up to 27 seconds, and once he came up from behind a film through it.
+- Hidden behind a film, he comes up where the way is free; if none is for 12 seconds, out of the visitor's sight.
 - The one robot he may touch is the sheep in his arms. The one he stalks is as solid as the rest: he lands beside it.
 - Measured on simulated floors, 30,000 steps each: 391 to 708 overlaps an hour before, none after; he still walks about as much.
 - The lake lies past the screen's edge at the opening since the wall fills the window: he plays there once the view is dragged to it.

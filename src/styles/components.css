@@ -805,13 +805,13 @@
    run as one endless strip that rolls on its own
    and a finger drags ("we can see the already continously scrolling down to the next film in a continuous strips. And
    we can slide our finger up and down"): works/reel-view.ts moves it, each pane by its transform. The header and the
-   foot lie over the picture, the rail down its right edge. The floor, its legend and its tabs leave a phone; THE LIST
+   foot lie over the picture. The floor, its legend and its tabs leave a phone; THE LIST
    stays, as the index. */
 .works-main.is-reel { --reel-foot: 98px; } /* (two rows of tabs, 46 px each, since the four categories: 62 px until then) */
 .works-main.is-reel #floor, .works-main.is-reel .ch-switch, .works-main.is-reel #tile-label,
 .works-main.is-reel #sr-projects { display: none; }
 .works-main.is-reel:not(.is-list) .floor-hint { display: none; }
-.works-main.is-reel.is-list .reel, .works-main.is-reel.is-list .rl-rail, .works-main.is-reel.is-list .rl-foot { display: none; }
+.works-main.is-reel.is-list .reel, .works-main.is-reel.is-list .rl-foot { display: none; }
 .rvl-reel .wk-reg-bl, .rvl-reel .wk-reg-br, .rvl-reel .hud-bl, .rvl-reel .hud-br { display: none; } /* (the foot stands there) */
 /* over footage the switches wear the homepage's ink: full bone and the void halo, no plate */
 .rvl-reel .hud-tr {
@@ -831,24 +831,22 @@
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .rl-strip[hidden] { display: none; }
-/* a pane: half the screen, one film, set along the strip by its transform; the cut between two a hairline of field blue.
+/* a pane: half the screen, one film, set along the strip by its transform. Two films touch, with nothing between them and
+   nothing down their sides (owner, 2026-12-29: "REmove the strips on both left and right. And also remove the bluish
+   border between films. I want the border to be seamlessly connected together instead"; of two joins, "A: Clean cut").
    Two panes show at once (owner, 2026-11-24: "the panes are too long in length and should be shorten. we should be
    able to see two panes on the phone screen at the same time instead"). A vertical film's pane is half the screen
    too (owner, 2026-11-29: "the pane for GALAXY Fold is way too long in length, so it needs to be shortened"; of three
    lengths shown they chose "A: Half, cropped"): its picture covers the pane around the film's focus, a band of it.
    works/reel.ts measures the strip in these units. */
 .rl-frame {
-  position: absolute; left: 0; right: 0; top: 0; box-sizing: border-box; height: 50%; overflow: hidden;
-  background: var(--void); will-change: transform; border-bottom: 1px solid color-mix(in srgb, var(--field) 60%, transparent);
-}
-/* the film's edge: sprockets down the left, riding with the panes */
-.rl-frame::before {
-  content: ''; position: absolute; left: 6px; top: 0; bottom: 0; width: 7px; z-index: 3; pointer-events: none;
-  background: repeating-linear-gradient(180deg, transparent 0 6px, color-mix(in srgb, var(--bone) 30%, transparent) 6px 13px);
+  position: absolute; left: 0; right: 0; top: 0; box-sizing: border-box; height: 50%; will-change: transform;
 }
 .rl-link { position: absolute; inset: 0; display: block; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
-.rl-pane { position: absolute; inset: 0; display: block; overflow: hidden; background: var(--surface); }
-.rl-poster, .rl-loop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--focus, 50% 50%); }
+/* (each pane runs 1 px under the next, so no line of the dark behind shows between two while they roll or on a screen of
+   an odd height, and its picture 2 px past the pane, so a film's own dark last row is never the line between them) */
+.rl-pane { position: absolute; inset: 0 0 -1px; display: block; overflow: hidden; background: var(--surface); }
+.rl-poster, .rl-loop { position: absolute; inset: -2px 0; width: 100%; height: calc(100% + 4px); object-fit: cover; object-position: var(--focus, 50% 50%); }
 /* (the crop keeps the film's subject: its focus point, "X% Y%" in projects.json — owner, 2026-10-20) */
 /* a finger's target is the pane, never its picture: the plan takes a loop out of the page while a finger may be down on
    it, and a touch whose target has left the page may never tell the strip it lifted (owner, 2026-12-23: "The conveyor
@@ -856,12 +854,13 @@
 .rl-poster, .rl-loop { pointer-events: none; }
 .rl-loop { opacity: 0; transition: opacity 0.25s; }
 .rl-loop.is-live { opacity: 1; }
-/* the dark the words and the foot stand on: in a half pane it reaches over the words' whole span — their distance from
-   the pane's foot (the .rl-cap rule) and 200 px, room for the tallest name (143 px, measured) */
+/* the dark the words stand on: in a half pane it reaches over their whole span — their distance from the pane's foot (the
+   .rl-cap rule) and 200 px, room for the tallest name (143 px, measured) — deepest under them, and gone again at the
+   pane's foot, so the picture itself meets the next one (the foot of the screen has its own dark) */
 .rl-pane::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none;
   height: max(48%, calc(var(--reel-foot) + env(safe-area-inset-bottom) + 226px));
-  background: linear-gradient(0deg, color-mix(in srgb, var(--void) 90%, transparent) 0%, color-mix(in srgb, var(--void) 58%, transparent) 42%, transparent 100%);
+  background: linear-gradient(0deg, transparent 0%, color-mix(in srgb, var(--void) 50%, transparent) 30%, color-mix(in srgb, var(--void) 60%, transparent) 46%, transparent 100%);
 }
 /* (no viewfinder round a pane's picture: owner, 2026-11-25, "Remove the camera frame viewfinder in the WORK section
    scroll")
@@ -869,7 +868,7 @@
    are enough"), at the pane's lower left. They are placed from their pane's own bottom edge (the link fills
    the pane), the foot's height and 26 px up: a pane standing at the screen's bottom shows them clear of the foot */
 .rl-cap {
-  position: absolute; left: 34px; right: 54px; z-index: 2; bottom: calc(var(--reel-foot) + env(safe-area-inset-bottom) + 26px);
+  position: absolute; left: 18px; right: 18px; z-index: 2; /* (on the tabs' own edge; 34 and 54 while strips ran down both sides) */ bottom: calc(var(--reel-foot) + env(safe-area-inset-bottom) + 26px);
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
   will-change: opacity; /* (its fade under the header and the foot runs on the compositor, with its pane) */
 }
@@ -894,9 +893,9 @@
 /* the production house: the next line, the same gold (owner, 2026-12-17: "Everywhere DIRECTED BY is"; reel-view.ts) */
 .rl-house { display: block; color: var(--credit); }
 .rl-link:active .rl-title { color: var(--acc); }
-/* a keyboard's focus on a pane: base.css draws the ring 3 px outside the element, where the frame clips it, and an
+/* a keyboard's focus on a pane: base.css draws the ring 3 px outside the element, where the next pane covers it, and an
    outline pulled inside the link is painted under its own pane. So the ring is the link's top layer, 2 px inside the
-   pane, over the sprockets. A finger's tap does not match :focus-visible, so a touch shows nothing new. */
+   pane. A finger's tap does not match :focus-visible, so a touch shows nothing new. */
 .rl-link:focus-visible::after {
   content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none;
   box-shadow: inset 0 0 0 2px var(--accent);
@@ -906,23 +905,6 @@
   border-radius: 999px; background: transparent; color: var(--bone); font-size: 10px; letter-spacing: 0.2em; white-space: nowrap;
 }
 .rl-allbtn:active { background: var(--bone); color: var(--void); }
-/* the scrub rail: an editor's timeline down the picture's right edge — a tick per film in its accent, the lime playhead
-   on the film in the gate */
-.rl-rail {
-  position: fixed; right: 0; z-index: 905; width: 32px; touch-action: none;
-  top: calc(var(--reel-top, 148px) + 14px); bottom: calc(var(--reel-foot) + env(safe-area-inset-bottom) + 14px);
-}
-.rl-rail::before {
-  content: ''; position: absolute; right: 13px; top: 0; bottom: 0; width: 1px;
-  background: color-mix(in srgb, var(--bone) 40%, transparent); box-shadow: 0 0 3px rgba(6, 6, 6, 0.8);
-}
-.rl-tick { position: absolute; right: 13px; width: 8px; height: 2px; margin-top: -1px; background: var(--acc); box-shadow: 0 0 3px rgba(6, 6, 6, 0.85); }
-/* (the playhead is as tall as the rail and draws its bar at its top: its lap is a pure transform, 0 to 100%) */
-.rl-play { position: absolute; right: 8px; top: 0; width: 18px; height: 100%; pointer-events: none; will-change: transform; }
-.rl-play::before {
-  content: ''; position: absolute; left: 0; right: 0; top: -1.5px; height: 3px;
-  background: var(--signal); box-shadow: 0 0 4px rgba(6, 6, 6, 0.85);
-}
 /* the foot over the picture: the categories in their tab grammar (the name always bigger than its CH·NN) and LIST beside
    them (owner, 2026-12-23: "I should sort my work through categories"; then "Go for Editor - Colorist - AI Generalist").
    Upright it takes two rows: EDITOR and COLORIST, AI under them (AI GENERALIST until 2026-12-27: "Rename AI Generalist
@@ -1320,8 +1302,8 @@ body.is-gliding > #grain, body.is-gliding > .scan-layer { display: none; }
    "Strip ignores pinch-in"). Zoomed, they hand the TWO fingers back at once, so the page can always be pinched back,
    and their ONE finger only where the zoom is worth panning (`rvl-zoomed-far`, above 1.15): a page left at 1.03, which
    nobody sees, would otherwise roll and take no finger. The two rules weigh the same: the far one stands second. */
-html.rvl-zoomed .rl-strip, html.rvl-zoomed .rl-rail { touch-action: pinch-zoom; }
-html.rvl-zoomed-far .rl-strip, html.rvl-zoomed-far .rl-rail, html.rvl-zoomed #floor,
+html.rvl-zoomed .rl-strip { touch-action: pinch-zoom; }
+html.rvl-zoomed-far .rl-strip, html.rvl-zoomed #floor,
 html.rvl-zoomed body.page-about { touch-action: auto; }
 /* (Pixi writes `touch-action: none` on the wall's canvas itself, inline: only !important reaches it) */
 html.rvl-zoomed #floor canvas { touch-action: auto !important; }

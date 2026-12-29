@@ -13,6 +13,7 @@ import sheet from '../src/works/teddy/sheet.json';
 // @ts-expect-error (the baker's own reader: plain JavaScript)
 import { readPng } from '../scripts/meadow/png.mjs';
 import { chapterFloor } from './chapter-floor';
+import { opened as openedAt } from './floor-view';
 
 const clips = sheet.clips as Record<string, number[]>, frames = sheet.frames as number[][];
 const len = (clip: string): number => { if (!clips[clip]) throw new Error(`no clip ${clip}`); return clips[clip].length; };
@@ -96,10 +97,11 @@ describe('the teddy keeps off the films (owner 2026-12-28: "make sure the panes 
   });
 });
 
-describe('he is always as large (owner 2026-12-28: "I want the bear size to always be like photo 1")', () => {
-  it('a dot of his is one px of the page wherever the floor opened, so he sits 157 px tall on every chapter and window', () => {
-    for (const opened of [0.2, 0.245, 0.289, 0.314, 0.369, 0.411, 0.488, 0.5]) expect(dotFor(opened) * opened).toBeCloseTo(1, 9);
-    expect(dotFor(0.1)).toBeCloseTo(K * (4 / 3), 9); // (on the smallest windows no larger to the films than his plan allows for)
+describe('he is always as large (owner 2026-12-28: "I want the bear size to always be like photo 1"; 2026-12-29: "since the panes got bigger, the bear should be bigger too", 188 px)', () => {
+  it('a dot of his is 1.2 px of the page wherever the floor opened, so he sits 188 px tall on every chapter and window', () => {
+    for (const opened of [0.2, 0.245, 0.289, 0.314, 0.369, 0.411, 0.488, 0.5, 0.745]) expect(dotFor(opened) * opened).toBeCloseTo(1.2, 9);
+    expect(Math.round(157 * 1.2)).toBe(188);
+    expect(dotFor(0.1)).toBeCloseTo(K * 1.6, 9); // (on the smallest windows no larger to the films than his plan allows for)
   });
   it('nothing of the canvas, its fineness or the tier, has a say in it', () => {
     const view = readFileSync('src/works/teddy/view.ts', 'utf8');
@@ -284,9 +286,9 @@ describe('he plays with what is there', () => {
       for (let i = 0; i < 110; i++) stepBear(d, s);
       if (d.bear.done.includes('pounce')) sprang++;
     }
-    for (const f of floors) for (let seed = 9; seed <= 24; seed++) {
-      const d = den(f, seed), w = toWorld(d.bear.u, d.bear.v), s = look({ toys: [], view: viewOf(f), pointer: { x: w.x + 90 * K, y: w.y - 30 * K } });
-      for (let i = 0; i < 110; i++) stepBear(d, s);
+    for (const f of floors) for (let seed = 9; seed <= 32; seed++) { // (as large as he is there on a laptop's window)
+      const dot = openedAt(chapterFloor(f.key), 1707, 830).dot, d = den(f, seed, { dot }), w = toWorld(d.bear.u, d.bear.v), s = look({ toys: [], view: viewOf(f), dot, toyDot: dot, pointer: { x: w.x + 90 * dot, y: w.y - 30 * dot } });
+      for (let i = 0; i < 160; i++) stepBear(d, s);
       if (d.bear.done.includes('pounce')) sprang++;
     }
     expect(watched).toBeGreaterThan(5);

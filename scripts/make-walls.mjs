@@ -1,4 +1,4 @@
-// THE WALL VIDEOS (npm run walls). Two walls, `human` (the COLORIST films, which EDITOR and FILMMAKER borrow) and
+// THE WALL VIDEOS (npm run walls). Two walls, `human` (the films of COLORIST, EDITOR and FILMMAKER) and
 // `machine` (the AI ones); src/lib/roles.ts wallsOf says which films each holds. One video per wall that plays every pane's loop as a tile, a half-size copy of
 // it, and a map of where each tile lies: public/content/walls/<chapter>.mp4, <chapter>-s.mp4, <chapter>.json.
 // The arithmetic is src/lib/wall-files.ts; this file only reads the loops and runs ffmpeg.
@@ -58,6 +58,7 @@ function probe(file) {
 // its files come back byte for byte.
 // With the four categories (2026-12-23) the human wall holds the twenty COLORIST films, five of the AI kind among them:
 // 1896x1080 in five rows of 208 px, 15.4 MB at CRF 23 (half 5.5 MB), so its CRF stands.
+// Since 2026-12-29 no AI film stands on COLORIST: the human wall holds eighteen, the three AI films on EDITOR among them.
 const WALL_CRF = { human: 23, machine: 25 };
 const encode = (frames, extra, crf) => [
   '-frames:v', String(frames), '-r', String(WALL_FPS), '-c:v', 'libx264', '-preset', 'slow', ...extra, '-pix_fmt', 'yuv420p',
