@@ -29,7 +29,9 @@ class FakeVideo {
   total = 0;
   droppedFrames = 0;
   private listeners = new Map<string, Set<Fn>>();
-  private frameCbs: Fn[] = [];
+  /** the frame callbacks still waiting, by their handles */
+  waiting = new Map<number, Fn>();
+  private handle = 0;
   addEventListener(type: string, fn: Fn): void {
     if (!this.listeners.has(type)) this.listeners.set(type, new Set());
     this.listeners.get(type)!.add(fn);
@@ -41,10 +43,12 @@ class FakeVideo {
     for (const fn of [...(this.listeners.get(type) ?? [])]) fn();
   }
   requestVideoFrameCallback(fn: Fn): number {
-    this.frameCbs.push(fn);
-    return this.frameCbs.length;
+    this.waiting.set(++this.handle, fn);
+    return this.handle;
   }
-  cancelVideoFrameCallback(): void {}
+  cancelVideoFrameCallback(id: number): void {
+    this.waiting.delete(id);
+  }
   getVideoPlaybackQuality() {
     return { totalVideoFrames: this.total, droppedVideoFrames: this.droppedFrames };
   }
@@ -62,8 +66,8 @@ class FakeVideo {
   }
   /** the decoder puts one frame on screen */
   present(): void {
-    const due = this.frameCbs;
-    this.frameCbs = [];
+    const due = [...this.waiting.values()];
+    this.waiting.clear();
     for (const fn of due) fn(0, {});
   }
 }
@@ -225,6 +229,15 @@ describe('the wall unit: one video, one shared source, a frame gate of its own',
     v.fire('error'); // an emptied element reports an error: it is not a failure of the wall
     vi.advanceTimersByTime(20000);
     expect(calls).toEqual({ ready: 1, fail: 0, verdict: 0 });
+  });
+
+  it('the video is paused before its source goes, so nothing of the wall still waits for a frame', async () => {
+    const { unit, v } = wall();
+    v.present();
+    await settle();
+    expect(v.waiting.size, 'the source asks for each next frame').toBe(1);
+    unit.destroy();
+    expect(v.waiting.size).toBe(0);
   });
 
   it('destroyed before its first frame, it empties the video itself and never opens', () => {

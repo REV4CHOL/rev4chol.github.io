@@ -892,6 +892,9 @@ export class WorksWorld {
     tile.position.set(this.tugged.x + Math.round(by.x * dev) / dev, this.tugged.y + Math.round(by.y * dev) / dev);
   }
 
+  /** May the posters go undrawn under their films (tile.ts `cover`)? Not while the films' layer is dimmed or fading. */
+  private cover(on: boolean): void { if (!on || (!this.hoveredSlug && !this.entering && !this.exiting)) for (const t of this.tiles.values()) t.cover(on); }
+
   /** `byKey`: the keyboard's focus woke it, not the pointer */
   hover(slug: string, byKey = false): void {
     if (this.entering || this.exiting || this.paused) return; // panes flying out under a still pointer must not wake
@@ -907,6 +910,7 @@ export class WorksWorld {
     // full-screen filter a weak GPU pays for on every frame of the hover
     this.tilesLayer.filters = quality.tier() > 0 ? [this.desat] : [];
     gsap.killTweensOf(this.tilesLayer);
+    this.cover(false);
     gsap.to(this.tilesLayer, { alpha: 0.62, duration: 0.35 });
     this.dimGround(0.62, 0.35); // (the cast and the meadow stand back with the carpet)
     tile.wake();
@@ -998,7 +1002,7 @@ export class WorksWorld {
     this.hideLabel();
     this.tilesLayer.filters = [];
     gsap.killTweensOf(this.tilesLayer);
-    gsap.to(this.tilesLayer, { alpha: 1, duration: 0.3 });
+    gsap.to(this.tilesLayer, { alpha: 1, duration: 0.3, onComplete: () => this.cover(true) });
     this.dimGround(1, 0.3);
     if (tile) {
       tile.restorePreview();
@@ -1072,6 +1076,7 @@ export class WorksWorld {
       duration: 0.46, ease: 'power3.in',
       onUpdate: () => tile.applyMatrix(),
     });
+    this.cover(false);
     gsap.to(this.tilesLayer, { alpha: 0, duration: 0.3 });
     const jitter = () => {
       glitch.seed = Math.random();
@@ -1106,6 +1111,7 @@ export class WorksWorld {
     this.tilesLayer.alpha = 1;
     this.entering = false;
     this.unhover(); // clears desat filter, hoveredSlug, label, cursor, glow, montage src
+    this.cover(true);
   }
 
   focusProject(slug: string): void {
@@ -1252,6 +1258,8 @@ export class WorksWorld {
     if (this.teddy) drop(this.teddy.front, -1, 0.03, 'power3.out', span * 1.6);
     if (this.meadow) drop(this.meadow.layer, -1, 0.03, 'power3.out', span * 1.6);
     drop(this.debrisC, 1, 0.06, 'power3.out', span * 1.6);
+    this.cover(false); // (in flight the panes keep their posters, and give them up together once they have landed)
+    gsap.to(this.tilesLayer, { alpha: 1, duration: 0.6, onComplete: () => this.cover(true) });
   }
 
   /** Full teardown so another world can mount on the same host (channel flip):

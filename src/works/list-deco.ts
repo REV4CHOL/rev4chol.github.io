@@ -2,7 +2,8 @@
  *  the background … our art direction mixing with 8bit … an animated 8bit city in the black background too" — "keep
  *  all the projects all perfectly readable in the middle"; then the machines, opened up and floating, "a mix between 3D
  *  and pixel arts", "highly customised", "more crazy"). Under THE LIST, three layers on one grid of 8-bit pixels:
- *  - the city (works/pixel-city.ts): one small canvas blown up by a whole number of the screen's pixels;
+ *  - the city (works/pixel-city.ts, painted by works/city-picture.ts): one small canvas blown up by a whole number of the
+ *    screen's pixels;
  *  - the machines (works/list-machines.ts, three.js, loaded when THE LIST first opens on a wide screen): the GRADE bay
  *    left, the CUT bay right, the conduit between them behind the list;
  *  - the ink: the callouts' dotted leaders, ending in lime dots on the parts.
@@ -22,19 +23,16 @@ import { reducedMotion, touchLayout } from '../lib/env';
 import { posterZoom } from '../lib/poster-lock';
 import { quality } from '../lib/quality';
 import { sessionTag } from '../shell/session-tag';
+import { CityPicture } from './city-picture';
 import { columnFor, conduitRun, listPointer, Side, sideLayout, SPINES, TAGS } from './list-art';
 import type { Anchor, MachineFilm, Machines, Stage } from './list-machines';
 import { cueAt } from './machines';
 import { REEL_QUERY } from './reel';
-import {
-  bayer, beamAngle, carAt, carCount, cityScale, flyerAt, flyerCount, frameAt, INK, mastOn, Plan, planCity, signOn, signPixel,
-  skyTone, starOn, STEPS, trainAt, TRAIN_LEN, windowLit,
-} from './pixel-city';
+import { cityScale, frameAt, INK, Plan, planCity, STEPS } from './pixel-city';
 
 export interface ListDeco { start(): void; stop(): void }
 
 const SEED = 0x2e7ac;
-const hex = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
 
 export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDeco {
   const main = listEl.parentElement!;
@@ -46,7 +44,6 @@ export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDe
   const layer = (cls: string) => { const c = document.createElement('canvas'); c.className = `ld-layer ${cls}`; root.append(c); return c; };
   const city = layer('ld-city'), gl = layer('ld-machines'), inkC = layer('ld-ink');
   const cctx = city.getContext('2d', { alpha: false }), ictx = inkC.getContext('2d');
-  const back = document.createElement('canvas'), front = document.createElement('canvas');
   const hud = document.createElement('div');
   hud.className = 'ld-hud';
   root.append(hud);
@@ -55,6 +52,7 @@ export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDe
   try { session = sessionTag(sessionStorage.getItem('rvl-sid')); } catch { /* no storage */ }
 
   let plan: Plan | null = null;
+  let picture: { city: CityPicture; frame: ImageData } | null = null;
   let D = 4, Z = 1, DPR = 1;
   let sides: [Side, Side] | null = null;
   let machines: Machines | null = null, loading = false, machinesOff = false;
@@ -68,7 +66,7 @@ export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDe
   // LITE's still, drawn once a build and held (`cityF`), so the lightest tier pays only for the machines
   const still = () => reducedMotion();
   const cityStill = () => still() || lite();
-  let cityF = -1;
+  let cityF = -1, accent = '';
 
   /* ------------------------------------------------------------ the build -- */
 
@@ -83,7 +81,7 @@ export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDe
     const built = !!l && !!r && !!cctx && pointer !== 'none';
     document.documentElement.classList.toggle('rvl-list-city', built); // (the list's black narrows to its band: CSS)
     root.hidden = !built; // (a phone shows nothing of it at all)
-    if (!built || !l || !r) { plan = null; sides = null; return; }
+    if (!built || !l || !r) { plan = null; picture = null; sides = null; return; }
     sides = [l, r];
     // one grid: whole screen pixels a city pixel, every layer sized in plate px to land on them exactly
     const dw = Math.round(window.innerWidth * DPR), dh = Math.round(window.innerHeight * DPR);
@@ -93,7 +91,8 @@ export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDe
     city.width = inkC.width = W; city.height = inkC.height = H;
     const cx = W / 2, hw = ((columnFor(plateW, touch) / 2) * Z * DPR) / D;
     plan = planCity(SEED, W, H, [Math.round(cx - hw), Math.round(cx + hw)]);
-    paintLayers(plan);
+    const frame = cctx!.createImageData(W, H);
+    picture = { city: new CityPicture(plan, frame.data), frame };
     for (const s of sides) buildHardware(s);
     // the machines: the slots in the city's pixels
     const px = (v: number) => (v * Z * DPR) / D;
@@ -147,125 +146,12 @@ export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDe
     hud.append(el);
   };
 
-  /** The layers painted once a size: the sky, the moon and the far skyline (back); the mid and near skylines, their
-   *  steady windows, the rail and the column's frame (front, open where the sky shows). */
-  const paintLayers = (pl: Plan) => {
-    const { w: W, h: H } = pl;
-    back.width = front.width = W; back.height = front.height = H;
-    const b = back.getContext('2d')!, f = front.getContext('2d')!;
-    const sky = b.createImageData(W, H), rgb = INK.sky.map(hex), n = rgb.length - 1;
-    for (let y = 0; y < H; y++) {
-      const tone = skyTone(y, H), lo = Math.min(n, Math.floor(tone)), fr = tone - lo;
-      for (let x = 0; x < W; x++) {
-        const c = rgb[fr > bayer(x, y) ? Math.min(n, lo + 1) : lo], i = (y * W + x) * 4;
-        sky.data[i] = c[0]; sky.data[i + 1] = c[1]; sky.data[i + 2] = c[2]; sky.data[i + 3] = 255;
-      }
-    }
-    b.putImageData(sky, 0, 0);
-    // the moon: a crescent in bone, a dithered halo — the margins' one light
-    const { x: mx, y: my, r: mr } = pl.moon;
-    for (let y = my - mr - 5; y <= my + mr + 5; y++) for (let x = mx - mr - 5; x <= mx + mr + 5; x++) {
-      const d = Math.hypot(x - mx, y - my), cut = Math.hypot(x - mx - mr * 0.5, y - my + mr * 0.3);
-      if (d <= mr && cut > mr * 0.85) { b.fillStyle = INK.bone; b.fillRect(x, y, 1, 1); }
-      else if (d > mr + 1 && d <= mr + 5 && bayer(x, y) < 0.36 - (d - mr) * 0.06) { b.fillStyle = INK.flourishDim; b.fillRect(x, y, 1, 1); }
-    }
-    for (const q of pl.buildings.filter((q) => q.layer === 0)) {
-      b.fillStyle = INK.far; b.fillRect(q.x, q.top, q.w, q.base - q.top);
-      for (const w of q.wins) { b.fillStyle = w.c; b.fillRect(w.x, w.y, 1, 1); }
-    }
-    f.clearRect(0, 0, W, H);
-    for (const q of pl.buildings.filter((q) => q.layer === 1)) {
-      f.fillStyle = INK.mid;
-      f.fillRect(q.x, q.top, q.w, q.base - q.top);
-      for (const r of q.roof) f.fillRect(r.x, r.y, r.w, r.h);
-      for (const m of q.masts) f.fillRect(m.x, m.y, 1, q.top - m.y);
-      f.fillStyle = INK.midEdge;
-      f.fillRect(q.x, q.top, 1, q.base - q.top);
-      f.fillRect(q.x, q.top, q.w, 1);
-      for (const r of q.roof) f.fillRect(r.x, r.y, r.w, 1);
-      for (const w of q.wins) if (!w.flip && w.lit) { f.fillStyle = w.c; f.fillRect(w.x, w.y, 1, 1); }
-    }
-    f.fillStyle = INK.near; f.fillRect(0, pl.rail, W, 2);
-    f.fillStyle = INK.midEdge; f.fillRect(0, pl.rail, W, 1);
-    for (let x = 6; x < W; x += 8) { f.fillStyle = INK.boneDim; f.fillRect(x, pl.rail + 2, 1, 1); }
-    f.fillStyle = INK.near;
-    for (let x = 18; x < W; x += 44) f.fillRect(x, pl.rail + 2, 2, H - pl.rail - 2);
-    for (const q of pl.buildings.filter((q) => q.layer === 2)) {
-      f.fillStyle = INK.near; f.fillRect(q.x, q.top, q.w, q.base - q.top);
-      f.fillStyle = INK.nearEdge; f.fillRect(q.x, q.top, q.w, 1);
-      for (const w of q.wins) { f.fillStyle = w.c; f.fillRect(w.x, w.y, 1, 1); }
-    }
-    // the column's frame: a field-blue rule with ticks either side, and the black dithered out into the city
-    const [b0, b1] = pl.band;
-    for (let y = 0; y < H; y++) for (let k = 1; k <= 7; k++) {
-      const dens = 1 - (k - 1) / 7;
-      if (bayer(b0 - k, y) < dens) { f.fillStyle = INK.void; f.fillRect(b0 - k, y, 1, 1); }
-      if (bayer(b1 - 1 + k, y) < dens) { f.fillStyle = INK.void; f.fillRect(b1 - 1 + k, y, 1, 1); }
-    }
-    f.fillStyle = INK.field;
-    for (let y = 0; y < H; y += 2) { f.fillRect(b0 - 9, y, 1, 1); f.fillRect(b1 + 8, y, 1, 1); }
-    for (let y = 4; y < H; y += 8) {
-      const long = y % 32 === 4;
-      f.fillStyle = long ? INK.signal : INK.farLit;
-      f.fillRect(b0 - (long ? 12 : 11), y, long ? 3 : 2, 1); f.fillRect(b1 + 9, y, long ? 3 : 2, 1);
-    }
-  };
-
   /* ------------------------------------------------------------ a frame -- */
 
+  /** The city, worked out in memory and handed to its canvas in one call (works/city-picture.ts). */
   const drawCity = (f: number, t: number) => {
-    const pl = plan!, c = cctx!;
-    const { w: W, h: H } = pl;
-    c.drawImage(back, 0, 0);
-    for (const bm of pl.beams) { // the searchlights, dithered, behind the near skylines
-      const a = beamAngle(bm, f), dx = Math.sin(a), dy = -Math.cos(a);
-      c.fillStyle = INK.flourishDim;
-      for (let s = 4; s < bm.reach; s++) {
-        const half = 1 + s * 0.06, cx = bm.x + dx * s, cy = bm.y + dy * s, dens = 0.4 * (1 - s / bm.reach);
-        for (let k = -half; k <= half; k++) {
-          const x = Math.round(cx - dy * k), y = Math.round(cy + dx * k);
-          if (y >= 0 && x >= 0 && x < W && bayer(x, y) < dens) c.fillRect(x, y, 1, 1);
-        }
-      }
-    }
-    for (const s of pl.stars) if (starOn(s, f)) {
-      c.fillStyle = s.c; c.fillRect(s.x, s.y, 1, 1);
-      if (s.cross) { c.fillStyle = INK.flourishDim; c.fillRect(s.x - 1, s.y, 1, 1); c.fillRect(s.x + 1, s.y, 1, 1); c.fillRect(s.x, s.y - 1, 1, 1); c.fillRect(s.x, s.y + 1, 1, 1); }
-    }
-    for (let i = 0; i < flyerCount(W); i++) {
-      const q = flyerAt(i, t, W, H);
-      c.fillStyle = INK.midEdge; c.fillRect(q.x, q.y, 4, 1);
-      c.fillStyle = INK.boneDim; c.fillRect(q.x + (q.dir === 1 ? 3 : 0), q.y, 1, 1);
-      if (q.blink) { c.fillStyle = INK.alert; c.fillRect(q.x - 1, q.y, 1, 1); c.fillStyle = INK.signal; c.fillRect(q.x + 4, q.y, 1, 1); }
-    }
-    c.drawImage(front, 0, 0);
-    for (const q of pl.buildings) {
-      if (q.layer !== 1) continue;
-      for (const w of q.wins) if (w.flip) { c.fillStyle = windowLit(w, f) ? w.c : INK.mid; c.fillRect(w.x, w.y, 1, 1); }
-      for (const m of q.masts) if (mastOn(m, f)) { c.fillStyle = INK.alert; c.fillRect(m.x, m.y, 1, 1); }
-      for (const s of q.signs) {
-        const on = signOn(s, f);
-        if (s.w > 3) { c.fillStyle = INK.near; c.fillRect(s.x, s.y, s.w, s.h); }
-        if (!on && s.w <= 3) continue;
-        c.fillStyle = on ? s.c : INK.midEdge;
-        for (let dy = 0; dy < s.h; dy++) for (let dx = 0; dx < s.w; dx++) if (signPixel(s, dx, dy, f)) c.fillRect(s.x + dx, s.y + dy, 1, 1);
-      }
-    }
-    const tr = trainAt(t, W);
-    if (tr) {
-      const y = pl.rail - 3;
-      c.fillStyle = '#1b2060'; c.fillRect(tr.x, y, TRAIN_LEN, 3);
-      c.fillStyle = INK.bone;
-      for (let x = tr.x + 2; x < tr.x + TRAIN_LEN - 2; x += 3) if ((x - tr.x) % 16 !== 14) c.fillRect(x, y + 1, 1, 1);
-      const head = tr.dir === 1 ? tr.x + TRAIN_LEN - 1 : tr.x, tail = tr.dir === 1 ? tr.x : tr.x + TRAIN_LEN - 1;
-      c.fillRect(head, y + 1, 1, 1);
-      c.fillStyle = INK.alert; c.fillRect(tail, y + 1, 1, 1);
-    }
-    for (let i = 0; i < carCount(W); i++) {
-      const q = carAt(i, t, W);
-      c.fillStyle = q.row === 0 ? INK.bone : INK.alert;
-      c.fillRect(q.x, pl.street[q.row], 1, 1); c.fillRect(q.x + 2, pl.street[q.row], 1, 1);
-    }
+    picture!.city.draw(f, t);
+    cctx!.putImageData(picture!.frame, 0, 0);
   };
 
   /** The callouts: labels in their margin's label lane, a dotted leader to the part, a lime dot on it. */
@@ -318,7 +204,8 @@ export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDe
     const film = films[cue];
     const line = film ? `CUE ▸ ${film.slug.toUpperCase()}` : 'CUE ▸ STANDING BY';
     for (const e of cueEls) if (e.textContent !== line) e.textContent = line;
-    root.style.setProperty('--ld-accent', film?.accent ?? INK.signal);
+    const ink = film?.accent ?? INK.signal;
+    if (ink !== accent) { accent = ink; root.style.setProperty('--ld-accent', ink); } // (a write restyles all that reads it)
     if (machines && stage && !gl.hidden) {
       machines.draw(f, { cue, held: pointed !== null, look: lookAt, still: s });
       drawCallouts(machines.anchors());

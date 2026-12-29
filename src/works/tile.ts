@@ -10,7 +10,9 @@ import { PaneGlow } from './glow';
 import type { LoopSample } from './loop-health';
 import type { Berth } from './layout';
 import { stripName } from './legend';
+import { micro } from './look';
 import { loadPosterCanvas, type PosterResult } from './poster';
+import { PosterCover } from './poster-cover';
 import { spineFit } from './spine';
 
 /** A vertical pane's spine: the id strip turned up its left edge */
@@ -44,6 +46,9 @@ export class ProjectTile extends Container {
    *  sprite stays hidden (poster showing) until then, so a stalled decoder
    *  can never park a black rectangle over a good poster. */
   private frameSeen = false;
+  /** the floor's light is full, so a film hides the poster it lies on (`cover`) */
+  private lit = true;
+  private readonly posterCover = new PosterCover((on) => { this.posterSprite.visible = on; });
   /** when this pane was last told to play its own loop (the page's clock) */
   private playSince = 0;
   /** hover.mp4 confirmed absent — stop re-attempting it on every hover, which
@@ -67,7 +72,7 @@ export class ProjectTile extends Container {
     if (!this.video) return; // creation failed
     this.mode = 'live';
     this.playSince = performance.now();
-    if (this.videoSprite) this.videoSprite.visible = this.frameSeen;
+    this.show();
     void this.video.play().catch(() => { /* poster remains visible underneath */ });
   }
 
@@ -103,7 +108,7 @@ export class ProjectTile extends Container {
         this.posterSprite.texture = Texture.from(r.canvas);
         this.posterSprite.width = this.cw;
         this.posterSprite.height = this.ch;
-        old.destroy(true);
+        this.giveBack(old);
         this.posterDegraded = false;
       });
     }
@@ -113,7 +118,22 @@ export class ProjectTile extends Container {
     if (this.mode === 'sleep') return;
     this.mode = 'sleep';
     this.video?.pause();
-    if (this.videoSprite) this.videoSprite.visible = false;
+    this.show();
+  }
+
+  /** WHAT THE PANE SHOWS: its own loop, awake and with a frame seen, over its tile of the wall, over its poster, which is
+   *  not drawn under a film that hides it (poster-cover.ts). Every change of the three ends here. */
+  private show(): void {
+    if (this.videoSprite) this.videoSprite.visible = this.mode !== 'sleep' && this.frameSeen;
+    const film = this.videoSprite?.visible ? this.videoSprite : this.wallSprite;
+    this.posterCover.under(this.lit && film ? film.texture.source : null);
+  }
+
+  /** May the poster be left undrawn under its film? Not on a floor whose films are dimmed, fading or in flight: the dimming
+   *  is multiplied into the poster and the film alike, and the one shows through the other (world.ts `cover`). */
+  cover(on: boolean): void {
+    this.lit = on;
+    this.show();
   }
 
   hasVideo(): boolean {
@@ -165,6 +185,7 @@ export class ProjectTile extends Container {
     if (this.wallSprite) {
       this.wallSprite.destroy();
       this.wallSprite = undefined;
+      this.show();
     }
     if (!tex) return;
     const s = new Sprite(tex);
@@ -173,6 +194,7 @@ export class ProjectTile extends Container {
     s.height = this.ch;
     this.wallSprite = s;
     this.card.addChildAt(s, this.card.getChildIndex(this.posterSprite) + 1);
+    this.show();
   }
 
   hasWall(): boolean {
@@ -206,8 +228,17 @@ export class ProjectTile extends Container {
    *  itself is destroyed: every chapter flip left a chapter's posters behind. tests/poster-texture.test.ts) */
   destroyPoster(): void {
     const tex = this.posterSprite.texture;
+    if (tex === Texture.EMPTY) return; // (given back already; the empty texture is every sprite's)
     this.posterSprite.texture = Texture.EMPTY;
+    this.giveBack(tex);
+  }
+
+  /** ...and the canvas is emptied at once: 0.9 MB each, which the browser otherwise holds until it next collects. (The
+   *  pane's own copy; the kept posters, poster.ts, are never a texture.) */
+  private giveBack(tex: Texture): void {
+    const canvas = tex.source.resource as HTMLCanvasElement;
     tex.destroy(true);
+    canvas.width = canvas.height = 0;
   }
 
   /** One brief glitch tick on the dithered poster — sleeping tiles stay alive. */
@@ -228,7 +259,7 @@ export class ProjectTile extends Container {
    *  without requestVideoFrameCallback keep the old optimistic behavior. */
   private armFrameGate(v: HTMLVideoElement): void {
     this.frameSeen = false;
-    if (this.videoSprite) this.videoSprite.visible = false;
+    this.show();
     if (!('requestVideoFrameCallback' in v)) {
       this.frameSeen = true;
       return;
@@ -236,7 +267,7 @@ export class ProjectTile extends Container {
     v.requestVideoFrameCallback(() => {
       if (this.video !== v) return; // stale element
       this.frameSeen = true;
-      if (this.videoSprite) this.videoSprite.visible = this.mode !== 'sleep';
+      this.show();
     });
   }
 
@@ -286,7 +317,7 @@ export class ProjectTile extends Container {
   private attachVideoSprite(): void {
     if (!this.video) return;
     if (this.videoSprite) {
-      this.videoSprite.visible = this.mode !== 'sleep' && this.frameSeen;
+      this.show();
       return;
     }
     const s = new Sprite(videoTexture(this.video));
@@ -303,7 +334,7 @@ export class ProjectTile extends Container {
     this.videoSprite = s;
     // above the poster and the wall's tile, below the labels
     this.card.addChildAt(s, this.card.getChildIndex(this.wallSprite ?? this.posterSprite) + 1);
-    s.visible = this.mode !== 'sleep' && this.frameSeen;
+    this.show();
   }
 
   private ensureGlow(): PaneGlow {
@@ -415,7 +446,7 @@ export class ProjectTile extends Container {
       // micro tag riding the top-right edge, inverted on the accent
       const tag = new Text({
         text: 'FEATURED',
-        style: { fontFamily: 'Martian Mono', fontSize: 7, fill: 0x060606, letterSpacing: 2 },
+        style: micro(7, 0x060606, 2),
       });
       const tagW = tag.width + 12;
       frame.rect(hw - tagW - 8, -hh + 8, tagW, 12).fill({ color: acc, alpha: 0.95 });
@@ -427,14 +458,14 @@ export class ProjectTile extends Container {
       // a `short` name IS the pane's whole strip (the owner's exact text —
       // APL 2026 TEASER already carries its year); otherwise year · slug, in words (legend.stripName)
       text: stripName(project),
-      style: { fontFamily: 'Martian Mono', fontSize: 10, fill: project.accent, letterSpacing: 2 },
+      style: micro(10, project.accent, 2),
     });
     id.alpha = 0.92;
 
     // PLACEHOLDER (owner's testers, 2026-09-27): a pane standing in for a film to come says so on its strip,
     // right-aligned after the year · slug (on a spine: at its top end), so nobody takes the specimen for the work
     const ph = isPlaceholder(project)
-      ? new Text({ text: 'PLACEHOLDER', style: { fontFamily: 'Martian Mono', fontSize: 8, fill: 0xedede6, letterSpacing: 2 } })
+      ? new Text({ text: 'PLACEHOLDER', style: micro(8, 0xedede6, 2) })
       : null;
     if (vertical) {
       // up the spine, bottom to top from just above its foot, clear of the top corner; scaled down only if it
@@ -461,7 +492,7 @@ export class ProjectTile extends Container {
 
     const code = new Text({
       text: `RVL/${String(Math.abs(placed.col * 7 + placed.row * 13) % 9000 + 1000)}`,
-      style: { fontFamily: 'Martian Mono', fontSize: 8, fill: 0xedede6, letterSpacing: 1.5 },
+      style: micro(8, 0xedede6, 1.5),
     });
     code.alpha = 0.5;
     // (a vertical pane's top is the accent bar's and the FEATURED tag's: the code stands at its foot, right)

@@ -112,9 +112,13 @@ const apart = (a: P, b: P): number => Math.hypot(a.u - b.u, a.v - b.v);
 /** THE ONE MEASURE between him and a figure standing at p: floor units of air between their bodies, below 0 when they
  *  are in each other. */
 export function airTo(g: Giant, k: Pick<Kind, 'half' | 'body'>, p: P): number {
+  return toHim(g, p) - g.r - girth((k.body ?? k.half) * g.toy);
+}
+/** How far p is from the ground he takes, floor units: every kind's, so it is asked once a cell (`createLife`). */
+function toHim(g: Giant, p: P): number {
   let near = Infinity;
   for (const s of g.at) near = Math.min(near, apart(nearOn(s, p), p));
-  return near - g.r - girth((k.body ?? k.half) * g.toy);
+  return near;
 }
 /** A figure keeps this much further off him than it must, floor units, wherever it goes: room to see both. */
 export const SPARE = 48;
@@ -198,11 +202,32 @@ export function gridFor(world: WorldRect): Grid {
 const centre = (g: Grid, col: number, row: number): P => ({ u: g.u0 + (col + 0.5) * CELL, v: g.v0 + (row + 0.5) * CELL });
 const cellAt = (g: Grid, u: number, v: number): [number, number] => [Math.floor((u - g.u0) / CELL), Math.floor((v - g.v0) / CELL)];
 
-function blockedFor(g: Grid, panes: Box[], world: WorldRect, k: Reach, closed: Box[]): Uint8Array {
-  const out = new Uint8Array(g.cols * g.rows);
+/** The middle of every cell, world px. */
+function middles(g: Grid): { x: Float64Array; y: Float64Array } {
+  const x = new Float64Array(g.cols * g.rows), y = new Float64Array(g.cols * g.rows);
   for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
-    const p = centre(g, c, r);
-    if (!mayStand(panes, world, k, p.u, p.v, closed)) out[r * g.cols + c] = 1;
+    const p = centre(g, c, r), w = toWorld(p.u, p.v);
+    x[r * g.cols + c] = w.x; y[r * g.cols + c] = w.y;
+  }
+  return { x, y };
+}
+/** `mayStand` for every cell, a row at a time. Along a row x and y only grow, so the cells inside the floor's bounds are one
+ *  run of it, and each box a figure of this kind keeps out of (worked out once) shuts one run more. */
+function blockedFor(g: Grid, { x, y }: ReturnType<typeof middles>, panes: Box[], world: WorldRect, k: Reach, closed: Box[]): Uint8Array {
+  const out = new Uint8Array(g.cols * g.rows).fill(1), shut = [...panes, ...closed].map((b) => keepOut(b, k));
+  for (let r = 0; r < g.rows; r++) {
+    const v = g.v0 + (r + 0.5) * CELL, end = (r + 1) * g.cols;
+    let i = r * g.cols;
+    while (i < end && (x[i] - k.half < world.minX || y[i] - k.up < world.minY)) i++;
+    while (i < end && !(x[i] + k.half > world.maxX || y[i] + k.down > world.maxY)) out[i++] = 0;
+    for (const b of shut) {
+      if (!(v > b.v0 && v < b.v1)) continue;
+      for (let c = Math.max(0, Math.floor((b.u0 - g.u0) / CELL - 0.5)); c < g.cols; c++) {
+        const u = g.u0 + (c + 0.5) * CELL;
+        if (u >= b.u1) break;
+        if (u > b.u0) out[r * g.cols + c] = 1;
+      }
+    }
   }
   return out;
 }
@@ -227,10 +252,11 @@ const DIRS: { du: number; dv: number; facing: Facing }[] = [
 ];
 const secs = (life: Life, [lo, hi]: [number, number]): number => Math.round((lo + (hi - lo) * life.rand()) * STEPS);
 
+const LIKED = 2.5;
 /** How much a figure of this kind likes to be at p: more on or by the furniture it favours. */
 function liking(life: Life, k: Kind, p: P): number {
   if (!k.likes) return 1;
-  for (const s of life.spots) if (k.likes.includes(s.name) && Math.hypot(p.u - s.p.u, p.v - s.p.v) < s.r) return 2.5;
+  for (const s of life.spots) if (k.likes.includes(s.name) && Math.hypot(p.u - s.p.u, p.v - s.p.v) < s.r) return LIKED;
   return 1;
 }
 
@@ -238,12 +264,18 @@ function liking(life: Life, k: Kind, p: P): number {
  *  figure could begin behind the page's type (about 3.6 of the 18 did, on a 1920 px screen); with those cells all
  *  but closed, 12 keeps the opening as full as the one the owner chose from (about 9 of the 18 on the screen). */
 const IN_SIGHT = 12;
+/** Two that begin nearer each other than this, floor units, are the less likely to. */
+const APART = 520;
 
 /** Would a figure of this kind, standing at p, have its picture behind a line of the page's own type? */
 function behindType(avoid: Life['avoid'], k: Kind, p: P): boolean {
   if (!avoid.length) return false;
   const w = toWorld(p.u, p.v);
-  return avoid.some((r) => w.x + k.half > r.x && w.x - k.half < r.x + r.w && w.y + k.down > r.y && w.y - k.up < r.y + r.h);
+  return behind(avoid, k, w.x, w.y);
+}
+function behind(avoid: Life['avoid'], k: Kind, x: number, y: number): boolean {
+  for (const r of avoid) if (x + k.half > r.x && x - k.half < r.x + r.w && y + k.down > r.y && y - k.up < r.y + r.h) return true;
+  return false;
 }
 
 /** The cast takes the floor: each figure on a free cell, in what the visitor sees first where there is room, near the
@@ -253,36 +285,56 @@ export function createLife(
   panes: Box[], world: WorldRect, kinds: Kind[], counts: number[], view: Senses['view'], seed: number, spots: Spot[] = [], avoid: Life['avoid'] = [],
   closed: Box[] = [], giant: Giant | null = null,
 ): Life {
-  const grid = gridFor(world);
+  const grid = gridFor(world), mid = middles(grid);
   const life: Life = {
-    panes, closed, world, spots, view, avoid, grid, kinds, blocked: kinds.map((k) => blockedFor(grid, panes, world, k, closed)), actors: [], step: 0, rand: stream(seed), awake: null, giant,
+    panes, closed, world, spots, view, avoid, grid, kinds, blocked: kinds.map((k) => blockedFor(grid, mid, panes, world, k, closed)), actors: [], step: 0, rand: stream(seed), awake: null, giant,
   };
-  kinds.forEach((k, kind) => {
-    const cells: { p: P; score: number }[] = [];
-    for (let r = 0; r < grid.rows; r++) for (let c = 0; c < grid.cols; c++) {
-      if (!free(life, kind, c, r)) continue;
-      const p = centre(grid, c, r);
-      if (giant && airTo(giant, k, p) < SPARE) continue;
-      const near = toFilms(panes, p.u, p.v);
-      const seen = (inView(view, p.u, p.v, 60) ? IN_SIGHT : 1) * (behindType(avoid, k, p) ? 0.04 : 1);
-      cells.push({ p, score: seen * (near < 500 ? 3 : near < 1100 ? 1.5 : 0.4) * liking(life, k, p) });
+  // WHAT A CELL IS WORTH, kept from one figure to the next. Its place in the view, its distance to the films and to the teddy
+  // are every kind's (`sight` 0: not asked yet); how near it lies to the nearest figure placed (`room` 1: APART or further) is
+  // lowered by each new one, round that one alone. (Every cell was measured against every figure again for each new one, and
+  // against every film and the teddy for each kind: 250 ms of a slow laptop's tab change. The draws and the sums are the
+  // same, in the same order: tests/life-place.test.ts)
+  const n = grid.cols * grid.rows, sight = new Float64Array(n), films = new Float64Array(n), him = new Float64Array(n), room = new Float64Array(n).fill(1);
+  const settle = (a: P): void => {
+    const [c0, r0] = cellAt(grid, a.u, a.v), R = Math.ceil(APART / CELL);
+    for (let r = Math.max(0, r0 - R); r <= Math.min(grid.rows - 1, r0 + R); r++) for (let c = Math.max(0, c0 - R); c <= Math.min(grid.cols - 1, c0 + R); c++) {
+      const p = centre(grid, c, r), i = r * grid.cols + c;
+      room[i] = Math.min(room[i], Math.hypot(a.u - p.u, a.v - p.v) / APART);
     }
-    for (let i = 0; i < counts[kind] && cells.length; i++) {
+  };
+  const at = new Int32Array(n), score = new Float64Array(n), w = new Float64Array(n);
+  kinds.forEach((k, kind) => {
+    const liked = k.likes ? spots.filter((s) => k.likes!.includes(s.name)) : [], shut = life.blocked[kind], his = giant ? girth((k.body ?? k.half) * giant.toy) : 0;
+    let cells = 0;
+    for (let i = 0; i < n; i++) {
+      if (shut[i]) continue;
+      const p = centre(grid, i % grid.cols, Math.floor(i / grid.cols));
+      if (!sight[i]) {
+        const near = toFilms(panes, p.u, p.v);
+        sight[i] = inView(view, p.u, p.v, 60) ? IN_SIGHT : 1;
+        films[i] = near < 500 ? 3 : near < 1100 ? 1.5 : 0.4;
+        if (giant) him[i] = toHim(giant, p);
+      }
+      if (giant && him[i] - giant.r - his < SPARE) continue; // (`airTo`)
+      const seen = sight[i] * (behind(avoid, k, mid.x[i], mid.y[i]) ? 0.04 : 1);
+      let like = 1;
+      for (const s of liked) if (Math.abs(p.u - s.p.u) < s.r && Math.hypot(p.u - s.p.u, p.v - s.p.v) < s.r) { like = LIKED; break; }
+      at[cells] = i;
+      score[cells++] = seen * films[i] * like;
+    }
+    for (let i = 0; i < counts[kind] && cells; i++) {
       // far from the figures already placed: a weighted draw over what is left
       let total = 0;
-      const w = cells.map((s) => {
-        const apart = Math.min(1, ...life.actors.map((a) => Math.hypot(a.u - s.p.u, a.v - s.p.v) / 520));
-        const x = s.score * apart * apart;
-        total += x;
-        return x;
-      });
-      let pick = life.rand() * total, at = 0;
-      for (; at < w.length - 1; at++) { pick -= w[at]; if (pick <= 0) break; }
-      const { p } = cells.splice(at, 1)[0];
+      for (let j = 0; j < cells; j++) total += w[j] = score[j] * room[at[j]] * room[at[j]];
+      let pick = life.rand() * total, j = 0;
+      for (; j < cells - 1; j++) { pick -= w[j]; if (pick <= 0) break; }
+      const p = centre(grid, at[j] % grid.cols, Math.floor(at[j] / grid.cols));
+      at.copyWithin(j, j + 1, cells); score.copyWithin(j, j + 1, cells); cells--; // (the others keep their order: the draw walks it)
       life.actors.push({
         kind, u: p.u, v: p.v, state: 'idle', facing: life.rand() < 0.5 ? 'sw' : 'se', frame: Math.floor(life.rand() * Math.max(1, k.frames.idle)),
         goal: null, more: 0, wait: secs(life, [0.5, k.rest[1]]), cool: 0, hurry: 0, after: null, mind: null, kept: 0,
       });
+      settle(p);
     }
   });
   return life;

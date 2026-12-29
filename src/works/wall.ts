@@ -217,7 +217,8 @@ export class WallVideo {
 
   /** Stop for good: THE LIST, a chapter flip, a change of file. The panes must have given their tiles back first
    *  (ProjectTile.setWall(null)). The video is paused and emptied, and its source destroyed: the decoder is given
-   *  back. */
+   *  back. (Paused FIRST: Pixi lets its wait for the next frame go only when it finds the video paused, and looks before
+   *  it pauses it, so a wall destroyed while playing left that wait, and the source with it, on the old video.) */
   destroy(): void {
     if (this.done) return;
     this.done = true;
@@ -227,11 +228,11 @@ export class WallVideo {
     this.tiles.clear();
     const v = this.video;
     this.video = null;
+    v?.pause();
     if (this.shared) {
-      this.shared.destroy(true); // (VideoSource.destroy pauses the video, sets src = '' and loads)
+      this.shared.destroy(true); // (VideoSource.destroy sets src = '' and loads)
       this.shared = null;
     } else if (v) {
-      v.pause();
       v.src = '';
       v.load();
     }
