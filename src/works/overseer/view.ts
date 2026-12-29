@@ -18,6 +18,8 @@ export interface Sight { view: ViewRect; at: Point | null; words: { top: number;
 
 export interface Overseer {
   readonly space: Container;
+  /** he and what is round him: what the blur is over */
+  readonly plane: Container;
   readonly deep: Deep;
   readonly layer: Container;
   readonly shade: Container;
@@ -67,9 +69,10 @@ function veilOf(): Texture {
 
 /** `wall`: the corners of the films' wall on the floor, world px; `open`: the scale the floor opened at. */
 export function mountOverseer(worldC: Container, seat: Seat, wall: Point[], open: () => number): Overseer {
-  const space = new Container(), layer = new Container(), shade = new Container(), plate = new Graphics();
-  const deep = mountDeep(space, seat, wall.reduce((x, p) => x + p.x / wall.length, 0), open);
-  space.addChild(deep.back, layer, deep.front);
+  const space = new Container(), plane = new Container(), layer = new Container(), shade = new Container(), plate = new Graphics();
+  const deep = mountDeep(plane, seat, wall.reduce((x, p) => x + p.x / wall.length, 0), open);
+  plane.addChild(deep.back, layer, deep.front);
+  space.addChild(deep.sky, plane);
   space.eventMode = shade.eventMode = plate.eventMode = 'none';
   plate.poly(wall).fill(VOID);
   plate.visible = layer.visible = shade.visible = false;
@@ -114,7 +117,7 @@ export function mountOverseer(worldC: Container, seat: Seat, wall: Point[], open
   }).catch(() => { /* no sheet, no overseer: the floor is whole without him */ });
 
   return {
-    space, deep, layer, shade, plate,
+    space, plane, deep, layer, shade, plate,
     light(v) { light = v; },
     tick(dtMs, s) {
       if (!stands) return;

@@ -25,6 +25,7 @@ a comet now and then, the focus comes to him.**
   drawn large), so it costs a sprite.
 - THE FOCUS is the one live filter (`BlurFilter` over him and the deep together): a film that is awake takes it (9 px), and as
   WORK opens it rests on the films and he is a little soft (2 px), sharp by the time the house is in the middle. FULL only.
+  The stars and the comet are out of it (a blurred point is nothing); they dim while a film is awake.
 - His own wide light gives way to the sun's (28 % of it stays), or the air round him would be one flat violet.
 
 ## Rules it keeps

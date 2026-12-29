@@ -109,7 +109,8 @@ describe('what moves in it', () => {
 describe('its place on the floor', () => {
   const world = readFileSync('src/works/world.ts', 'utf8'), view = readFileSync('src/works/overseer/view.ts', 'utf8'), draws = readFileSync('src/works/overseer/deep.ts', 'utf8');
   it('is round him and with him: under his shade, the lake, the cast and the films, gone when he goes', () => {
-    expect(view).toContain('space.addChild(deep.back, layer, deep.front);');
+    expect(view).toContain('plane.addChild(deep.back, layer, deep.front);');
+    expect(view).toContain('space.addChild(deep.sky, plane);'); // (the stars out of the blur: it would leave nothing of them)
     expect(world).toContain('w.worldC.addChildAt(w.overseer.space, 2);\r\n    w.worldC.addChildAt(w.overseer.shade, 3);'.replace('\r\n', world.includes('\r\n') ? '\r\n' : '\n'));
     expect(view).toContain('deep.tick(dtMs, s.view, worldC.scale.x || 1, light * rise.v, s.film);');
     expect(view).toContain('deep.destroy();');
