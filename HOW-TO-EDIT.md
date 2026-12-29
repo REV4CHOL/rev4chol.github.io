@@ -185,7 +185,8 @@ placeholders — replace them with your real photos.**
   - `bio` — list of paragraphs (first one renders big and italic)
   - `facts` — list of `{ "k": "BASE", "v": "Saigon / Remote" }` rows
   - `skills` — the CAP skill board's two banks:
-    `{ "creative": ["Colorist", …], "technical": ["DaVinci Resolve", …] }`
+    `{ "creative": ["Colorist", …], "technical": ["DaVinci Resolve", …] }`, in any order: the page stands each
+    bank A to Z
   - `capabilities` — list of words for the CLASS callout (defaults to your
     `site.json` tagline split on commas); also the CAP fallback chips when
     no `skills` are set

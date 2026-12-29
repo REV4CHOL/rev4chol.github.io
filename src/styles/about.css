@@ -33,10 +33,6 @@
 /* (while it scrambles in, about/entrance.ts: at 320 px it has about 2 px to spare, and a phone's stand-in for a glyph
    the face lacks could be wider than a letter: it never breaks onto a second line over the name) */
 .is-in .a-status { white-space: nowrap; overflow-x: clip; }
-.a-index {
-  position: absolute; right: 44px; top: 96px;
-  display: grid; gap: 6px; justify-items: end; color: var(--bone);
-}
 
 .a-hero-grid {
   /* the subject column is PROPORTIONAL (capped for ultra-wide): under zoom
@@ -97,13 +93,6 @@
 .rvl-calm .a-name-stack, .rvl-lite .a-name-stack { animation: none; } /* (.rvl-lite: lib/quality.ts's weak-machine tier) */
 .rvl-calm .a-name::before, .rvl-calm .a-name::after,
 .rvl-lite .a-name::before, .rvl-lite .a-name::after { display: none; }
-/* the inverted registration strip under the name — homepage plate grammar */
-.a-name-plate {
-  display: inline-block; margin: 18px 0 0; padding: 6px 14px 5px 10px;
-  background: var(--signal); color: var(--void);
-  letter-spacing: 0.24em; font-weight: 500;
-  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 100%, 8px 100%);
-}
 .a-statement { /* (a running line: the text voice, Source Serif 4, upright: owner, 2026-11-25; see tokens.css) */
   margin: 26px 0 0; font-family: var(--f-text); font-weight: 400; font-variation-settings: 'opsz' 20;
   font-size: var(--t-lg); line-height: 1.4; color: var(--bone);
@@ -234,10 +223,6 @@
 }
 @keyframes a-cal-sweep { to { translate: 100% 0; } }
 .rvl-calm .a-cal-bars::after, .rvl-lite .a-cal-bars::after { display: none; }
-.a-cal-label {
-  padding: 11px 28px; color: rgba(237, 237, 230, 0.5); letter-spacing: 0.2em;
-  border-top: 1px solid rgba(200, 255, 0, 0.3);
-}
 
 /* ---------------------------------------------------------- sections -- */
 
@@ -400,18 +385,11 @@
 /* --------------------------------------------------------- transmit -- */
 
 
-.a-transmit { position: relative; padding: 120px 44px 90px; margin-top: 64px; }
+/* (the page ends here since 2026-12-29: the foot keeps the room of the cue that names the next page, lib/swipe-nav.ts) */
+.a-transmit { position: relative; padding: 120px 44px 170px; margin-top: 64px; }
 .a-transmit::before {
   content: ''; position: absolute; top: 0; left: 0; right: 0; height: 10px;
   background: repeating-linear-gradient(45deg, rgba(255, 46, 99, 0.55) 0 8px, transparent 8px 18px);
-}
-.a-transmit-q {
-  margin: 0 0 36px; font-family: var(--f-display); font-weight: 700;
-  font-size: var(--t-2xl); line-height: 0.9; text-transform: uppercase;
-  color: transparent; -webkit-text-stroke: 1.5px var(--alert);
-}
-@supports not (-webkit-text-stroke: 1px #000) {
-  .a-transmit-q { color: var(--alert); opacity: 0.5; }
 }
 .a-yes {
   font-family: var(--f-display); font-weight: 700; font-size: var(--t-2xl);
@@ -419,45 +397,11 @@
   color: var(--signal);
 }
 @media (hover: hover) { .a-yes:hover { background: var(--signal); color: var(--void); } }
-.a-mail { margin: 36px 0 0; color: rgba(237, 237, 230, 0.6); letter-spacing: 0.14em; }
-.a-mail a { color: var(--bone); text-decoration: none; }
-@media (hover: hover) { .a-mail a:hover { color: var(--signal); } }
-/* A FINGER'S TARGET (the review's walkthroughs, 2026-11-25: the address was a 151 x 12 target on the iPad): on a touch
-   screen its press area is 44 px tall, an invisible box with no layout of its own (the menu's and the switches' way,
-   components.css), so nothing moves. It reaches 16 px over and under the words: the YES line ends 32 px above them and
-   the social buttons start 22 px below, so it crosses neither. */
-/* narrow: touch */
-@media (pointer: coarse) {
-  .a-mail a { position: relative; }
-  .a-mail a::after { content: ''; position: absolute; left: 0; right: 0; top: calc((100% - 44px) / 2); height: 44px; }
-}
-.a-socials { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 20px; }
-.a-social {
-  border: 1px solid var(--flourish); color: var(--flourish); border-radius: 999px;
-  padding: 8px 20px; font-family: var(--f-micro); font-size: var(--t-2xs);
-  letter-spacing: 0.14em; text-decoration: none;
-}
-@media (hover: hover) { .a-social:hover { background: var(--flourish); color: var(--void); } }
-/* A FINGER'S TARGET (the review's scan, 2026-12-23: the pills were about 34 px tall, while CONTACT's same pills had the
-   box): contact.css's way, a 44 px tall invisible press area centred on the pill, with no layout of its own. It reaches
-   5 px past the pill: wrapped rows (14 px apart) do not meet, nor does the address's box above. */
-/* narrow: touch */
-@media (pointer: coarse) {
-  .a-social { position: relative; white-space: nowrap; } /* (the box's empty content must not open a line break inside a pill) */
-  .a-social::after { content: ''; position: absolute; left: 0; right: 0; top: calc(50% - 22px); height: 44px; }
-}
 
 /* the courier's lane (a host: about/art-contract.ts), its foot on the finale's top rule: it stands in the 64 px that
    part the rack from the finale, so nothing on the page moves for it */
 .a-courier { position: relative; overflow: hidden; pointer-events: none; height: 44px; margin-top: 20px; }
 .a-courier + .a-transmit { margin-top: 0; }
-
-/* --------------------------------------------------------------- eof -- */
-
-.a-eof {
-  display: grid; justify-items: center; gap: 14px; padding: 24px 28px 130px;
-  color: rgba(237, 237, 230, 0.5); letter-spacing: 0.16em;
-}
 
 /* ------------------------------------------------------- the entrance -- */
 
@@ -465,13 +409,12 @@
    plays them, and both leave <main> at the end, so the page rests on the rules above. Clip-path, opacity and translate
    only, stepped at about 12 a second: no box changes its size. The photo stands from the first paint and nothing here
    names it: the ticks draw outside its corners. It plays at every tier; with MOTION OFF nothing waits. */
-html:not(.rvl-calm) .is-wait :is(.a-orrery, .a-status, .a-name-stack, .a-name-plate, .a-statement, .a-subj-tag, .a-callout) { opacity: 0; }
+html:not(.rvl-calm) .is-wait :is(.a-orrery, .a-status, .a-name-stack, .a-statement, .a-subj-tag, .a-callout) { opacity: 0; }
 html:not(.rvl-calm) .is-wait .a-portrait figcaption { visibility: hidden; }
 html:not(.rvl-calm) .is-wait .a-portrait::after {
   clip-path: polygon(0 0, 20px 0, 20px 20px, 0 20px, 0 calc(100% - 20px), 20px calc(100% - 20px), 20px 100%, calc(100% - 20px) 100%, calc(100% - 20px) calc(100% - 20px), 100% calc(100% - 20px), 100% 20px, calc(100% - 20px) 20px, calc(100% - 20px) 0);
 }
 html:not(.rvl-calm) .is-in .a-name-stack { animation: a-in-rise 0.5s steps(6) both; }
-html:not(.rvl-calm) .is-in .a-name-plate { animation: a-in-slide 0.4s steps(5) 0.3s both; }
 html:not(.rvl-calm) .is-in .a-statement { animation: a-in-fade 0.2s steps(2) 0.4s both; }
 html:not(.rvl-calm) .is-in .a-portrait::after { animation: a-in-ticks 0.5s steps(6) 0.5s both; }
 html:not(.rvl-calm) .is-in .a-portrait figcaption { animation: a-in-see 0.1s steps(1) 0.75s both; }
@@ -516,7 +459,6 @@ html:not(.rvl-calm) .a-bar[data-stamp]:not(.in) .a-bar-rail { clip-path: inset(0
 @media (max-width: 760px) and (pointer: coarse) {
   .a-hero { padding: 150px 18px 56px; }
   .a-status { left: 16px; right: 16px; top: 130px; }
-  .a-index { display: none; } /* the EOF stamp repeats it */
   .a-hero-grid { grid-template-columns: 1fr; gap: 44px; align-items: start; }
   /* OPERATOR/REVACHOL must fit the phone column as one unbroken word */
   .a-name { font-size: clamp(2.4rem, 16.5vw, 4.4rem); }
@@ -529,7 +471,6 @@ html:not(.rvl-calm) .a-bar[data-stamp]:not(.in) .a-bar-rail { clip-path: inset(0
   .a-callout { flex-direction: row-reverse; }
 
   .a-cal-bars { height: 52px; }
-  .a-cal-label { padding: 10px 18px; }
 
   .a-sec {
     --a-pad-l: 18px; --a-pad-r: 18px; --a-rail: 0px; --a-gap: 0px;
@@ -541,7 +482,7 @@ html:not(.rvl-calm) .a-bar[data-stamp]:not(.in) .a-bar-rail { clip-path: inset(0
   .a-bar { height: 54px; gap: 10px; }
   .a-bar-cap { display: none; }
 
-  .a-transmit { padding: 80px 18px 64px; }
+  .a-transmit { padding: 80px 18px 180px; }
   .a-yes { font-size: var(--t-xl); }
 }
 
