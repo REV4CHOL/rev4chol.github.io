@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Mesh, ShaderMaterial, Texture, Vector3, type CanvasTexture } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FRAME_H, FRAME_W, ISO } from '../src/works/machines';
@@ -75,5 +76,14 @@ describe("the flatbed's film", () => {
     expect(pos.version).toBe(sent);
     at(0.41);
     expect(pos.version).toBe(sent + 1);
+  });
+});
+
+describe("the machines' screens with motion off", () => {
+  // (every machine's screen kept its NO SIGNAL bars, the films' frames in hand, until a film was pointed at)
+  it("a film's frame that comes in is drawn, though nothing else moves", () => {
+    const text = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+    expect(text('src/works/list-deco.ts')).toContain('createMachines(gl, films, session, () => { if (still()) kick(); })');
+    expect(text('src/works/list-machines.ts')).toMatch(/strip\.needsUpdate = true;\n\s+onFrame\(\);/);
   });
 });

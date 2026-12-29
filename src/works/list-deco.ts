@@ -116,7 +116,7 @@ export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDe
     loading = true;
     import('./list-machines').then(({ createMachines }) => {
       loading = false;
-      machines = createMachines(gl, films, session);
+      machines = createMachines(gl, films, session, () => { if (still()) kick(); });
       if (!machines) { machinesOff = true; gl.hidden = true; return; }
       gl.addEventListener('webglcontextlost', () => { machines = null; machinesOff = true; gl.hidden = true; });
       if (stage) machines.layout(stage);

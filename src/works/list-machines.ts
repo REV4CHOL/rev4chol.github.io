@@ -535,7 +535,9 @@ export function looseFor(k: Kit, side: 'left' | 'right', films: number): Omit<Lo
 
 /* ---------------------------------------------------------------- build -- */
 
-export function createMachines(canvas: HTMLCanvasElement, films: MachineFilm[], session: string): Machines | null {
+/** `onFrame`: a film's frame has come in (with motion off nothing else would draw it: the screens kept their NO SIGNAL
+ *  bars until a film was pointed at). */
+export function createMachines(canvas: HTMLCanvasElement, films: MachineFilm[], session: string, onFrame: () => void): Machines | null {
   let renderer: WebGLRenderer;
   try {
     renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'low-power' });
@@ -622,6 +624,7 @@ export function createMachines(canvas: HTMLCanvasElement, films: MachineFilm[], 
       atlasG.putImageData(d, cell.x, cell.y);
       atlas.needsUpdate = true;
       paintFrame(i); strip.needsUpdate = true;
+      onFrame();
     })).catch(() => { /* the cell keeps NO SIGNAL */ });
   });
 
