@@ -37,10 +37,10 @@ function stage(key: (typeof CHANNELS)[number]['key'], w: number, h: number, fine
 
 describe('he and the robots are solid to each other', () => {
   const seen = new Set<string>();
-  const rooms = CHANNELS.flatMap(({ key }) => [[key, 1920, 950, true, 1], [key, 1440, 790, true, 2], [key, 1366, 939, false, 3]] as const);
+  const rooms = [...CHANNELS.flatMap(({ key }) => [[key, 1920, 950, true, 1], [key, 1440, 790, true, 2], [key, 1366, 939, false, 3]] as const), ['human', 1024, 1270, false, 5], ['human', 1024, 1270, false, 7]] as const; // (the last two: where the sheep he had hugged stood between him and his way out)
   it.concurrent.each(rooms)('%s in a window of %i x %i: forty minutes, and neither is ever inside the other', async (key, w, h, fine, seed) => {
     const s = stage(key, w, h, fine, seed), d = s.bear;
-    let went = 0, waited = 0, freed = -1, since = 0;
+    let went = 0, waited = 0, freed = -1, was = -Infinity;
     for (let i = 0; i < 28_800; i++) {
       s.step();
       const { bear: b } = d;
@@ -48,11 +48,13 @@ describe('he and the robots are solid to each other', () => {
       if (b.queue[0]?.k === 'go') went++;
       if (d.wait) waited++;
       const hugs = b.act === 'hug' ? b.fx.hold : -1;
-      if (hugs >= 0) { freed = hugs; since = 0; } else since++;
+      if (hugs >= 0) { freed = hugs; was = -Infinity; } else if (b.act !== 'hug') freed = -1;
       if (b.sunk || b.fx.mask) continue; // (behind a film's edge, where no robot goes)
-      for (const [k, t] of d.toys.entries()) { // (the one he has just let out of his arms is on its way out of them)
-        if (k === hugs || k === b.fx.lent || (k === freed && since < 40)) continue;
+      for (const [k, t] of d.toys.entries()) {
+        if (k === hugs || k === b.fx.lent) continue;
         const { air } = nearestToy({ ...d, toys: [t], bear: { ...b, fx: { ...b.fx, hold: -1, lent: -1 } } });
+        // (the one he has just let out of his arms stands at his side till one of them goes, and never nearer)
+        if (k === freed && air >= Math.max(-22, was - 0.01)) { was = air; continue; }
         if (air < -2) throw new Error(`step ${i}: ${b.act} ${b.clip}, ${t.figure} ${Math.round(air)} floor units inside him`);
       }
     }

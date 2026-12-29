@@ -215,7 +215,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
     who() {
       if (!den) return null;
       const b = den.bear, s = worldC.scale.x || 1, w = toWorld(b.u, b.v);
-      return { act: b.act, clip: b.clip, frame: b.frame, x: Math.round(worldC.x + (sprite.parent!.x + w.x) * s), y: Math.round(worldC.y + (sprite.parent!.y + w.y - 80 * den.z * K) * s), dark, tugging: tugging >= 0, done: b.done.slice(-40), tall: 157 * den.z * K * s, air: Math.round(b.sunk || b.fx.mask ? Infinity : nearestToy(den).air) };
+      return { act: b.act, clip: b.clip, frame: b.frame, x: Math.round(worldC.x + (sprite.parent!.x + w.x) * s), y: Math.round(worldC.y + (sprite.parent!.y + w.y - 80 * den.z * K) * s), dark, tugging: tugging >= 0, done: b.done.slice(-40), tall: 157 * den.z * K * s, air: Math.round(b.sunk || b.fx.mask ? 1e6 : Math.min(1e6, nearestToy({ ...den, toys: o.life.toys() }).air)) };
     },
     play(act) {
       if (!den) return false;

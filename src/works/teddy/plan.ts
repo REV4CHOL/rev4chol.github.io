@@ -534,12 +534,17 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       for (const [i, t] of s.toys.entries()) for (const right of [true, false]) { // (it stands beside him, on either hand: any sheep in sight with the room for it)
         if (t.figure !== 'sheep' || shown(s, t) <= 0.6) continue;
         const w = toWorld(t.u, t.v);
-        const p = toFloor(w.x - (right ? 1 : -1) * (46 * z + 20 * toy) * K, w.y - 8 * K * z), from = shown(s, p) > 0.8 && fits(d, p) ? door(d, p, 10) : null, legs = from && route(d, b, from);
-        if (!from || !legs || length(b, legs) > 60 * CELL) continue;
+        const p = toFloor(w.x - (right ? 1 : -1) * (46 * z + 20 * toy) * K, w.y - 8 * K * z), side = Math.sign(p.u - t.u) * 2 * CELL;
+        if (shown(s, p) <= 0.8 || !fits(d, p)) continue;
+        // (his way out leads past it nowhere: with a film behind it the two stood there, each in the other's way)
+        const near = (a: P, c: P): number => airTo(solid(d, [stretch(d, a, c)]), kindOf(t), t), clear = near(p, p) - 0.01;
+        const ways = [p, { u: p.u + side, v: p.v - side }, { u: p.u + side, v: p.v }, { u: p.u, v: p.v - side }].flatMap((o) => { const from = door(d, o, 10); return from ? [{ from, turn: { u: p.u, v: from.v } }, { from, turn: { u: from.u, v: p.v } }] : []; });
+        const way = ways.find((o) => Math.min(near(p, o.turn), near(o.turn, o.from)) >= clear), legs = way && route(d, b, way.from);
+        if (!way || !legs || length(b, legs) > 60 * CELL) continue;
         q.fx({ hold: i });
         begin(legs);
-        q.go('waddle', [{ u: p.u, v: from.v }, p], false).to('sit').play(right ? 'gaze.r' : 'gaze.l', { n: 14 }).fx({ lent: i }).play('hug').fx({ lent: -1, hold: -1 });
-        q.set((x, now) => { const o = now.toys[i]; if (o) x.startle = { u: o.u, v: o.v }; }).play('wave').go('waddle', [{ u: p.u, v: from.v }, from], false).to('sit');
+        q.go('waddle', [way.turn, p], false).to('sit').play(right ? 'gaze.r' : 'gaze.l', { n: 14 }).fx({ lent: i }).play('hug').fx({ lent: -1, hold: -1 });
+        q.set((x, now) => { const o = now.toys[i]; if (o) x.startle = { u: o.u, v: o.v }; }).play('wave').go('waddle', [way.turn, way.from], false).to('sit');
         return ok();
       }
       return false;
