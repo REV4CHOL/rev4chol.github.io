@@ -33,11 +33,16 @@ export const reach = (z: number): Reach => by(Math.min(1, z), REACH);
 export type Gait = 'waddle' | 'cub' | 'bounce' | 'run' | 'tight' | 'creep';
 export const GAITS = ['waddle', 'cub', 'bounce'] as const;
 export const ACTS = [
-  'wave', 'under', 'peek', 'hug', 'butterfly', 'pop', 'roll', 'nose', 'film', 'tug', 'look', 'light', 'sniff', 'line', 'doze', 'lake',
+  'wave', 'under', 'peek', 'hug', 'butterfly', 'pop', 'roll', 'film', 'tug', 'look', 'light', 'sniff', 'line', 'doze', 'lake',
 ] as const;
 export type Act = (typeof ACTS)[number];
 /** What he is first seen doing: the next of these at every load (view.ts counts them), at the place where he is. */
-export const OPENINGS: readonly Act[] = ['wave', 'roll', 'peek', 'butterfly', 'nose', 'sniff', 'look', 'light', 'doze'];
+export const OPENINGS: readonly Act[] = ['wave', 'roll', 'peek', 'butterfly', 'sniff', 'look', 'light', 'doze'];
+/** The clips he faces the visitor in, each from this frame on: his approved face is never shown mirrored there, whichever way he
+ *  walked last (owner 2026-12-29: "whenever the bear look straight at me, I want his eye to always be like this"). */
+export const FACING: Readonly<Record<string, number>> = {
+  rest: 0, 'gaze.l': 0, 'gaze.m': 0, 'gaze.r': 0, look: 0, wave: 0, peek: 0, butterfly: 0, roll: 0, doze: 0, pop: 0, hug: 0, reach: 0, dark: 0, giggle: 0, up: 0, down: 2, tug: 44,
+};
 /** The clip an act cannot begin without, where it is not named after its act (its sheet may still be on its way). */
 export const NEEDS: Partial<Record<Act, string>> = { under: 'wave', light: 'reach', line: 'tight' };
 type Pose = 'sit' | 'stand' | 'four';
@@ -346,7 +351,7 @@ function whole(d: Den, axis: 'u' | 'v', side: 'far' | 'near', edge: P): boolean 
 const SHORE = 440;
 /** Is his picture there clear of every film? By his own outline, broad below and his head above, where the grid keeps the
  *  whole box of his widest frame away: for the few places (the ring, the water) that lie closer in than that. */
-const fits = (d: Den, p: P): boolean => clearOf(d.panes, by(d.z, { up: 90 * K, down: 4 * K, half: 48 * K }), p) && clearOf(d.panes, by(d.z, { up: 155 * K, down: 0, half: 30 * K }), p);
+const fits = (d: Den, p: P): boolean => clearOf(d.panes, by(d.z, { up: 90 * K, down: 4 * K, half: 48 * K }), p) && clearOf(d.panes, by(d.z, { up: 165 * K, down: 0, half: 40 * K }), p);
 /** The free ground nearest to such a place, when it is near enough to step in from. */
 function door(d: Den, at: P, cells: number): P | null {
   const i = nearest(d, at), p = i < 0 ? null : mid(d.grid, i);
@@ -475,7 +480,7 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       if (act === 'light') {
         q.to('stand').fx({ cord: 1 }).play('reach', { flip: false, each: (x, n) => { x.fx.cord = n >= 15 && n <= 18 ? 2 : 1; x.fx.dark = n >= 16; } });
         q.play('dark', { flip: false }).play('reach', { flip: false, each: (x, n) => { x.fx.cord = n >= 15 && n <= 18 ? 2 : 1; x.fx.dark = n < 16; } }).fx({ cord: 0, dark: false }).play('giggle');
-      } else if (act === 'nose') { q.to('stand').play('nose', { flip: false }); q.pose = 'sit'; } else if (act === 'sniff') q.to('four').play('sniff', { calm: true });
+      } else if (act === 'sniff') q.to('four').play('sniff', { calm: true });
       else q.to('sit').play(act, { calm: true });
       return ok();
     }
@@ -529,7 +534,7 @@ export function calm(d: Den): void {
 export function relight(d: Den): boolean {
   const b = d.bear;
   if (!b.fx.dark && !b.fx.cord) return false;
-  b.fx = noFx(); b.pose = 'stand'; b.queue = [{ k: 'play', clip: 'giggle' }]; b.at = 0; b.clip = 'giggle'; b.frame = 0;
+  b.fx = noFx(); b.pose = 'stand'; b.queue = [{ k: 'play', clip: 'giggle' }]; b.at = 0; show(b, 'giggle', 0);
   return true;
 }
 /** Is he at something that may be broken off (resting, wandering, an idle)? */
@@ -540,10 +545,10 @@ export function poke(d: Den, x: number, y: number): boolean {
   const b = d.bear, w = toWorld(b.u, b.v), tall = b.pose === 'four' ? 105 : 165, dot = K * d.z;
   if (b.sunk > 0 || Math.abs(x - w.x) > 55 * dot || y > w.y + 6 * dot || y < w.y - tall * dot) return false;
   if (!idle(b)) return true;
-  const act = pick(d, (['wave', 'peek', 'roll', 'nose'] as const).filter((a) => d.ready(a) && a !== d.last));
+  const act = pick(d, (['wave', 'peek', 'roll'] as const).filter((a) => d.ready(a) && a !== d.last));
   if (!act) return true;
   const q = new Script(d, b.pose, { u: b.u, v: b.v });
-  if (act === 'nose') { q.to('stand').play('nose', { flip: false }); q.pose = 'sit'; } else q.to('sit').play(act);
+  q.to('sit').play(act);
   take(b, q, 'poke'); d.last = act;
   return true;
 }
@@ -609,8 +614,8 @@ export function stepBear(d: Den, s: BearSenses): void {
     return;
   }
 }
-const show = (b: Bear, clip: string, frame: number): void => { b.clip = clip; b.frame = frame; };
-const settle: Record<string, Pose> = { up: 'stand', down: 'sit', crouch: 'four', plop: 'sit', trip: 'sit', nose: 'sit', tug: 'sit' };
+const show = (b: Bear, clip: string, frame: number): void => { b.clip = clip; b.frame = frame; if (frame >= FACING[clip]) b.flip = false; };
+const settle: Record<string, Pose> = { up: 'stand', down: 'sit', crouch: 'four', plop: 'sit', trip: 'sit', tug: 'sit' };
 
 /** One step of one beat; true when it is over. */
 function beat(d: Den, s: BearSenses, n: Exclude<Beat, { k: 'set' }>): boolean {

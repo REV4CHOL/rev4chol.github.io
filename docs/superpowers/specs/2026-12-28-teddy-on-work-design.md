@@ -15,9 +15,14 @@ PC and tablet only (the phone's WORK has no floor). ABOUT and CONTACT are not to
 - His arms are short: no act stretches them.
 - Size BIGGER: 160 dots sitting (the robots are 28 to 90), a dot of his the size of a dot of theirs.
 - Mischief ("interact with various elements ... breaking the fourth wall", "Just make sure the panes are not being visually
-  obstructed"), eight of it: his nose on the visitor's glass; in under a film and out somewhere else; peeks up from behind a
+  obstructed"), seven of it: in under a film and out somewhere else; peeks up from behind a
   film; tugs a film from behind, it slips back and he sits down; walks the lime ring like a tightrope; hugs the sheep; pulls the
   lights' cord (the films stay lit, his eyes show); splashes in the lake.
+- After he was live (2026-12-29): his nose on the visitor's glass is gone ("I dont like the enlarge nostrils animation, remove it").
+  Whenever he faces the visitor his eyes are those of the sitting picture ("I want his eye to always be like this, not being
+  slanted"): the pair never turns with a tilted head, and a clip he faces the visitor in is never shown mirrored (`FACING`).
+  His arms grow out of his shoulders ("I dont like his arm looking detached"). He had three arms at the lake: the bake now counts
+  his limbs in every picture and refuses one with more or fewer.
 - He plays with the robots: follows one, wiggles, pounces, it gets away, he sits and watches.
 
 ## Rules kept

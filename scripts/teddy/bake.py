@@ -7,14 +7,35 @@ from grow import grow
 K=1.5; SIDE=2048
 # four sheets, so that a tablet holds only what he is doing: how he gets about and rests; then what he does, in three
 SHEETS=(('waddle','waddle.b','cub','cub.b','bounce','bounce.b','run','run.b','down','up','crouch','plop','trip','creep','wiggle','leap','land','rest','gaze.l','gaze.m','gaze.r'),
-        ('look','wave','peek','sniff','butterfly'),('film','roll','doze','nose'),('tight','tight.b','wobble','pop','tug','hug','reach','dark','giggle','lake'))
+        ('look','wave','peek','sniff','butterfly'),('film','roll','doze'),('tight','tight.b','wobble','pop','tug','hug','reach','dark','giggle','lake'))
+def pair(c):
+    """where his two open eyes stand in a small picture, uncovered, and whether they are mirrored; None: shut, wide, hidden, or lying down"""
+    s=eyes(HEADS['front'][0]); x0,y0=min(x for g in s for x,_ in g),min(y for g in s for _,y in g); h=HEADS['front'][0].load(); P={(x-x0,y-y0):h[x,y] for g in s for x,y in g}; w=max(x for x,_ in P); p=c.load()
+    for g in eyes(c):
+        a,b=min(x for x,_ in g),min(y for _,y in g)
+        for m in (0,1):
+            for y in (b,b-2):
+                if all(0<=a+(w-i if m else i)<c.width and 0<=y+j<c.height and p[a+(w-i if m else i),y+j]==v for (i,j),v in P.items()): return a,y,m
+DK=(K1,K2,K3,W); REF={}
+def alike(c,g):
+    """his open eyes grown the same in every picture: dot for dot those of the approved sitting face, whose growing is the measure"""
+    at=pair(c); u=lambda v:int(v*K)
+    if not at: return g
+    if not REF:
+        f=rest(0).im; b=f.getbbox(); f=f.crop((b[0]-2,b[1]-2,b[2]+2,b[3]+2)); q=grow(f,K).load(); x,y,_=pair(f); REF.update({(i,j):q[u(x)+i,u(y)+j] for i in range(30) for j in range(11) if q[u(x)+i,u(y)+j] in DK})
+    x,y,m=at; q=g.load(); box=[(u(x)+i,u(y)+j) for i in range(-1,31) for j in range(-1,12)]
+    for z in box:
+        if q[z] in DK: q[z]=A
+    for (i,j),v in REF.items(): q[u(x)+(29-i if m else i),u(y)+j]=v
+    return g
 def big(im):
     """a card grown: its trimmed picture, and where (X, G) falls in it"""
     b=im.getbbox()
     if not b: return Image.new('RGBA',(1,1)),0,0
-    c=im.crop((b[0]-3,b[1]-3,b[2]+3,b[3]+3)); g=grow(c,K); t=g.getbbox(); return g.crop(t),(X-b[0]+3)*K-t[0],(G-b[1]+3)*K-t[1]
+    c=im.crop((b[0]-3,b[1]-3,b[2]+3,b[3]+3)); g=alike(c.crop((1,1,c.width-1,c.height-1)),grow(c,K)); t=g.getbbox(); return g.crop(t),(X-b[0]+3)*K-t[0],(G-b[1]+3)*K-t[1]
 def one(a):
-    name,n=a; f=CLIPS[name][0](n)
+    name,n=a; f=CLIPS[name][0](n); has=sorted(q for part in (f if isinstance(f,tuple) else (f,)) if isinstance(part,Pic) for q in part.parts)
+    assert has==([] if name=='dark' else ['arm','arm','head','leg','leg']),f'{name} {n}: he has {has}'      # (in the dark only his eyes)
     if isinstance(f,tuple):
         U,(im,dx,dy),O=f; W_=Image.new('RGBA',(300,260)); ox,oy=150,235
         for part in (U.im,None,O.im):
