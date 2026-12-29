@@ -118,7 +118,7 @@ describe('the sea patch lies against the wall as one more tile', () => {
   });
 });
 
-describe('every film is larger than it was (measured on the wall before: a 16:9 pane 800 units wide)', () => {
+describe('films are larger than they were, a 4:3 one by a quarter at the least (measured on the wall before: a 16:9 pane 800 units wide)', () => {
   // the opening scales of the wall before, on the same windows
   const WAS: Record<string, Record<ChannelKey | string, number>> = {
     '1440 x 790': { editor: 0.292, human: 0.256, machine: 0.41 }, '1920 x 950': { editor: 0.399, human: 0.323, machine: 0.5 }, '2560 x 1300': { editor: 0.5, human: 0.471, machine: 0.5 },
@@ -130,7 +130,7 @@ describe('every film is larger than it was (measured on the wall before: a 16:9 
       for (const b of wall) {
         const it = films.find((f) => f.slug === b.slug)!, { cw, ch } = cardSize(aspectRatio((it as Project).aspect), b.tall), was = cw * ch * 4 * WAS[size][key] ** 2;
         shares.push((b.w * b.h * s * s) / was);
-        expect(shares.at(-1), `${key} ${b.slug}`).toBeGreaterThan(0.95);
+        expect(shares.at(-1), `${key} ${b.slug}`).toBeGreaterThan((it as Project).aspect === '4:3' ? 1.25 : 0.95);
       }
     }
     expect(shares.reduce((t, x) => t + x, 0) / shares.length, 'on the average').toBeGreaterThan(1.2);

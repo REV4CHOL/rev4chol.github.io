@@ -529,16 +529,17 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       return ok();
     }
     case 'hug': { // a robot in his arms, squeezed, let go
-      const i = s.toys.findIndex((t) => t.figure === 'sheep' && shown(s, t) > 0.6), w = i < 0 ? null : toWorld(s.toys[i].u, s.toys[i].v);
       const toy = (s.toyDot ?? K) / K; // (the one in his arms is drawn in his own dots: only while theirs are about as large)
-      if (!w || toy / z > 1.55 || z / toy > 1.55) return false;
-      for (const right of [true, false]) { // (it stands beside him, on either hand)
+      if (toy / z > 1.55 || z / toy > 1.55) return false;
+      for (const [i, t] of s.toys.entries()) for (const right of [true, false]) { // (it stands beside him, on either hand: any sheep in sight with the room for it)
+        if (t.figure !== 'sheep' || shown(s, t) <= 0.6) continue;
+        const w = toWorld(t.u, t.v);
         const p = toFloor(w.x - (right ? 1 : -1) * (46 * z + 20 * toy) * K, w.y - 8 * K * z), from = shown(s, p) > 0.8 && fits(d, p) ? door(d, p, 10) : null, legs = from && route(d, b, from);
         if (!from || !legs || length(b, legs) > 60 * CELL) continue;
         q.fx({ hold: i });
         begin(legs);
         q.go('waddle', [{ u: p.u, v: from.v }, p], false).to('sit').play(right ? 'gaze.r' : 'gaze.l', { n: 14 }).fx({ lent: i }).play('hug').fx({ lent: -1, hold: -1 });
-        q.set((x, now) => { const t = now.toys[i]; if (t) x.startle = { u: t.u, v: t.v }; }).play('wave').go('waddle', [{ u: p.u, v: from.v }, from], false).to('sit');
+        q.set((x, now) => { const o = now.toys[i]; if (o) x.startle = { u: o.u, v: o.v }; }).play('wave').go('waddle', [{ u: p.u, v: from.v }, from], false).to('sit');
         return ok();
       }
       return false;
