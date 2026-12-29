@@ -85,6 +85,7 @@ const PAST = 44;
 const HEAD = 96, FOOT = 40;
 
 export { readyDesigns }; // (the page asks for them with the floor's own module, under the loading screen)
+export { readyPosters } from './poster'; // (...and for the other tabs' posters once its first floor stands)
 
 export class WorksWorld {
   tiles = new Map<string, ProjectTile>();

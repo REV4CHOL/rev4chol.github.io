@@ -12,6 +12,7 @@ import { CAP_MS, FINALE_MS } from '../shell/boot-plan';
 import { startPage } from '../shell/page';
 import { preloadTask } from '../shell/preload';
 import { oneFloor } from '../lib/one-floor';
+import { dataSaverNow } from '../lib/quality';
 import { CHANNELS, ChannelKey, channelFromSearch, channelProjects, searchForChannel } from '../works/channels';
 import { entryOf, listStartTop, restoredTop, returning, rowLeft, viewOnLoad, wallByBack, type ReelPlace } from '../works/back-state';
 import { floorKey } from '../works/floor-keys';
@@ -281,12 +282,15 @@ startPage(
     const mount = async (key: ChannelKey) => {
       const list = channelProjects(projects, key);
       if (view !== 'list') hud.setCount(list.length); // films only — a held place is not a project (THE LIST counts every film)
-      const { WorksWorld } = await floorEngine(); // (in already, as a rule: the boot asked for it under the loading screen)
+      const { WorksWorld, readyPosters } = await floorEngine(); // (in already, as a rule: the boot asked for it under the loading screen)
       world = await WorksWorld.create(host, channelProjects(floor, key), {
         onCoords: (x, y) => hud.setCoords(x, y),
       }, key);
       (window as unknown as { rvlWorld: WorksWorld }).rvlWorld = world; // debug handle for verification
       buildSemanticList(list, world);
+      // the other tabs' posters are made ready while the page rests, so that a tab opens at once (works/poster.ts); not
+      // for a visitor who asks to save data: theirs come with the tab
+      if (!dataSaverNow()) readyPosters(projects.filter((p) => !list.includes(p)));
     };
 
     // the channel switcher — one tab a category, one floor at a time (owner, 2026-12-23: "I should sort my work through

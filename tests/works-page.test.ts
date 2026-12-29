@@ -135,6 +135,10 @@ const h = vi.hoisted(() => {
     tasks: [] as { label: string; run(): unknown }[],
     /** how many times the floor's module (works/world.ts, and Pixi with it) was loaded since the page's own was */
     worldLoads: 0,
+    /** (the floor's designs, in at once; and the films whose posters the page asks for ahead) */
+    readyDesigns: () => Promise.resolve(),
+    readied: [] as string[][],
+    readyPosters(films: { slug: string }[]): void { h.readied.push(films.map((p) => p.slug)); },
     /** the phone strip's hooks into the page: its chapter tune and its ALL */
     strip: null as null | { onTune(key: string): void; onAll(): void },
     /** the chapters the phone's strip was tuned to, in order */
@@ -184,7 +188,7 @@ vi.mock('../src/works/reel-view', () => ({
 vi.mock('../src/works/list-deco', () => ({ mountListDeco: () => ({ start: () => undefined, stop: () => undefined }) }));
 vi.mock('../src/works/world', () => {
   h.worldLoads++;
-  return { WorksWorld: h.World };
+  return { WorksWorld: h.World, readyDesigns: h.readyDesigns, readyPosters: h.readyPosters };
 });
 
 type El = InstanceType<typeof h.El>;
@@ -805,7 +809,7 @@ describe("the floor's module (and Pixi with it) loads only where a floor is buil
     vi.resetModules();
     vi.doMock('../src/works/world', () => {
       h.worldLoads++;
-      return { WorksWorld: h.World };
+      return { WorksWorld: h.World, readyDesigns: h.readyDesigns, readyPosters: h.readyPosters };
     });
     h.worldLoads = 0;
     await import('../src/pages/works');
@@ -821,13 +825,21 @@ describe("the floor's module (and Pixi with it) loads only where a floor is buil
     expect(h.worlds.map((w) => w.chapter)).toEqual(['human']);
   });
 
+  it("the other tabs' posters are asked for once the floor stands: the films it does not hold; a phone asks for none", async () => {
+    h.readied.length = 0;
+    await visit('', true);
+    expect(h.readied).toEqual([]);
+    await visit('');
+    expect(h.readied, 'COLORIST stands: the two of AI').toEqual([['b-two', 'd-four']]);
+  });
+
   it("a PC's poster task waits for the floor's module: the loading screen closes on a floor ready to stand", async () => {
     vi.resetModules();
     const gate = held();
     vi.doMock('../src/works/world', async () => {
       await gate.p;
       h.worldLoads++;
-      return { WorksWorld: h.World };
+      return { WorksWorld: h.World, readyDesigns: h.readyDesigns, readyPosters: h.readyPosters };
     });
     h.worldLoads = 0;
     await import('../src/pages/works');
@@ -848,7 +860,7 @@ describe("the floor's module (and Pixi with it) loads only where a floor is buil
       tries++;
       if (tries === 1) throw new Error('Failed to fetch dynamically imported module');
       h.worldLoads++;
-      return { WorksWorld: h.World };
+      return { WorksWorld: h.World, readyDesigns: h.readyDesigns, readyPosters: h.readyPosters };
     });
     h.worldLoads = 0;
     await import('../src/pages/works');

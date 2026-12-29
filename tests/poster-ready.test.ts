@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Project } from '../src/lib/content';
 
@@ -135,5 +136,14 @@ describe("the other tabs' posters, made ready while the page rests", () => {
     expect(dither).toHaveBeenCalledTimes(2);
     expect(win.listening()).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('WORK asks for them', () => {
+  it("once its first floor stands, for the films that floor does not hold, and not of a visitor who saves data", () => {
+    const page = readFileSync('src/pages/works.ts', 'utf8').replace(/\r\n/g, '\n');
+    const mount = page.slice(page.indexOf('const mount = async'), page.indexOf('const sw = '));
+    expect(mount.indexOf('readyPosters(projects.filter((p) => !list.includes(p)))')).toBeGreaterThan(mount.indexOf('WorksWorld.create('));
+    expect(mount).toContain('if (!dataSaverNow()) readyPosters(');
   });
 });
