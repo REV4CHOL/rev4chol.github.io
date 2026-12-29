@@ -27,12 +27,28 @@ function forget({ _filterStack: stack, _globalFilterBindGroup: held }: Memory): 
   if (held.resources[3]) held.setResource(none, 3);
 }
 
-/** Gives every idle buffer back to the card; how many there were. */
-export function dropSpare(): number {
+/** Gives every idle buffer back to the card; how many there were. `unused`: only those nothing has drawn with for so long,
+ *  ms: a blur that is drawn at every frame takes its own back at the next one, and must not find them gone. */
+export function dropSpare(unused = 0): number {
   // (a private field: tests/spare.test.ts holds its shape, so a new Pixi that keeps them elsewhere fails there)
   if (filters) forget(filters);
   const lists = Object.values((TexturePool as unknown as { _texturePool: Record<string, Texture[]> })._texturePool);
+  const before = performance.now() - unused;
   let n = 0;
-  for (const list of lists) for (const t of list.splice(0)) { t.destroy(true); n++; }
+  for (const list of lists) for (const t of list.splice(0)) {
+    if (unused && t.source._gcLastUsed > before) list.push(t);
+    else { t.destroy(true); n++; }
+  }
   return n;
+}
+
+/** This long without use is idle, ms. */
+const SETTLED = 200;
+let soon: ReturnType<typeof setTimeout> | undefined;
+
+/** An effect has ended: what it alone drew into goes a moment later, once it has lain idle (after the frame, too: an effect
+ *  may end in the middle of one). */
+export function dropSpareSoon(): void {
+  clearTimeout(soon);
+  soon = setTimeout(() => dropSpare(SETTLED), 2 * SETTLED);
 }

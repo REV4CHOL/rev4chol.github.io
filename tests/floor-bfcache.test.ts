@@ -12,6 +12,8 @@ vi.mock('../src/lib/transitions', () => ({ leaveTo: vi.fn() }));
 vi.mock('../src/lib/sound', () => ({ sound: { click: vi.fn(), hover: vi.fn() } }));
 vi.mock('../src/shell/cursor', () => ({ setCursorHand: vi.fn(), setCursorLabel: vi.fn() }));
 
+import { Assets, TexturePool } from 'pixi.js';
+import { GOD } from '../src/works/designs';
 import { WorksWorld } from '../src/works/world';
 import { ProjectTile } from '../src/works/tile';
 
@@ -52,6 +54,16 @@ function pane(mode: 'live' | 'sleep', paused: boolean, opts: { refuse?: boolean;
   return { t, video, videoSprite };
 }
 
+/** ...and one with its pictures: a poster and a film, each a source that counts how often it was given back. */
+function pictured(readyState = 4) {
+  const p = pane('live', true, { sprite: true }), source = () => ({ unload: vi.fn() });
+  const poster = source(), film = source(), frames: (() => void)[] = [];
+  Object.assign(p.video, { readyState, requestVideoFrameCallback: (f: () => void) => { frames.push(f); } });
+  Object.assign(p.videoSprite, { texture: { source: film } });
+  Object.assign(p.t, { posterSprite: { texture: { source: poster } }, frameSeen: true });
+  return { ...p, poster, film, frame: () => frames.splice(0).forEach((f) => f()) };
+}
+
 /** A floor of these panes, standing (or under THE LIST, or leaving at a chapter flip, or mid-burst into a film), its
  *  page watched as create() watches it. */
 function floor(panes: ReturnType<typeof pane>[], state: { paused?: boolean; exiting?: boolean; entering?: boolean } = {}) {
@@ -66,6 +78,11 @@ function floor(panes: ReturnType<typeof pane>[], state: { paused?: boolean; exit
   (w as unknown as { watchPage(): void }).watchPage();
   return w;
 }
+const drawing = (w: WorksWorld) => {
+  const app = { stop: vi.fn(), start: vi.fn() };
+  Object.assign(w, { app });
+  return app;
+};
 
 describe('the floor shown again from the back cache plays its own loops again', () => {
   it('a persisted pageshow plays every awake pane whose loop the browser paused, and nothing else', () => {
@@ -139,5 +156,57 @@ describe('the floor shown again from the back cache plays its own loops again', 
     expect(refused.video.play).toHaveBeenCalledTimes(1);
     expect(refused.videoSprite.visible).toBe(true);
     expect(unhandled).not.toHaveBeenCalled();
+  });
+});
+
+// THE CARD'S SHARE OF A PAGE THAT WAITS IN THE BACK CACHE: a WORK page left for a film kept its whole floor on the card for as
+// long as the browser kept the page.
+describe('a floor on its way into the back cache gives the card its pictures back', () => {
+  it('the posters, the films and the idle buffers go, nothing is drawn meanwhile, and Back draws at once', () => {
+    const a = pictured(), b = pictured(), idle = TexturePool.getOptimalTexture(300, 200, 1, false), app = drawing(floor([a, b]));
+    TexturePool.returnTexture(idle);
+    fire(winH, 'pagehide', { persisted: true });
+    expect(app.stop).toHaveBeenCalledTimes(1);
+    for (const s of [a.poster, a.film, b.poster, b.film]) expect(s.unload).toHaveBeenCalledTimes(1);
+    expect(idle.destroyed).toBe(true);
+    expect(app.start).not.toHaveBeenCalled();
+    fire(winH, 'pageshow', { persisted: true });
+    expect(app.start).toHaveBeenCalledTimes(1);
+    expect([a.videoSprite.visible, b.videoSprite.visible]).toEqual([true, true]); // (each still has the frame it stood on)
+    expect(a.video.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('the sheets go too, those alone that have come', () => {
+    const come = { unload: vi.fn() };
+    vi.spyOn(Assets.cache, 'has').mockImplementation((k) => k === GOD);
+    vi.spyOn(Assets, 'get').mockImplementation(((k: string) => ({ source: k === GOD ? come : null })) as never);
+    drawing(floor([]));
+    fire(winH, 'pagehide', { persisted: true });
+    expect(come.unload).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
+  it('a film the browser took the frames from stays behind its poster until it has one', () => {
+    const a = pictured(1);
+    drawing(floor([a]));
+    fire(winH, 'pagehide', { persisted: true });
+    fire(winH, 'pageshow', { persisted: true });
+    expect(a.videoSprite.visible).toBe(false);
+    a.frame();
+    expect(a.videoSprite.visible).toBe(true);
+  });
+
+  it('a page left for good gives nothing back, and THE LIST keeps its floor still after a Back', () => {
+    const a = pictured(), app = drawing(floor([a]));
+    fire(winH, 'pagehide', { persisted: false });
+    fire(winH, 'pageshow', { persisted: true });
+    expect(app.stop).not.toHaveBeenCalled();
+    expect(app.start).not.toHaveBeenCalled();
+    expect(a.poster.unload).not.toHaveBeenCalled();
+    winH = {};
+    const listed = drawing(floor([pictured()], { paused: true }));
+    fire(winH, 'pagehide', { persisted: true });
+    fire(winH, 'pageshow', { persisted: true });
+    expect(listed.start).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 // PixiJS without eval, before any renderer starts: the site's Content-Security-Policy allows none (src/lib/csp.ts)
 import 'pixi.js/unsafe-eval';
-import { ColorMatrixFilter, Container, Texture, type Application, type Ticker } from 'pixi.js';
+import { Assets, ColorMatrixFilter, Container, Texture, type Application, type TextureSource, type Ticker } from 'pixi.js';
 import gsap from 'gsap';
 import { GlitchFilter, RGBSplitFilter } from 'pixi-filters';
 import type { FloorItem, Project } from '../lib/content';
@@ -28,7 +28,7 @@ import {
   CARD_H, CARD_W, floorToWorld, HOVER_LIFT, HOVER_M, ISO, WORLD_PAD, hoverFit, hoverFitIn, onRestingPane, previewBox, previewLift, previewNudge, tabsOver,
 } from './constants';
 import { buildDebris } from './debris';
-import { designsCome, readyDesigns } from './designs';
+import { BEAR, designsCome, OPENING, readyDesigns } from './designs';
 import { clearEngine, dropEngine, takeEngine } from './engine';
 import { buildFields, SLAB_LABEL } from './fields';
 import { mountMeadow, type Meadow } from './meadow/view';
@@ -50,6 +50,7 @@ import { PlaybackManager, releaseAfterMs } from './playback';
 import { inTime } from './in-time';
 import { loadPosterCanvas, type PosterResult } from './poster';
 import type { TileRect, ViewRect } from './priority';
+import { dropSpare, dropSpareSoon } from './spare';
 import { nearestPane, strayed } from './stray';
 import { ProjectTile } from './tile';
 import { WallVideo } from './wall';
@@ -129,6 +130,8 @@ export class WorksWorld {
 
   /** the floor stands still while the page shows its list of films (pause/resume) */
   private paused = false;
+  /** ...and while the page lies in the browser's back cache (goAway/comeBack) */
+  private away = false;
 
   /** WHAT THE FLOOR PLAYS (lib/quality.ts floorMode; owner 2026-11-24: one combined video per chapter "for weak
    *  machines only"): each pane's own loop, or the chapter's wall video as tiles, or neither. Worked out when the
@@ -619,10 +622,14 @@ export class WorksWorld {
     const onShow = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
       seen('shown from the back cache');
+      this.comeBack();
       this.wall?.resume();
       this.replayLoops();
     };
-    const onHide = (e: PageTransitionEvent) => seen(e.persisted ? 'left into the back cache' : 'left');
+    const onHide = (e: PageTransitionEvent) => {
+      seen(e.persisted ? 'left into the back cache' : 'left');
+      if (e.persisted) this.goAway();
+    };
     const onFreeze = () => seen('frozen');
     const onResume = () => seen('resumed');
     document.addEventListener('visibilitychange', onVisibility);
@@ -637,6 +644,54 @@ export class WorksWorld {
       document.removeEventListener('freeze', onFreeze);
       document.removeEventListener('resume', onResume);
     };
+  }
+
+  /** THE PAGE GOES INTO THE BACK CACHE, where the browser may keep it for ten minutes behind the film the visitor opened, with
+   *  everything the card holds for it. What the card can have again from the page at any time is given back: the sheets, the
+   *  posters, the films' frames, the idle buffers. Nothing is drawn meanwhile, or the next frame would ask for it all again;
+   *  the canvas keeps its last picture. */
+  private goAway(): void {
+    this.away = true;
+    this.app.stop();
+    for (const s of this.lent()) s.unload();
+    dropSpare();
+  }
+
+  /** ...and back out of it: each picture goes onto the card again with the first frame that needs it. A film the browser took
+   *  the frames from shows its poster until it has one (it would come back black). */
+  private comeBack(): void {
+    if (!this.away) return;
+    this.away = false;
+    this.coverFilms(false);
+    this.drawOn();
+  }
+
+  /** The pictures the page can hand the card again. Never a text's: Pixi draws the next text on the same canvas. */
+  private lent(): Set<TextureSource> {
+    const out = new Set<TextureSource>();
+    for (const address of [...OPENING, ...BEAR]) if (Assets.cache.has(address)) out.add(Assets.get<Texture>(address).source);
+    for (const tile of this.tiles.values()) {
+      out.add(tile.posterSprite.texture.source);
+      if (tile.videoSprite) out.add(tile.videoSprite.texture.source);
+      const wall = this.wall?.textureFor(tile.project.slug);
+      if (wall) out.add(wall.source);
+    }
+    return out;
+  }
+
+  /** The posters stand over the films until each has a new frame (tile.ts, the frame gate; a wall is built afresh under its
+   *  posters): over all of them, or over those alone that have no frame to show. */
+  private coverFilms(all: boolean): void {
+    const bare = (readyState: number) => all || readyState < 2; // (HAVE_CURRENT_DATA)
+    for (const tile of this.tiles.values()) if (tile.video && bare(tile.video.readyState)) tile['armFrameGate'](tile.video);
+    if (!this.wall || !bare(this.wall.reading().readyState)) return;
+    this.dropWall();
+    this.takeMode(this.mode);
+  }
+
+  /** The ticker runs again, unless something else holds the floor still. */
+  private drawOn(): void {
+    if (!this.paused && !this.away) this.app.start();
   }
 
   /** Every awake pane's own loop that the browser paused plays again (tile.ts replay). Nothing plays under THE LIST
@@ -763,6 +818,7 @@ export class WorksWorld {
     this.playback.releaseAll();
     this.dropWall();
     this.app.stop();
+    dropSpare(); // (what the last film awake was dimmed in, and the overseer's blur: a hundred MB on a large screen)
   }
 
   /** Back from the list: a build like any other. The mode is worked out anew and the videos come back under the
@@ -771,7 +827,7 @@ export class WorksWorld {
     if (!this.paused) return;
     this.paused = false;
     this.measureTabs(); // (under THE LIST the tabs are hidden and cannot be measured: the screen may have turned)
-    this.app.start();
+    this.drawOn();
     this.refit?.(); // (the window may have changed under the list)
     quality.floorBuilt();
     this.takeMode(this.modeNow());
@@ -1014,7 +1070,7 @@ export class WorksWorld {
     this.hideLabel();
     this.tilesLayer.filters = [];
     gsap.killTweensOf(this.tilesLayer);
-    gsap.to(this.tilesLayer, { alpha: 1, duration: 0.3 });
+    gsap.to(this.tilesLayer, { alpha: 1, duration: 0.3, onComplete: dropSpareSoon }); // (the next film awake takes this tween away)
     this.dimGround(1, 0.3);
     if (tile) {
       tile.restorePreview();

@@ -4,7 +4,7 @@ import gsap from 'gsap';
 import { GlitchFilter, RGBSplitFilter } from 'pixi-filters';
 import { ISO } from './constants';
 import type { ViewRect } from './priority';
-import { dropSpare } from './spare';
+import { dropSpareSoon } from './spare';
 
 /* Channel-flip effects — the misprint pass. A flip is a broadcast breaking
    up: the whole world (panes, furniture, the lattice itself) physically
@@ -46,12 +46,12 @@ function endFilter(f: Filter): void {
   if (f instanceof GlitchFilter) f.destroy();
 }
 
-/** A container's filters off for good, and the buffers they drew into given back to the card. */
+/** A container's filters off for good, and the buffers they drew into given back to the card a moment later. */
 export function endFilters(target: Container): void {
   const gone = target.filters ?? [];
   target.filters = [];
   for (const f of gone) endFilter(f);
-  dropSpare();
+  dropSpareSoon();
 }
 
 export interface Misreg {
@@ -92,7 +92,7 @@ export function misregister(
     if (!target.destroyed && target.filters?.includes(glitch)) target.filters = [];
     endFilter(glitch);
     endFilter(rgb);
-    dropSpare();
+    dropSpareSoon();
   };
   const tw = gsap.to(k, {
     v: to,

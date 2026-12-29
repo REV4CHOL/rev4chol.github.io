@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.stubGlobal('navigator', { userAgent: 'node' });
 const { FilterSystem, Texture, TexturePool } = await import('pixi.js');
-const { dropSpare, minds } = await import('../src/works/spare');
+const { dropSpare, dropSpareSoon, minds } = await import('../src/works/spare');
 
 describe('the buffers Pixi keeps for later (src/works/spare.ts)', () => {
   it('gives back the idle ones and leaves the ones on loan', () => {
@@ -41,5 +41,33 @@ describe('the buffers Pixi keeps for later (src/works/spare.ts)', () => {
     expect(said).not.toHaveBeenCalled();
     minds(null);
     said.mockRestore();
+  });
+
+  it('a buffer in use at every frame is left where it lies when only the idle ones are asked for', () => {
+    const busy = TexturePool.getOptimalTexture(300, 200, 1, false), idle = TexturePool.getOptimalTexture(300, 200, 1, false);
+    busy.source._gcLastUsed = performance.now();
+    idle.source._gcLastUsed = performance.now() - 500;
+    TexturePool.returnTexture(busy);
+    TexturePool.returnTexture(idle);
+    expect(dropSpare(200)).toBe(1);
+    expect([busy.destroyed, idle.destroyed]).toEqual([false, true]);
+    expect(TexturePool.getOptimalTexture(300, 200, 1, false)).toBe(busy);
+    TexturePool.returnTexture(busy);
+    expect(dropSpare()).toBe(1);
+  });
+
+  it('the end of an effect gives back what it drew into a moment later, once however many end together', () => {
+    vi.useFakeTimers();
+    const t = TexturePool.getOptimalTexture(300, 200, 1, false);
+    TexturePool.returnTexture(t);
+    dropSpareSoon();
+    vi.advanceTimersByTime(300);
+    dropSpareSoon();
+    vi.advanceTimersByTime(300);
+    expect(t.destroyed).toBe(false);
+    vi.advanceTimersByTime(200);
+    expect(t.destroyed).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
   });
 });
