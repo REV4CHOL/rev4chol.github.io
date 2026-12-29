@@ -104,7 +104,7 @@ export class ProjectTile extends Container {
         this.posterSprite.texture = Texture.from(r.canvas);
         this.posterSprite.width = this.cw;
         this.posterSprite.height = this.ch;
-        old.destroy(true);
+        this.giveBack(old);
         this.posterDegraded = false;
       });
     }
@@ -207,8 +207,17 @@ export class ProjectTile extends Container {
    *  itself is destroyed: every chapter flip left a chapter's posters behind. tests/poster-texture.test.ts) */
   destroyPoster(): void {
     const tex = this.posterSprite.texture;
+    if (tex === Texture.EMPTY) return; // (given back already; the empty texture is every sprite's)
     this.posterSprite.texture = Texture.EMPTY;
+    this.giveBack(tex);
+  }
+
+  /** ...and the canvas is emptied at once: 0.9 MB each, which the browser otherwise holds until it next collects. (The
+   *  pane's own copy; the kept posters, poster.ts, are never a texture.) */
+  private giveBack(tex: Texture): void {
+    const canvas = tex.source.resource as HTMLCanvasElement;
     tex.destroy(true);
+    canvas.width = canvas.height = 0;
   }
 
   /** One brief glitch tick on the dithered poster — sleeping tiles stay alive. */
