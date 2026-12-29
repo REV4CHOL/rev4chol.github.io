@@ -49,6 +49,7 @@ import { PlaybackManager, releaseAfterMs } from './playback';
 import { inTime } from './in-time';
 import { loadPosterCanvas, type PosterResult } from './poster';
 import type { TileRect, ViewRect } from './priority';
+import { FloorRest } from './rest';
 import { nearestPane, strayed } from './stray';
 import { ProjectTile } from './tile';
 import { WallVideo } from './wall';
@@ -149,6 +150,8 @@ export class WorksWorld {
   private caption: { dx: number; dy: number; zs: number; left: number; top: number } | null = null;
   /** ms before the floor may be judged strayed (a chapter's panes are still flying in) */
   private strayHold = 0;
+  /** a weak device draws less often while nothing is touched (works/rest.ts) */
+  private rest = new FloorRest();
 
   /** the floor's held places — unlit screens keeping spots for films to come */
   protected blanks: BlankPane[] = [];
@@ -561,6 +564,7 @@ export class WorksWorld {
       w.overseer?.tick(tk.deltaMS, w.sight());
       if (finePointer()) setCursorHand(w.handAt !== null && (!w.pan.dragging || w.pan.held !== null) && w.onTeddy(w.handAt.x, w.handAt.y)); // (he moves under a resting mouse too)
       w.afterTick(tk.deltaMS);
+      w.rest.tick(app.ticker, { x: w.worldC.x, y: w.worldC.y, scale: w.worldC.scale.x, seen: w.seen, busy: w.pan.dragging || w.hoveredSlug !== null || w.entering || w.exiting || w.strayHold > 0 });
     });
     // THE FLOOR'S VIDEO, from the machine's class and the tier (lib/quality.ts)
     w.takeMode(w.modeNow());
