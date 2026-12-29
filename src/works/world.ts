@@ -443,59 +443,9 @@ export class WorksWorld {
     w.fieldsC = buildFields(carpet);
     w.debrisC = buildDebris(placed);
     w.worldC.addChild(w.fieldsC, w.debrisC, w.tilesLayer, w.fxLayer);
-    // THE FLOOR'S LIFE (works/life.ts; owner 2026-11-29: "more of those 3D pixel animated elements ... floating around
-    // in the Work section in the dark space"): the cast, on one layer over the furniture and under every pane, so
-    // nothing of it can stand over a film. A held place counts as a film; an open gap is free ground. The owner chose
-    // "The usual · 18" of three shown; a floor built at LITE takes the few (works/life-cast.ts).
-    const ground = {
-      panes: [
-        ...[...w.tiles.values()].map((t) => paneBox(t.x, t.y, t.cw, t.ch, t.sizeMul)),
-        ...w.blanks.map((b) => paneBox(b.x, b.y, CARD_W, CARD_H, b.sizeMul)),
-      ],
-      closed: [slabBox(carpet)],
-      world: { minX, maxX, minY, maxY },
-    };
-    /** how far out the wall may go, and the scale this window opens it at (the opening, further down) */
-    let openedAt = Infinity, opensAt = 0;
-    w.life = mountLife(app, w.worldC, {
-      ...ground,
-      carpet,
-      seed: (Math.random() * 0xffffffff) >>> 0,
-      density: quality.tier() > 0 ? USUAL : FEW,
-      light: CAST_LIGHT,
-      senses: () => w.senses(),
-      dot: () => castDot(opensAt || 0.5, finePointer()),
-    });
-    w.worldC.addChildAt(w.life.layer, 2);
-    // THE MEADOW (works/meadow/; owner 2026-12-27: a steampunk house, a meadow and a lake with a robot who fishes, where
-    // the flat slab was): over the furniture and the cast, whose figures never stand on it and pass behind its trees,
-    // and under every pane.
-    w.meadow = mountMeadow(app, w.worldC, carpet, w.fieldsC.getChildByLabel(SLAB_LABEL)!);
-    w.worldC.addChildAt(w.meadow.layer, 3);
-    // THE TEDDY (works/teddy/; owner 2026-12-28: "super cute, curious like a baby bear cub", "a kinda small giant"): he
-    // stands among the cast, on its layer; `front`, over the meadow and still under every pane, is where he sits at the
-    // water's edge and where his eyes show with the lights out.
-    w.teddy = mountTeddy(app, w.worldC, {
-      panes: ground.panes, films: w.tiles.size, closed: ground.closed, carpet, world: ground.world, life: w.life,
-      seed: (Math.random() * 0xffffffff) >>> 0,
-      senses: () => w.senses(),
-      hand: () => w.hand(),
-      tug: (i, by) => w.tug(i, by),
-      lights: (on) => { w.dark = !on; w.lightGround(on ? 0.3 : 0.09); },
-      opened: () => opensAt || w.worldC.scale.x || 1,
-    });
-    w.worldC.addChildAt(w.teddy.front, 4);
-    // THE OVERSEER (works/overseer/; owner 2026-12-29: "an impossible giant ... looking down on the panes and everything
-    // we've built"): far beyond the house in a deep of his own, over the furniture and under all who live here; the shade under the page's words
-    // over him alone; a dark plate the size of the wall right under the films.
     w.seat = { carpet, at: seatOf(carpet) };
-    const { u0, u1, v0, v1 } = carpet.wall!, IN = 6; // (a little inside the films' own edge)
-    w.overseer = mountOverseer(w.worldC, w.seat.at, [floorToWorld(u0 + IN, v0 + IN), floorToWorld(u1 - IN, v0 + IN), floorToWorld(u1 - IN, v1 - IN), floorToWorld(u0 + IN, v1 - IN)], () => opensAt || w.worldC.scale.x || 1);
-    w.worldC.addChildAt(w.overseer.space, 2);
-    w.worldC.addChildAt(w.overseer.shade, 3);
-    w.worldC.addChildAt(w.overseer.plate, w.worldC.getChildIndex(w.tilesLayer));
-    app.stage.addChild(w.worldC);
-
+    /** how far out the wall may go, and the scale this window opens it at (the opening, just below) */
+    let openedAt = Infinity, opensAt = 0;
     // full pinch-out on any device reveals what a ~1920px desktop sees —
     // a phone reaches ~0.2, a tablet ~0.4, a wide screen keeps 0.5
     const minZoom = () => Math.max(0.16, Math.min(0.5, app.screen.width / 1920));
@@ -570,6 +520,56 @@ export class WorksWorld {
         w.pan.panTo(next.x, next.y);
       } else openedAt = Math.min(next.scale, s); // (never a floor over where the wall stands: the next pinch would jump)
     };
+
+    // THE FLOOR'S LIFE (works/life.ts; owner 2026-11-29: "more of those 3D pixel animated elements ... floating around
+    // in the Work section in the dark space"): the cast, on one layer over the furniture and under every pane, so
+    // nothing of it can stand over a film. A held place counts as a film; an open gap is free ground. The owner chose
+    // "The usual · 18" of three shown; a floor built at LITE takes the few (works/life-cast.ts).
+    const ground = {
+      panes: [
+        ...[...w.tiles.values()].map((t) => paneBox(t.x, t.y, t.cw, t.ch, t.sizeMul)),
+        ...w.blanks.map((b) => paneBox(b.x, b.y, CARD_W, CARD_H, b.sizeMul)),
+      ],
+      closed: [slabBox(carpet)],
+      world: { minX, maxX, minY, maxY },
+    };
+    w.life = mountLife(app, w.worldC, {
+      ...ground,
+      carpet,
+      seed: (Math.random() * 0xffffffff) >>> 0,
+      density: quality.tier() > 0 ? USUAL : FEW,
+      light: CAST_LIGHT,
+      senses: () => w.senses(),
+      dot: () => castDot(opensAt || 0.5, finePointer()),
+    });
+    w.worldC.addChildAt(w.life.layer, 2);
+    // THE MEADOW (works/meadow/; owner 2026-12-27: a steampunk house, a meadow and a lake with a robot who fishes, where
+    // the flat slab was): over the furniture and the cast, whose figures never stand on it and pass behind its trees,
+    // and under every pane.
+    w.meadow = mountMeadow(app, w.worldC, carpet, w.fieldsC.getChildByLabel(SLAB_LABEL)!);
+    w.worldC.addChildAt(w.meadow.layer, 3);
+    // THE TEDDY (works/teddy/; owner 2026-12-28: "super cute, curious like a baby bear cub", "a kinda small giant"): he
+    // stands among the cast, on its layer; `front`, over the meadow and still under every pane, is where he sits at the
+    // water's edge and where his eyes show with the lights out.
+    w.teddy = mountTeddy(app, w.worldC, {
+      panes: ground.panes, films: w.tiles.size, closed: ground.closed, carpet, world: ground.world, life: w.life,
+      seed: (Math.random() * 0xffffffff) >>> 0,
+      senses: () => w.senses(),
+      hand: () => w.hand(),
+      tug: (i, by) => w.tug(i, by),
+      lights: (on) => { w.dark = !on; w.lightGround(on ? 0.3 : 0.09); },
+      opened: () => opensAt || w.worldC.scale.x || 1,
+    });
+    w.worldC.addChildAt(w.teddy.front, 4);
+    // THE OVERSEER (works/overseer/; owner 2026-12-29: "an impossible giant ... looking down on the panes and everything
+    // we've built"): far beyond the house in a deep of his own, over the furniture and under all who live here; the shade under the page's words
+    // over him alone; a dark plate the size of the wall right under the films.
+    const { u0, u1, v0, v1 } = carpet.wall!, IN = 6; // (a little inside the films' own edge)
+    w.overseer = mountOverseer(w.worldC, w.seat.at, [floorToWorld(u0 + IN, v0 + IN), floorToWorld(u1 - IN, v0 + IN), floorToWorld(u1 - IN, v1 - IN), floorToWorld(u0 + IN, v1 - IN)], () => opensAt || w.worldC.scale.x || 1);
+    w.worldC.addChildAt(w.overseer.space, 2);
+    w.worldC.addChildAt(w.overseer.shade, 3);
+    w.worldC.addChildAt(w.overseer.plate, w.worldC.getChildIndex(w.tilesLayer));
+    app.stage.addChild(w.worldC);
 
     let coordsClock = 0;
     const tick = (tk: Ticker): void => {
