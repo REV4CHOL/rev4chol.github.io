@@ -42,6 +42,20 @@ export function standAt(s: Seat, view: ViewRect): Point {
   return { x: s.x + by * (view.x + view.w / 2 - s.from.x), y: s.y + by * (view.y + view.h / 2 - s.from.y) };
 }
 
+/** Does the plane of the films' wall (`wall`: its corners, one after the other) hold the whole window, `by` world px in from
+ *  its edge? Then the plate under the films hides him altogether, and nothing of him need be drawn. */
+export function hiddenBy(wall: readonly Point[], v: ViewRect, by: number): boolean {
+  let least = Infinity, most = -Infinity;
+  wall.forEach((a, i) => {
+    const b = wall[(i + 1) % wall.length], dx = b.x - a.x, dy = b.y - a.y, long = Math.hypot(dx, dy);
+    for (const x of [v.x, v.x + v.w]) for (const y of [v.y, v.y + v.h]) {
+      const off = (dx * (y - a.y) - dy * (x - a.x)) / long; // (how far this corner of the window is from that side, and on which hand)
+      least = Math.min(least, off); most = Math.max(most, off);
+    }
+  });
+  return least >= by || most <= -by;
+}
+
 /** What a visitor may rest on besides the films: the lake with its house, and him. */
 export function restsOf(c: Carpet, s: Seat, view: ViewRect): TileRect[] {
   const p = slabPlace(c), at = standAt(s, view), d = DOT * s.k;
@@ -52,18 +66,24 @@ export function restsOf(c: Carpet, s: Seat, view: ViewRect): TileRect[] {
 }
 
 /** A part's drift: how far (dots), when in its turn it begins, how long a turn takes (s). What belongs together drifts together. */
-const DRIFT: Record<string, readonly [number, number, number]> = {
+const DRIFT: Record<string, Wave> = {
   trunk: [1, 0.1, 8], legs: [0.8, 0.2, 9], machinearm: [1.8, 0.22, 9], machinehand: [1.2, 0.3, 9], machinehead: [1.4, 0, 8], crown: [2.4, 0.93, 8],
   nighthead: [2, 0.22, 9], cubeA: [4, 0.5, 7], cubeB: [3.6, 0.75, 7.5], cubeC: [4, 0.1, 6.5], cubeD: [4, 0.35, 8.5], nightarm: [2.4, 0.55, 10.5], palm: [3.6, 0.62, 10.5],
 };
-export function driftOf(name: string, t: number): number {
-  const own = DRIFT[name];
-  const wave = ([far, from, turn]: readonly [number, number, number]): number => far * Math.sin(2 * Math.PI * (t / turn + from));
-  if (own) return wave(own);
+type Wave = readonly [number, number, number];
+/** What a part of this name goes by: asked once a part, never at a frame. */
+export function wavesOf(name: string): readonly Wave[] {
+  if (DRIFT[name]) return [DRIFT[name]];
   const i = Number(name.replace(/\D/g, '')) || 0;
-  if (name.startsWith('stray')) return wave([4, (i * 0.37) % 1, 9 + (i % 4)]);
-  return wave(DRIFT.palm) + wave([1.2, 0.15 * i, 6]); // (his fingers go with the palm, and a little on their own)
+  if (name.startsWith('stray')) return [[4, (i * 0.37) % 1, 9 + (i % 4)]];
+  return [DRIFT.palm, [1.2, 0.15 * i, 6]]; // (his fingers go with the palm, and a little on their own)
 }
+export function driftBy(waves: readonly Wave[], t: number): number {
+  let by = 0;
+  for (const [far, from, turn] of waves) by += far * Math.sin(2 * Math.PI * (t / turn + from));
+  return by;
+}
+export const driftOf = (name: string, t: number): number => driftBy(wavesOf(name), t);
 
 /** A block of the ring: where it is, which of its turns it shows, and how bright it is (the side of his night half shines). */
 export const RING = { blocks: 24, turn: 64 };

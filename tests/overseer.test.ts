@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { readPng } from '../scripts/meadow/png.mjs';
 import { CHANNELS } from '../src/works/channels';
 import god from '../src/works/overseer/god.json';
-import { DOT, driftOf, FOLLOWS, grey, lookAt, MID, PARTS, restsOf, RING, ringAt, seatOf, standAt } from '../src/works/overseer/plan';
+import { floorToWorld } from '../src/works/constants';
+import { DOT, driftBy, driftOf, FOLLOWS, grey, hiddenBy, lookAt, MID, PARTS, restsOf, RING, ringAt, seatOf, standAt, wavesOf } from '../src/works/overseer/plan';
 import { slabPlace } from '../src/works/slab';
+import { toFloor } from '../src/works/life-plan';
 import { strayed } from '../src/works/stray';
 import { chapterFloor } from './chapter-floor';
 import { opened } from './floor-view';
@@ -84,6 +86,31 @@ describe('where he sits', () => {
   });
 });
 
+// (spec 2026-12-29-work-performance-design, 6: nothing is drawn under something that hides it)
+describe('he is left undrawn only where the films fill the window', () => {
+  it.each(views)('$name: hidden when every corner of the window lies on the wall, never as it opens nor where an edge of it shows', ({ floor, w, h, fine }) => {
+    const { u0, u1, v0, v1 } = floor.carpet.wall!, wall = [floorToWorld(u0, v0), floorToWorld(u1, v0), floorToWorld(u1, v1), floorToWorld(u0, v1)];
+    const { scale, view } = opened(floor, w, h, fine), mid = floorToWorld((u0 + u1) / 2, (v0 + v1) / 2);
+    expect(hiddenBy(wall, view, 3 / scale)).toBe(false);
+    let hid = 0, seenHim = 0;
+    for (let z = scale; z < 2; z *= 1.13) for (let i = 0; i < 40; i++) {
+      const v = seen(mid.x + 90 * i * Math.cos(i), mid.y + 60 * i * Math.sin(i), z, w, h), by = 3 / z, out = hiddenBy(wall, v, by);
+      // (the same asked in the floor's own measure: how far each corner lies inside the wall's box; u and v run 1.6 and 0.8 to a px along)
+      const inside = [[v.x, v.y], [v.x + v.w, v.y], [v.x, v.y + v.h], [v.x + v.w, v.y + v.h]].map(([x, y]) => { const p = toFloor(x, y); return Math.min(p.u - u0, u1 - p.u, p.v - v0, v1 - p.v); });
+      if (out) { hid++; expect(Math.min(...inside)).toBeGreaterThan(by); } else { seenHim++; expect(Math.min(...inside)).toBeLessThan(2 * by); }
+    }
+    expect(seenHim).toBeGreaterThan(20);
+    if (w > h && w <= 1600) expect(hid).toBeGreaterThan(3); // (on the largest screens a small wall never fills the window)
+    // whichever way round its corners are told
+    expect(hiddenBy([...wall].reverse(), seen(mid.x, mid.y, 2, 300, 200), 1)).toBe(true);
+  });
+  it('his time goes on all the while, and the plate must stand', () => {
+    const view = readFileSync('src/works/overseer/view.ts', 'utf8'), at = (s: string): number => { const i = view.indexOf(s); expect(i, s).toBeGreaterThan(0); return i; };
+    expect(view).toContain('out = plate.visible && hiddenBy(wall, s.view, WELL_IN / z);');
+    for (const goesOn of ['clock += dt / 1000;', 'swell += (', 'deep.tick(dtMs,']) expect(at(goesOn), goesOn).toBeLessThan(at('if (out) { away += dt; return; }'));
+  });
+});
+
 describe('his eyes', () => {
   it('turn to what they look at, in the plane of the face, and never out of the eye', () => {
     for (const e of eyes) {
@@ -113,6 +140,11 @@ describe('his parts afloat', () => {
       expect([b.x - a.x, b.y - a.y].every((v) => Math.abs(v) < 1e-6)).toBe(true);
       for (let t = 0; t < RING.turn; t += 3) { const r = ringAt(i, t); expect(god.ring.rolls[r.roll]).toBeDefined(); expect(r.bright).toBeGreaterThanOrEqual(0); expect(r.bright).toBeLessThanOrEqual(1); }
     }
+  });
+  it('goes by waves that are asked for by name once', () => {
+    for (const p of PARTS) { const w = wavesOf(p.name); for (let t = 0; t < 60; t += 1.7) expect(driftBy(w, t), p.name).toBe(driftOf(p.name, t)); }
+    const view = readFileSync('src/works/overseer/view.ts', 'utf8');
+    expect(view).toContain('floats.push({ waves: wavesOf(p.name), box });'); expect(view).not.toContain('driftOf(');
   });
   it('a grey lets through as much light as asked', () => { expect(grey(1)).toBe(0xffffff); expect(grey(0)).toBe(0); expect(grey(0.62)).toBe(0x9e9e9e); });
 });

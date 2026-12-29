@@ -8,9 +8,10 @@ import { Assets, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js
 import gsap from 'gsap';
 import { reducedMotion } from '../../lib/env';
 import type { ViewRect } from '../priority';
+import { changes } from '../rest';
 import { mountDeep, type Deep } from './deep';
 import god from './god.json';
-import { DOT, driftOf, grey, lookAt, MID, PARTS, RING, ringAt, standAt, type Eye, type Point, type Seat, type Spot } from './plan';
+import { DOT, driftBy, grey, hiddenBy, lookAt, MID, PARTS, RING, ringAt, standAt, wavesOf, type Eye, type Point, type Seat, type Spot } from './plan';
 
 /** What he sees: the floor in the window, what his eyes turn to (null: the house), how deep the page's words reach from the
  *  window's top and foot (screen px), whether the teddy has the lights out, whether a film is awake. */
@@ -39,6 +40,8 @@ const VOID = 0x060606;
 const DIM = [0x94, 0x89, 0xd6] as const;
 /** The panes land about this long after a floor is built (world.ts arrive); the plate waits for them, s. */
 const LANDED = 1.2;
+/** The window lies this far inside the plate before he is left undrawn, screen px: more than its smoothed edge. */
+const WELL_IN = 3;
 /** How long an eye takes to turn, ms: the small ones are quicker. */
 const QUICK = 110, SLOW = 230;
 
@@ -79,9 +82,9 @@ export function mountOverseer(worldC: Container, seat: Seat, wall: Point[], open
   layer.scale.set(DOT * seat.k);
 
   interface Turning { e: Eye; iris: Sprite; now: Point; slow: number }
-  const floats: { name: string; box: Container }[] = [], eyes: Turning[] = [], ring: Sprite[] = [], rolls: Texture[] = [];
+  const floats: { waves: ReturnType<typeof wavesOf>; box: Container }[] = [], drifted = changes(), eyes: Turning[] = [], ring: Sprite[] = [], rolls: Texture[] = [];
   const rise = { v: 0 };
-  let aura: Sprite | null = null, stands = false, gone = false, light = 1, swell = 0, first = true, landing: gsap.core.Tween | null = null;
+  let aura: Sprite | null = null, stands = false, gone = false, light = 1, swell = 0, first = true, away = 0, landing: gsap.core.Tween | null = null;
 
   const put = (parent: Container, sheet: Texture, spot: Spot): Sprite => {
     const s = new Sprite(cut(sheet, spot));
@@ -99,7 +102,7 @@ export function mountOverseer(worldC: Container, seat: Seat, wall: Point[], open
       const irises = (p.eyes ?? []).map((e) => put(box, sheet, e.iris));
       put(box, sheet, p.pic); // (its holes over the whites, its face over an iris that turns out of its eye)
       p.eyes?.forEach((e, i) => eyes.push({ e, iris: irises[i], now: { x: 0, y: 0 }, slow: e.rx > 22 ? SLOW : QUICK }));
-      floats.push({ name: p.name, box });
+      floats.push({ waves: wavesOf(p.name), box });
       layer.addChild(box);
     }
     const top = new Sprite(veilOf()), foot = new Sprite(veilOf());
@@ -123,14 +126,21 @@ export function mountOverseer(worldC: Container, seat: Seat, wall: Point[], open
       if (!stands) return;
       const calm = reducedMotion(), dt = Math.min(dtMs, 100), size = DOT * seat.k, at = standAt(seat, s.view);
       if (!calm && !s.film) clock += dt / 1000; // (he holds still while a film is awake: only his eyes turn)
+      swell += ((s.dark ? 1 : 0) - swell) * (calm ? 1 : 1 - Math.exp(-dt / 400));
+      // WHERE THE FILMS FILL THE WINDOW nothing of him is placed or drawn, as nothing of him is seen. His time goes on, and
+      // the picture that shows an edge of the wall again has all of him in his place already.
+      const z = worldC.scale.x || 1, out = plate.visible && hiddenBy(wall, s.view, WELL_IN / z);
+      space.visible = shade.visible = !out;
+      deep.tick(dtMs, s.view, z, light * rise.v, s.film, out);
+      if (out) { away += dt; return; }
+      const late = dt + away; // (his eyes have been turning all the while)
+      away = 0;
       layer.position.set(at.x, at.y);
       layer.tint = grey(light * rise.v);
-      swell += ((s.dark ? 1 : 0) - swell) * (calm ? 1 : 1 - Math.exp(-dt / 400));
-      deep.tick(dtMs, s.view, worldC.scale.x || 1, light * rise.v, s.film);
       aura!.alpha = deep.his * rise.v * (0.86 + 0.14 * swell + (calm ? 0 : 0.08 * (1 - swell) * Math.sin((2 * Math.PI * clock) / 11)));
-      if (!calm || first) {
+      if (first || (!calm && drifted(clock, swell))) {
         // (whole dots, all on his one grid: a dot between two would change its width as it goes)
-        for (const f of floats) f.box.y = calm ? 0 : Math.round(driftOf(f.name, clock));
+        for (const f of floats) f.box.y = calm ? 0 : Math.round(driftBy(f.waves, clock));
         ring.forEach((b, i) => {
           const r = ringAt(i, clock), roll = god.ring.rolls[r.roll], bright = Math.max(r.bright, swell * 0.6);
           b.texture = rolls[r.roll];
@@ -141,14 +151,14 @@ export function mountOverseer(worldC: Container, seat: Seat, wall: Point[], open
       const to = (!calm && s.at) || seat.house;
       for (const y of eyes) {
         const box = y.iris.parent!, want = lookAt(y.e, (to.x - at.x) / size - (y.e.at[0] - MID.x), (to.y - at.y) / size - (y.e.at[1] - MID.y + box.y));
-        const by = calm || first ? 1 : 1 - Math.exp(-dt / y.slow);
+        const by = calm || first ? 1 : 1 - Math.exp(-late / y.slow);
         y.now.x += (want.x - y.now.x) * by;
         y.now.y += (want.y - y.now.y) * by;
         y.iris.position.set(y.e.iris[4] - MID.x + Math.round(y.now.x), y.e.iris[5] - MID.y + Math.round(y.now.y));
       }
       first = false;
       // the shade stands in the window, whatever the floor does
-      const z = worldC.scale.x || 1, [top, foot] = shade.children as Sprite[];
+      const [top, foot] = shade.children as Sprite[];
       shade.position.set(s.view.x, s.view.y);
       top.scale.set(s.view.w, s.words.top / z / 128);
       foot.scale.set(s.view.w, -s.words.foot / z / 128);
