@@ -115,6 +115,22 @@ describe('the meadow goes from floor to floor', () => {
     b.go();
   });
 
+  it('coming while the card is lost, it waits for the card and is not taken for a wrong one', async () => {
+    let gone = true;
+    Object.assign(app.renderer, { gl: { isContextLost: () => gone } });
+    answers = [[0, 0, 0, 0]];
+    const a = floor();
+    await settled();
+    expect([render.mock.calls.length, a.slab.visible]).toEqual([0, false]);
+    gone = false;
+    answers = RIGHT;
+    for (const f of heard.get('webglcontextrestored')!) f();
+    heard.get('webglcontextrestored')!.clear(); // (heard once)
+    await settled();
+    expect([a.m.state().stands, a.slab.visible]).toEqual([true, false]);
+    a.go();
+  });
+
   it('goes with the engine, and the next engine has its own', async () => {
     const a = floor();
     await settled();

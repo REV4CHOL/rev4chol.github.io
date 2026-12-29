@@ -88,10 +88,10 @@ const h = vi.hoisted(() => {
     ticking = true;
     videos = true;
     calls: Call[] = [];
-    constructor(public chapter: string) {}
-    static async create(_host: unknown, _stream: unknown, _hooks: unknown, chapter: string): Promise<World> {
+    constructor(public chapter: string, public hooks: { onLost(): void }) {}
+    static async create(_host: unknown, _stream: unknown, hooks: { onLost(): void }, chapter: string): Promise<World> {
       if (h.createHeld) await h.createHeld;
-      const w = new World(chapter);
+      const w = new World(chapter, hooks);
       h.worlds.push(w);
       return w;
     }
@@ -124,6 +124,8 @@ const h = vi.hoisted(() => {
     worlds: [] as World[],
     exitHeld: null as Promise<void> | null,
     createHeld: null as Promise<void> | null,
+    /** how often the page had the graphics engine ended */
+    engineDrops: 0,
     /** document.activeElement: what the page last gave the focus, or what the test says holds it */
     focused: null as unknown,
     /** how many times the media manifest was asked for, and what holds it back */
@@ -184,7 +186,7 @@ vi.mock('../src/works/reel-view', () => ({
 vi.mock('../src/works/list-deco', () => ({ mountListDeco: () => ({ start: () => undefined, stop: () => undefined }) }));
 vi.mock('../src/works/world', () => {
   h.worldLoads++;
-  return { WorksWorld: h.World };
+  return { WorksWorld: h.World, dropEngine: () => { h.engineDrops++; } };
 });
 
 type El = InstanceType<typeof h.El>;
@@ -483,6 +485,110 @@ describe('a chapter flip that fails part-way', () => {
     v.tab('human').dispatch('click');
     await settle(150);
     expect(v.world().chapter).toBe('human');
+    expect(running(v.world())).toBe(true);
+    quiet.mockRestore();
+  });
+});
+
+// ONE ENGINE FOR THE PAGE (works/engine.ts): the floors take turns on it, so there are never two, and nothing on the page
+// may hold one that has gone.
+describe('a floor that goes is let go of', () => {
+  const probe = () => (window as unknown as { rvlWorld: World | null }).rvlWorld;
+  it("the probe's handle, the hidden links and the keys have nothing of it while the next one is built", async () => {
+    const v = await visit('');
+    expect(probe()).toBe(v.world());
+    expect(v.links()).toHaveLength(3);
+    const build = held();
+    h.createHeld = build.p;
+    v.tab('machine').dispatch('click');
+    await settle();
+    expect(v.world().calls.map((c) => c[0])).toEqual(['unhover', 'exit', 'destroy']);
+    expect(probe()).toBeNull();
+    expect(v.links()).toHaveLength(0);
+    build.open();
+    await settle(150);
+    expect(probe()).toBe(v.world());
+    expect(v.links()).toHaveLength(2);
+  });
+
+  it('a tab pressed while the first floor is still being built: that floor stands first, then leaves for the other', async () => {
+    const gate = held();
+    const coming = visit('', false, { create: gate.p });
+    await settle(30);
+    const tab = (document.getElementById('ch-switch') as unknown as El).children.find((b) => b.dataset.ch === 'machine')!;
+    tab.dispatch('click');
+    await settle(30);
+    expect(h.worlds).toHaveLength(0);
+    gate.open();
+    await coming;
+    await settle(150);
+    expect(h.worlds.map((w) => w.chapter)).toEqual(['human', 'machine']);
+    expect([h.worlds[0].ticking, running(h.worlds[1])]).toEqual([false, true]);
+  });
+});
+
+// (a graphics driver that starts again, a laptop that changes cards: the floor stood black for the rest of the visit)
+describe('a graphics card taken away for good', () => {
+  it('has the chapter built again on a new engine, once; a second loss within a minute shows THE LIST, whose button tries again', async () => {
+    const v = await visit('');
+    h.engineDrops = 0;
+    const one = v.world();
+    one.hooks.onLost();
+    await settle(20);
+    const two = v.world();
+    expect([h.worlds.length, h.engineDrops, two.chapter]).toEqual([2, 1, 'human']);
+    expect(one.calls.map((c) => c[0])).toEqual(['destroy']);
+    expect(two.calls.map((c) => c[0])).toEqual(['arrive']);
+    two.hooks.onLost();
+    await settle(20);
+    expect([h.worlds.length, h.engineDrops]).toEqual([2, 2]);
+    expect(v.main.classList.contains('is-list')).toBe(true);
+    expect(v.kept()).toBe('floor'); // (not the visitor's choice)
+    v.toggle.dispatch('click');
+    await settle(150);
+    expect(v.main.classList.contains('is-list')).toBe(false);
+    expect(h.worlds).toHaveLength(3);
+    expect(running(v.world())).toBe(true);
+  });
+
+  it('under THE LIST the new floor stands still, and a minute later a loss is a first one again', async () => {
+    const v = await visit('');
+    v.toggle.dispatch('click');
+    v.world().hooks.onLost();
+    await settle(20);
+    expect(h.worlds).toHaveLength(2);
+    expect(v.world().paused).toBe(true);
+    const now = performance.now.bind(performance);
+    vi.spyOn(performance, 'now').mockImplementation(() => now() + 61_000);
+    v.world().hooks.onLost();
+    await settle(20);
+    expect(h.worlds).toHaveLength(3);
+    vi.restoreAllMocks();
+  });
+
+  it('during a change of tab the change ends first, and the floor it built stays', async () => {
+    const v = await visit('');
+    h.engineDrops = 0;
+    v.tab('machine').dispatch('click');
+    v.world().hooks.onLost();
+    await settle(400);
+    expect(h.worlds.map((w) => w.chapter)).toEqual(['human', 'machine']);
+    expect(h.engineDrops).toBe(0); // (its own floor took a new engine: works/engine.ts)
+    expect(running(v.world())).toBe(true);
+  });
+
+  it('a floor that will not be built again leaves THE LIST, and the page alive', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const v = await visit('');
+    h.createHeld = Promise.reject(new Error('no card'));
+    h.createHeld.catch(() => undefined);
+    v.world().hooks.onLost();
+    await settle(20);
+    expect(quiet).toHaveBeenCalledTimes(1);
+    expect(v.main.classList.contains('is-list')).toBe(true);
+    h.createHeld = null;
+    v.toggle.dispatch('click');
+    await settle(150);
     expect(running(v.world())).toBe(true);
     quiet.mockRestore();
   });

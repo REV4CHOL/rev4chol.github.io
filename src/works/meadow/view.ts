@@ -16,7 +16,7 @@ import { gsap } from 'gsap';
 import { reducedMotion } from '../../lib/env';
 import { quality } from '../../lib/quality';
 import { design, MEADOW } from '../designs';
-import { onEngineEnd } from '../engine';
+import { lost, onEngineEnd } from '../engine';
 import { slabPlace, type Carpet } from '../slab';
 import { groundShader, quadShader, setUniform } from './light';
 import { DAY, FPS, H, LP, MARK, movers, OX, OY, standing, STILL, W, type Loop, type Mover } from './plan';
@@ -117,7 +117,8 @@ export function mountMeadow(app: Application, worldC: Container, carpet: Carpet,
     // "wtf. Fix!"): its ground lies dark until the meadow comes up on it. It is seen where there is no meadow to come.
     slab.visible = false;
     if (drawn) lay(drawn);
-    else void Promise.all(MEADOW.map(design)).then(([sheet, ground, light]) => {
+    else void Promise.all(MEADOW.map(design)).then(async ([sheet, ground, light]) => {
+      if (lost(app)) await cardBack(app); // (without its card every machine draws it wrong)
       if (gone) return;
       for (const t of [sheet, ground, light]) t.source.scaleMode = 'nearest';
       drawn ??= build(app, sheet, ground, light);
@@ -161,6 +162,9 @@ export function mountMeadow(app: Application, worldC: Container, carpet: Carpet,
     },
   };
 }
+
+const cardBack = (app: Application): Promise<unknown> =>
+  new Promise((back) => app.canvas.addEventListener('webglcontextrestored', back, { once: true }));
 
 /** The scene, its first picture drawn and looked at; `false` where it does not come out right. It goes with the engine. */
 function build(app: Application, sheet: Texture, groundT: Texture, lightT: Texture): Drawn | false {

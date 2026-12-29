@@ -34,8 +34,9 @@ async function make(host: HTMLElement): Promise<Engine> {
 }
 
 /** The page's engine, running, its stage empty and the camera beside it: whoever takes it puts the camera on the stage when
- *  there is something to see. Made at the first asking, and again after `dropEngine`. */
+ *  there is something to see. Made at the first asking, and again after `dropEngine` or once its graphics card is gone. */
 export async function takeEngine(host: HTMLElement): Promise<Engine> {
+  if (engine && lost(engine.app)) dropEngine(); // (its card was taken away: nothing would be drawn on it)
   if (engine) {
     const { app } = engine, w = host.clientWidth, h = host.clientHeight, res = dprCap();
     // (the tier or the window may have changed while no floor was there to hear of it)
@@ -119,5 +120,7 @@ export function dropEngine(): void {
 function end({ app, camera }: Engine): void {
   minds(null);
   if (!camera.destroyed) camera.destroy({ children: true, context: true });
+  // (Pixi hands the card back as it goes; a card that is gone already would only complain)
+  if (lost(app)) (app.renderer as unknown as { context: { extensions: { loseContext?: unknown } } }).context.extensions.loseContext = undefined;
   app.destroy(true, { children: true });
 }

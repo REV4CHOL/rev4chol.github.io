@@ -1,6 +1,6 @@
 // PixiJS without eval, before any renderer starts: the site's Content-Security-Policy allows none (src/lib/csp.ts)
 import 'pixi.js/unsafe-eval';
-import { Assets, ColorMatrixFilter, Container, Texture, type Application, type TextureSource, type Ticker } from 'pixi.js';
+import { Assets, ColorMatrixFilter, Container, Text, Texture, type Application, type TextureSource, type Ticker } from 'pixi.js';
 import gsap from 'gsap';
 import { GlitchFilter, RGBSplitFilter } from 'pixi-filters';
 import type { FloorItem, Project } from '../lib/content';
@@ -58,7 +58,20 @@ import { ProjectTile } from './tile';
 import { WallVideo } from './wall';
 import { readWallMemory, sessionStore, writeWallMemory, type WallMemory } from './wall-watch';
 
-export interface WorldHooks { onCoords(x: number, y: number): void }
+export interface WorldHooks {
+  onCoords(x: number, y: number): void;
+  /** the graphics card was taken away and has not come back: this floor will not be seen again (watchCard) */
+  onLost(): void;
+}
+
+/** How long a lost graphics card is waited for, ms: a browser that gives it back does so within a second or two. */
+const LOST_MS = 3000;
+
+/** Every text from here down is written again at the next frame. */
+function freshTexts(c: Container): void {
+  if (c instanceof Text) c.unload();
+  for (const child of c.children) freshTexts(child);
+}
 
 /** How long the floor waits for its chapter's posters before it stands with the ones it has, ms. */
 const POSTER_WAIT = 2500;
@@ -87,7 +100,7 @@ const PAST = 44;
 /** What the header takes at the top of the floor, and the readouts at its foot, screen px: no figure idles there. */
 const HEAD = 96, FOOT = 40;
 
-export { readyDesigns }; // (the page asks for them with the floor's own module, under the loading screen)
+export { dropEngine, readyDesigns }; // (the page asks for the designs with the floor's own module, under the loading screen; the engine's end where its card is gone)
 
 export class WorksWorld {
   tiles = new Map<string, ProjectTile>();
@@ -136,6 +149,8 @@ export class WorksWorld {
   private paused = false;
   /** ...and while the page lies in the browser's back cache (goAway/comeBack) */
   private away = false;
+  /** ...and while the graphics card is gone (watchCard) */
+  private blind = false;
 
   /** WHAT THE FLOOR PLAYS (lib/quality.ts floorMode; owner 2026-11-24: one combined video per chapter "for weak
    *  machines only"): each pane's own loop, or the chapter's wall video as tiles, or neither. Worked out when the
@@ -313,6 +328,7 @@ export class WorksWorld {
     const { app, camera } = await takeEngine(host);
     w.app = app;
     w.worldC = camera;
+    w.watchCard();
     app.ticker.maxFPS = maxFpsFor(quality.tier()); // (lib/quality.ts: the display's rate at FULL, 60 at BALANCED, 30 at LITE)
 
     // the layout runs on the whole stream (held places and open gaps keep their spots); only films get posters
@@ -699,19 +715,52 @@ export class WorksWorld {
     return out;
   }
 
+  /** THE GRAPHICS CARD MAY BE TAKEN AWAY under the page: its driver starts again, a laptop changes cards, too many pages want
+   *  it. Pixi takes it back when the browser offers it and sends it each picture again as that is drawn. Not a text's, whose
+   *  canvas has gone to other texts since: every text is set afresh. The posters stand over the films until each has a new
+   *  frame. Nothing is drawn meanwhile. A card that has not come back after LOST_MS will not: the page is told, and builds
+   *  the floor on a new engine (pages/works.ts). A floor half built waits until it stands, a hidden page until it shows. */
+  private watchCard(): void {
+    const { canvas } = this.app;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const hold = () => {
+      clearTimeout(wait);
+      wait = setTimeout(() => (this.offPage && !document.hidden ? this.hooks.onLost() : hold()), LOST_MS);
+    };
+    const onLost = () => {
+      this.blind = true;
+      this.app.stop();
+      hold();
+    };
+    const onBack = () => {
+      clearTimeout(wait);
+      this.blind = false;
+      freshTexts(this.worldC);
+      this.coverFilms(true);
+      this.drawOn();
+    };
+    canvas.addEventListener('webglcontextlost', onLost);
+    canvas.addEventListener('webglcontextrestored', onBack);
+    this.offEngine.push(() => {
+      clearTimeout(wait);
+      canvas.removeEventListener('webglcontextlost', onLost);
+      canvas.removeEventListener('webglcontextrestored', onBack);
+    });
+  }
+
   /** The posters stand over the films until each has a new frame (tile.ts, the frame gate; a wall is built afresh under its
    *  posters): over all of them, or over those alone that have no frame to show. */
   private coverFilms(all: boolean): void {
     const bare = (readyState: number) => all || readyState < 2; // (HAVE_CURRENT_DATA)
     for (const tile of this.tiles.values()) if (tile.video && bare(tile.video.readyState)) tile['armFrameGate'](tile.video);
-    if (!this.wall || !bare(this.wall.reading().readyState)) return;
+    if (!this.wall || this.exiting || !bare(this.wall.reading().readyState)) return;
     this.dropWall();
     this.takeMode(this.mode);
   }
 
   /** The ticker runs again, unless something else holds the floor still. */
   private drawOn(): void {
-    if (!this.paused && !this.away) this.app.start();
+    if (!this.paused && !this.away && !this.blind) this.app.start();
   }
 
   /** Every awake pane's own loop that the browser paused plays again (tile.ts replay). Nothing plays under THE LIST

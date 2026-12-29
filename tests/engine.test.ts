@@ -20,6 +20,7 @@ class FakeApp {
   renderer = {
     resolution: 1,
     gl: { isContextLost: () => this.lost },
+    context: { extensions: { loseContext: {} as object | undefined } },
     filter: { _filterStack: [], _globalFilterBindGroup: { resources: {} } },
     accessibility: { _destroyTouchHook: () => { this.calls.push('hook'); } },
     events: { rootBoundary: this.boundary, setCursor: (c: string) => { this.calls.push(`cursor ${c}`); } },
@@ -55,6 +56,16 @@ beforeEach(() => { made.length = 0; appended.length = 0; cap = 2; Object.assign(
 afterEach(() => dropEngine());
 
 describe('one engine for the page', () => {
+  it('whose card was taken away is not handed out again: the next floor has a new one', async () => {
+    const a = await takeEngine(host);
+    fake(a.app).lost = true;
+    const b = await takeEngine(host);
+    expect(b.app).not.toBe(a.app);
+    expect(fake(a.app).calls.filter((c) => c.startsWith('destroy'))).toHaveLength(1);
+    expect(fake(a.app).renderer.context.extensions.loseContext).toBeUndefined(); // (Pixi does not hand back a card it has not got)
+    expect(made).toHaveLength(2);
+  });
+
   it('is made once, as the floor always asked for it, and handed out again', async () => {
     const a = await takeEngine(host);
     clearEngine();
