@@ -60,7 +60,7 @@ function pictured(readyState = 4) {
   const poster = source(), film = source(), frames: (() => void)[] = [];
   Object.assign(p.video, { readyState, requestVideoFrameCallback: (f: () => void) => { frames.push(f); } });
   Object.assign(p.videoSprite, { texture: { source: film } });
-  Object.assign(p.t, { posterSprite: { texture: { source: poster } }, frameSeen: true });
+  Object.assign(p.t, { posterSprite: { texture: { source: poster } }, posterCover: { under: () => undefined }, frameSeen: true });
   return { ...p, poster, film, frame: () => frames.splice(0).forEach((f) => f()) };
 }
 

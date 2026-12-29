@@ -30,7 +30,7 @@ function floor(state: Record<string, unknown> = {}) {
   const app = { canvas, drawing: true, stop() { app.drawing = false; }, start() { app.drawing = true; } };
   const frames: (() => void)[] = [];
   const pane = Object.assign(Object.create(ProjectTile.prototype), {
-    mode: 'live', frameSeen: true, videoSprite: { visible: true },
+    mode: 'live', frameSeen: true, videoSprite: { visible: true, texture: { source: {} } }, posterCover: { under: () => undefined },
     video: { readyState: 4, requestVideoFrameCallback: (f: () => void) => { frames.push(f); } },
   });
   const worldC = new Container(), words = new Text({ text: 'a pane\'s name' }), group = new Container();

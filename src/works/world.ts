@@ -1138,8 +1138,9 @@ export class WorksWorld {
     setCursorLabel(null);
     this.hideLabel();
     this.tilesLayer.filters = [];
+    dropSpareSoon(); // (what the dimming was drawn into; the next film awake at once keeps it: it draws with it again)
     gsap.killTweensOf(this.tilesLayer);
-    gsap.to(this.tilesLayer, { alpha: 1, duration: 0.3, onComplete: dropSpareSoon }); // (the next film awake takes this tween away)
+    gsap.to(this.tilesLayer, { alpha: 1, duration: 0.3 });
     this.dimGround(1, 0.3);
     if (tile) {
       tile.restorePreview();
