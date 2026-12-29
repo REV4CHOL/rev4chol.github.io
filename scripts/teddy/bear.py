@@ -117,11 +117,16 @@ def standb(P,cx,gy,near=(0,0),far=(0,0),sway=0,bob=0,arms=(155,25),tilt=0,h=None
 def cubb(P,cx,gy,fn=(0,0),ff=(0,0),hn=(0,0),hf=(0,0),bob=0,rump=0,wag=0,nod=0,tilt=0):
     """on all fours, from behind: his bottom nearest, his head beyond it to the upper right"""
     g=gy; b=g-bob; r=b-rump; at=lambda p:(p[0],-p[0]*.38-p[1])
-    x,y=at(ff); cream(P,P.ell(cx+25+x,g-20+y,7,8.6)|P.ell(cx+21+x*.5,g-27+y*.5,7,8),.16); x,y=at(fn); cream(P,P.ell(cx+13+x,g-17+y,7.6,10),.08)
+    x,y=at(fn); cream(P,P.ell(cx+x*.6,g-23+y,7.6,9),.08)                                                # his left front leg, beyond him: hidden by him
     P.stick(head('back',tilt),cx+15,b-29+nod)
     t=P.ell(cx+6+wag*.4,b-32,17,14,-14); cream(P,t,.06)
     for d in (-6,6):
         a={(X,Y) for X,Y in t if abs((X-cx-8)+(Y-(b-40))*.5-d)<2.6 and Y<b-30}; P.put(a,lambda X,Y:hx('#d6b594') if (X*3+Y)%7 else hx('#ecd9b8'),True)
+    # his right front leg is on the side we see: whole, from his shoulder to its paw, before his cheek (owner, 2026-12-29, of the
+    # paw alone, when his head hid the leg: "This animation got a leftover arm or leg")
+    x,y=at(ff); x4,y4=x*.4,y; a=set()
+    for i in range(7): a|=P.ell(cx+17+(5+x*.8)*i/6,b-30+(g-19+y-b+30)*i/6,7.6-.2*i,7.6+.1*i)
+    cream(P,a,.10)
     x,y=at(hf); cream(P,P.ell(cx+7+x,g-8+y,9,6.4)|P.ell(cx+6+x*.7,g-14+y*.7,7.6,8),.10)
     x,y=at(hn); cream(P,P.ell(cx-19+x,g-7+y,10.4,6.9)|P.ell(cx-18+x*.7,g-13+y*.7,8.4,9))
     w_=cx+wag; seat=P.ell(w_-7,r-29,22,18.6,-8,2.15); 
@@ -132,3 +137,5 @@ def cubb(P,cx,gy,fn=(0,0),ff=(0,0),hn=(0,0),hf=(0,0),bob=0,rump=0,wag=0,nod=0,ti
         q=(round(w_-5-.004*(k-14)**2),r-44+k)
         if q in seat: P.p[q]=DARK[1]
     pocket(P,seat,w_-1,r-34); P.parts+=['leg','leg','arm','arm','head']
+    seen=flood(P.p,P.w,P.h,(round(cx+19.5+x4),round((b-30+g-19+y4)/2))); ys=[Y for _,Y in seen]
+    assert max(ys)-min(ys)>=21,f'his front leg is in pieces: {max(ys)-min(ys)} dots of it hold together'
