@@ -84,7 +84,7 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
   const stars: { s: Sprite; q: Star; lit: number }[] = [], things: { s: Sprite; l: Layer }[] = [], ships: Sprite[] = [];
   const area = new Rectangle(), looked = changes(), went = changes();
   let comet: Sprite | null = null, gone = false, stands = false, there = 0, pulled = 0, blur = 0, twinkled = -1;
-  let dark = true, fineness = 0, idle = 0;
+  let fineness = 0, idle = 0;
 
   /** The stars a quality shows are made when it first shows them, under the comet. */
   function starsFor(n: number): void {
@@ -139,10 +139,8 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
     blur = full && !out ? (rest + (SOFT.film - rest) * pulled) * there * ((view.h * scale) / 900) : 0;
     if (blur < NONE) { blur = 0; if (plane.filters?.length) plane.filters = []; drawsAt(0, dt); return; }
     focus ??= new BlurFilter({ strength: 0, quality: 3 });
-    // (a slight blur on every px the screen has, or he would jump as it comes and goes: but not while the deep is coming, if he
-    // is still in the dark then and nothing can be seen to jump: buffers of that size would be made for half a second)
-    const every = blur < 0.6 * SOFT.open * ((view.h * scale) / 900) && !(there < 1 && dark);
-    focus.resolution = every ? dprCap() : fineOf(view.w * scale, dprCap());
+    // (a slight blur on every px the screen has, or he would jump as it comes and goes)
+    focus.resolution = blur < 0.6 * SOFT.open * ((view.h * scale) / 900) ? dprCap() : fineOf(view.w * scale, dprCap());
     drawsAt(focus.resolution, dt);
     focus.strength = blur;
     focus.padding = HEM; // (after the strength, which sets its own)
@@ -158,7 +156,6 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
       if (!stands) return;
       const calm = reducedMotion(), tier = quality.tier(), dt = Math.min(dtMs, 100), at = open(), W = view.w * scale;
       if (!calm) { clock += dt / 1000; if (!film) round += dt / 1000; }
-      if (!there) dark = his < 0.05;
       there = calm ? 1 : Math.min(1, there + dt / 900);
       pulled += ((film ? 1 : 0) - pulled) * (calm ? 1 : 1 - Math.exp(-dt / PULLS));
       if (out) { pull(dt, view, scale, true); return; }
