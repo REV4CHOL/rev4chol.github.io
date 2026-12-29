@@ -31,6 +31,15 @@ export function readoutGate(shown: () => boolean, hidden: () => boolean, every =
   };
 }
 
+/** Writes a readout: its own text node in place, and only when it says something else. (`textContent` put a new node in at
+ *  every write, 34 a second on WORK though nothing had moved: the styles, then the whole page laid out again. The boxes the
+ *  two stand in do the rest: `.hud-bl, .hud-br` in components.css.) */
+export function writer(el: Element): (text: string) => void {
+  const node = el.firstChild as Text;
+  let says = node.data;
+  return (text) => { if (text !== says) node.data = says = text; };
+}
+
 export function mountHud(): Hud {
   // The foot readouts (the pointer's X:Y; a timecode rewritten 24 times a second and the session tag) are decoration,
   // hidden from a screen reader (the review's walkthroughs, 2026-12-08). Never on `tr` or on the `.hud` class: the
@@ -66,7 +75,7 @@ export function mountHud(): Hud {
   const nav = document.querySelector('header.nav');
   if (nav) nav.after(tr); else document.body.append(tr);
 
-  const tc = br.querySelector('#hud-tc') as HTMLElement;
+  const tc = writer(br.querySelector('#hud-tc')!);
   const t0 = performance.now();
   // (the clock runs from t0, so a tick that writes nothing loses nothing)
   const writes = readoutGate(
@@ -75,7 +84,7 @@ export function mountHud(): Hud {
   );
   setInterval(() => {
     const now = performance.now();
-    if (writes(now)) tc.textContent = timecode(now - t0);
+    if (writes(now)) tc(timecode(now - t0));
   }, 42);
 
   const snd = tr.querySelector('#hud-snd') as HTMLButtonElement;
@@ -116,10 +125,10 @@ export function mountHud(): Hud {
     location.reload();
   });
 
-  const coords = bl.querySelector('#hud-coords') as HTMLElement;
+  const coords = writer(bl.querySelector('#hud-coords')!);
   const count = tr.querySelector('#hud-count') as HTMLElement;
   return {
-    setCoords: (x, y) => { coords.textContent = `X:${pad(Math.abs(x), 4)} Y:${pad(Math.abs(y), 4)}`; },
+    setCoords: (x, y) => coords(`X:${pad(Math.abs(x), 4)} Y:${pad(Math.abs(y), 4)}`),
     setCount: (n) => { count.textContent = `${pad(n, 2)} PROJECTS LOADED ·`; },
   };
 }

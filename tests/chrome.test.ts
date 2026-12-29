@@ -111,6 +111,34 @@ describe("a phone's chrome", () => {
   });
 });
 
+describe('nothing unseen is worked out again and again (2026-12-29: a third of an old laptop went on it)', () => {
+  const c = css('components').replace(/\r\n/g, '\n');
+
+  it("the foot's readouts are written in boxes of their own, over an unseen line that keeps their place; their halo is not cut", () => {
+    const box = rule(c, '#hud-coords, #hud-tc');
+    for (const p of ['position: absolute;', 'inset: 0;', 'z-index: -1;', 'contain: size layout;', 'white-space: nowrap;']) expect(box).toContain(p);
+    expect(box).not.toMatch(/paint|strict|style/);
+    // (letter for letter what each says as the page opens, or the tag after the timecode would stand elsewhere)
+    const says = (id: string): string => new RegExp(`id="${id}">([^<]*)<`).exec(readFileSync('src/shell/hud.ts', 'utf8'))![1];
+    expect(c).toContain(`\n.hud-bl::before { content: '${says('hud-coords')}'; visibility: hidden; }`);
+    expect(c).toContain(`\n.hud-br::before { content: '${says('hud-tc')}'; visibility: hidden; }`);
+  });
+
+  it("the chapter ident's plates jump without end only while it shows, and once as it goes", () => {
+    const endless = [...c.matchAll(/\n([^\n{}]*) \{[^{}]*animation: ch-(?:slice|ident|idx)[^;]* infinite/g)].map((m) => m[1]);
+    expect(endless.length).toBe(4);
+    for (const sel of endless) expect(sel).toMatch(/^\.ch-static\.on /);
+    // (as it goes: longer than the fade, on the other's steps, so that it starts anew; then the plate's own last step)
+    const fade = Number(/transition: opacity ([\d.]+)s/.exec(rule(c, '.ch-static'))![1]);
+    for (const [side, steps] of [['before', 'b'], ['after', 'a']]) {
+      const own = c.slice(c.indexOf(`\n.ch-ident-name::${side} { color`)).split('}')[0], last = (c.split(`@keyframes ch-slice-${side === 'before' ? 'a' : 'b'} {`)[1].match(/100% \{ ([^}]*) \}/) as RegExpMatchArray)[1];
+      const once = new RegExp(`animation: ch-slice-${steps} ([\\d.]+)s steps\\(1\\);`).exec(own)!;
+      expect(Number(once[1])).toBeGreaterThan(fade);
+      expect(own).toContain(last);
+    }
+  });
+});
+
 describe('the scroll cue', () => {
   it('names the next page only when scrolling on would leave for it', () => {
     expect(cueState(true, 0)).toBe('next');

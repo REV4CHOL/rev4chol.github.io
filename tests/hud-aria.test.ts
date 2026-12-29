@@ -33,6 +33,13 @@ class El {
   set innerHTML(html: string) { this.children = parse(html, this); }
   get textContent(): string { return this.children.map((c) => (typeof c === 'string' ? c : c.textContent)).join(''); }
   set textContent(v: string) { this.children = [String(v)]; }
+  /** the first text inside, as the page has it: a node written in place (`written`: how often) */
+  written = 0;
+  get firstChild(): { data: string } | El | null {
+    const e = this, c = this.children[0];
+    if (typeof c !== 'string') return c ?? null;
+    return { get data() { return e.children[0] as string; }, set data(v: string) { e.children[0] = String(v); e.written++; } };
+  }
   get parentElement(): El | null { return this.parent; }
   after(e: El): void { const p = this.parent!; e.parent = p; p.children.splice(p.children.indexOf(this) + 1, 0, e); }
   append(...els: El[]): void { for (const e of els) { e.parent = this; this.children.push(e); } }
@@ -101,6 +108,27 @@ describe("a screen reader is not read the HUD's foot readouts, and keeps the swi
     expect(read).toMatch(/MUSIC (ON|OFF)/);
     expect(read).toContain('MOTION ON');
     for (const e of body.all()) if (hidden(e)) expect(pressable(e), `${e.tag}#${e.id}`).toBe(false); // (nothing pressable is hidden)
+  });
+});
+
+// Measured 2026-12-29 on a simulated old laptop: the two were written 34 times a second with nothing moving, a new text
+// node each time, and each time the whole page was laid out again: a tenth of its main thread.
+describe('the foot readouts write only what changed, into the text that is there', () => {
+  it('the same place written again changes nothing; another place writes once', () => {
+    const hud = mountHud(), at = body.querySelector('#hud-coords')!;
+    hud.setCoords(0, 0);
+    expect(at.written).toBe(0);
+    hud.setCoords(412.9, -96);
+    expect(at.textContent).toBe('X:0412 Y:0096');
+    for (let i = 0; i < 10; i++) hud.setCoords(412.1, -96.4);
+    expect(at.written).toBe(1);
+  });
+  it('the timecode runs on, one write a step', () => {
+    mountHud();
+    const tc = body.querySelector('#hud-tc')!;
+    vi.advanceTimersByTime(1000);
+    expect(tc.textContent).toMatch(/^00:00:0[01]:\d\d$/);
+    expect(tc.written).toBeGreaterThan(20); expect(tc.written).toBeLessThanOrEqual(24);
   });
 });
 
