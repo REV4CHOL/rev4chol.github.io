@@ -60,3 +60,16 @@ Measured: the same tab at the same zoom in both; a dot of his was 1.5 screen pix
 - Everything he does is measured by that size (`Den.z`): his step, his leap, how near a film he stands, where a press finds him.
 - Drawn exactly: where a dot is not a whole number of canvas pixels, his picture is drawn larger first and brought down (`big` in `view.ts`).
 - The robots keep their own rule. He takes the sheep in his arms only while it is about as large there as on the floor.
+
+## Solid to each other (owner, 2026-12-29)
+
+"can you make the bear have a hitbox detection, so he would automatically avoid colliding and phasing through the robots?"
+
+- Each has a round body on the floor. His is 54 dots to either side; a robot's is its picture's width (`body`).
+- He plans round them (`route`, `detour`), checks each stretch before he takes it (`barred`: the whole of a hop or a leap), waits
+  three seconds at most, then goes round or does something else. He comes out from under a film only where the way out is free.
+- They go round him (`shut`), stop short of him (`stopped`) and leave the ground he is about to need (`makeWay`), never across him.
+- What is his, from the firmest: his body, his next steps, the ground his act needs. None enters a firmer one from outside it.
+- The one robot he may touch is the sheep in his arms. The one he stalks is as solid as the rest: he lands beside it.
+- Measured on simulated floors, 30,000 steps each: 391 to 708 overlaps an hour before, none after; he still walks about as much.
+- The lake lies past the screen's edge at the opening since the wall fills the window: he plays there once the view is dragged to it.
