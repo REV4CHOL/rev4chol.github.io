@@ -45,7 +45,7 @@ describe('how deep it is', () => {
     const f = LAYERS.map((l) => l.follows);
     expect([...f].sort((a, b) => a - b)).toEqual(f);
     for (const l of LAYERS) expect(l.follows > FOLLOWS, l.pic).toBe(l.front === true);
-    for (const q of [...starsOf(200), ...lensesOf(40)]) expect(q.follows).toBeLessThan(layer('sun').follows);
+    for (const q of [...starsOf(200), ...lensesOf(40)]) expect(q.follows).toBeLessThan(layer('hole').follows);
     expect(Math.max(...starsOf(400).map((q) => q.follows))).toBeLessThan(layer('haze').follows);
   });
 
@@ -63,14 +63,24 @@ describe('how deep it is', () => {
     expect(placeOf(s, seen(0, 0, 0.8), 0.8, 0.4, [0, 0], 0.24, 0.35).by).toBeCloseTo(2 ** -0.65);
   });
 
-  it.each(views)('$name: the sun stands behind his head where the floor ends, its edge out past him, and no near block is over his face', ({ floor, w, h, fine }) => {
+  it.each(views)('$name: the black hole stands behind his head where the floor ends, its shadow out past him, and no near block is over his face', ({ floor, w, h, fine }) => {
     const s = seatOf(floor.carpet), { scale } = opened(floor, w, h, fine), v = seen(s.far, s.from.y, scale, w, h), he = standAt(s, v), d = DOT * s.k;
     const head = PARTS.filter((p) => /head/.test(p.name)), x0 = Math.min(...head.map((p) => p.pic[4] - MID.x)), x1 = Math.max(...head.map((p) => p.pic[4] + p.pic[2] - MID.x)), y0 = Math.min(...head.map((p) => p.pic[5] - MID.y)), y1 = Math.max(...head.map((p) => p.pic[5] + p.pic[3] - MID.y));
     const of = (pic: string): { x: number; y: number } => { const l = layer(pic), p = placeOf(s, v, scale, scale, l.at, l.follows); return { x: (p.x - he.x) / d, y: (p.y - he.y) / d }; };
-    const sun = of('sun'), r = (512 / 2) * 0.3 * layer('sun').size;
-    expect(sun.x).toBeGreaterThan(x0); expect(sun.x).toBeLessThan(x1); expect(sun.y).toBeGreaterThan(y0); expect(sun.y).toBeLessThan(y1);
-    expect(sun.x + r).toBeGreaterThan(x1 + 60);
+    const hole = of('hole'), r = 40 * ((3 * Math.sqrt(3)) / 2) * layer('hole').size; // (40 px a radius: scripts/overseer/hole.py)
+    expect(hole.x - r).toBeGreaterThan(x0); expect(hole.x - r).toBeLessThan(x1); expect(hole.y).toBeGreaterThan(y0); expect(hole.y).toBeLessThan(y1);
+    expect(hole.x + r).toBeGreaterThan(x1 + 60);
     for (const n of ['blockA', 'blockB', 'blockC']) { const p = of(n), half = 50 * layer(n).size; expect(p.x + half < x0 || p.x - half > x1 || p.y - half > y1 || p.y + half < y0, n).toBe(true); }
+  });
+});
+
+describe('the black hole', () => {
+  it('hides what is behind it: it is no light laid over the stars and the comet, and it lies over both', () => {
+    // (owner 2026-12-29: "the comet cannot be seen through the black hole")
+    expect(layer('hole').add).toBeUndefined(); expect(layer('hole').alpha).toBeUndefined(); expect(layer('hole').breath).toBeUndefined();
+    expect(LAYERS.filter((l) => l.add).every((l) => LAYERS.indexOf(l) < LAYERS.indexOf(layer('hole')))).toBe(true); // (no light of the deep over its dark)
+    expect(readFileSync('src/works/overseer/view.ts', 'utf8')).toContain('space.addChild(deep.sky, plane);');
+    const draws = readFileSync('src/works/overseer/deep.ts', 'utf8'); expect(draws).toContain('sky.addChild(comet);'); expect(draws).toContain('(l.front ? front : back).addChild(s);');
   });
 });
 

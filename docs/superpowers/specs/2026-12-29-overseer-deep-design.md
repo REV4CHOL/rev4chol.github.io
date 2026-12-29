@@ -14,7 +14,7 @@ a comet now and then, the focus comes to him.**
 | stars | .05 to .22 | whole px, over the whole floor, faint far from him |
 | a comet | none: it crosses the window | crosses once a minute or so, in 9 s |
 | haze, small lights out of focus | .14 to .34 | on his side of the floor only |
-| the black sun, its slow rays | .44 | behind his head |
+| the black hole | .44 | behind his head, as large as he is; light traced round it (`scripts/overseer/hole.py`), and nothing seen through it |
 | a bank of clouds | .46 | in dots |
 | **he** | .50 | as he was approved: not a dot of him changes |
 | the dark under the clouds, the clouds at his lap, tiny ships | .55 to .56 | in dots; the ships say how large he is, and under the clouds he goes down into the dark |
@@ -26,7 +26,7 @@ a comet now and then, the focus comes to him.**
 - THE FOCUS is the one live filter (`BlurFilter` over him and the deep together): a film that is awake takes it (9 px), and as
   WORK opens it rests on the films and he is a little soft (2 px), sharp by the time the house is in the middle. FULL only.
   The stars and the comet are out of it (a blurred point is nothing); they dim while a film is awake.
-- His own wide light gives way to the sun's (28 % of it stays), or the air round him would be one flat violet.
+- His own wide light gives way to the black hole's (28 % of it stays), or the air round him would be one flat violet.
 
 ## Rules it keeps
 
@@ -34,5 +34,5 @@ a comet now and then, the focus comes to him.**
   page's words. No haze over the rest of the floor: the void is the ground (works/fields.ts).
 - It comes, dims and leaves with him; with the lights out it stays, as he does. Without its pictures he is as before.
 - MOTION OFF: nothing drifts, turns, twinkles or crosses. The phone fetches none of it. BALANCED (tablets): fewer stars and
-  lights, no rays, no live blur. LITE: the sun, the clouds and a few still stars.
+  lights, no live blur. LITE: the black hole, the clouds and a few still stars.
 - Two pictures, under 200 KB together. No grain, no scan lines.

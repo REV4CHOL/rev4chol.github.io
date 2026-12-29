@@ -1,7 +1,9 @@
 /** THE DEEP round the overseer (owner, 2026-12-29: "more cinematic effects, like depth of fields ... to really emphasise the
  *  total immersive monumental scale and the depth of this god sitting against the deepest depths of the universe"; of four
- *  looks shown they took all in one, round him only): a black sun behind his head, clouds he rises out of, blocks nearer than
+ *  looks shown they took all in one, round him only): a black hole behind his head, clouds he rises out of, blocks nearer than
  *  he is and out of focus, stars, tiny ships, a comet. Here is where each stands and how far it is; overseer/deep.ts draws it.
+ *  The hole (owner, the same day: "design the black hole to be more like a black hole. And the comet cannot be seen through
+ *  the black hole"; of four they took "Huge, violet") is traced light by light in scripts/overseer/hole.py.
  *  Pure; no Pixi.
  *
  *  Depth is one number, `follows`: how far a thing moves for a floor that moves by one. The stars hardly do, he does by half,
@@ -36,8 +38,7 @@ export interface Layer {
 /** From the farthest to the nearest. */
 export const LAYERS: readonly Layer[] = [
   { pic: 'haze', at: [40, -330], follows: 0.24, size: 4.4, tier: 1, add: true, grows: 0.35 },
-  { pic: 'rays', at: [96, -330], follows: 0.44, size: 6.2, tier: 2, add: true, turn: 420, breath: 0.25 },
-  { pic: 'sun', at: [96, -330], follows: 0.44, size: 2, tier: 0, add: true },
+  { pic: 'hole', at: [128, -322], follows: 0.44, size: 1.35, tier: 0 },
   { pic: 'bank', at: [20, -134], follows: 0.46, size: 1, tier: 0, dots: true, sway: [14, 0, 120, 0.3] },
   { pic: 'dark', at: [-10, 92], follows: 0.55, size: 4.6, tier: 0, front: true },
   { pic: 'lap', at: [-10, -66], follows: 0.56, size: 1, tier: 0, dots: true, front: true, sway: [18, 0, 100, 0.6] },
@@ -46,7 +47,7 @@ export const LAYERS: readonly Layer[] = [
   { pic: 'blockB', at: [292, -138], follows: 0.76, size: 1.7, tier: 1, front: true, sway: [8, 6, 31, 0.31] },
 ];
 
-/** How much of his own wide light stays before the sun. */
+/** How much of his own wide light stays before the black hole's. */
 export const HIS_LIGHT = 0.28;
 /** The blur, screen px of a window 900 high: him as WORK opens, and all of the deep behind a film that is awake. */
 export const SOFT = { open: 2, film: 9 };

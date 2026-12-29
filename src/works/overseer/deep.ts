@@ -17,7 +17,7 @@ export interface Deep {
   readonly sky: Container;
   readonly back: Container;
   readonly front: Container;
-  /** how much of his own wide light is left, 1 until the sun is there */
+  /** how much of his own wide light is left, 1 until the black hole is there */
   readonly his: number;
   /** `light`: his own, 0..1; `film`: is a film awake */
   tick(dtMs: number, view: ViewRect, scale: number, light: number, film: boolean): void;

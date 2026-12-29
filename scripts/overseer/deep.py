@@ -2,11 +2,12 @@
 
 Two sheets and their map (src/works/overseer/deep.json): soft.webp holds what is out of focus or made of light, small and
 drawn large; dots.png holds what stands in his own plane, in his dots. What is light is added: its strength is its alpha."""
-import hashlib, io, json, math
+import hashlib, io, json
 from pathlib import Path
 import numpy as np
 from PIL import Image
 from blocks import NIGHT, Scene, rot
+from hole import black_hole
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'public/content/overseer'
@@ -67,32 +68,10 @@ def solid(name, rgb, a, sheet):
     sheet[name] = q
 
 
-# --- the black sun: its burning edge, and its rays on their own (they turn)
-S, EDGE = 512, .30
-y, x = np.mgrid[0:S, 0:S].astype(float) - S / 2 + .5
-r, a = np.hypot(x, y) / (S / 2), np.arctan2(y, x)
-
-
-def round_(n, seed):
-    """a noise once round the sun, in n steps"""
-    k = np.random.RandomState(seed).rand(n + 1)
-    k[-1] = k[0]
-    t = (a / math.tau % 1) * n
-    i = np.minimum(t.astype(int), n - 1)
-    f = t - i
-    f = f * f * (3 - 2 * f)
-    return k[i] * (1 - f) + k[i + 1] * f
-
-
-out, on, gone = np.clip(r - EDGE, 0, None), 1 / (1 + np.exp(-(r - EDGE) / .0035)), np.clip((.985 - r) / .55, 0, 1) ** 1.6
-stream = .45 * round_(9, 1) + .35 * round_(23, 2) + .2 * round_(61, 3)
-crown = on * (1.5 * np.exp(-out / .012) + .75 * np.exp(-out / .05) + (.25 + .9 * stream ** 1.6) * .62 * np.exp(-out / (.10 + .16 * stream))) * gone
-c = ramp(crown * .72, ((0, '#000000'), (.05, '#0b082c'), (.16, '#2a2186'), (.34, '#5b49dc'), (.56, '#a58df8'), (.78, '#eadcff'), (1, '#ffffff')))
-c += (on * np.exp(-out / .02) * np.clip(np.cos(a - math.radians(-52)), 0, 1) ** 14)[..., None] * hx('#ffd9e6') * .9
-c += (on * np.exp(-out / .035) * np.clip(round_(17, 8) - .62, 0, 1) * 3)[..., None] * hx('#ff2e63') * .55
-light('sun', c)
-rays = (np.clip(round_(19, 21) - .42, 0, 1) * 1.6 + np.clip(round_(47, 22) - .5, 0, 1) * .9) * on * np.exp(-out / .34) * gone * np.clip(out / .05, 0, 1)
-light('rays', (gauss(rays, 1.2)[..., None] * hx('#7f6bff') * .85)[::2, ::2])
+# --- the black hole: what comes out of it is light, and nothing is seen through its shadow (so not `light`, which is added)
+c, a = black_hole(gauss, ramp, ((0, '#000000'), (.05, '#0b082c'), (.16, '#2a2186'), (.34, '#5b49dc'), (.56, '#a58df8'), (.78, '#eadcff'), (1, '#ffffff')))
+a = np.maximum(a, c.max(-1) / 255)
+solid('hole', c / np.maximum(a, 1e-3)[..., None], a, soft)
 
 # --- the haze far behind
 H, W = 420, 620
