@@ -6,7 +6,7 @@ import { imageLoopsWork, isRefusal, loopsAsImages, noteImageLoops, noteRefusal, 
 import { homeLoopFiles, homeLoopUrl, loadLoopManifest } from '../lib/content';
 import { ditherImageToCanvas } from '../lib/dither';
 import { dprCap, reducedMotion } from '../lib/env';
-import { maxFpsFor, quality, type Tier } from '../lib/quality';
+import { maxFpsFor, quality, tickFps, type Tier } from '../lib/quality';
 import { videoTexture } from '../lib/video-texture';
 import { takeVideo } from '../shell/preload';
 import { CLIP_MS, coverScale, loopCandidates, nextClip } from './loops';
@@ -299,10 +299,10 @@ export async function mountHero(host: HTMLElement): Promise<HeroInfo | null> {
   (window as unknown as { rvlHero: Application }).rvlHero = app; // debug handle for verification
   // THE TIER (lib/quality.ts): the canvas opened at the tier's resolution (dprCap above); the ticker takes the tier's
   // cap; both follow a change live — a machine that measures slow mid-visit gets its frame back without a reload
-  app.ticker.maxFPS = maxFpsFor(quality.tier());
+  app.ticker.maxFPS = tickFps(maxFpsFor(quality.tier()));
   quality.on((t) => {
     app.renderer.resize(app.screen.width, app.screen.height, dprCap());
-    app.ticker.maxFPS = maxFpsFor(t);
+    app.ticker.maxFPS = tickFps(maxFpsFor(t));
   });
 
   // one root carries the material (image, then reel) and the filter chain

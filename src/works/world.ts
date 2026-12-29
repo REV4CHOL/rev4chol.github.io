@@ -10,7 +10,7 @@ import { textureBytes } from '../lib/meter';
 import { dropPixiTouchHook } from '../lib/pixi-touch-hook';
 import { posterZoom } from '../lib/poster-lock';
 import {
-  floorMode, maxFpsFor, modeAfterTierChange, ownLoopCap, quality, type FloorFacts, type FloorMode,
+  floorMode, maxFpsFor, modeAfterTierChange, ownLoopCap, quality, tickFps, type FloorFacts, type FloorMode,
 } from '../lib/quality';
 import { offerFloorReadings, type FloorReadings } from '../lib/readout';
 import type { WallEntry } from '../lib/wall-files';
@@ -290,7 +290,7 @@ export class WorksWorld {
     dropPixiTouchHook(app);
     host.append(app.canvas);
     w.app = app;
-    app.ticker.maxFPS = maxFpsFor(quality.tier()); // (lib/quality.ts: the display's rate at FULL, 60 at BALANCED, 30 at LITE)
+    app.ticker.maxFPS = tickFps(maxFpsFor(quality.tier())); // (lib/quality.ts: the display's rate at FULL, 60 at BALANCED, 30 at LITE)
 
     // the layout runs on the whole stream (held places and open gaps keep their spots); only films get posters
     const projects = stream.filter((it): it is Project => !isBlank(it));
@@ -334,7 +334,7 @@ export class WorksWorld {
     let tierWas = quality.tier();
     w.offQuality = quality.on((t) => {
       app.renderer.resize(app.screen.width, app.screen.height, dprCap());
-      app.ticker.maxFPS = maxFpsFor(t);
+      app.ticker.maxFPS = tickFps(maxFpsFor(t));
       if (w.hoveredSlug) w.tilesLayer.filters = t > 0 ? [w.desat] : [];
       for (const tile of w.tiles.values()) tile.retune();
       // THE FLOOR'S VIDEO: a step down switches at once; a step up waits for the next build, so no machine downloads

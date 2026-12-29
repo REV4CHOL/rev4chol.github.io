@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   DAY_MS, FAST_MEAN, HOLD_MS, LONG_FRAME, LONG_SHARE_FAST, LONG_SHARE_SLOW, REOPEN_MS, SLOW_MEAN, UP_AFTER_MS, WINDOW,
-  StallCounter, budgetFor, dataSaver, floorMode, grainIntervalFor, hardwareCeiling, judge, maxFpsFor, modeAfterTierChange,
-  newGovernor, openAt, ownLoopCap, pinnedTier, resolutionFor, restoreState, saveState, signalOf, startTier, steer,
+  FrameWindow, StallCounter, budgetFor, dataSaver, floorMode, grainIntervalFor, hardwareCeiling, judge, maxFpsFor, modeAfterTierChange,
+  newGovernor, openAt, ownLoopCap, pinnedTier, resolutionFor, restoreState, saveState, signalOf, startTier, steer, tickFps,
   videoCapFor, weakBy, type FloorFacts, type FloorMode, type Governor, type KeyStore, type Tier,
 } from '../src/lib/quality';
 import { computePlaySet } from '../src/works/priority';
@@ -37,6 +37,23 @@ describe('the opening tier (owner 2026-09-28: "weaker PCs and laptops and phones
     expect(startTier({ coarse: false, gpu: 'ANGLE (Intel, Intel(R) HD Graphics 4000, OpenGL 4.1)' })).toBe(1);
     expect(startTier({ coarse: false, gpu: 'ANGLE (AMD, AMD Radeon(TM) Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)' })).toBe(1);
     expect(startTier({ coarse: false, gpu: 'ANGLE (AMD, AMD Radeon RX 6800 XT Direct3D11 vs_5_0 ps_5_0, D3D11)' }), 'a real Radeon card').toBe(2);
+  });
+
+  // (2026-12-29: the newer integrated parts, and the same parts as a browser on Linux writes them, opened at FULL)
+  it('an integrated part opens BALANCED under every name it goes by; a card of its own opens FULL', () => {
+    for (const gpu of [
+      'ANGLE (AMD, AMD Radeon Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)', 'AMD Radeon Graphics (radeonsi, renoir, LLVM 15.0.7, DRM 3.49)',
+      'ANGLE (AMD, AMD Radeon(TM) Vega 8 Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)', 'AMD Radeon Vega 8 Graphics (radeonsi, raven)', 'ANGLE (AMD, AMD Radeon(TM) RX Vega 10 Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)',
+      'ANGLE (AMD, AMD Radeon 680M Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (AMD, AMD Radeon 780M Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (AMD, AMD Radeon(TM) 890M Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)',
+      'ANGLE (AMD, AMD Radeon(TM) R5 Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (AMD, AMD Radeon HD 6310 Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)',
+      'ANGLE (Intel, Intel(R) Arc(TM) Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (Intel, Intel(R) Arc(TM) 140V GPU (16GB) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (Intel, Intel(R) Arc(TM) 130V GPU (8GB) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (Intel, Intel(R) Arc(TM) 140T GPU (16GB) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+      'ANGLE (Intel, Intel(R) Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)', 'Mesa Intel(R) Graphics (ADL GT2)', 'Mesa Intel(R) UHD Graphics 620 (KBL GT2)',
+    ]) expect(startTier({ coarse: false, gpu }), gpu).toBe(1);
+    for (const gpu of [
+      'ANGLE (AMD, AMD Radeon RX 6600 Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (AMD, AMD Radeon RX 6600M Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (AMD, Radeon RX Vega 64 Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (AMD, AMD Radeon R9 200 Series Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (AMD, AMD Radeon Pro W6600 Direct3D11 vs_5_0 ps_5_0, D3D11)',
+      'ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (Intel, Intel(R) Arc(TM) A370M Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (Intel, Intel(R) Arc(TM) B580 Graphics Direct3D11 vs_5_0 ps_5_0, D3D11)',
+      'ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Ti Direct3D11 vs_5_0 ps_5_0, D3D11)', 'ANGLE (NVIDIA, NVIDIA GeForce RTX 5080 Direct3D11 vs_5_0 ps_5_0, D3D11)', 'Apple M2',
+    ]) expect(startTier({ coarse: false, gpu }), gpu).toBe(2);
   });
 
   it('saveData, a 2g line or a software renderer opens LITE; a fast line never promotes', () => {
@@ -246,6 +263,32 @@ describe('the knobs by tier', () => {
     expect(TIERS.map(maxFpsFor)).toEqual([0, 60, 30]);
     expect(TIERS.map(grainIntervalFor)).toEqual([90, 180, 0]);
   });
+
+  it('what Pixi is given for it: a little more, or it leaves out a frame that comes a hair early', () => {
+    expect([0, 60, 30].map(tickFps)).toEqual([0, 63, 31.5]);
+    // (Pixi's own sum, Ticker.update: whole ms since the last one, against 1000 / maxFPS)
+    const drawn = (fps: number, hz: number): number => {
+      const least = fps ? 1000 / fps : 0, n = hz * 20;
+      let last = 0, took = 0;
+      for (let i = 1; i <= n; i++) {
+        const now = (i * 1000) / hz, gone = Math.floor(now - last);
+        if (gone < least) continue;
+        last = least ? now - (gone % least) : now; took++;
+      }
+      return took / 20;
+    };
+    expect(drawn(60, 60)).toBeLessThan(60); expect(drawn(tickFps(60), 60)).toBe(60);
+    expect(drawn(30, 60)).toBeLessThan(30); expect(drawn(tickFps(30), 60)).toBeGreaterThan(29.9); expect(drawn(tickFps(30), 60)).toBeLessThan(32);
+    for (const hz of [75, 90, 120, 144, 165, 240]) { expect(drawn(tickFps(60), hz), `${hz}`).toBeGreaterThan(56); expect(drawn(tickFps(60), hz), `${hz}`).toBeLessThan(64); }
+  });
+
+  it('every ticker of the site takes its cap through it', () => {
+    for (const file of ['src/works/world.ts', 'src/home/hero.ts']) {
+      const set = readFileSync(file, 'utf8').match(/ticker\.maxFPS = [^;]+/g)!;
+      expect(set.length, file).toBeGreaterThan(1);
+      for (const line of set) expect(line, file).toContain('tickFps(');
+    }
+  });
 });
 
 // THE WEAK CLASS AND THE FLOOR'S VIDEO (owner 2026-11-24: "the wall for weak machines only … 8 GB or less"; the first
@@ -431,13 +474,79 @@ describe('what the ladder also reads: counted and shown, deciding nothing yet', 
     expect(signalOf(null)).toBeNull();
   });
 
-  it('ship A changes no steering: a long frame is counted, and still stays out of the window (pins)', () => {
+  it('a long frame is counted, and still stays out of the window (pins)', () => {
     const src = readFileSync('src/lib/quality.ts', 'utf8');
     expect(src).toContain('stalls.note(now, dt, afterHidden);');
     expect(src).toMatch(/stalls\.note\(now, dt, afterHidden\);\s+afterHidden = false;\s+if \(document\.hidden \|\| dt > 250\) return;\s+if \(!steering\) return;/);
     // a pinned page is measured and never moved; the STORY page is not sampled at all
     expect(src).toContain('if (opts.govern !== false) this.sample(pinned === null);');
     expect(src).toContain('state: () => this.report(),');
+  });
+});
+
+// (owner, 2026-12-29, asked whether the level may be corrected: "Yes, ignore loading freezes". A tab change's own frames, up
+// to 217 ms on a strong PC, took it from FULL to BALANCED 1.4 s after the first one)
+describe("a floor's own building says nothing about the machine, nor does a floor at rest", () => {
+  /** frames of `ms` from `from` on; what the window said of them, and when */
+  const run = (w: FrameWindow, from: number, n: number, ms: number | number[]): { at: number; slow: boolean; fast: boolean }[] => {
+    const said: { at: number; slow: boolean; fast: boolean }[] = [];
+    let now = from;
+    for (const dt of frames(n, ms)) { now += dt; const v = w.take(now, dt); if (v) said.push({ at: now, slow: v.slow, fast: v.fast }); }
+    return said;
+  };
+
+  it('sixty frames give a verdict, and the next sixty another', () => {
+    const w = new FrameWindow();
+    expect(run(w, 0, 59, 16.7)).toEqual([]);
+    expect(run(w, 59 * 16.7, 1, 16.7)).toMatchObject([{ slow: false, fast: true }]);
+    expect(run(w, 5000, 120, [16.7, 33.3])).toMatchObject([{ slow: true }, { slow: true }]);
+  });
+
+  it("the frames of a build and of the four seconds after it are not collected, and the window starts afresh", () => {
+    const w = new FrameWindow();
+    run(w, 0, 50, [16.7, 90]); // (fifty bad frames before the tab was pressed are forgotten too)
+    w.quiet(3000);
+    expect(run(w, 3000, 30, 120)).toEqual([]); // (3.6 s of them)
+    const after = run(w, 6600, 100, 16.7);
+    expect(after).toHaveLength(1);
+    expect(after[0].at).toBeGreaterThan(7000 + 59 * 16.7);
+    expect(after[0]).toMatchObject({ slow: false, fast: true });
+  });
+
+  it('a frame that began in the silence is left out with it; a later call never shortens it', () => {
+    const w = new FrameWindow();
+    w.quiet(0, 4000); w.quiet(1000, 500);
+    expect(w.take(4100, 200)).toBeNull();
+    expect(run(w, 4100, 59, 16.7)).toEqual([]);
+    expect(run(w, 4100 + 59 * 16.7, 1, 16.7)).toHaveLength(1);
+  });
+
+  it('a floor drawn under a cap of its own cannot prove the machine could do more, only that it cannot keep up', () => {
+    const w = new FrameWindow();
+    let now = 0;
+    const at = (ms: number, n = 60): ReturnType<typeof run> => { const out: ReturnType<typeof run> = []; for (let i = 0; i < n; i++) { now += ms; w.rest(now, true); const v = w.take(now, ms); if (v) out.push({ at: now, slow: v.slow, fast: v.fast }); } return out; };
+    expect(at(16.7)).toMatchObject([{ slow: false, fast: false }]);
+    expect(at(40)).toMatchObject([{ slow: true, fast: false }]);
+    // each change starts the window afresh: half a window at rest is no part of the next
+    at(16.7, 30);
+    w.rest(now, false);
+    expect(run(w, now, 59, 16.7)).toEqual([]);
+    expect(run(w, now + 59 * 16.7, 1, 16.7)).toMatchObject([{ fast: true }]);
+  });
+
+  it('a floor that has stopped saying so (gone, or under THE LIST) rests no more', () => {
+    const w = new FrameWindow();
+    w.rest(0, true);
+    expect(run(w, 0, 20, 16.7)).toEqual([]);
+    const said = run(w, 20 * 16.7, 120, 16.7);
+    expect(said).toHaveLength(1); // (the window began anew when the word lapsed)
+    expect(said[0].fast).toBe(true);
+  });
+
+  it('it is told as a tab is pressed, before anything of the change is done', () => {
+    const page = readFileSync('src/pages/works.ts', 'utf8');
+    expect(page).toMatch(/const tuneTo = async \(key: ChannelKey\) => \{\s+quality\.floorBuilt\(\);/);
+    expect(readFileSync('src/works/world.ts', 'utf8').match(/quality\.floorBuilt\(\);/g)!.length).toBeGreaterThanOrEqual(3);
   });
 });
 

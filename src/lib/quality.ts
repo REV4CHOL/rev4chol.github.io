@@ -26,8 +26,12 @@ export interface Device {
 
 /** A software rasteriser: nothing full-screen will ever be smooth. */
 export const SOFTWARE_GPU = /swiftshader|llvmpipe|software|microsoft basic render/i;
-/** An integrated part: Intel HD/UHD/Iris, an AMD APU. Strong enough for BALANCED; the governor may still climb. */
-const INTEGRATED_GPU = /\bintel\b.*\b(hd|uhd|iris)\b.*\bgraphics\b|radeon\(tm\) graphics|vega \d+ graphics/i;
+/** An integrated part: Intel HD/UHD/Iris and the Arc that is part of the processor, an AMD APU by any of its names. Strong
+ *  enough for BALANCED; the governor may still climb. A card of its own has a number of its own (Radeon RX 6600, Arc A770). */
+const INTEGRATED_GPU = new RegExp([
+  /\bintel\b.*\b(hd|uhd|iris)\b.*\bgraphics\b/, /\bintel(\(r\))? graphics\b/, /\barc(\(tm\))? (graphics|1[34]0[tv])\b/,
+  /\bradeon ?(\(tm\))?( r\d| hd \d+\w*)? ?graphics\b/, /\bvega \d+ graphics\b/, /\bradeon ?(\(tm\))? \d{3}m\b/,
+].map((name) => name.source).join('|'), 'i');
 
 /** FULL by default on a desktop. BALANCED at most on a coarse pointer, on four threads or fewer or 4 GB or less
  *  (hardwareCeiling: `<= 4` since 2026-11-24, `< 4` let a 4 GB, four-thread laptop open at FULL), or on an
@@ -184,6 +188,49 @@ export function steer(g: Governor, v: Verdict, now: number): Steer {
   return null;
 }
 
+/* ---------------------------------------------------------------- the frames it is judged by -- */
+
+/** After a floor is built (a load, a chapter flip, the return from THE LIST) this long says nothing about the machine: the
+ *  frames are the build's own work. */
+export const FLOOR_QUIET_MS = 4000;
+/** A floor at rest says so at every tick; this long after the last word it is taken for gone, or under THE LIST. */
+const REST_SAID_MS = 500;
+
+/** THE FRAMES A VERDICT IS MADE OF, sixty at a time. Two things are kept out of them (owner, 2026-12-29: "Yes, ignore
+ *  loading freezes"; a tab change alone took a strong PC from FULL to BALANCED):
+ *  - a floor's own building, and what follows it: nothing is collected, and the window starts afresh;
+ *  - ease: a floor drawn under a cap of its own (works/rest.ts) leaves a machine idle, so its even frames do not prove
+ *    that the machine could do more. That it cannot keep up even so still counts. */
+export class FrameWindow {
+  private iv: number[] = [];
+  private quietUntil = -Infinity;
+  private restUntil = -Infinity;
+  private resting = false;
+
+  /** Nothing is collected for `ms` from `now`. A later call never shortens a spell that is running. */
+  quiet(now: number, ms: number = FLOOR_QUIET_MS): void {
+    this.quietUntil = Math.max(this.quietUntil, now + ms);
+  }
+
+  /** The floor draws under its own cap, or no longer. */
+  rest(now: number, on: boolean): void {
+    this.restUntil = on ? now + REST_SAID_MS : -Infinity;
+  }
+
+  /** One frame of `dt` ms that ended at `now`; a verdict when it fills the window. */
+  take(now: number, dt: number): Verdict | null {
+    const resting = now < this.restUntil, quiet = now - dt < this.quietUntil;
+    if (quiet || resting !== this.resting) this.iv.length = 0;
+    this.resting = resting;
+    if (quiet) return null;
+    this.iv.push(dt);
+    if (this.iv.length < WINDOW) return null;
+    const v = judge(this.iv);
+    this.iv.length = 0;
+    return resting ? { ...v, fast: false } : v;
+  }
+}
+
 /* ------------------------------------------------------------ what the ladder also reads -- */
 
 /** SHIP A COUNTS, SHIP B ACTS (spec 2026-11-24-work-wall-video-design, §3.1). What follows is measured and shown on
@@ -197,7 +244,6 @@ export function steer(g: Governor, v: Verdict, now: number): Steer {
  *  slept). */
 export const STALL_MS = 250;
 export const STALL_GAP_MS = 5000;
-export const FLOOR_QUIET_MS = 4000;
 
 export class StallCounter {
   count = 0;
@@ -339,6 +385,11 @@ export function resolutionFor(tier: Tier, dpr: number, phone: boolean): number {
 export function maxFpsFor(tier: Tier): number {
   return [30, 60, 0][tier];
 }
+/** What Pixi's ticker is given for a cap. It counts whole milliseconds since the last picture, so at 60 a frame that came
+ *  a hair early was left out: 58.5 a second on a 60 Hz screen (measured 2026-12-29), a hitch every half second. */
+export function tickFps(fps: number): number {
+  return fps * 1.05;
+}
 
 /** The grain's re-deal interval in ms; 0 = the layer is hidden. */
 export function grainIntervalFor(tier: Tier): number {
@@ -463,6 +514,7 @@ class Quality {
   private hardMax: Tier = 2;
   private opened: Tier = 2;
   private stalls: StallCounter | null = null;
+  private frames = new FrameWindow();
   private signal: { name: string; at: number } | null = null;
   private discarded = false;
 
@@ -480,10 +532,17 @@ class Quality {
     };
   }
 
-  /** A floor is being built, or has just been (a load, a chapter flip, the return from THE LIST): the long frames of
-   *  the next 4 s are the build's own work and are not counted as stalls. */
+  /** A floor is being built, or has just been (a load, a chapter flip from the press on, the return from THE LIST): the
+   *  frames of the next 4 s are the build's own work: no stalls, and no part of a verdict. */
   floorBuilt(): void {
-    this.stalls?.quiet(performance.now());
+    const now = performance.now();
+    this.stalls?.quiet(now);
+    this.frames.quiet(now);
+  }
+
+  /** The floor draws under a cap of its own (works/rest.ts): said at every tick for as long as it does. */
+  rest(on: boolean): void {
+    this.frames.rest(performance.now(), on);
   }
 
   /** The floor's memory budget in MB for a canvas of `canvasPixels` (budgetFor). */
@@ -572,15 +631,14 @@ class Quality {
     for (const cb of this.listeners) cb(t);
   }
 
-  /** The sampler: frame intervals, a verdict every WINDOW frames, the governor's move applied live. Hidden tabs and
-   *  frames over 250 ms (a tab switch, the boot screen's work) do not count toward a verdict. Such a long frame is
+  /** The sampler: frame intervals, a verdict every WINDOW frames (FrameWindow), the governor's move applied live. Hidden tabs
+   *  and frames over 250 ms (a tab switch, the boot screen's work) do not count toward a verdict. Such a long frame is
    *  counted as a stall and shown on the readout (StallCounter); it decides nothing until ship B. With `steering`
    *  false (a pinned page) the frames are measured and the tier never moves. */
   private sample(steering: boolean): void {
     this.governed = steering;
     const stalls = new StallCounter(performance.now());
     this.stalls = stalls;
-    const iv: number[] = [];
     let last = performance.now();
     let afterHidden = document.hidden;
     document.addEventListener('visibilitychange', () => { if (document.hidden) afterHidden = true; });
@@ -592,10 +650,8 @@ class Quality {
       afterHidden = false;
       if (document.hidden || dt > 250) return;
       if (!steering) return;
-      iv.push(dt);
-      if (iv.length < WINDOW) return;
-      const v = judge(iv);
-      iv.length = 0;
+      const v = this.frames.take(now, dt);
+      if (!v) return;
       const g = this.g!;
       const before = g.tier;
       const moved = steer(g, v, now);
