@@ -440,96 +440,31 @@ describe('shipped content files', () => {
     expect(short).toMatch(/cop(y|ies)/);
   });
 
-  // a category's floor as the page lays it (a vertical film stands tall; pins count on the AI floor only): slug → its slot
-  const placedOf = (key: ChannelKey) => floorLayout(channelProjects(parseFloor(rawProjects()), key), key);
-  const cells = (key: ChannelKey) => {
-    const placed = placedOf(key);
-    const c0 = Math.min(...placed.map((p) => p.col));
-    const r0 = Math.min(...placed.map((p) => p.row));
-    return Object.fromEntries(placed.map((p) => [p.slug, [(p.col - c0) / 2, (p.row - r0) / 2]]));
-  };
-
-  // (2026-09-28: the placeholders gone, then SALINE THRONE: CH·01's twelve filled a 4 × 3 block, no slot empty;
-  //  2026-11-08, the owner: PHILIA and REMNANTS OF A DREAM switch places; 2026-11-24, THE LOVERS and XIÊU LÒNG join
-  //  at the chapter's end: fourteen, and the layout's own choice is a 5 × 3 band — the six featured 3 × 2 in its
-  //  middle, the regular films round them in json order, the two new ones last on the bottom row — with ONE slot
-  //  open, the bottom-right corner. That slot is a design call left to the owner: they asked for no gap in a block;
-  //  later on 2026-11-24 the owner had MISTCHILD and FAR EAST switch places: top left and bottom row, second;
-  //  2026-12-17, the owner: THE GARDEN, a 4:3 regular pane, "go to Chapter 1": the fifteenth film closes the open
-  //  corner, as the floor's rule said a fifteenth would, and the fourteen keep their cells and their place in the world)
-  // (2026-12-23, the owner: "I should sort my work through categories (Colorist, editor, etc.)": COLORIST is every film
-  //  they graded, the five AI films among them; twenty fill a 5 × 4 band. EDITOR's twelve fill 4 × 3; FILMMAKER's eleven
-  //  leave the last corner of a 4 × 3 open. In each the featured films hold the middle and the rest follow the file)
-  const open = (key: ChannelKey, cols: number, rows: number) => {
-    const taken = new Set(Object.values(cells(key)).map(([c, r]) => `${c},${r}`));
-    expect(taken.size, `${key}: no two panes share a slot`).toBe(placedOf(key).length);
-    const out: number[][] = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (!taken.has(`${c},${r}`)) out.push([c, r]);
+  // (owner, 2026-12-29: "I want all panes' size bigger, cuz right now 4:3 get hit the hardest (too small from the other
+  //  ratios)". Which films share a row is now what gives every film its fair room on the wall (works/layout.ts wallPlan),
+  //  so the slots the films had until then are gone, and with them the pins (`position`) that kept DEATHMAN, ANESSA and
+  //  HANOI PREMIUM in theirs. What the owner asked of the AI floor still stands: DEATHMAN "under JAECOO J5" (2026-11-24),
+  //  the vertical films whole, two rows high (2026-09-28, 2026-12-17). The rows, back to front, each from the left:)
+  const rows = (key: ChannelKey): string[][] => {
+    const placed = floorLayout(channelProjects(parseFloor(rawProjects()), key)), out: string[][] = [];
+    for (const b of [...placed].sort((x, y) => x.row - y.row || x.u - y.u)) (out[b.row] ??= []).push(b.tall ? `${b.slug} (two rows)` : b.slug);
     return out;
   };
-  it('CH·02 COLORIST lies cell by cell: 20 films on a 5 × 4 band, no slot open', () => {
-    expect(cells('human')).toEqual({
-      'remnants-of-a-dream': [0, 0], 'mien-vien': [1, 0], katara: [2, 0], 'the-father': [3, 0], mistchild: [4, 0],
-      'forest-onsen': [0, 1], 'an-hoi': [1, 1], 'lien-quan': [2, 1], 'jaecoo-j5': [3, 1], 'soda-coast': [4, 1],
-      'electric-fish': [0, 2], philia: [1, 2], 'soft-hours-lonely-lands': [2, 2], 'mission-impassible': [3, 2], halide: [4, 2],
-      'far-east': [0, 3], 'the-lovers': [1, 3], 'xieu-long': [2, 3], deathman: [3, 3], 'the-garden': [4, 3],
-    });
-    expect(open('human', 5, 4)).toEqual([]);
+  it('EDITOR: 12 films in five rows', () => {
+    expect(rows('editor')).toEqual([
+      ['soft-hours-lonely-lands', 'halide'], ['the-lovers', 'electric-fish', 'deathman'], ['jaecoo-j5', 'mien-vien', 'an-hoi'], ['far-east', 'katara'], ['mistchild', 'soda-coast'],
+    ]);
   });
-  it('CH·01 EDITOR: 12 films on a 4 × 3 band, no slot open', () => {
-    expect(cells('editor')).toEqual({
-      'mien-vien': [0, 0], katara: [1, 0], 'an-hoi': [2, 0], mistchild: [3, 0],
-      'jaecoo-j5': [0, 1], 'electric-fish': [1, 1], 'soda-coast': [2, 1], 'soft-hours-lonely-lands': [3, 1],
-      halide: [0, 2], 'far-east': [1, 2], 'the-lovers': [2, 2], deathman: [3, 2],
-    });
-    expect(open('editor', 4, 3)).toEqual([]);
+  it('COLORIST: 20 films in four rows', () => {
+    expect(rows('human')).toEqual([
+      ['far-east', 'remnants-of-a-dream', 'katara', 'the-father', 'xieu-long'], ['halide', 'forest-onsen', 'lien-quan', 'jaecoo-j5', 'philia'],
+      ['the-lovers', 'the-garden', 'mien-vien', 'an-hoi', 'electric-fish', 'deathman'], ['mistchild', 'soft-hours-lonely-lands', 'soda-coast', 'mission-impassible'],
+    ]);
   });
-  it('FILMMAKER (archived: no tab; its floor still lays): 11 films on a 4 × 3 band, the last corner open', () => {
-    expect(cells('filmmaker')).toEqual({
-      mistchild: [0, 0], katara: [1, 0], 'an-hoi': [2, 0], 'soda-coast': [3, 0],
-      'soft-hours-lonely-lands': [0, 1], 'jaecoo-j5': [1, 1], 'electric-fish': [2, 1], halide: [3, 1],
-      'far-east': [0, 2], 'the-lovers': [1, 2], deathman: [2, 2],
-    });
-    expect(open('filmmaker', 4, 3)).toEqual([[3, 2]]);
-  });
-
-  // (owner 2026-09-28: "The verticle pane must be bigger and larger, as they are allowed to run irregular sizing")
-  // (2026-11-24, the owner: "Place this film in a new pane under JAECOO J5". DEATHMAN, a regular pane, is pinned to the
-  //  slot under JAECOO J5: the chapter grows a third row, and the five keep their cells and their place in the world)
-  // (2026-12-17, the owner: ANESSA goes "to chapter 2 AI". Left to itself the layout put it in a fourth column, alone
-  //  at the right of GALAXY's top half, with a hole under it and DEATHMAN alone on the row below. It is pinned beside
-  //  DEATHMAN, under FOREST ONSEN, slot `col -2, row 1` (a design call): the chapter is a 3 × 3 block with ONE open
-  //  corner, under GALAXY, the shape the owner chose for CH·01, and the six keep their cells and their place)
-  // (2026-12-17, the owner: HANOI PREMIUM, a 4:5 film shown whole, a tall pane two slots high, joins CH·02. It is
-  //  pinned at the right of GALAXY, slot `col 2, row -1` (a design call): the two tall panes stand side by side the
-  //  height of the top two rows, so the cluster's top is one even edge and the seven keep their cells and their place
-  //  in the world. The band grows to four columns, so the slots are counted from a new middle: DEATHMAN's and
-  //  ANESSA's pins move one column on (`col 0` and `col -1`, row 1) to name the same two slots as before)
-  it('CH·03 AI (CH·02 until 2026-12-23): the four landscape films 2 × 2, GALAXY and HANOI PREMIUM standing the height of both rows at their right, DEATHMAN under JAECOO J5, ANESSA beside it', () => {
-    expect(cells('machine')).toEqual({
-      katara: [0, 0], 'the-father': [1, 0], 'galaxy-z-fold-8-ultra': [2, 0], 'hanoi-premium': [3, 0],
-      'forest-onsen': [0, 1], 'jaecoo-j5': [1, 1],
-      anessa: [0, 2], deathman: [1, 2],
-    });
-    // the world places the seven exactly where they stood before HANOI PREMIUM came (lattice cells, not just their order)
-    const at = Object.fromEntries(placedOf('machine').map((p) => [p.slug, [p.col, p.row]]));
-    expect(at).toEqual({
-      katara: [-3, -2], 'the-father': [-1, -2], 'galaxy-z-fold-8-ultra': [1, -2],
-      'forest-onsen': [-3, 0], 'jaecoo-j5': [-1, 0],
-      anessa: [-3, 2], deathman: [-1, 2], 'hanoi-premium': [3, -2],
-    });
-    expect(placedOf('machine').filter((p) => p.tall).map((p) => p.slug)).toEqual(['galaxy-z-fold-8-ultra', 'hanoi-premium']);
-    // a 4 × 3 block: GALAXY and HANOI PREMIUM take two slots each, one over the other; the two slots left open are
-    // the two under them
-    const taken = new Set(placedOf('machine').flatMap((p) => {
-      const [c, r] = cells('machine')[p.slug];
-      return p.tall ? [`${c},${r}`, `${c},${r + 1}`] : [`${c},${r}`];
-    }));
-    expect(taken.size).toBe(10); // (no two panes share a slot)
-    const open: number[][] = [];
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) if (!taken.has(`${c},${r}`)) open.push([c, r]);
-    expect(open).toEqual([[2, 2], [3, 2]]);
-    expect([...taken].every((k) => { const [c, r] = k.split(',').map(Number); return c >= 0 && c < 4 && r >= 0 && r < 3; })).toBe(true); // (nothing outside the block)
+  it('AI: 8 films in three rows, DEATHMAN in front of JAECOO J5, the vertical two beside the back rows', () => {
+    expect(rows('machine')).toEqual([
+      ['katara', 'the-father', 'galaxy-z-fold-8-ultra (two rows)', 'hanoi-premium (two rows)'], ['forest-onsen', 'jaecoo-j5'], ['anessa', 'deathman'],
+    ]);
   });
 
   it('projects.json is valid: EDITOR holds 12 films (5 featured), COLORIST 20 (10), AI 8 (5); 23 in all', () => {

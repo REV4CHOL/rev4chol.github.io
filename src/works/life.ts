@@ -34,6 +34,8 @@ export interface LifeOptions {
   /** how bright the cast stands against the films: 1, or lower */
   light: number;
   senses(): Senses;
+  /** how large a pixel of theirs is, world units (life-cast.ts `castDot`), asked once when they take the floor */
+  dot(): number;
 }
 export interface FloorLife {
   readonly layer: Container;
@@ -50,6 +52,8 @@ export interface FloorLife {
   keep(i: number): void;
   lend(i: number): void;
   startle(at: P, from: P): void;
+  /** how large a pixel of theirs is drawn at rest now, world px: a whole number of the canvas's */
+  dot(): number;
   /** where he is, solid, from now on: none of them walks into him */
   mind(giant: Giant | null): void;
   /** those that stand in front of him (and near) are drawn on this layer with him; null brings them back */
@@ -79,12 +83,13 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
   let life: Life | null = null;
   let sprites: Sprite[] = [];
   let frames: Map<string, Texture[]>[] = [];
-  let clock = 0, zoomWas = 0, moving = 0, giant: Giant | null = null, over: Container | null = null, by = { x: 0, y: 0 };
+  let clock = 0, zoomWas = 0, moving = 0, dot = K, giant: Giant | null = null, over: Container | null = null, by = { x: 0, y: 0 };
 
   void Assets.load<Texture>(`/content/figures/${cast.file}?v=${cast.v}`).then((base) => {
     if (layer.destroyed) return;
     base.source.scaleMode = 'nearest';
-    const { kinds, counts } = castFor(figures, o.density);
+    dot = o.dot();
+    const { kinds, counts } = castFor(figures, o.density, dot);
     const first = o.senses();
     life = createLife(o.panes, o.world, kinds, counts, first.view, o.seed, spotsFor(o.carpet), first.avoid ?? [], o.closed, giant);
     frames = kinds.map((k) => framesOf(k.figure, base));
@@ -100,17 +105,18 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
     place(true);
   }).catch(() => { /* no sheet, no cast: the floor is whole without them */ });
 
+  /** The canvas's pixels in a world px, and in a pixel of theirs at rest. */
+  const dev = (): number => (worldC.scale.x || 1) * app.renderer.resolution, whole = (): number => Math.max(1, Math.round(dot * dev()));
   /** Each figure's frame and place. Settled, on whole screen pixels. */
   function place(settled: boolean): void {
     if (!life) return;
-    const s = worldC.scale.x || 1, res = app.renderer.resolution, dev = s * res;
-    const px = settled ? Math.max(1, Math.round(K * dev)) : K * dev;
+    const s = worldC.scale.x || 1, res = app.renderer.resolution, size = settled ? whole() / dev() : dot;
     life.actors.forEach((a, i) => {
       const sp = sprites[i], clips = frames[a.kind];
       // (a figure with no trick of its own turns right round for one: the sheep)
       const clip = clips.get(clipOf(a)) ?? clips.get(a.state === 'act' ? 'turn' : 'move') ?? clips.get('idle')!;
       sp.texture = clip[a.frame % clip.length];
-      sp.scale.set(px / dev);
+      sp.scale.set(size);
       const w = toWorld(a.u, a.v), home = over && w.y > by.y && w.y < by.y + 110 * K && Math.abs(w.x - by.x) < 140 * K ? over : layer;
       if (sp.parent !== home) home.addChild(sp);
       // (the layer rides the floor's own flights, so its place counts too)
@@ -127,6 +133,7 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
     keep: (i) => { const a = life?.actors[i]; if (a) keep(a); },
     lend: (i) => sprites.forEach((s, n) => { s.visible = n !== i; }),
     startle: (at, from) => { if (life) startle(life, at, from); },
+    dot: () => whole() / dev(),
     mind: (g) => { giant = g; },
     ahead: (to, at) => { over = to; by = at; },
     tick(dtMs) {

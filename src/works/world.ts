@@ -39,7 +39,7 @@ import { BlankPane } from './blank';
 import { floorLayout, wallBox, type Berth } from './layout';
 
 import { mountLife, type FloorLife } from './life';
-import { CAST_LIGHT, FEW, USUAL } from './life-cast';
+import { castDot, CAST_LIGHT, FEW, USUAL } from './life-cast';
 import { paneBox, type Senses } from './life-plan';
 import { slabBox, type Carpet } from './slab';
 import { LoopHealth, type HealthReading, type LoopSample } from './loop-health';
@@ -389,6 +389,8 @@ export class WorksWorld {
       closed: [slabBox(carpet)],
       world: { minX, maxX, minY, maxY },
     };
+    /** how far out the wall may go, and the scale this window opens it at (the opening, further down) */
+    let openedAt = Infinity, opensAt = 0;
     w.life = mountLife(app, w.worldC, {
       ...ground,
       carpet,
@@ -396,6 +398,7 @@ export class WorksWorld {
       density: quality.tier() > 0 ? USUAL : FEW,
       light: CAST_LIGHT,
       senses: () => w.senses(),
+      dot: () => castDot(opensAt || 0.5, finePointer()),
     });
     w.worldC.addChildAt(w.life.layer, 2);
     // THE MEADOW (works/meadow/; owner 2026-12-27: a steampunk house, a meadow and a lake with a robot who fishes, where
@@ -406,8 +409,6 @@ export class WorksWorld {
     // THE TEDDY (works/teddy/; owner 2026-12-28: "super cute, curious like a baby bear cub", "a kinda small giant"): he
     // stands among the cast, on its layer; `front`, over the meadow and still under every pane, is where he sits at the
     // water's edge and where his eyes show with the lights out.
-    /** how far out the wall may go, and the scale this window opens it at (the opening, further down) */
-    let openedAt = Infinity, opensAt = 0;
     w.teddy = mountTeddy(app, w.worldC, {
       panes: ground.panes, films: w.tiles.size, closed: ground.closed, carpet, world: ground.world, life: w.life,
       seed: (Math.random() * 0xffffffff) >>> 0,

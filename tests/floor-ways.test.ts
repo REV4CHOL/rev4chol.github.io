@@ -5,7 +5,7 @@ import { softBreaks } from '../src/lib/escape';
 import { scrambleFrame } from '../src/lib/scramble';
 import { captionSpot } from '../src/works/caption';
 import { hoverFitIn, previewBox, tabsOver } from '../src/works/constants';
-import { chapterTabLabel, listGroups, rowMeta, searchForView, thumbSize, toggleText, viewFromSearch } from '../src/works/index-list';
+import { chapterTabLabel, listGroups, rowMeta, searchForView, thumbSize, toggleName, toggleText, viewFromSearch } from '../src/works/index-list';
 import { COLUMN } from '../src/works/list-art';
 import { PanController } from '../src/works/input';
 import { stripName } from '../src/works/legend';
@@ -86,11 +86,15 @@ describe('a plain list of every film', () => {
   });
 
   it('the control that opens it says what it gives, and the way back says where it leads', () => {
-    expect(toggleText('floor', 17)).toBe('LIST ALL 17 FILMS ▸');
-    expect(toggleText('floor', 1)).toBe('LIST ALL 1 FILM ▸');
-    expect(toggleText('list', 17)).toBe('◂ BACK TO THE FILM WALL');
-    expect(toggleText('list', 17, true), "a phone's way back leads to its reel").toBe('◂ BACK TO THE REEL');
-    expect(toggleText('floor', 17, true)).toBe('LIST ALL 17 FILMS ▸');
+    // (owner, 2026-12-29: 'LIST ALL 23 FILMS => Change to "LIST"'; the count stays in the name a screen reader says)
+    expect(toggleText('floor')).toBe('LIST ▸');
+    expect(toggleName('floor', 17)).toBe('LIST of all 17 films');
+    expect(toggleName('floor', 1)).toBe('LIST of all 1 film');
+    expect(toggleText('list')).toBe('◂ BACK TO THE FILM WALL');
+    expect(toggleName('list', 17)).toBe('BACK TO THE FILM WALL');
+    expect(toggleText('list', true), "a phone's way back leads to its reel").toBe('◂ BACK TO THE REEL');
+    expect(toggleName('list', 17, true)).toBe('BACK TO THE REEL');
+    expect(toggleText('floor', true)).toBe('LIST ▸');
   });
 });
 
@@ -133,7 +137,11 @@ describe('a chapter tab says how many films stand behind it', () => {
     expect(tabsOver(0, 0), 'hidden under THE LIST: nothing learnt').toBeNull();
     expect(previewBox(820, 1106, true, 88).h).toBe(previewBox(820, 1106, true).h - 88);
     const world = readFileSync('src/works/world.ts', 'utf8');
-    expect(world).toContain('foot = (Math.min(150, h * 0.16) + this.over) / s;'); // (the cast)
+    // (the cast keeps off the tabs through the words' own boxes, the tabs among them, not a band over the whole foot)
+    expect(world).toContain('this.words = this.chrome(true);');
+    expect(world).toMatch(/querySelectorAll<HTMLElement>\(all \? '[^']*#ch-switch'/);
+    expect(world).toContain('...this.words.map((b) => ({');
+    expect(world).toContain('previewBox(sw, sh, coarse, this.measureTabs());'); // (the preview)
     expect(world).toContain('(coarse ? 104 : 96) - this.over / z };'); // (the caption, in plate px)
   });
 
@@ -298,7 +306,8 @@ describe('the floor is wired (pins)', () => {
   it('the page builds the list, the toggle and the counted tabs', () => {
     expect(readFileSync('works.html', 'utf8')).toContain('<section id="film-list" class="film-list" aria-label="All films" tabindex="-1" hidden></section>');
     expect(page).toContain('listGroups(projects)');
-    expect(page).toContain('toggleText(v, projects.length, reelOn)');
+    expect(page).toContain('toggleText(v, reelOn)');
+    expect(page).toContain('toggleName(v, projects.length, reelOn)');
     expect(page).toContain('chapterTabLabel(');
     expect(page).toContain('viewOnLoad(location.search, entryOf(history.state), remembered)'); // (works/back-state.ts)
     expect(readFileSync('src/works/tile.ts', 'utf8')).toContain('text: stripName(project),');

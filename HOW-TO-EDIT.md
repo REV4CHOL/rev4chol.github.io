@@ -52,15 +52,15 @@ You never need to rebuild the site for content changes — edit, save, refresh.
 | director | the film's director, when it is someone else: the film gets the line **DIRECTED BY** and that name above its roles, on its page and on its panes (leave it out when you directed the film yourself, or when there is no director to name). Two names are written with ` / ` between them (space, slash, space): the site draws its red cross there, as between two roles. A Vietnamese name is written with its accents | `"Khadarec [XPOKIT]"`, `"Minh Quốc / Myke"` |
 | tags | list of words | `["short film","sci-fi"]` |
 | accent | this film's color, hex | `"#C8FF00"` |
-| tileSize | `"normal"` or `"large"` (large = FEATURED: the centre cluster and the featured dress — every landscape pane is the same size; a vertical film's stands two rows tall) | `"large"` |
-| aspect | `"16:9"` (default), `"4:3"`, `"3:2"`, `"2.39:1"`, `"9:16"` or `"4:5"` (both vertical footage) — the floor pane AND the whole dossier (hero + stills) present in this ratio; the carpet packs neighbors tight around any width. A `"4:3"` or `"3:2"` film's hero stands between two rack panels. A `"9:16"` film gets the tall vertical pane (two pane rows high, its name up a spine on the left edge; featured, it stands in the right-hand column of the centre cluster), a vertical hero and a wall of portrait stills. A `"4:5"` film is vertical the same way, shown whole in its own 4:5 shape: its pane is two rows high too (a little wider than a 9:16 one, still narrower than a 16:9 pane), with the same spine, hero and portrait wall. Media for a `"4:5"` film: the poster at the loop's own picture size (never upscaled), the loop at its native size, stills 1280×1600 | `"4:3"` |
+| tileSize | `"normal"` or `"large"` (large = FEATURED: the middle of the wall and the featured dress; its pane is no larger for it. A vertical film's pane stands two rows tall) | `"large"` |
+| aspect | `"16:9"` (default), `"4:3"`, `"3:2"`, `"2.39:1"`, `"9:16"` or `"4:5"` (both vertical footage) — the floor pane AND the whole dossier (hero + stills) present in this ratio; the films of a row share its width by their shapes. A `"4:3"` or `"3:2"` film's hero stands between two rack panels. A `"9:16"` film gets the tall vertical pane (two pane rows high, its name up a spine on the left edge; featured, it stands in the right-hand column of the centre cluster), a vertical hero and a wall of portrait stills. A `"4:5"` film is vertical the same way, shown whole in its own 4:5 shape: its pane is two rows high too (a little wider than a 9:16 one, still narrower than a 16:9 pane), with the same spine, hero and portrait wall. Media for a `"4:5"` film: the poster at the loop's own picture size (never upscaled), the loop at its native size, stills 1280×1600 | `"4:3"` |
 | focus | where the picture's subject sits, `"X% Y%"` — how far across, then how far down (`"0% 0%"` top-left, `"50% 50%"` the middle, the default). A phone shows each film in a pane half its screen high and crops the picture around this point; set it when the subject sits off the middle | `"60% 50%"` |
 | category | the film's kind: `"machine"` for an AI film, which puts it in WORK's **AI** category, or `"human"` for any other (leave out = human). The other categories are read from its `role` | `"machine"` |
 | credits | list of `{ "role": …, "name": … }` | |
 | film | where the full film lives — see below | |
 | stills | leave it out: the film's wall shows every picture in its `stills/` folder (up to 60) by itself. A list here would hold the wall to that list (a still added later would not show), and the tests refuse it | |
 | bigStills | the stills that each take a full-width row on the film's wall, by their place on the wall, counted in number order (1 is the first picture, which is `01.jpg` when the numbers have no gaps); the others pair up between them. Leave it out for the usual two, two, one rhythm. A still wider than the film takes a full row of its own by itself, named or not | `[1, 6, 12]` |
-| position | leave out (auto layout) or pin the pane to a slot on the **AI** floor (CH·03), the only floor that reads it: the film's place on EDITOR's and COLORIST's floors is always automatic. Slots are counted from the middle of the band, a minus number to the left or up: today that floor's panes stand in columns -1 to 2 and rows -1 to 1, and `{ "col": 2, "row": -1 }` = the 4th pane of the top row. Check a pin again whenever that floor gains or loses a film | |
+| position | leave it out: nothing reads it since 2026-12-29. Every floor is laid out by itself: its rows all run the wall's whole width, and which films share a row is worked out so that every film gets a fair size whatever its shape, 4:3 as much as 21:9. The `large` films take the middle, a vertical film stands two rows high at the right. A film's place changes when films are added | |
 | phoneOrder | the film's place on a **phone's** rolling strip in WORK, counted from 1 among the films of its kind (`category`): the films with a number come first, lowest first, and the films without one follow in this file's order. AI opens on the machine films' numbers and then the human films'; EDITOR and COLORIST on the human films' and then the machine ones'. Use each number once per kind. Leave it out for none. It changes nothing on a tablet or a computer, in THE LIST or in the next-film links | `1` |
 
 **film** is the player that stands under the film's thread (the thin line of
@@ -244,16 +244,16 @@ build step, no terminal.
   others keep their place in the combined video, and `npm test` names the
   film that is waiting for a rebuild.
 - **Reorder the floor:** reorder the entries in `projects.json`.
-- **THE LIST orders itself, A to Z:** WORK's plain list of every film (LIST ALL FILMS) stands in alphabetical order
+- **THE LIST orders itself, A to Z:** WORK's plain list of every film (the LIST button) stands in alphabetical order
   of the titles inside each category, on a phone, a tablet and a computer alike, whatever order `projects.json` has
-  them in. A film stands under every category it belongs to, so it can have more than one row; the button still counts
-  each film once. A new film takes its place by its name. Capitals do not matter, and "The …" stands under T.
+  them in. A film stands under every category it belongs to, so it can have more than one row; the name a screen reader
+  says for the button still counts each film once. A new film takes its place by its name. Capitals do not matter, and "The …" stands under T.
 - **Feature a film:** set its `tileSize` to `"large"`. Featured films gather
-  as one cluster at the centre of the floor (where the page opens) and wear
+  in the middle of the floor's wall and wear
   the featured dress (double frame, FEATURED tag, resting glow, photographic
-  poster). Every pane on the floor is the same size, featured or not —
-  except a vertical (`"9:16"` or `"4:5"`) film's, which stands two rows tall.
-  Six featured films make the best centre block.
+  poster). A featured pane is no larger than the others: every film gets
+  about the same room, whatever its shape. A vertical (`"9:16"` or `"4:5"`)
+  film's stands two rows tall.
 - **Remove a film:** delete its entry from `projects.json`, and delete its
   folder from `public/content/projects/` too. Every folder there is
   published whatever `projects.json` says, so a folder left behind keeps
@@ -273,16 +273,16 @@ build step, no terminal.
   re-centers. Nothing else to configure.
 - **The categories:** WORK is sorted by role, and a film stands in every
   category it belongs to. The tabs sit bottom-center (on a phone, at the foot).
-  The site opens on the first one, EDITOR.
+  The site opens on the second one, COLORIST.
 
   | Tab | Who is in it | Its address |
   |---|---|---|
-  | `CH·01 EDITOR` | a `role` with `Editor` in it | `works.html` |
-  | `CH·02 COLORIST` | a `role` with `Colorist` in it | `works.html?ch=human` |
+  | `CH·01 EDITOR` | a `role` with `Editor` in it | `works.html?ch=editor` |
+  | `CH·02 COLORIST` | a `role` with `Colorist` in it | `works.html` |
   | `CH·03 AI` | `"category": "machine"` | `works.html?ch=machine` |
 
-  `?ch=editor`, `?ch=colorist` and `?ch=ai` open the same tabs. An old link
-  without `?ch=` used to open COLORIST and now opens EDITOR.
+  `?ch=human` and `?ch=colorist` open COLORIST too, and `?ch=ai` opens AI.
+  A link without `?ch=` opens COLORIST.
 
   Only the whole word counts: `AI Lead`, `1st AD`, `VFX Artist`, `Sound
   Designer` and `Art Director` put a film in no category (they still show in
@@ -292,7 +292,7 @@ build step, no terminal.
   or in AI when its `category` is `"machine"`.
 
   **FILMMAKER is archived, not deleted.** Its tab is off every screen; an old
-  `?ch=filmmaker` or `?ch=director` address opens EDITOR. Directed films still
+  `?ch=filmmaker` or `?ch=director` address opens COLORIST. Directed films still
   say **DIRECTED BY**. To bring the tab back, open `src/works/channels.ts`,
   find the line with `FILMMAKER` and delete `archived: true` from it (or ask
   Claude). It returns between COLORIST and AI, the CH·NN numbers

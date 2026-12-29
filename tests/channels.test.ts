@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../src/lib/content';
 import { readFileSync } from 'node:fs';
-import { CHANNELS, channelFromSearch, channelNamed, channelProjects, searchForChannel } from '../src/works/channels';
+import { CHANNELS, OPENS_ON, channelFromSearch, channelNamed, channelProjects, searchForChannel } from '../src/works/channels';
 import { pinnedTier } from '../src/lib/quality';
 import { fxOff, statsWanted } from '../src/lib/readout';
 import { winPin } from '../src/lib/window-fit';
@@ -43,6 +43,11 @@ describe('the categories', () => {
     expect(CHANNELS.map((c) => c.index)).toEqual(['CH·01', 'CH·02', 'CH·03']);
   });
 
+  it('WORK opens on COLORIST (owner, 2026-12-29: "The default page when open the website for the first time would be the Colorist section"); the tabs keep their order', () => {
+    expect(OPENS_ON).toBe('human');
+    expect(CHANNELS.map((c) => c.key)).toEqual(['editor', 'human', 'machine']);
+  });
+
   it('a film stands in every category its role line and its kind give it, in json order', () => {
     const all = [
       { ...proj('a', 'human'), role: 'Colorist' }, { ...proj('b', 'machine'), role: 'Director / Editor / Colorist' },
@@ -69,20 +74,19 @@ describe('the categories', () => {
     expect(channelProjects(floor, 'machine').map((p) => p.slug)).toEqual(['b', 'blank-3']);
   });
 
-  it('tunes from the url; the first tab is the default for anything unknown', () => {
+  it('tunes from the url; the tab WORK opens on is the default for anything unknown', () => {
     expect(channelFromSearch('?ch=machine')).toBe('machine');
     expect(channelFromSearch('?ch=human')).toBe('human');
     expect(channelFromSearch('?ch=editor')).toBe('editor');
     // (the plain words, for an address typed by hand; the page writes the keys only)
     expect(['colorist', 'ai'].map((w) => channelFromSearch(`?ch=${w}`))).toEqual(['human', 'machine']);
-    for (const q of ['?ch=toString', '?ch=MACHINE', '?ch=junk', '?ch=', '']) expect(channelFromSearch(q), q).toBe(CHANNELS[0].key);
-    expect(CHANNELS[0].key).toBe('editor');
+    for (const q of ['?ch=toString', '?ch=MACHINE', '?ch=junk', '?ch=', '']) expect(channelFromSearch(q), q).toBe(OPENS_ON);
   });
 
-  // (FILMMAKER is archived, not deleted: an old address or entry that names it opens the first tab, never an empty one)
-  it('an address that names the archived FILMMAKER, by its key or by `director`, opens the first tab', () => {
-    for (const q of ['?ch=filmmaker', '?ch=director']) expect(channelFromSearch(q), q).toBe(CHANNELS[0].key);
-    expect(channelNamed('filmmaker')).toBe(CHANNELS[0].key);
+  // (FILMMAKER is archived, not deleted: an old address or entry that names it opens the tab WORK opens on, never an empty one)
+  it('an address that names the archived FILMMAKER, by its key or by `director`, opens the tab WORK opens on', () => {
+    for (const q of ['?ch=filmmaker', '?ch=director']) expect(channelFromSearch(q), q).toBe(OPENS_ON);
+    expect(channelNamed('filmmaker')).toBe(OPENS_ON);
   });
 
   it('the archived category still answers for its films, so it can be relit', () => {
@@ -95,12 +99,13 @@ describe('the categories', () => {
 // ?hold= were gone after the next reload, and the wall stopped counting its pictures at once (the readout's wish is
 // read from the address at every wall build). Only `ch` changes now, as searchForView changes only `view`.
 describe('the address after a chapter flip', () => {
-  it('a plain address carries the category; CH·01, the page\'s own, carries none', () => {
+  it('a plain address carries the category; COLORIST, the page\'s own, carries none', () => {
     expect(searchForChannel('', 'machine')).toBe('?ch=machine');
-    expect(searchForChannel('', 'human')).toBe('?ch=human');
-    expect(searchForChannel('?ch=human', 'machine')).toBe('?ch=machine');
-    expect(searchForChannel('?ch=machine', 'editor')).toBe('');
-    expect(searchForChannel('?ch=filmmaker&stats=1', 'editor')).toBe('?stats=1');
+    expect(searchForChannel('', 'editor')).toBe('?ch=editor');
+    expect(searchForChannel('', 'human')).toBe('');
+    expect(searchForChannel('?ch=editor', 'machine')).toBe('?ch=machine');
+    expect(searchForChannel('?ch=machine', 'human')).toBe('');
+    expect(searchForChannel('?ch=filmmaker&stats=1', 'human')).toBe('?stats=1');
     expect(searchForChannel('?ch=junk', 'machine')).toBe('?ch=machine');
   });
 
@@ -108,10 +113,10 @@ describe('the address after a chapter flip', () => {
     const pins = '?stats=1&gfx=lite&fx=off&win=narrow&loops=one&hold=1&view=list';
     const there = searchForChannel(pins, 'machine');
     expect(there).toBe(`${pins}&ch=machine`);
-    expect(searchForChannel('?ch=human&stats=1&loops=one', 'machine')).toBe('?ch=machine&stats=1&loops=one');
-    const back = searchForChannel(there, 'editor');
+    expect(searchForChannel('?ch=editor&stats=1&loops=one', 'machine')).toBe('?ch=machine&stats=1&loops=one');
+    const back = searchForChannel(there, 'human');
     expect(back).toBe(pins);
-    for (const [s, ch] of [[there, 'machine'], [back, 'editor']] as const) {
+    for (const [s, ch] of [[there, 'machine'], [back, 'human']] as const) {
       expect(channelFromSearch(s)).toBe(ch);
       expect(statsWanted(s)).toBe(true);
       expect(pinnedTier(s)).toBe(pinnedTier('?gfx=lite'));

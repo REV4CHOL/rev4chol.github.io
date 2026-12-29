@@ -11,7 +11,9 @@ def tone(v,x,y,steps,wide=.13):
         if t<lim: return c
     return steps[-1][1]
 class Pic:
-    def __init__(s,w=132,h=134,im=None): s.im=im or Image.new('RGBA',(w,h),(0,0,0,0)); s.w,s.h=s.im.size; s.p=s.im.load()
+    # parts: what of him has been drawn on this card, a word a limb: the bake counts them (he once had three arms at the lake)
+    head=None                                                                     # (where his head is on this card, once it is on)
+    def __init__(s,w=132,h=134,im=None): s.im=im or Image.new('RGBA',(w,h),(0,0,0,0)); s.w,s.h=s.im.size; s.p=s.im.load(); s.parts=[]
     def ell(s,cx,cy,rx,ry,deg=0,n=2.0):
         t=math.radians(deg); c,q=math.cos(t),math.sin(t); R=int(max(rx,ry)*1.5)+2; out=set()
         for y in range(max(0,int(cy)-R),min(s.h,int(cy)+R)):
@@ -86,6 +88,8 @@ def turned(part,deg,key=None):
 def flip(part): im,(ax,ay)=part; return (im.transpose(Image.FLIP_LEFT_RIGHT),(im.width-1-ax,ay))
 def moved(part,dx,dy): im,(ax,ay)=part; return (im,(ax-dx,ay-dy))
 # ---- faces: the approved eyes and smile, opened, shut, glad, yawning
+# THE PAIR OF EYES NEVER TURNS (owner, 2026-12-29, of his face in the sitting still: "whenever the bear look straight at me, I want his eye
+# to always be like this, not being slanted"): a tilted head carries the two as one, the right one as far from the left as in the stills.
 def eyes(im):
     p=im.load(); left={(x,y) for y in range(im.height) for x in range(im.width) if p[x,y] in (K1,K2,K3,W)}; out=[]
     while left:
@@ -106,7 +110,7 @@ def face(part,eye='open',mouth='smile',look=(0,0)):
         if eye=='open':
             for (x,y),c in old.items(): p[x+look[0],y+look[1]]=c
             continue
-        rows={'shut':['','','','k...k','.kkk.'],'glad':['','.kkk.','k...k'],'half':['','','.kkk.','kkkkk','.kkk.'],'tight':['','k....','.kk..','k....'],'wide':['.kkkk.','kwwkkk','kwwkkk','kkkkkk','kkkkqk','.kkqk.']}[eye]
+        rows={'shut':['','','','k...k','.kkk.'],'glad':['','.kkk.','k...k'],'half':['','','.kkk.','kkkkk','.kkk.'],'wide':['.kkkk.','kwwkkk','kwwkkk','kkkkkk','kkkkqk','.kkqk.']}[eye]
         for j,r in enumerate(rows):
             for i,ch in enumerate(r):
                 if ch in 'kqwC': p[x0+i,y0+j]={'k':K1,'q':K2,'w':W,'C':C}[ch]
@@ -122,17 +126,18 @@ def face(part,eye='open',mouth='smile',look=(0,0)):
     return (im,an)
 N1,N2,N3=map(hx,('#4a2e22','#6b4635','#8d6350')); LOOK={}
 def head(view,tilt=0,eye='open',mouth='smile',look=(0,0)):
-    """the head turned, its eyes and nose kept as they were drawn: only their places turn"""
+    """the head turned, its eyes and nose kept as they were drawn: only their places turn, the two eyes as one"""
     k=(view,tilt,eye,mouth,look)
     if k in LOOK: return LOOK[k]
     part=face(HEADS[view],eye,mouth,look)
     if tilt and view!='back':
         im,(ax,ay)=part; im=im.copy(); p=im.load(); f=[]; DK=(K1,K2,K3,W)
-        sets=[(DK,A)]+([((N1,N2,N3),L)] if view!='side' else [])
+        g=set(); sets=[(DK,A)]+([((N1,N2,N3),L)] if view!='side' else [])
         for inks,skin in sets:
             left={(x,y) for y in range(im.height) for x in range(im.width) if p[x,y] in inks}
-            while left:
-                g={left.pop()}; st=list(g)
+            if skin==A and view!='side': g=left; left=set(); st=[]          # the eyes: one piece, so the line between them stays the still's
+            while left or g:
+                if not g: g={left.pop()}; st=list(g)
                 while st:
                     x,y=st.pop()
                     for a,b in N8+((2,0),(-2,0)):
@@ -140,6 +145,7 @@ def head(view,tilt=0,eye='open',mouth='smile',look=(0,0)):
                         if z in left: left.discard(z); g.add(z); st.append(z)
                 xs=[x for x,_ in g]; ys=[y for _,y in g]; c=((min(xs)+max(xs))/2,(min(ys)+max(ys))/2); f.append((c,{z:p[z] for z in g}))
                 for z in g: p[z]=skin
+                g=set()
         o,(bx,by)=turned((im,(ax,ay)),tilt,('h',)+k); o=o.copy(); q=o.load(); t=math.radians(tilt)
         for (cx,cy),g in f:
             dx,dy=cx-ax,cy-ay; nx,ny=bx+dx*math.cos(t)-dy*math.sin(t),by+dx*math.sin(t)+dy*math.cos(t); mx,my=round(nx-cx),round(ny-cy)

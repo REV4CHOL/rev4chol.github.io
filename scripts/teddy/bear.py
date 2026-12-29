@@ -7,8 +7,13 @@ def cords(P,area,ox,oy,dark=0,line=True,keep=()):
         t=dark+max(0,u*.36+v*.42+.30*(u*u+v*v))+(BAY[(y-oy)%4][(x-ox)%4]/16-.5)*.15; return (LIT if t<.44 else MID if t<.86 else DARK)[((x-ox)//2)%2]
     P.put(area,col,line,keep)
 def cream(P,area,dark=0,keep=()): P.put(area,P.ball(area,CREAM,-dark),True,keep)
-def arm(P,sx,sy,deg,ln=11.5,dark=0):
-    t=math.radians(deg); a=P.ell(sx+math.cos(t)*8.5,sy+math.sin(t)*8.5,ln,8.4,deg); cream(P,a,dark); return a
+def arm(P,sx,sy,deg,ln=11.5,dark=0,on=None):
+    """a short arm grown out of the shoulder at (sx,sy), which stays where it is however the arm turns (owner, 2026-12-29: "I dont like his arm
+    looking detached"): a round of fur at the joint, widening into the paw, and no black line where it lies on his body (on his head there is one). on: the card his body is on"""
+    t=math.radians(deg); c,s=math.cos(t)*8.5,math.sin(t)*8.5; a=P.ell(sx+c,sy+s,ln,8.4,deg)
+    for i in range(5): a|=P.ell(sx+c*i/5,sy+s*i/5,5.6+.5*i,6.8+.3*i)
+    p=(on or P).p; joint={(x,y) for x in range(max(0,round(sx)-9),min(P.w,round(sx)+10)) for y in range(max(0,round(sy)-3),min(P.h,round(sy)+10)) if p[x,y][3] and p[x,y]!=INK and not (P.head and P.head[x,y][3])}
+    cream(P,a,dark,joint); P.parts.append('arm'); return a
 def stand(P,cx,gy,near=(0,0),far=(0,0),sway=0,bob=0,arms=(150,35),h=None,tilt=0,**face_):
     """near and far: each foot's step (along, up); sway: the body's lean over the foot it stands on; arms: degrees, 0 to his front, 90 down"""
     g=gy; b=g-bob; s=sway
@@ -30,7 +35,7 @@ def stand(P,cx,gy,near=(0,0),far=(0,0),sway=0,bob=0,arms=(150,35),h=None,tilt=0,
     P.put(band,lambda x,y:hx('#9c775b') if x>c+12 else hx('#d6b594') if y-b<-41.4-.010*(x-c)**2 and x<c+8 else hx('#c09a7a'))
     P.stick(BOW,cx+3+s*.9,b-54)
     arm(P,cx-15+s,b-54,arms[0])
-    P.stick(h or head('tq',tilt,**face_),cx+s*1.3,b-60)
+    P.stick(h or head('tq',tilt,**face_),cx+s*1.3,b-60); P.parts+=['leg','leg','head']
 def cubq(P,cx,gy,fn=(0,0),ff=(0,0),hn=(0,0),hf=(0,0),bob=0,rump=0,nod=0,reach=0,wag=0,tilt=0,**face_):
     """on all fours, THREE-QUARTER (owner: no side angle): he comes toward the lower right, his bottom behind him to the upper left.
     Steps are (along, up); along goes down the floor's own slope. wag: his bottom from side to side"""
@@ -50,11 +55,14 @@ def cubq(P,cx,gy,fn=(0,0),ff=(0,0),hn=(0,0),hf=(0,0),bob=0,rump=0,nod=0,reach=0,
     hip=P.ell(cx-27+x*.5+W_,hipy,12.4,11.4); cords(P,hip,cx+W_,r,.06,True,keep=seat)
     for X,Y in hip:
         if (X,Y-1) not in hip and (X,Y-1) in seat and X>cx-37+W_: P.p[X,Y-1]=DARK[0]
-    x,y=at(ff); cream(P,P.ell(cx+19+x,g-12.5+y,7.6,11.6),.14)                                                   # his far front paw
+    x,y=at(ff); a=P.ell(cx+19+x,g-12.5+y,7.6,11.6)
+    if x>6:                                                                                                  # stretched out before him: the arm between paw and shoulder
+        for i in range(6): a|=P.ell(cx+14+(5+x)*i/6,b-25+(12.5+y)*i/6,7.4,7.4+.6*i)
+    cream(P,a,.14)                                                   # his far front paw
     neck=P.ell(cx+9,b-26+nod*.6,13,9); cream(P,neck,.10)
     P.stick(BOW,cx+13+reach*.6,b-24+nod*.7)
     x,y=at(fn); cream(P,P.ell(cx+x,g-11.5+y,8.8,13))                                                            # and the near one
-    P.stick(head('tq',tilt,**face_),cx+10+reach,b-26+nod)
+    P.stick(head('tq',tilt,**face_),cx+10+reach,b-26+nod); P.parts+=['leg','leg','arm','arm','head']
 # ---- the approved sitting bear in layers: his head and arms come off, his body stays the still's own pixels
 def layers(view,armseeds,torso):
     im=S[view].copy(); p=im.load(); h=HEADS[view][0].load(); hp={(x,y) for y in range(124) for x in range(90) if h[x,y][3]}
@@ -64,23 +72,25 @@ def layers(view,armseeds,torso):
     keep=[(x,y) for y in range(124) for x in range(90) if p[x,y]==INK and not any(0<=x+a<90 and 0<=y+b<124 and p[x+a,y+b][3] and p[x+a,y+b]!=INK for a,b in N8)]
     for z in keep: p[z]=(0,0,0,0)
     U=Pic(90,124); cream(U,U.ell(*torso),.05); U.im.alpha_composite(im); return U.im,arms
-SIT={'front':layers('front',[(20,65),(70,65)],(43,66,15.5,14)),'tq':layers('tq',[(20,64),(70,62)],(45,66,16,14)),'back':layers('back',[],(47,66,14,14))}
-NECK={'front':(42,56),'tq':(44,56),'side':(46,55),'back':(47,56)}; SHO={'front':((29,63),(59,62)),'tq':((31,62),(61,60))}
+SIT={'front':layers('front',[(20,65),(70,65)],(43,66,15.5,14)),'tq':layers('tq',[(20,64),(70,62)],(45,66,16,14)),'back':layers('back',[],(47,66,14,14)),'back.arm':layers('back',[(20,65),(70,65)],(47,66,14,14))}
+STRAP=cut(S['front'],[(57,62)],(0,0),lambda x,y:54<y<86 and 40<x<60)[0]                       # (cut away with his right arm: put back when that arm moves)
+NECK={'front':(42,56),'tq':(44,56),'side':(46,55),'back':(47,56)}; SHO={'front':((29,63),(64,62)),'tq':((31,62),(62,61)),'back':((30,62),(62,62))}
 def sit(P,ox,gy,view='front',arms=(None,None),squash=0,h=None,dx=0,dy=0,tilt=0,hview=None,mirror=False,over=False,rise=0,**face_):
     """the sitting bear; arms: None as in the still, or an angle; squash: rows taken out of (or added to) his body; over: his arms before his face"""
-    body,rest=SIT[view]; T=Pic(130,150); X,Y=20,20; T.im.alpha_composite(body,(X,Y)); T.p=T.im.load()
+    body,rest=SIT['back.arm' if view=='back' and arms!=(None,None) else view]; T=Pic(130,150); X,Y=20,20; T.im.alpha_composite(body,(X,Y)); T.p=T.im.load()
     def limbs():
         for k,a in enumerate(arms):
-            if view not in SHO: break
-            if a is None: T.im.alpha_composite(rest[k][0],(X,Y+squash)); T.p=T.im.load()
+            if not rest: T.parts.append('arm'); continue                          # (a body whose arms were never taken off it)
+            if k and a is not None and view=='front': T.im.alpha_composite(STRAP,(X,Y+squash)); T.p=T.im.load()
+            if a is None: T.im.alpha_composite(rest[k][0],(X,Y+squash)); T.p=T.im.load(); T.parts.append('arm')
             elif callable(a): a(T,X,Y+squash)
             else: arm(T,SHO[view][k][0]+X,SHO[view][k][1]+Y+squash,a)
     if squash:                                                                    # soft: rows leave the body evenly, never the face
         b=T.im.crop((0,Y+56,130,Y+124)); n=68-squash; o=Image.new('RGBA',(130,150)); o.paste(b.resize((130,n),Image.NEAREST),(0,Y+124-n)); T=Pic(im=o)
     if not over: limbs()
-    hp=h or head(hview or view,tilt,**face_); hp=flip(hp) if mirror else hp; T.stick(hp,X+NECK[view][0]+dx,Y+NECK[view][1]+dy+squash)
+    hp=h or head(hview or view,tilt,**face_); hp=flip(hp) if mirror else hp; at=(X+NECK[view][0]+dx,Y+NECK[view][1]+dy+squash); T.stick(hp,*at); H=Pic(*T.im.size); H.stick(hp,*at); T.head=H.p
     if over: limbs()
-    P.stick((T.im,(X+45,Y+120)),ox,gy-rise)
+    P.stick((T.im,(X+45,Y+120)),ox,gy-rise); P.parts+=T.parts+['leg','leg','head']
 
 # ---- from behind, going away up the floor to the right
 def pocket(P,cloth,x,y,w=13,h=13,sk=-.28):
@@ -103,7 +113,7 @@ def standb(P,cx,gy,near=(0,0),far=(0,0),sway=0,bob=0,arms=(155,25),tilt=0,h=None
     pocket(P,cloth,o2+4,b-31)
     c=cx+s*.6; band={(X,Y) for X in range(int(c-20),int(c+21)) for Y in range(b-50,b-34) if abs(X-c)<18.4 and -45.4-.010*(X-c)**2*1<=Y-b<-39.6-.010*(X-c)**2}
     P.put(band,lambda X,Y:hx('#9c775b') if X>c+12 else hx('#d6b594') if Y-b<-42.6-.010*(X-c)**2 and X<c+8 else hx('#c09a7a'))
-    P.stick(h or head('back',tilt),cx+s*1.3,b-60)
+    P.stick(h or head('back',tilt),cx+s*1.3,b-60); P.parts+=['leg','leg','head']
 def cubb(P,cx,gy,fn=(0,0),ff=(0,0),hn=(0,0),hf=(0,0),bob=0,rump=0,wag=0,nod=0,tilt=0):
     """on all fours, from behind: his bottom nearest, his head beyond it to the upper right"""
     g=gy; b=g-bob; r=b-rump; at=lambda p:(p[0],-p[0]*.38-p[1])
@@ -121,4 +131,4 @@ def cubb(P,cx,gy,fn=(0,0),ff=(0,0),hn=(0,0),hf=(0,0),bob=0,rump=0,wag=0,nod=0,ti
     for k in range(29):
         q=(round(w_-5-.004*(k-14)**2),r-44+k)
         if q in seat: P.p[q]=DARK[1]
-    pocket(P,seat,w_-1,r-34)
+    pocket(P,seat,w_-1,r-34); P.parts+=['leg','leg','arm','arm','head']

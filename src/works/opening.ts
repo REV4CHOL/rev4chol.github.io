@@ -80,7 +80,8 @@ export function openingFor(
 ): OpeningFrame | null {
   if (fine) return wholeOpening(panes, screen, minScale, chrome);
   if (reelMode({ coarse: true, width: screen.w, height: screen.h })) return openingFrame(panes, screen.w, minScale);
-  return wholeOpening(panes, screen, minScale, chrome, 14, desktopOpening(screen.w, minScale).scale);
+  const desk = desktopOpening(screen.w, minScale);
+  return panes.length ? wholeOpening(panes, screen, minScale, chrome, 14, desk.scale) : desk;
 }
 
 /** The floor's opening is worked out again for a screen of a new size: a touch screen's when the device was turned

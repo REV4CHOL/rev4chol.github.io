@@ -1,8 +1,9 @@
 /** THE TEDDY, the part that is drawn (owner, 2026-12-28). Their own bear, as pixel art drawn by scripts/teddy/ from the
  *  four approved pictures and baked into four sheets by `npm run teddy`; works/teddy/plan.ts decides what he does.
  *
- *  ONE SPRITE, UNDER EVERY PANE. He stands on the cast's own layer, sorted among the robots by the floor's depth, and
- *  for two acts on `front`, over the meadow; both lie under the films, so no act of his can cover one.
+ *  ONE SPRITE, UNDER EVERY PANE. He stands on the cast's own layer, sorted among the robots by the floor's depth (his is
+ *  the middle of his body: a robot beside his feet is behind them), and for two acts on `front`, over the meadow, where
+ *  the robots that stand before him join him; both lie under the films, so no act of his can cover one.
  *
  *  THE SHEETS COME AS HE NEEDS THEM: the first (how he gets about) and the opening act's at once, the others when the
  *  plan first asks for one. MOTION OFF: he sits, one picture.
@@ -17,7 +18,7 @@ import { K } from '../life-cast';
 import { stream, STEPS, toFloor, toWorld, type Box, type Senses, type WorldRect } from '../life-plan';
 import type { FloorLife } from '../life';
 import { radiusOf } from '../slab';
-import { before, calm, chase, createDen, dotFor, GAITS, NEEDS, OPENINGS, perform, poke, relight, sized, stepBear, type Act, type BearSenses, type Den, type Mask } from './plan';
+import { BACK, before, calm, chase, createDen, dotFor, GAITS, giant, nearestToy, NEEDS, OPENINGS, perform, poke, relight, sized, stepBear, type Act, type BearSenses, type Den, type Mask } from './plan';
 import sheet from './sheet.json';
 
 const clips = sheet.clips as Record<string, number[]>;
@@ -49,8 +50,9 @@ export interface FloorTeddy {
   poke(x: number, y: number): boolean;
   /** the lights he put out come on at once: a film wakes, the floor leaves */
   letGo(): void;
-  /** what he is doing, where the middle of his picture stands on the screen, and how tall he sits there (the proofs' probe) */
-  who(): { act: string; clip: string; frame: number; x: number; y: number; dark: boolean; tugging: boolean; done: string[]; tall: number } | null;
+  /** what he is doing, where the middle of his picture stands on the screen, how tall he sits there, and the room between him and the
+   *  nearest robot, floor units (the proofs' probe) */
+  who(): { act: string; clip: string; frame: number; x: number; y: number; dark: boolean; tugging: boolean; done: string[]; tall: number; air: number } | null;
   /** has him do this next (the proofs' handle); false when this floor has no place for it now */
   play(act: Act | 'chase'): boolean;
 }
@@ -75,6 +77,7 @@ function turn(): number {
 export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions): FloorTeddy {
   const front = new Container(), sprite = new Sprite(), hole = new Graphics(), cord = cordOf();
   front.eventMode = 'none';
+  front.sortableChildren = true;
   sprite.visible = cord.visible = false;
   const bases = new Map<number, Texture>(), asked = new Set<number>();
   let den: Den | null = null;
@@ -87,9 +90,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       .catch(() => { /* no sheet: what is on it is left out; without the first there is no teddy, and the floor is whole */ });
   };
   const ready = (clip: string): boolean => { const i = sheetOf(clip); fetchSheet(i); return bases.has(i); };
-  /** A dot of the robots', world px: at rest a whole number of the canvas's pixels (works/life.ts `place`). */
-  const toyDot = (): number => { const dev = (worldC.scale.x || 1) * app.renderer.resolution; return Math.max(1, Math.round(K * dev)) / dev; };
-  const senses = (): BearSenses => ({ ...o.senses(), toys: o.life.toys(), dot: dotFor(o.opened()), toyDot: toyDot() });
+  const senses = (): BearSenses => ({ ...o.senses(), toys: o.life.toys(), dot: dotFor(o.opened()), toyDot: o.life.dot() });
   /** His picture with dots of `n` pixels, his foot always at one place in it. */
   const pen = new Sprite();
   let large: RenderTexture | null = null, inked = '';
@@ -125,6 +126,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
     if (!den) return;
     sprite.visible = true;
     o.life.layer.addChild(cord, sprite);
+    mind();
     place(true);
   }
 
@@ -140,7 +142,10 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       tugging = fx.pane.i;
       o.tug(tugging, toWorld(fx.pane.axis === 'u' ? fx.pane.d : 0, fx.pane.axis === 'v' ? fx.pane.d : 0));
     } else if (tugging >= 0) { o.tug(tugging, null); tugging = -1; }
+    mind();
   }
+  /** The robots are told what of the floor is his. */
+  const mind = (): void => { if (den) o.life.mind(den.bear.sunk > 0 && !den.claims.length ? null : giant(den)); };
 
   function place(settled: boolean): void {
     if (!den) return;
@@ -166,9 +171,11 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
     let x = w.x, y = w.y + b.sunk * dot;
     if (settled) { x = (Math.round((ox + x * s) * res) / res - ox) / s; y = (Math.round((oy + y * s) * res) / res - oy) / s; }
     sprite.position.set(x, y);
-    sprite.zIndex = w.y;
+    const depth = w.y - BACK * dot;
+    sprite.zIndex = depth;
+    o.life.ahead(home === front && b.clip !== 'dark' ? front : null, { x: w.x, y: depth });
     cord.visible = b.fx.cord > 0;
-    if (cord.visible) { cord.scale.set(dot); cord.position.set(x + 48 * dot, y - (b.fx.cord === 2 ? 199 : 211) * dot); cord.zIndex = w.y - 1; }
+    if (cord.visible) { cord.scale.set(dot); cord.position.set(x + 48 * dot, y - (b.fx.cord === 2 ? 199 : 211) * dot); cord.zIndex = depth - 1; }
     cut(b.fx.mask, home, w);
   }
 
@@ -208,7 +215,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
     who() {
       if (!den) return null;
       const b = den.bear, s = worldC.scale.x || 1, w = toWorld(b.u, b.v);
-      return { act: b.act, clip: b.clip, frame: b.frame, x: Math.round(worldC.x + (sprite.parent!.x + w.x) * s), y: Math.round(worldC.y + (sprite.parent!.y + w.y - 80 * den.z * K) * s), dark, tugging: tugging >= 0, done: b.done.slice(-40), tall: 157 * den.z * K * s };
+      return { act: b.act, clip: b.clip, frame: b.frame, x: Math.round(worldC.x + (sprite.parent!.x + w.x) * s), y: Math.round(worldC.y + (sprite.parent!.y + w.y - 80 * den.z * K) * s), dark, tugging: tugging >= 0, done: b.done.slice(-40), tall: 157 * den.z * K * s, air: Math.round(b.sunk || b.fx.mask ? Infinity : nearestToy(den).air) };
     },
     play(act) {
       if (!den) return false;

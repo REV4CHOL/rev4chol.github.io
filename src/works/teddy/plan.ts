@@ -40,11 +40,16 @@ export const reach = (z: number): Reach => by(Math.min(1, z), REACH);
 export type Gait = 'waddle' | 'cub' | 'bounce' | 'run' | 'tight' | 'creep';
 export const GAITS = ['waddle', 'cub', 'bounce'] as const;
 export const ACTS = [
-  'wave', 'under', 'peek', 'hug', 'butterfly', 'pop', 'roll', 'nose', 'film', 'tug', 'look', 'light', 'sniff', 'line', 'doze', 'lake',
+  'wave', 'under', 'peek', 'hug', 'butterfly', 'pop', 'roll', 'film', 'tug', 'look', 'light', 'sniff', 'line', 'doze', 'lake',
 ] as const;
 export type Act = (typeof ACTS)[number];
 /** What he is first seen doing: the next of these at every load (view.ts counts them), at the place where he is. */
-export const OPENINGS: readonly Act[] = ['wave', 'roll', 'peek', 'butterfly', 'nose', 'sniff', 'look', 'light', 'doze'];
+export const OPENINGS: readonly Act[] = ['wave', 'roll', 'peek', 'butterfly', 'sniff', 'look', 'light', 'doze'];
+/** The clips he faces the visitor in, each from this frame on: his approved face is never shown mirrored there, whichever way he
+ *  walked last (owner 2026-12-29: "whenever the bear look straight at me, I want his eye to always be like this"). */
+export const FACING: Readonly<Record<string, number>> = {
+  rest: 0, 'gaze.l': 0, 'gaze.m': 0, 'gaze.r': 0, look: 0, wave: 0, peek: 0, butterfly: 0, roll: 0, doze: 0, pop: 0, hug: 0, reach: 0, dark: 0, giggle: 0, up: 0, down: 2, tug: 44,
+};
 /** The clip an act cannot begin without, where it is not named after its act (its sheet may still be on its way). */
 export const NEEDS: Partial<Record<Act, string>> = { under: 'wave', light: 'reach', line: 'tight' };
 type Pose = 'sit' | 'stand' | 'four';
@@ -132,13 +137,15 @@ export interface Den {
 }
 
 /** Half his width as he sits, and how far behind his foot the middle of his body is, dots (measured on his pictures). */
-const BODY = 54, BACK = 16;
+export const BACK = 16;
+const BODY = 54;
 /** The middle of his body when his foot is at p. */
 const core = (d: Den, p: P): P => { const by = (BACK * K * d.z) / 0.8; return { u: p.u - by, v: p.v - by }; };
 const stretch = (d: Den, a: P, b: P): Stretch => [core(d, a), core(d, b)];
 /** ...`half` dots wider to either side than he sits (he lies down, or puts his nose to the ground). */
 const broad = (d: Den, p: P, half: number): Stretch => { const by = (half * K * d.z) / 1.6; return stretch(d, { u: p.u - by, v: p.v + by }, { u: p.u + by, v: p.v - by }); };
-const held = (b: Bear): number => (b.fx.hold >= 0 ? b.fx.hold : b.fx.lent);
+/** The robot he may touch: the one he hugs. (One he stalks waits for him too, but it is as solid as the others.) */
+const held = (b: Bear): number => (b.act === 'hug' && b.fx.hold >= 0 ? b.fx.hold : b.fx.lent);
 const kindOf = (t: Toy): { half: number } => ({ half: t.body ?? 24 * K });
 const solid = (d: Den, at: Stretch[]): Giant => ({ r: girth(BODY * K * d.z), at, toy: d.toy, held: held(d.bear) });
 /** Where the beat takes him in a while (a hop, a leap: all of it): the robots make room for that too. */
@@ -146,7 +153,8 @@ function ahead(d: Den): P {
   const b = d.bear, n = b.queue[0];
   if (n?.k === 'leap') return n.to;
   if (n?.k !== 'go') return b;
-  const du = n.to.u - b.u, dv = n.to.v - b.v, far = Math.hypot(du, dv), t = far ? Math.min(1, (30 * U * d.z) / far) : 0;
+  const f = b.at % 12, hop = HOP.slice(f).reduce((x, y) => x + y, 0), next = n.gait === 'bounce' && f > 2 && hop ? hop : 30; // (in the air: to where he lands, no further)
+  const du = n.to.u - b.u, dv = n.to.v - b.v, far = Math.hypot(du, dv), t = far ? Math.min(1, (next * U * d.z) / far) : 0;
   return { u: b.u + du * t, v: b.v + dv * t };
 }
 /** What of the floor is his just now: where he is, his next steps, and the ground his act needs. */
@@ -559,7 +567,7 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       if (act === 'light') {
         q.to('stand').fx({ cord: 1 }).play('reach', { flip: false, each: (x, n) => { x.fx.cord = n >= 15 && n <= 18 ? 2 : 1; x.fx.dark = n >= 16; } });
         q.play('dark', { flip: false }).play('reach', { flip: false, each: (x, n) => { x.fx.cord = n >= 15 && n <= 18 ? 2 : 1; x.fx.dark = n < 16; } }).fx({ cord: 0, dark: false }).play('giggle');
-      } else if (act === 'nose') { q.to('stand').play('nose', { flip: false }); q.pose = 'sit'; } else if (act === 'sniff') q.to('four').play('sniff', { calm: true });
+      } else if (act === 'sniff') q.to('four').play('sniff', { calm: true });
       else q.to('sit').play(act, { calm: true });
       return ok();
     }
@@ -615,7 +623,7 @@ export function calm(d: Den): void {
 export function relight(d: Den): boolean {
   const b = d.bear;
   if (!b.fx.dark && !b.fx.cord) return false;
-  b.fx = noFx(); b.pose = 'stand'; b.queue = [{ k: 'play', clip: 'giggle' }]; b.at = 0; b.clip = 'giggle'; b.frame = 0;
+  b.fx = noFx(); b.pose = 'stand'; b.queue = [{ k: 'play', clip: 'giggle' }]; b.at = 0; show(b, 'giggle', 0);
   return true;
 }
 /** Is he at something that may be broken off (resting, wandering, an idle)? */
@@ -626,10 +634,10 @@ export function poke(d: Den, x: number, y: number): boolean {
   const b = d.bear, w = toWorld(b.u, b.v), tall = b.pose === 'four' ? 105 : 165, dot = K * d.z;
   if (b.sunk > 0 || Math.abs(x - w.x) > 55 * dot || y > w.y + 6 * dot || y < w.y - tall * dot) return false;
   if (!idle(b)) return true;
-  const act = pick(d, (['wave', 'peek', 'roll', 'nose'] as const).filter((a) => d.ready(a) && a !== d.last));
+  const act = pick(d, (['wave', 'peek', 'roll'] as const).filter((a) => d.ready(a) && a !== d.last));
   if (!act) return true;
   const q = new Script(d, b.pose, { u: b.u, v: b.v });
-  if (act === 'nose') { q.to('stand').play('nose', { flip: false }); q.pose = 'sit'; } else q.to('sit').play(act);
+  q.to('sit').play(act);
   take(b, q, 'poke'); d.last = act;
   return true;
 }
@@ -701,8 +709,8 @@ export function stepBear(d: Den, s: BearSenses): void {
     return;
   }
 }
-const show = (b: Bear, clip: string, frame: number): void => { b.clip = clip; b.frame = frame; };
-const settle: Record<string, Pose> = { up: 'stand', down: 'sit', crouch: 'four', plop: 'sit', trip: 'sit', nose: 'sit', tug: 'sit' };
+const show = (b: Bear, clip: string, frame: number): void => { b.clip = clip; b.frame = frame; if (frame >= FACING[clip]) b.flip = false; };
+const settle: Record<string, Pose> = { up: 'stand', down: 'sit', crouch: 'four', plop: 'sit', trip: 'sit', tug: 'sit' };
 
 /** What he covers at this step of a gait, floor units. */
 const strideOf = (d: Den, gait: Gait, f: number): number => (gait === 'bounce' ? HOP[f] : PACE[gait]) * U * d.z;
@@ -735,7 +743,7 @@ function barred(d: Den): 'wait' | 'off' | null {
     to = { u: r.u + Math.cos(a) * r.r, v: r.v + Math.sin(a) * r.r };
   }
   if (to) {
-    const here = solid(d, [stretch(d, b, b)]), next = solid(d, [n.k === 'leap' ? stretch(d, b, to) : stretch(d, to, to)]);
+    const here = solid(d, [stretch(d, b, b)]), next = solid(d, [stretch(d, b, to)]); // (a hop, a leap: all of the way there)
     const t = d.toys.find((o, i) => { if (i === here.held) return false; const air = airTo(next, kindOf(o), o); return air < 0 && air < airTo(here, kindOf(o), o) - 0.01; });
     if (t) {
       if (d.wait % 12 === 4) b.startle = { u: t.u, v: t.v };

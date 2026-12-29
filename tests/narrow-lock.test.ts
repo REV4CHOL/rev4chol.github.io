@@ -114,7 +114,9 @@ describe("WORK on a tablet opens on the desktop's cluster", () => {
   it('a tablet takes the same opening', () => {
     expect(openingFor([], { w: 1366, h: 939 }, false, 0.5)).toEqual(desktopOpening(1366, 0.5));
   });
-  it('a narrow fine pointer never takes the phone frame: it opens as every PC does', () => {
-    expect(openingFor([{ x: 300, y: 200, halfW: 460, featured: true }], { w: 600, h: 900 }, true, 0.3125)).toEqual({ x: 0, y: 0, scale: 0.3125 });
+  it('a narrow fine pointer never takes the phone frame: it opens as every PC does, on the whole wall', () => {
+    const wall = [{ x: 300, y: 200, halfW: 460, featured: true }, { x: -300, y: -200, halfW: 460, featured: true }], f = openingFor(wall, { w: 600, h: 900 }, true, 0.3125)!;
+    expect(f.scale).toBeCloseTo((600 - 28) / 1520, 9);
+    expect([f.x, f.y].map(Math.abs)).toEqual([0, 0]);
   });
 });

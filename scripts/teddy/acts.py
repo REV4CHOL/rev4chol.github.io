@@ -49,7 +49,7 @@ def trip(n):
     P=card()
     if n<8: k=n; stand(P,X+[1,3,4,5,3,5,4,2][k],G,near=(-6,0),far=(6,[0,4,7,5,2,6,4,0][k]),sway=[2,5,6,3,-3,-5,-2,0][k],arms=((-150,-20),(160,60),(-140,-60),(150,30))[k%4],tilt=[4,10,12,6,-6,-10,-6,0][k],eye='wide',mouth='oh'); return P
     k=n-8; q=([8,6,-2,4,0]+[0]*99)[k]; r=([0,0,5,0,0]+[0]*99)[k]
-    sit(P,X,G,'tq',squash=q,rise=r,eye='tight' if k<4 else 'wide' if k<14 else hold(k,(14,'shut'),(16,'open'),(20,'glad')),mouth='oh' if k<16 else 'smile' if k<20 else 'grin',tilt=0 if k<6 else 6 if k<14 else [-6,6][(k//2)%2] if k<20 else [-4,4][(k//3)%2])
+    sit(P,X,G,'tq',squash=q,rise=r,eye='shut' if k<4 else 'wide' if k<14 else hold(k,(14,'shut'),(16,'open'),(20,'glad')),mouth='oh' if k<16 else 'smile' if k<20 else 'grin',tilt=0 if k<6 else 6 if k<14 else [-6,6][(k//2)%2] if k<20 else [-4,4][(k//3)%2])
     if 2<=k<16: stars(P,k)
     return P
 def creep(n): P=card(); cubq(P,X,G,**pads((n%8)/8,3.5,3),nod=9,rump=5); return P
@@ -65,14 +65,14 @@ def look(n):
     sit(P,X,G,'front',hview=v[0],mirror=v[1]==1,tilt=(8 if n>62 else 4) if v[1]==2 else 0,squash=round(.5+.5*sn(n/28)),eye='shut' if sh else 'open',dx={'front':0,'tq':1}[v[0]]*(-1 if v[1]==1 else 1)); return P
 def wave(n):
     P=card(); on=10<=n<46; t=key(n,(4,0),(12,6),(46,6),(54,0)); q=round(key(n,(4,0),(8,3),(12,-2),(16,0)))
-    paw=lambda T,x,y:arm(T,x+63,y+61,-47+20*sn((n-10)/8),11.5)
+    paw=lambda T,x,y:arm(T,x+64,y+62,-47+20*sn((n-10)/8),10.8)
     sit(P,X,G,'front',arms=(None,paw if on else (key(n,(6,20),(10,-40)) if 6<=n<10 else None)),over=on,tilt=round(t/2)*2,squash=q,eye='glad' if 12<=n<48 else 'open',mouth='grin' if 14<=n<44 else 'smile'); return P
 def peek(n):
     P=card(); k=key(n,(4,0),(11,1),(34,1),(36,-.15),(39,0),(50,0),(56,1),(68,1),(70,-.15),(73,0)); pk=key(n,(22,0),(25,1),(31,1),(33,0)); dn=18*k-8*pk; on=k>.12; gl=36<=n<49 or n>=70
     def paw(sx,ex,ey):
         def f(T,x,y): r=math.degrees(math.atan2(ey+18-64,ex-sx)); d0=150 if sx<44 else 30; d1=r if sx>44 else r%360; arm(T,x+sx,y+64,d0+(d1-d0)*min(1,max(0,k)),11.5)
         return f
-    sit(P,X,G,'front',arms=(paw(28,34,34),paw(59.5,49.5,31.5)) if on else (None,None),over=on,dy=round(dn),squash=round(2*k) if k>=0 else -3,eye='glad' if gl else 'open',mouth='grin' if gl else 'smile',tilt=[-4,4][(n//4)%2] if 39<=n<49 or n>=73 else 0); return P
+    sit(P,X,G,'front',arms=(paw(28,34,34),paw(59.5,49.5,31.5)) if on else (None,None),over=on,dy=max(0,round(dn)),squash=round(2*k) if k>=0 else -3,eye='glad' if gl else 'open',mouth='grin' if gl else 'smile',tilt=[-4,4][(n//4)%2] if 39<=n<49 or n>=73 else 0); return P
 def sniff(n):
     P=card(); u=30<=n<54; w=(n//2)%2
     for i in range(6):
@@ -119,7 +119,7 @@ def roll(n):
         for (ex,ey),g in ek:
             dx,dy=ex-68,ey-110; mx,my=round(an[0]+dx*math.cos(t)-dy*math.sin(t)-ex),round(an[1]+dx*math.sin(t)+dy*math.cos(t)-ey)
             for (x,y),c in g.items(): q[x+mx,y+my]=c
-    c=im.crop(im.getbbox()); P=card(); P.im.alpha_composite(c,(round(X-c.width/2+key(m,(10,0),(20,-5),(50,-5),(60,0))),G+2-c.height)); return P
+    c=im.crop(im.getbbox()); P=card(); P.parts=T.parts; P.im.alpha_composite(c,(round(X-c.width/2+key(m,(10,0),(20,-5),(50,-5),(60,0))),G+2-c.height)); return P
 ZED=(['###','..#','.#.','###'],['####','..#.','.#..','####'],['#####','...#.','..#..','.#...','#####'])
 def doze(n):
     P=card(); m=n; nod=round(key(m,(8,0),(16,4),(18,1),(30,6),(66,6),(68,-2),(72,0))); sl=30<=m<66
@@ -132,34 +132,13 @@ def doze(n):
             if a>=0: spr(P,ZED[0 if f<.35 else 1 if f<.7 else 2],X+32+f*14+2*sn(f*1.3),G-82-f*34,{'#':LAV if f<.75 else hx('#6b6296')})
     return P
 # ---- mischief
-def nose(n):
-    P=card()
-    if n<18:
-        k=n%6; stand(P,X,G,arms=(152,-62 if k<3 else -46),h=head('front',4))
-        if k in (1,2):
-            for a in range(0,360,45): r=9+k*2; spr(P,['#'],X+31+r*cs(a/360),G-79+r*sn(a/360),{'#':L})
-        return P
-    if n<50:
-        q=key(n,(18,0),(22,1),(42,1),(46,0)); h=head('front',0,'wide' if n<34 else 'glad'); im=h[0].copy(); p=im.load()
-        for y in range(36,54):
-            for x in range(30,55):
-                if p[x,y] in (N1,N2,N3): p[x,y]=L
-        T=Pic(im=im); T.put(T.ell(41.5,43,5.6*(.8+.3*q),3.2),lambda a,b:N2 if b<42 else N1,False)
-        stand(P,X,G,arms=(-140,-40),h=(im,h[1]),bob=round(-2*q))
-        for s in (-25,25): e=P.ell(X+s,G-71,8.2,8.6); P.put(e,P.ball(e,[(.6,L),(9,A)]))
-        if 26<n<46:
-            f=(n-26)/20
-            for a,b in P.ell(X+17,G-62,3+12*f,2+8*f):
-                if (a+b)%2==0 and (a*7+b*3)%5<4*(1-f*.5): P.p[a,b]=(214,222,240,255)
-        return P
-    m=n-50; sit(P,X,G,'front',squash=[7,5,-2,1][min(3,m)],eye='glad',mouth='grin',tilt=[-4,4][(m//3)%2]); return P
 def pop(n):   # from behind a film's edge (the page lets him up and down): 0 to 11 wide-eyed, then glad
-    P=card(); g=n>=12; sit(P,X,G,'front',eye='glad' if g else 'shut' if n==6 else 'wide',mouth='grin' if g else 'smile',arms=(None,lambda T,x,y:arm(T,x+63,y+61,-55+18*sn(n/6),11.5)) if g else (None,None),over=True,tilt=6 if g else 0); return P
+    P=card(); g=n>=12; sit(P,X,G,'front',eye='glad' if g else 'shut' if n==6 else 'wide',mouth='grin' if g else 'smile',arms=(None,lambda T,x,y:arm(T,x+64,y+62,-55+18*sn(n/6),10.8)) if g else (None,None),over=True,tilt=6 if g else 0); return P
 def pull(n): return key(n,(12,0),(20,.4),(24,.3),(32,1),(36,.8),(42,1.2)) if n<44 else (0,-.35,.2,-.1,0)[min(4,n-44)]
 def tug(n):
     P=card(); k=pull(n)
-    if n<44: w=(n//2)%2 if n>28 else 0; stand(P,X,G,near=(-6+w,0),far=(6-w,0),sway=round(-3+6*k)+w,bob=round(3-3*k),arms=(72,112),h=head('front',round((-2+7*k)/2)*2,'open' if n<=28 else 'tight','smile' if n<28 else 'oh',(0,1) if n<14 else (0,0))); return P
-    m=n-44; sit(P,X,G,'front',squash=[8,5,-2,1,0][min(4,m)],rise=[0,0,5,0][min(3,m)],eye='tight' if m<4 else 'wide' if m<18 else 'glad',mouth='oh' if m<18 else 'grin',tilt=0 if m<18 else [-4,4][(m//3)%2])
+    if n<44: w=(n//2)%2 if n>28 else 0; stand(P,X,G,near=(-6+w,0),far=(6-w,0),sway=round(-3+6*k)+w,bob=round(3-3*k),arms=(72,112),h=head('tq',round((-2+7*k)/2)*2,'open' if n<=28 else 'shut','smile' if n<28 else 'oh',(0,1) if n<14 else (0,0))); return P
+    m=n-44; sit(P,X,G,'front',squash=[8,5,-2,1,0][min(4,m)],rise=[0,0,5,0][min(3,m)],eye='shut' if m<4 else 'wide' if m<18 else 'glad',mouth='oh' if m<18 else 'grin',tilt=0 if m<18 else [-4,4][(m//3)%2])
     if m<16: stars(P,m,2)
     return P
 def wobble(n): P=card(); w=round(5*sn(n/9)); stand(P,X,G,near=(-3,0),far=(3,6 if (n//3)%2 else 0),sway=w,arms=(150+45*sn(n/7),30+45*sn(n/7)),tilt=2*w,eye='wide',mouth='oh'); return P
@@ -169,7 +148,7 @@ HEART=['.##.##.','#######','#######','.#####.','..###..','...#...']
 def hug(n):
     q=(n//5)%2 if n>8 else 0; rise=round(key(n,(0,8),(6,0),(42,0),(47,8))); f=dict(squash=2*q,tilt=[-6,6][(n//10)%2],eye='glad',mouth='smile' if n<16 else 'grin')
     U,O=card(),card(); none=lambda T,x,y:None; sit(U,X,G,'front',arms=(none,none),**f)
-    y0=G-120+2*q; arm(O,X-45+27,y0+66,38-q*8); arm(O,X-45+62,y0+65,142+q*8)
+    y0=G-120+2*q; arm(O,X-45+27,y0+66,38-q*8,on=U); arm(O,X-45+62,y0+65,142+q*8,on=U)
     if n>10:
         for i in range(2):
             t=((n-10)/16+i/2)%1; spr(O,HEART,X+26+6*sn(t*2)+i*5,G-96-26*t,{'#':PINK if t<.75 else hx('#7d3354')})
@@ -184,7 +163,7 @@ def dark(n):   # all that is seen of him with the lights out
     return P
 def giggle(n): P=card(); stand(P,X,G,bob=n//2%2,arms=(150-14*(n//2%2),30+14*(n//2%2)),h=head('front',[-4,4][(n//4)%2],'glad','grin')); return P
 def lake(n):
-    P=card(); m=n; hit=m in (14,15,16,24,25,26); u=m in (11,12,13,21,22,23); q=2 if hit else 0; t=2*round(3*sn(n/36)); sit(P,X,G,'back',tilt=t,squash=q); arm(P,X+17,G-61,-62 if u else -18 if hit else -30); P.stick(head('back',t),X+2,G-64+q)
+    P=card(); m=n; hit=m in (14,15,16,24,25,26); u=m in (11,12,13,21,22,23); q=2 if hit else 0; t=2*round(3*sn(n/36)); sit(P,X,G,'back',tilt=t,squash=q,arms=(None,-62 if u else -18 if hit else -30))
     for s in (14,24):
         f=(m-s)/9
         if 0<=f<1:
@@ -195,4 +174,4 @@ CLIPS={'waddle':(waddle,10),'waddle.b':(back(waddle),10),'cub':(cub,12),'cub.b':
  'down':(down,6),'up':(up,5),'crouch':(crouch,4),'plop':(plop,6),'trip':(trip,38),'creep':(creep,8),'wiggle':(wiggle,18),'leap':(leap,9),'land':(land,29),
  'rest':(rest,56),'gaze.l':(lambda n:gaze(n,-1),12),'gaze.m':(lambda n:gaze(n,0),12),'gaze.r':(lambda n:gaze(n,1),12),
  'look':(look,84),'wave':(wave,60),'peek':(peek,80),'sniff':(sniff,60),'butterfly':(butterfly,84),'film':(film,72),'roll':(roll,72),'doze':(doze,90),
- 'nose':(nose,68),'pop':(pop,24),'tug':(tug,84),'wobble':(wobble,22),'hug':(hug,48),'reach':(reach,20),'dark':(dark,28),'giggle':(giggle,24),'lake':(lake,72)}
+ 'pop':(pop,24),'tug':(tug,84),'wobble':(wobble,22),'hug':(hug,48),'reach':(reach,20),'dark':(dark,28),'giggle':(giggle,24),'lake':(lake,72)}

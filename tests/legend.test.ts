@@ -16,8 +16,9 @@ const film = (over: Partial<Meta> = {}): Meta => ({
 
 describe("the floor's legend (owner's testers, 2026-09-27: 'not knowing what to do … what to click on'; 09-28: 'still unclear … a not so tech-savvy person')", () => {
   it('tells a stranger what to do, in sentences — for a mouse and for a thumb', () => {
-    expect(legendText(true)).toBe('DRAG TO MOVE AROUND ▪ SCROLL TO ZOOM ▪ HOVER A FILM TO PREVIEW IT ▪ CLICK IT TO OPEN');
-    expect(legendText(false)).toBe('DRAG TO MOVE AROUND ▪ PINCH TO ZOOM ▪ TAP A FILM TO PREVIEW IT ▪ TAP IT AGAIN TO OPEN');
+    // (owner, 2026-12-29: 'DRAG TO MOVE AROUND => "LEFT-CLICK DRAG TO MOVE"'; a finger has no left button)
+    expect(legendText(true)).toBe('LEFT-CLICK DRAG TO MOVE ▪ SCROLL TO ZOOM ▪ HOVER A FILM TO PREVIEW IT ▪ CLICK IT TO OPEN');
+    expect(legendText(false)).toBe('DRAG TO MOVE ▪ PINCH TO ZOOM ▪ TAP A FILM TO PREVIEW IT ▪ TAP IT AGAIN TO OPEN');
     expect(FLOOR_LEGEND.fine).toBe(legendText(true));
   });
 

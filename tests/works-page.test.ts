@@ -312,7 +312,7 @@ describe('a chapter flip that THE LIST overlaps (its button stays live: the stat
     h.exitHeld = exit.p;
     v.tab('machine').dispatch('click');
     await settle();
-    v.toggle.dispatch('click'); // LIST ALL 5 FILMS, while CH·01's floor is still leaving
+    v.toggle.dispatch('click'); // THE LIST, while COLORIST's floor is still leaving
     expect(v.main.classList.contains('is-list')).toBe(true);
     exit.open();
     await settle(150);
@@ -335,7 +335,7 @@ describe('a chapter flip that THE LIST overlaps (its button stays live: the stat
     h.createHeld = build.p;
     v.tab('machine').dispatch('click');
     await settle();
-    expect(h.worlds.length).toBe(1); // (CH·01's floor is gone, CH·02's not yet built)
+    expect(h.worlds.length).toBe(1); // (COLORIST's floor is gone, AI's not yet built)
     v.toggle.dispatch('click');
     build.open();
     await settle(150);
@@ -372,35 +372,35 @@ describe('a chapter flip that THE LIST overlaps (its button stays live: the stat
 // (the review's scan, 2026-12-23: a tab tapped within about 0.6 s of another was dropped without a sign)
 describe('a tab tapped while the strip is still changing', () => {
   it('is gone to once the change ends', async () => {
-    const v = await visit('', true); // (EDITOR, the first tab)
-    h.strip!.onTune('human');
+    const v = await visit('', true); // (COLORIST, the tab WORK opens on)
+    h.strip!.onTune('editor');
     h.strip!.onTune('machine');
     await settle(400);
-    expect(h.tuned).toEqual(['human', 'machine']);
+    expect(h.tuned).toEqual(['editor', 'machine']);
     expect(v.loc.search).toBe('?ch=machine');
   });
   it('the last tap wins: a tap back on the tab being opened cancels the one waiting, one on the tab left goes back', async () => {
     await visit('', true);
-    h.strip!.onTune('human');
+    h.strip!.onTune('editor');
     h.strip!.onTune('machine');
-    h.strip!.onTune('human');
+    h.strip!.onTune('editor');
     await settle(400);
-    expect(h.tuned).toEqual(['human']);
+    expect(h.tuned).toEqual(['editor']);
     h.strip!.onTune('machine');
-    h.strip!.onTune('human');
+    h.strip!.onTune('editor');
     await settle(400);
-    expect(h.tuned).toEqual(['human', 'machine', 'human']);
+    expect(h.tuned).toEqual(['editor', 'machine', 'editor']);
   });
   it('a tap on the tab showing changes nothing, and THE LIST opened meanwhile drops the one waiting', async () => {
     const v = await visit('', true);
-    h.strip!.onTune('editor');
+    h.strip!.onTune('human');
     await settle(200);
     expect(h.tuned).toEqual([]);
-    h.strip!.onTune('human');
+    h.strip!.onTune('editor');
     h.strip!.onTune('machine');
     h.strip!.onAll();
     await settle(400);
-    expect(h.tuned).toEqual(['human']);
+    expect(h.tuned).toEqual(['editor']);
     expect(v.main.classList.contains('is-list')).toBe(true);
   });
   it("the foot passes every tap on, the lit tab's too: the page knows which one it is changing to", () => {
@@ -409,19 +409,19 @@ describe('a tab tapped while the strip is still changing', () => {
   });
   it('not on the film wall: a floor is never torn down the moment it is built', async () => {
     const v = await visit('');
-    v.tab('human').dispatch('click');
+    v.tab('editor').dispatch('click');
     v.tab('machine').dispatch('click');
     await settle(400);
-    expect(v.world().chapter).toBe('human');
+    expect(v.world().chapter).toBe('editor');
   });
 });
 
 // (the review's scan, 2026-12-23: the strip's place was kept only when a pane was tapped, so a Back after leaving by the
 // header, or from THE LIST, stood on an older film or on film 1)
 describe("the strip's place, kept however the visitor leaves", () => {
-  const at = { ch: 'editor', pane: 4, part: 0.25 };
+  const at = { ch: 'human', pane: 4, part: 0.25 };
   it('the page left from the strip keeps where it stands, over an older place', async () => {
-    const v = await visit('', true, { state: { reel: { ch: 'editor', pane: 1, part: 0 }, rvlPlace: { y: 3 } } });
+    const v = await visit('', true, { state: { reel: { ch: 'human', pane: 1, part: 0 }, rvlPlace: { y: 3 } } });
     h.place = at;
     v.win.dispatch('pagehide');
     expect(entryOf(v.hist.state)).toEqual({ view: 'floor', reel: at });
@@ -432,7 +432,7 @@ describe("the strip's place, kept however the visitor leaves", () => {
     h.place = at;
     h.strip!.onAll();
     expect(entryOf(v.hist.state)).toEqual({ view: 'list', pushed: true, reel: at });
-    h.place = { ch: 'editor', pane: 9, part: 0 }; // (the strip stands still under THE LIST: nothing is kept from there)
+    h.place = { ch: 'human', pane: 9, part: 0 }; // (the strip stands still under THE LIST: nothing is kept from there)
     v.win.dispatch('pagehide');
     expect(entryOf(v.hist.state).reel).toEqual(at);
     v.hist.back();
@@ -570,25 +570,28 @@ describe("a chapter flip keeps the address's other parameters", () => {
     expect(v.hist.state).toEqual(before);
     v.tab('editor').dispatch('click');
     await settle(150);
+    expect(v.loc.search).toBe('?stats=1&gfx=lite&ch=editor');
+    v.tab('human').dispatch('click');
+    await settle(150);
     expect(v.loc.search).toBe('?stats=1&gfx=lite');
   });
 
-  it("back to CH·01 from an address that carries nothing else: the plain address, not the old query", async () => {
+  it("back to the tab WORK opens on from an address that carries nothing else: the plain address, not the old query", async () => {
     const v = await visit('?ch=machine');
-    v.tab('editor').dispatch('click');
+    v.tab('human').dispatch('click');
     await settle(150);
     expect(v.loc.search).toBe('');
     expect(v.loc.pathname).toBe('/works.html');
-    expect(v.world().chapter).toBe('editor');
+    expect(v.world().chapter).toBe('human');
   });
 });
 
 // (owner, 2026-12-23: "Also I prefer archiving \"filmmaker\" instead.") an address shared while FILMMAKER had its tab
 describe('an address that names a tab by a name the page does not write', () => {
   for (const name of ['filmmaker', 'director', 'junk']) {
-    it(`?ch=${name} opens the first tab, and what the page writes next no longer names it`, async () => {
+    it(`?ch=${name} opens the tab WORK opens on, and what the page writes next no longer names it`, async () => {
       const v = await visit(`?ch=${name}&stats=1`);
-      expect(v.world().chapter).toBe('editor');
+      expect(v.world().chapter).toBe('human');
       expect(v.loc.search).toBe('?stats=1');
       v.toggle.dispatch('click'); // (THE LIST by hand: it builds its address from the one on show)
       expect(v.loc.search).toBe('?stats=1&view=list');
@@ -601,7 +604,7 @@ describe('an address that names a tab by a name the page does not write', () => 
     v.win.dispatch('popstate', {});
     await settle(20);
     expect(v.loc.search).toBe('?stats=1');
-    expect(v.world().chapter).toBe('editor');
+    expect(v.world().chapter).toBe('human');
   });
 
   it('a plain word becomes its key', async () => {
@@ -815,7 +818,7 @@ describe("the floor's module (and Pixi with it) loads only where a floor is buil
     expect(h.worldLoads, "a PC's boot").toBe(1);
     await visit('');
     expect(h.worldLoads, 'loaded once').toBe(1);
-    expect(h.worlds.map((w) => w.chapter)).toEqual(['editor']);
+    expect(h.worlds.map((w) => w.chapter)).toEqual(['human']);
   });
 
   it("a PC's poster task waits for the floor's module: the loading screen closes on a floor ready to stand", async () => {
@@ -854,6 +857,6 @@ describe("the floor's module (and Pixi with it) loads only where a floor is buil
     expect(h.worldLoads).toBe(0);
     await visit('');
     expect(tries, 'the mount asked again').toBe(2);
-    expect(h.worlds.map((w) => w.chapter)).toEqual(['editor']);
+    expect(h.worlds.map((w) => w.chapter)).toEqual(['human']);
   });
 });

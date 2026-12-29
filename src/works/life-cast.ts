@@ -3,10 +3,14 @@
  *  A figure the atlas does not hold is left out, so a name can stand here before its rig is baked. */
 import { toFloor, type Kind, type Spot, type Temper, type WorldRect } from './life-plan';
 
-/** World units an art pixel: two CSS pixels at a PC's opening (the floor at half scale). */
+/** World units an art pixel, where the floor opens as far out as it did when the cast was drawn: a tablet's. */
 export const K = 4;
+/** ...and where this window opens it at the scale `opened`. A PC's wall opens nearer since 2026-12-29 (1.1 to 1.5 times,
+ *  works/opening.ts), and the robots would have grown with it, to three times the teddy's own dots on a wide screen; the
+ *  owner had them left as large on the screen as they were ("Leave them as they are"). Never under a pixel there. */
+export const castDot = (opened: number, fine: boolean): number => (fine ? Math.min(K, Math.max(K * 0.75, 1 / opened)) : K);
 /** At rest every art pixel is a whole number of the screen's own (works/life.ts), so a figure may be drawn up to a
- *  third larger than K says (2 screen pixels where 1.5 were meant). The plan keeps it clear of the films at that size. */
+ *  third larger than that says (2 screen pixels where 1.5 were meant). The plan keeps it clear of the films at that size. */
 export const DRAWN = 4 / 3;
 
 interface Manner {
@@ -54,16 +58,17 @@ export const FEW: Density = 0, USUAL: Density = 1;
 /** How bright the cast stands against the films: the films lead (and the cast dims with the carpet when one wakes). */
 export const CAST_LIGHT = 0.8;
 
-/** The kinds the plan moves, and how many of each: the manners above, sized from the baked pictures. */
-export function castFor(figures: Record<string, BakedFigure>, density: Density): { kinds: Kind[]; counts: number[] } {
+/** The kinds the plan moves, and how many of each: the manners above, sized from the baked pictures at `dot` world units a
+ *  pixel (their speeds are their strides, so those go with it). */
+export function castFor(figures: Record<string, BakedFigure>, density: Density, dot = K): { kinds: Kind[]; counts: number[] } {
   const kinds: Kind[] = [], counts: number[] = [];
   for (const [figure, m] of Object.entries(MANNERS)) {
     const f = figures[figure];
     if (!f || !f.clips.idle || m.count[density] === 0) continue;
     const [ax, ay] = f.anchor;
     kinds.push({
-      figure, gait: m.gait, temper: m.temper, speed: m.speed, rest: m.rest, legs: m.legs, drawn: m.drawn, likes: m.likes, travel: m.travel,
-      up: ay * K * DRAWN, down: (f.h - ay) * K * (f.h > ay ? DRAWN : 1), half: Math.max(ax, f.w - ax) * K * DRAWN,
+      figure, gait: m.gait, temper: m.temper, speed: (m.speed * dot) / K, rest: m.rest, legs: m.legs, drawn: m.drawn, likes: m.likes, travel: m.travel,
+      up: ay * dot * DRAWN, down: (f.h - ay) * dot * (f.h > ay ? DRAWN : 1), half: Math.max(ax, f.w - ax) * dot * DRAWN,
       body: Math.max(ax, f.w - ax) * K,
       frames: { idle: f.clips.idle.length, move: (f.clips['move.sw'] ?? f.clips.move ?? []).length, act: (f.clips.act ?? f.clips.turn ?? []).length },
     });

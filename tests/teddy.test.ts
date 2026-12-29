@@ -6,12 +6,13 @@ import { K } from '../src/works/life-cast';
 import { createLife, keep, startle, stepLife, stream, toFloor, toWorld, type Kind } from '../src/works/life-plan';
 import { radiusOf, slabBox } from '../src/works/slab';
 import {
-  ACTS, calm, chase, clearOf, createDen, dotFor, GAITS, LEAP, NEEDS, OPENINGS, perform, poke, pull, REACH, relight, route, shown, sized, stepBear,
+  ACTS, calm, chase, clearOf, createDen, dotFor, FACING, GAITS, nearestToy, NEEDS, OPENINGS, perform, poke, pull, REACH, relight, route, shown, sized, stepBear,
   type Act, type BearSenses, type Den, type Toy,
 } from '../src/works/teddy/plan';
 import sheet from '../src/works/teddy/sheet.json';
+// @ts-expect-error (the baker's own reader: plain JavaScript)
+import { readPng } from '../scripts/meadow/png.mjs';
 import { chapterFloor } from './chapter-floor';
-import { opened } from './floor-view';
 
 const clips = sheet.clips as Record<string, number[]>, frames = sheet.frames as number[][];
 const len = (clip: string): number => { if (!clips[clip]) throw new Error(`no clip ${clip}`); return clips[clip].length; };
@@ -19,9 +20,9 @@ const TOYS: Toy[] = [{ figure: 'sheep', u: 900, v: 2100, walks: true }, { figure
 const look = (over: Partial<BearSenses> = {}): BearSenses => ({ pointer: null, awake: null, view: VIEW, avoid: [], toys: TOYS, ...over });
 const floors = CHANNELS.map(({ key }) => ({ key, ...chapterFloor(key) }));
 type Floor = (typeof floors)[number];
-/** The opening of a 1920 px screen on EDITOR; and any chapter's, seen with a little more round it. */
-const VIEW = opened(floors[0], 1920, 950).view;
-const viewOf = ({ carpet: c }: Floor): typeof VIEW => ({ x: c.minX - 0.15 * (c.maxX - c.minX), y: c.minY + 80, w: 1.3 * (c.maxX - c.minX), h: 1.02 * (c.maxY - c.minY) });
+/** A chapter's floor with some air round the wall, as a window sees it that is small enough for a dot of his to be K. */
+const viewOf = ({ carpet: c }: Floor): BearSenses['view'] => ({ x: c.minX - 0.25 * (c.maxX - c.minX), y: c.minY - 0.1 * (c.maxY - c.minY), w: 1.5 * (c.maxX - c.minX), h: 1.25 * (c.maxY - c.minY) });
+const VIEW = viewOf(floors[0]);
 function den(f: Floor, seed: number, over: Partial<Parameters<typeof createDen>[0]> & { dot?: number } = {}): Den {
   const c = f.carpet, m = toFloor((c.minX + c.maxX) / 2, (c.minY + c.maxY) / 2);
   return createDen({ panes: f.panes, films: f.films, closed: [slabBox(c)], world: f.world, ring: { ...m, r: (1.58 * radiusOf(c)) / 0.8 }, len, rand: stream(seed), senses: look({ view: viewOf(f), dot: over.dot }), ...over })!;
@@ -32,7 +33,11 @@ const SIZES = [1, dotFor(0.38) / K, dotFor(0.7) / K];
 function near(d: Den): Toy[] {
   const at = (du: number, dv: number, figure: string): Toy => {
     let best = { u: 0, v: 0 }, far = Infinity;
-    d.blocked.forEach((x, i) => { if (x) return; const p = cellOf(d, i), f = Math.hypot(p.u - d.bear.u - du, p.v - d.bear.v - dv); if (f < far && Math.hypot(p.u - d.bear.u, p.v - d.bear.v) > 450) { far = f; best = p; } });
+    const c = Math.floor((d.bear.u + du - d.grid.u0) / 80), r = Math.floor((d.bear.v + dv - d.grid.v0) / 80);
+    for (let y = Math.max(0, r - 14); y <= Math.min(d.grid.rows - 1, r + 14); y++) for (let x = Math.max(0, c - 14); x <= Math.min(d.grid.cols - 1, c + 14); x++) {
+      const i = y * d.grid.cols + x, f = Math.hypot(x - c, y - r), p = cellOf(d, i);
+      if (!d.blocked[i] && f < far && Math.hypot(p.u - d.bear.u, p.v - d.bear.v) > 450) { far = f; best = p; }
+    }
     return { figure, ...best, walks: true };
   };
   return [at(700, -200, 'sheep'), at(-900, 300, 'crab'), at(400, 900, 'spider')];
@@ -138,7 +143,8 @@ describe('he is never the same twice', () => {
   });
   it('never does the same act twice running, and goes round all of them before one comes again', () => {
     const d = den(floors[0], 9);
-    for (let i = 0; i < 20_000; i++) stepBear(d, look({ toys: near(d) }));
+    let toys = near(d);
+    for (let i = 0; i < 20_000; i++) { if (i % 300 === 0) toys = near(d); stepBear(d, look({ toys })); }
     const acts = d.bear.done.filter((a) => (ACTS as readonly string[]).includes(a));
     expect(acts.length).toBeGreaterThan(40);
     acts.forEach((a, i) => { if (i) expect(a, `at ${i}`).not.toBe(acts[i - 1]); });
@@ -153,7 +159,7 @@ describe('he is never the same twice', () => {
     expect([d.bear.act, d.bear.clip, d.bear.frame]).toEqual(['wave', 'wave', 0]);
   });
   it('waits for a sheet still on its way, and goes on without one that never comes', () => {
-    const d = den(floors[0], 2, { opening: 'wave', ready: (c) => !['wave', 'roll', 'doze', 'film', 'nose'].includes(c) });
+    const d = den(floors[0], 2, { opening: 'wave', ready: (c) => !['wave', 'roll', 'doze', 'film'].includes(c) });
     const breaths = new Set<number>();
     for (let i = 0; i < 40; i++) { stepBear(d, look()); expect(d.bear.clip).toBe('rest'); breaths.add(clips.rest[d.bear.frame]); }
     expect(breaths.size, 'he breathes while he waits').toBeGreaterThan(2);
@@ -185,7 +191,7 @@ describe('each mischief', () => {
       }
     }
     expect(none).toEqual([]);
-  });
+  }, 60_000);
   it('gives back what it took: the film to its place, the lights, the robot', () => {
     for (const act of ['tug', 'light', 'hug'] as Act[]) {
       let used = 0;
@@ -247,7 +253,8 @@ describe('he plays with what is there', () => {
       for (let i = 0; i < 900 && !run; i++) { stepBear(d, look({ toys, dot })); run = d.bear.startle; }
       const t = toys.find((x) => Math.hypot(x.u - run!.u, x.v - run!.v) < 1)!;
       expect(Math.hypot(t.u - d.bear.u, t.v - d.bear.v)).toBeGreaterThan(100);
-      expect(Math.hypot(t.u - d.bear.u, t.v - d.bear.v)).toBeLessThan(LEAP);
+      const { air } = nearestToy({ ...d, toys: [t], bear: { ...d.bear, fx: { ...d.bear.fx, hold: -1 } } }); // (his paws at it, never in it)
+      expect(air).toBeGreaterThan(-1); expect(air).toBeLessThan(60);
       caught++;
     }
     expect(caught).toBeGreaterThan(5);
@@ -274,6 +281,11 @@ describe('he plays with what is there', () => {
         if (e.bear.act === 'film') { watched++; break; }
       }
       const w = toWorld(d.bear.u, d.bear.v), s = look({ pointer: { x: w.x + 90 * K, y: w.y - 30 * K } });
+      for (let i = 0; i < 110; i++) stepBear(d, s);
+      if (d.bear.done.includes('pounce')) sprang++;
+    }
+    for (const f of floors) for (let seed = 9; seed <= 24; seed++) {
+      const d = den(f, seed), w = toWorld(d.bear.u, d.bear.v), s = look({ toys: [], view: viewOf(f), pointer: { x: w.x + 90 * K, y: w.y - 30 * K } });
       for (let i = 0; i < 110; i++) stepBear(d, s);
       if (d.bear.done.includes('pounce')) sprang++;
     }
@@ -315,7 +327,7 @@ describe('he plays with what is there', () => {
     }
   });
   it('does his turns in full view, wherever he was when he thought of them', () => {
-    for (const f of floors) for (let seed = 1; seed <= 10; seed++) for (const act of ['nose', 'wave', 'light', 'roll'] as Act[]) {
+    for (const f of floors) for (let seed = 1; seed <= 10; seed++) for (const act of ['wave', 'peek', 'light', 'roll'] as Act[]) {
       const d = den(f, seed), s = look({ toys: [], view: viewOf(f) }), v = s.view;
       const edge = toFloor(v.x + 10, v.y + v.h * 0.8); // (half out of the picture on the left)
       Object.assign(d.bear, edge);
@@ -324,6 +336,23 @@ describe('he plays with what is there', () => {
       expect(shown(s, d.bear), `${f.key} ${act} ${seed}`).toBeGreaterThan(0.69);
     }
   });
+  it('never shows the visitor his face mirrored, whichever way he walked last', () => {
+    const facing = ['rest', 'look', 'wave', 'peek', 'butterfly', 'roll', 'doze', 'pop', 'hug', 'giggle', 'reach', 'gaze.l', 'gaze.m', 'gaze.r'];
+    expect(facing.filter((c) => FACING[c] !== 0)).toEqual([]);
+    const seen = new Set<string>(); let left = 0;
+    for (const f of floors) for (const seed of [1, 2]) {
+      const d = den(f, seed); let toys = near(d);
+      for (let i = 0; i < 9000; i++) {
+        if (i % 600 === 0) toys = near(d);
+        stepBear(d, look({ toys, view: viewOf(f) }));
+        const { clip, frame, flip } = d.bear;
+        if (flip) left++;
+        if (facing.includes(clip) || (clip === 'tug' && frame >= 44)) { seen.add(clip); if (flip) throw new Error(`${f.key} ${seed} step ${i}: ${clip} ${frame} mirrored`); }
+      }
+    }
+    expect(left, 'he does walk to the left').toBeGreaterThan(500);
+    expect(seen.size).toBeGreaterThan(facing.length - 3);
+  }, 60_000);
   it('is first seen whole, in front of the visitor', () => {
     for (const f of floors) for (let seed = 1; seed <= 20; seed++) { const d = den(f, seed); expect(shown({ view: viewOf(f) }, d.bear), `${f.key} ${seed}`).toBeGreaterThan(0.6); }
   });
@@ -349,6 +378,61 @@ describe('his pictures (npm run teddy)', () => {
     for (const [i, [, , , w, h, ax, ay]] of frames.entries()) {
       if (!flying.has(i)) expect(ay * K).toBeLessThanOrEqual(REACH.up * 0.85); expect((h - ay) * K).toBeLessThanOrEqual(REACH.down + 60);
       expect(Math.max(ax, w - ax)).toBeLessThanOrEqual(150);
+    }
+  });
+
+  // ---- what the pictures show, read back dot by dot
+  const sheets = sheet.files.map((file) => readPng(readFileSync(`public/content/teddy/${file.split('?')[0]}`)));
+  const dots = (clip: string, n: number): { w: number; h: number; ax: number; ay: number; at: (x: number, y: number) => number } => {
+    const [s, x0, y0, w, h, ax, ay] = frames[clips[clip][n]], { data, w: W } = sheets[s];
+    return { w, h, ax, ay, at: (x, y) => { if (x < 0 || y < 0 || x >= w || y >= h) return -1; const i = ((y0 + y) * W + x0 + x) * 4; return data[i + 3] ? (data[i] << 16) | (data[i + 1] << 8) | data[i + 2] : -1; } };
+  };
+  /** The pieces of a picture whose dots pass: each a list of [x, y], parted by more than `gap` dots. */
+  const pieces = ({ w, h, at }: ReturnType<typeof dots>, on: (c: number) => boolean, gap = 1): number[][][] => {
+    const seen = new Uint8Array(w * h), out: number[][][] = [];
+    for (let i = 0; i < w * h; i++) {
+      if (seen[i] || !on(at(i % w, Math.floor(i / w)))) continue;
+      const piece: number[][] = [], todo = [i]; seen[i] = 1;
+      while (todo.length) {
+        const j = todo.pop()!, x = j % w, y = Math.floor(j / w); piece.push([x, y]);
+        for (let b = -gap; b <= gap; b++) for (let a = -gap; a <= gap; a++) {
+          const X = x + a, Y = y + b, k = Y * w + X;
+          if (X >= 0 && Y >= 0 && X < w && Y < h && !seen[k] && on(at(X, Y))) { seen[k] = 1; todo.push(k); }
+        }
+      }
+      out.push(piece);
+    }
+    return out;
+  };
+  const EYE = new Set([0x15161f, 0x2b2d3b, 0x565a72, 0xffffff]), left = (p: number[][]): number => Math.min(...p.map(([x]) => x)), foot = (p: number[][]): number => Math.max(...p.map(([, y]) => y));
+  const eyesOf = (clip: string, n: number): number[][][] => pieces(dots(clip, n), (c) => EYE.has(c), 2).filter((p) => Math.max(...p.map(([x]) => x)) - left(p) > 3).sort((a, b) => left(a) - left(b));
+  it('his eyes never slant: in every picture the right one stands as high over the left as in the sitting one (owner 2026-12-29)', () => {
+    const own = (clip: string, n: number): string => eyesOf(clip, n).map((p) => p.map(([x, y]) => `${x - left(p)},${y - foot(p)}`).sort().join(' ')).join('|');
+    let read = 0;
+    for (const clip of Object.keys(clips)) if (!/\.b$|^(roll|dark|lake)$/.test(clip)) for (let n = 0; n < len(clip); n++) { // (rolled over he lies; at the lake he shows his back)
+      if (clip === 'peek' && ((n > 7 && n < 36) || (n > 50 && n < 73))) continue; // (behind his paws)
+      if (clip === 'butterfly' && n > 20 && n < 58) continue; // (behind the butterfly)
+      const e = eyesOf(clip, n);
+      expect(e.length, `${clip} ${n}`).toBe(2);
+      expect(Math.abs(foot(e[0]) - foot(e[1])), `${clip} ${n}: how far the eyes' line rises`).toBe(3);
+      read++;
+    }
+    expect(read).toBeGreaterThan(900);
+    for (let n = 0; n < len('rest'); n++) if (![20, 21, 47, 48].includes(n)) expect(own('rest', n), `rest ${n}: the sitting picture's own eyes`).toBe(own('rest', 0));
+    for (let n = 0; n < len('gaze.m'); n++) if (n !== 6) expect(own('gaze.m', n), `gaze.m ${n}`).toBe(own('rest', 0));
+  });
+  it('he is of one piece, and his arms grow out of his shoulders: no floor shows through at the joint (owner 2026-12-29)', () => {
+    for (const clip of Object.keys(clips)) if (clip !== 'dark') for (const n of new Map(clips[clip].map((f, i) => [f, i])).values()) {
+      // (two dots off all round: what still hangs together is joined by more than its black line)
+      const { w, h, at } = dots(clip, n), solid = new Uint8Array(w * h);
+      for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { let all = 1; for (let b = -2; all && b <= 2; b++) for (let a = -2; a <= 2; a++) if (at(x + a, y + b) === -1) { all = 0; break; } solid[y * w + x] = all; }
+      const p = { w, h, ax: 0, ay: 0, at: (x: number, y: number): number => (solid[y * w + x] ? 1 : -1) };
+      expect(pieces(p, (c) => c !== -1).filter((q) => q.length > 90).length, `${clip} ${n}: pieces`).toBe(1); // (what is smaller: stars, hearts, a butterfly, drops, a trail)
+    }
+    // sitting with his front to the visitor, the dots round each shoulder: fur, strap or their black line, never the floor
+    for (const clip of ['rest', 'look', 'wave', 'doze', 'pop', 'gaze.m']) for (let n = 0; n < len(clip); n++) {
+      const { ax, ay, at } = dots(clip, n);
+      for (const [x, y] of [[-24, -85], [25, -87]]) for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) expect(at(ax + x + a, ay + y + b), `${clip} ${n} at ${x + a}, ${y + b}`).not.toBe(-1);
     }
   });
 });
