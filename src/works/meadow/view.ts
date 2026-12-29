@@ -4,14 +4,15 @@
  *  and lies on the floor as one quad, so the floor's own sixty frames a second pay for a quad and no more. A picture
  *  out of sight is not redrawn.
  *
- *  THE SLAB IS THE SAFETY NET: the floor is built with its ultramarine slab as before, and the meadow takes its place
- *  only once its files are in and its first picture has been looked at. No files, no WebGL 2, shaders a machine will not
- *  build: the slab stays. */
+ *  THE SLAB IS THE SAFETY NET: the floor is built with its ultramarine slab as before, hidden while the meadow's files
+ *  are coming, and it stands only where no meadow can: no files, no WebGL 2, shaders a machine will not build, a first
+ *  picture that does not look right. */
 import { Assets, Container, Geometry, Mesh, Rectangle, RendererType, RenderTexture, Sprite, Texture } from 'pixi.js';
 import type { Application, Shader, WebGLRenderer } from 'pixi.js';
 import { gsap } from 'gsap';
 import { reducedMotion } from '../../lib/env';
 import { quality } from '../../lib/quality';
+import { design, MEADOW } from '../designs';
 import { slabPlace, type Carpet } from '../slab';
 import { groundShader, quadShader, setUniform } from './light';
 import { DAY, FPS, H, LP, MARK, movers, OX, OY, standing, STILL, W, type Loop, type Mover } from './plan';
@@ -92,16 +93,17 @@ export function mountMeadow(app: Application, worldC: Container, carpet: Carpet,
   const again = (): void => { shown = -1; }; // (a lost graphics context comes back empty)
   app.canvas.addEventListener('webglcontextrestored', again);
 
-  const address = (name: string): string => `/content/meadow/${name}.png?v=${scene.v}`;
-  const file = (name: string): Promise<Texture> => Assets.load<Texture>(address(name));
-  // (a flip of the tab has them already: the scene then stands from the floor's first frame, and no blue shows)
-  const atHand = ['cast', 'ground', 'light'].every((name) => Assets.cache.has(address(name)));
+  // (in already, as a rule: works/designs.ts. The scene then stands from the floor's first frame)
+  const atHand = MEADOW.every((address) => Assets.cache.has(address));
   if (app.renderer.type === RendererType.WEBGL && (app.renderer as WebGLRenderer).context.webGLVersion === 2) {
-    void Promise.all([file('cast'), file('ground'), file('light')]).then(([sheet, ground, light]) => {
+    // THE SLAB NEVER STANDS IN FOR A MEADOW THAT IS STILL COMING (owner, 2026-12-29, of the blue plate they came Back to:
+    // "wtf. Fix!"): its ground lies dark until the meadow comes up on it. It is seen where there is no meadow to come.
+    slab.visible = false;
+    void Promise.all(MEADOW.map(design)).then(([sheet, ground, light]) => {
       if (gone) return;
       for (const t of [sheet, ground, light]) t.source.scaleMode = 'nearest';
       build(sheet, ground, light);
-    }).catch(() => { /* no files, no meadow: the slab stays */ });
+    }).catch(() => { if (!gone && !quad) slab.visible = true; });
   }
 
   function build(sheet: Texture, groundT: Texture, lightT: Texture): void {
@@ -161,14 +163,14 @@ export function mountMeadow(app: Application, worldC: Container, carpet: Carpet,
     draw(shown = frameNow());
     const g = plate(), shader = quadShader(picture), mesh = new Mesh({ geometry: g, shader });
     loose.push({ destroy: () => { g.destroy(); shader.destroy(); } });
-    if (!looksRight(picture, lightT, mesh)) { draw = null; mesh.destroy(); return; }
+    if (!looksRight(picture, lightT, mesh)) { draw = null; mesh.destroy(); slab.visible = true; return; }
     quad = shader;
     mesh.pivot.set(OX, OY);
     mesh.scale.set(unit);
     layer.addChild(mesh);
-    if (atHand) { slab.visible = false; return; }
+    if (atHand) return;
     mesh.alpha = 0;
-    gsap.to(mesh, { alpha: 1, duration: reducedMotion() ? 0 : 0.35, onComplete: () => { if (!gone) slab.visible = false; } });
+    gsap.to(mesh, { alpha: 1, duration: reducedMotion() ? 0 : 0.35 });
   }
 
   /** The first picture, looked at before the slab goes: the baker's numbers came through to the last bit (a browser that
