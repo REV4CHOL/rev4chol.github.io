@@ -12,11 +12,12 @@
  *  them. Then his picture is drawn first with its dots a whole number of pixels larger (`big`) and that is drawn down to
  *  his size, so every dot keeps its edges and none is wider than its neighbour. A whole dot is drawn as it is. */
 import { Assets, Container, Graphics, Rectangle, RenderTexture, Sprite, Texture } from 'pixi.js';
-import type { Application } from 'pixi.js';
+import type { Application, Renderer } from 'pixi.js';
 import { reducedMotion } from '../../lib/env';
 import { K } from '../life-cast';
 import { stream, STEPS, toFloor, toWorld, type Box, type Senses, type WorldRect } from '../life-plan';
 import type { FloorLife } from '../life';
+import { changes } from '../rest';
 import { radiusOf } from '../slab';
 import { BACK, before, calm, chase, createDen, dotFor, GAITS, giant, nearestToy, NEEDS, OPENINGS, perform, poke, relight, sized, stepBear, touches, type Act, type BearSenses, type Den, type Mask } from './plan';
 import sheet from './sheet.json';
@@ -69,6 +70,20 @@ const ROOM = frames.reduce((r, f) => ({ side: Math.max(r.side, f[5] + 1, f[3] - 
 const sheetOf = (clip: string): number => frames[clips[clip][0]][0];
 const cuts = new Map<number, Texture>();
 
+/** WHERE HIS LARGER PICTURE IS DRAWN, once for each renderer and not once a floor: Pixi keeps the buffers of whatever a
+ *  renderer has drawn for as long as that renderer lives, and it outlives the floors. */
+interface Desk { readonly pen: Sprite; large: RenderTexture | null; /** what is drawn there: a frame, and how large its dots */ inked: string }
+const desks = new WeakMap<Renderer, Desk>();
+function deskOf(renderer: Renderer): Desk {
+  let d = desks.get(renderer);
+  if (!d) {
+    const made: Desk = d = { pen: new Sprite(), large: null, inked: '' };
+    desks.set(renderer, made);
+    renderer.canvas.addEventListener('webglcontextrestored', () => { made.inked = ''; }); // (a lost graphics context comes back empty)
+  }
+  return d;
+}
+
 /** The load's number: every floor built takes the next opening act and the next way of walking. */
 function turn(): number {
   try {
@@ -84,38 +99,41 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
   front.sortableChildren = true;
   sprite.visible = cord.visible = false;
   const bases = new Map<number, Texture>(), asked = new Set<number>();
+  // (placed again only when he took a step or a sheet of his came, or something he is placed by moved)
+  const moved = changes();
+  let stepped = true;
   let den: Den | null = null;
   let clock = 0, steps = 0, zoomWas = 0, moving = 0, drawn: (Mask & { from: number }) | null = null, dark = false, tugging = -1, lent = -1;
 
   const fetchSheet = (i: number): void => {
     if (asked.has(i)) return;
     asked.add(i);
-    void Assets.load<Texture>(`/content/teddy/${sheet.files[i]}`).then((t) => { t.source.scaleMode = 'nearest'; bases.set(i, t); if (i === 0) wake(); })
+    void Assets.load<Texture>(`/content/teddy/${sheet.files[i]}`).then((t) => { t.source.scaleMode = 'nearest'; bases.set(i, t); stepped = true; if (i === 0) wake(); })
       .catch(() => { /* no sheet: what is on it is left out; without the first there is no teddy, and the floor is whole */ });
   };
   const ready = (clip: string): boolean => { const i = sheetOf(clip); fetchSheet(i); return bases.has(i); };
   const senses = (): BearSenses => ({ ...o.senses(), hand: o.hand(), toys: o.life.toys(), dot: dotFor(o.opened()), toyDot: o.life.dot() });
   /** His picture with dots of `n` pixels, his foot always at one place in it. */
-  const pen = new Sprite();
-  let large: RenderTexture | null = null, inked = '';
+  const desk = deskOf(app.renderer);
   function big(i: number, cut: Texture, f: number[], n: number): RenderTexture {
-    const w = 2 * ROOM.side * n, h = (ROOM.up + ROOM.down) * n;
-    if (!large || large.width !== w || large.height !== h) {
-      large?.destroy(true);
-      large = RenderTexture.create({ width: w, height: h, resolution: 1, scaleMode: 'linear' });
-      inked = '';
+    const w = 2 * ROOM.side * n, h = (ROOM.up + ROOM.down) * n, { pen } = desk;
+    if (!desk.large || desk.large.width !== w || desk.large.height !== h) {
+      desk.large?.destroy(true);
+      desk.large = RenderTexture.create({ width: w, height: h, resolution: 1, scaleMode: 'linear' });
+      desk.large.source.on('unload', () => { desk.inked = ''; }); // (the card gave it up: under THE LIST, on the way to a film)
+      desk.inked = '';
     }
-    if (inked !== `${i} ${n}`) {
-      inked = `${i} ${n}`;
+    if (desk.inked !== `${i} ${n}`) {
+      desk.inked = `${i} ${n}`;
       pen.texture = cut;
       pen.scale.set(n);
       pen.position.set((ROOM.side - f[5]) * n, (ROOM.up - f[6]) * n);
-      app.renderer.render({ container: pen, target: large, clear: true, clearColor: [0, 0, 0, 0] });
+      app.renderer.render({ container: pen, target: desk.large, clear: true, clearColor: [0, 0, 0, 0] });
     }
-    return large;
+    return desk.large;
   }
   const n = turn(), opening = OPENINGS[n % OPENINGS.length];
-  front.once('destroyed', () => { large?.destroy(true); large = null; pen.destroy(); });
+  front.once('destroyed', () => { desk.pen.texture = Texture.EMPTY; desk.inked = ''; }); // (the desk stays for the next floor)
   fetchSheet(0);
   if (!reducedMotion()) fetchSheet(sheetOf(NEEDS[opening] ?? opening));
 
@@ -137,6 +155,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
   /** What the plan has him do to the floor, done; each only when it changes. */
   function touch(): void {
     if (!den) return;
+    stepped = true;
     const b = den.bear, fx = b.fx;
     if (fx.hold >= 0) o.life.keep(fx.hold);
     if (fx.lent !== lent) { lent = fx.lent; o.life.lend(lent); }
@@ -153,6 +172,9 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
 
   function place(settled: boolean): void {
     if (!den) return;
+    const { layer } = o.life;
+    if (!moved(settled, worldC.scale.x, app.renderer.resolution, worldC.x, worldC.y, layer.x, layer.y, front.x, front.y, desk.inked === '') && !stepped) return;
+    stepped = false;
     const b = den.bear, home = before(den) || b.clip === 'dark' ? front : o.life.layer;
     if (sprite.parent !== home) home.addChild(sprite);
     const i = clips[b.clip][b.frame % clips[b.clip].length], f = frames[i], base = bases.get(f[0]);
@@ -214,7 +236,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       }
       place(moving <= 0);
     },
-    poke: (x, y) => (den && !reducedMotion() ? poke(den, x, y) : false),
+    poke: (x, y) => { stepped = true; return den && !reducedMotion() ? poke(den, x, y) : false; },
     under: (x, y) => den !== null && !reducedMotion() && den.bear.fx.mask === null && touches(den, x, y) !== null,
     letGo: () => { if (den && relight(den)) { touch(); place(moving <= 0); } },
     who() {
@@ -226,6 +248,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       if (!den) return false;
       calm(den); touch();
       den.opening = null;
+      stepped = true;
       return act === 'chase' ? chase(den, senses()) : ready(NEEDS[act] ?? act) && perform(den, senses(), act);
     },
   };

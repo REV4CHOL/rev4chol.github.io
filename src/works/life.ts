@@ -14,6 +14,7 @@ import type { Application } from 'pixi.js';
 import cast from '../lib/cast.json';
 import { reducedMotion } from '../lib/env';
 import { castFor, K, spotsFor, type BakedFigure, type Density } from './life-cast';
+import { changes } from './rest';
 import { clipOf, createLife, keep, poke, startle, stepLife, STEPS, toWorld, type Box, type Giant, type Life, type P, type Senses, type WorldRect } from './life-plan';
 
 // The sheet is fetched and decoded on the page, never on Pixi's image worker. Before using a worker, Pixi starts a
@@ -84,6 +85,9 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
   let sprites: Sprite[] = [];
   let frames: Map<string, Texture[]>[] = [];
   let clock = 0, zoomWas = 0, moving = 0, dot = K, giant: Giant | null = null, over: Container | null = null, by = { x: 0, y: 0 };
+  // (placed again only when a step was taken, or something they are placed by moved: they step twelve times a second)
+  const moved = changes();
+  let stepped = true;
 
   void Assets.load<Texture>(`/content/figures/${cast.file}?v=${cast.v}`).then((base) => {
     if (layer.destroyed) return;
@@ -110,7 +114,10 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
   /** Each figure's frame and place. Settled, on whole screen pixels. */
   function place(settled: boolean): void {
     if (!life) return;
-    const s = worldC.scale.x || 1, res = app.renderer.resolution, size = settled ? whole() / dev() : dot;
+    const s = worldC.scale.x || 1, res = app.renderer.resolution;
+    if (!moved(settled, s, res, worldC.x, worldC.y, layer.x, layer.y, over, over?.x, over?.y, by.x, by.y) && !stepped) return;
+    stepped = false;
+    const size = settled ? whole() / dev() : dot;
     life.actors.forEach((a, i) => {
       const sp = sprites[i], clips = frames[a.kind];
       // (a figure with no trick of its own turns right round for one: the sheep)
@@ -130,9 +137,9 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
   return {
     layer,
     toys: () => (life ? life.actors.map((a) => { const k = life!.kinds[a.kind]; return { figure: k.figure, u: a.u, v: a.v, walks: k.gait === 'walk', body: k.body }; }) : []),
-    keep: (i) => { const a = life?.actors[i]; if (a) keep(a); },
+    keep: (i) => { const a = life?.actors[i]; if (a) { keep(a); stepped = true; } },
     lend: (i) => sprites.forEach((s, n) => { s.visible = n !== i; }),
-    startle: (at, from) => { if (life) startle(life, at, from); },
+    startle: (at, from) => { if (life) { startle(life, at, from); stepped = true; } },
     dot: () => whole() / dev(),
     mind: (g) => { giant = g; },
     ahead: (to, at) => { over = to; by = at; },
@@ -145,13 +152,13 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
         clock += Math.min(dtMs, 250);
         if (clock >= STEP_MS) {
           const senses = { ...o.senses(), giant };
-          for (let n = 0; clock >= STEP_MS && n < 3; n++) { clock -= STEP_MS; stepLife(life, senses); }
+          for (let n = 0; clock >= STEP_MS && n < 3; n++) { clock -= STEP_MS; stepLife(life, senses); stepped = true; }
           if (clock >= STEP_MS) clock = 0;
         }
       }
       place(moving <= 0);
     },
-    poke: (x, y) => (life && !reducedMotion() ? poke(life, x, y) : false),
+    poke: (x, y) => { stepped = true; return life && !reducedMotion() ? poke(life, x, y) : false; },
     census() {
       if (!life) return { cast: 0, overFilms: 0 };
       let over = 0;
