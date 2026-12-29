@@ -11,8 +11,23 @@ import { NARROW_CLASS, narrowWindow, winPin } from './window-fit';
 export const reducedMotion = (): boolean =>
   typeof document !== 'undefined' && document.documentElement.classList.contains('rvl-calm');
 
+/** The page's media queries, each asked for once: a query answers for the page as it is now however old it is, and the floor
+ *  asks at every frame. Only the browser's own are kept (a stand-in's answer may be that moment's alone), and none past a
+ *  change of `matchMedia` itself. */
+const asked = new Map<string, MediaQueryList>();
+let askedOf: typeof window.matchMedia | null = null;
+function media(query: string): boolean {
+  if (askedOf !== window.matchMedia) { asked.clear(); askedOf = window.matchMedia; }
+  let q = asked.get(query);
+  if (!q) {
+    q = window.matchMedia(query);
+    if (typeof MediaQueryList !== 'undefined' && q instanceof MediaQueryList) asked.set(query, q);
+  }
+  return q.matches;
+}
+
 export const finePointer = (): boolean =>
-  typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
+  typeof window !== 'undefined' && media('(pointer: fine)');
 
 /** Is the page laid out as a touch screen's? A touch screen, or a narrow PC window (`rvl-narrow`, set by the poster
  *  lock: lib/window-fit.ts), which takes the tablet's LAYOUT and keeps a mouse's behaviour (`finePointer()` still
@@ -27,7 +42,7 @@ export const touchLayout = (): boolean =>
  *  ratio): a wide window at a high zoom keeps the desktop's budget, as it keeps the desktop's page (lib/poster-lock.ts:
  *  browser zoom changes nothing in a wide window). Read afresh at every call, with no memory. */
 export const isMobile = (): boolean => {
-  if (typeof window === 'undefined' || !window.matchMedia('(max-width: 820px), (pointer: coarse)').matches) return false;
+  if (typeof window === 'undefined' || !media('(max-width: 820px), (pointer: coarse)')) return false;
   if (!finePointer()) return true; // a phone or a tablet: as always, whatever its window says
   if (!(window.outerWidth > 0)) return true; // a window that reports no width cannot be judged: the page's answer stands
   return narrowWindow(window.outerWidth, window.screen?.width || 0, POSTER_W, winPin(location.search));
