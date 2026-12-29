@@ -17,6 +17,11 @@ export function setCursorLabel(text: string | null): void {
   paint(text);
 }
 
+/** A canvas's own code makes the cross a small hand (the works floor: over the teddy, who is petted), and a cross again. */
+export function setCursorHand(on: boolean): void {
+  labelEl?.parentElement?.classList.toggle('is-hand', on);
+}
+
 /** What the label becomes as the pointer comes over `target`: the nearest `data-cursor`'s text, `null` when nothing
  *  there is labelled. Over a canvas, which names its own labels: `undefined` (leave it) while the label on show is
  *  the canvas's own, `null` when the page's chrome left it there.

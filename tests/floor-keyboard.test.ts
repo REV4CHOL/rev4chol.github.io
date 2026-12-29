@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/lib/transitions', () => ({ leaveTo: vi.fn() }));
 vi.mock('../src/lib/sound', () => ({ sound: { click: vi.fn(), hover: vi.fn() } }));
-vi.mock('../src/shell/cursor', () => ({ setCursorLabel: vi.fn() }));
+vi.mock('../src/shell/cursor', () => ({ setCursorHand: vi.fn(), setCursorLabel: vi.fn() }));
 
 // (the event mixin first: without it a Container in node has no isInteractive, and the boundary's hit test throws)
 import 'pixi.js/events';

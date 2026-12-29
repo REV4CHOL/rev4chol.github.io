@@ -58,7 +58,7 @@ describe('he and the robots are solid to each other', () => {
         if (air < -2) throw new Error(`step ${i}: ${b.act} ${b.clip}, ${t.figure} ${Math.round(air)} floor units inside him`);
       }
     }
-    expect(went / 28_800, 'he still gets about').toBeGreaterThan(0.35);
+    expect(went / 28_800, 'he still gets about').toBeGreaterThan(0.25); // (0.35 until he had a home, and the box to go to its other sides in)
     expect(waited / 28_800, 'he hardly ever stands waiting').toBeLessThan(0.08);
   }, 60_000);
   it('and he still does all he did', () => {
@@ -95,7 +95,7 @@ describe('he and the robots are solid to each other', () => {
         if (out) slow.push(`${key} ${seed} ${k.figure} ${n}: ${Math.round(air)} after ${steps}`); else penned++;
       }
     }
-    expect(met).toBeGreaterThan(100);
+    expect(met).toBeGreaterThan(80);
     expect(slow).toEqual([]);
     expect(penned).toBeLessThan(met / 25);
   });

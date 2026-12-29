@@ -21,7 +21,7 @@ import { fillTitle, settleLockup } from '../lib/title';
 import { scrambleEl } from '../lib/scramble';
 import { sound } from '../lib/sound';
 import { leaveTo } from '../lib/transitions';
-import { setCursorLabel } from '../shell/cursor';
+import { setCursorHand, setCursorLabel } from '../shell/cursor';
 import { captionSpot } from './caption';
 import { captionMeta, markFloorOpened } from './legend';
 import { openingFor, reopens, type Box } from './opening';
@@ -159,6 +159,8 @@ export class WorksWorld {
 
   /** where a mouse's pointer is on the floor's canvas, screen px; null when it is off it */
   private pointerAt: { x: number; y: number } | null = null;
+  /** ...and where no film lies under it: the mouse on the bare floor, or on whoever stands there */
+  private handAt: { x: number; y: number } | null = null;
 
   /** what the category tabs stand higher than one row, screen px (constants.tabsOver): the preview, its caption and the
    *  cast keep clear of the tabs as they really stand */
@@ -347,6 +349,7 @@ export class WorksWorld {
       if (!finePointer()) return;
       const over = document.elementFromPoint(e.clientX, e.clientY) === app.canvas; // (asked once a move)
       w.pointerAt = over ? { x: e.global.x, y: e.global.y } : null;
+      w.handAt = over && e.target === app.stage ? w.pointerAt : null;
       let hit: string | null = null;
       for (let o = e.target as Container | null; o; o = o.parent) if (o instanceof ProjectTile) { hit = o.project.slug; break; }
       // only the floor itself wakes a pane: Pixi hit-tests every pointer move on the whole document, so a pane lying
@@ -358,7 +361,7 @@ export class WorksWorld {
     });
     // the pointer left the floor's canvas, for the page's chrome or out of the window: no pane stays awake
     app.canvas.addEventListener('pointerleave', () => { if (finePointer()) w.unhover(); });
-    app.canvas.addEventListener('pointerleave', () => { w.pointerAt = null; }); // (and the cast loses sight of it)
+    app.canvas.addEventListener('pointerleave', () => { w.pointerAt = w.handAt = null; }); // (and the cast loses sight of it)
 
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const t of [...w.panes(), ...w.gaps]) {
@@ -413,6 +416,7 @@ export class WorksWorld {
       panes: ground.panes, films: w.tiles.size, closed: ground.closed, carpet, world: ground.world, life: w.life,
       seed: (Math.random() * 0xffffffff) >>> 0,
       senses: () => w.senses(),
+      hand: () => w.hand(),
       tug: (i, by) => w.tug(i, by),
       lights: (on) => { w.dark = !on; w.lightGround(on ? 0.3 : 0.09); },
       opened: () => opensAt || w.worldC.scale.x || 1,
@@ -443,6 +447,9 @@ export class WorksWorld {
       // the middle, the keyboard's focus): never the move onto a film that is opening
       () => { if (!w.entering) gsap.killTweensOf(w.pan.pos); },
     );
+
+    // a press that begins on the teddy is a hand on him: the wall stays (a second finger still pinches)
+    w.pan.keeps = (x, y) => w.onTeddy(x, y);
 
     // THE FIRST FRAME (works/opening.ts), decided as the floor is built, like the rest: a mouse opens FULLY ZOOMED
     // OUT on the whole category (owner, 2026-11-25: "for PC's work section when first booting up, I want the view to
@@ -504,6 +511,7 @@ export class WorksWorld {
       w.life?.tick(tk.deltaMS);
       w.meadow?.tick(tk.deltaMS, w.viewRect());
       w.teddy?.tick(tk.deltaMS);
+      if (finePointer()) setCursorHand(w.handAt !== null && (!w.pan.dragging || w.pan.held !== null) && w.onTeddy(w.handAt.x, w.handAt.y)); // (he moves under a resting mouse too)
       w.afterTick(tk.deltaMS);
     });
     // THE FLOOR'S VIDEO, from the machine's class and the tier (lib/quality.ts)
@@ -768,6 +776,21 @@ export class WorksWorld {
     this.pan.panBy(dx, dy);
   }
 
+  /** The visitor's hand on the bare floor, world px: a press that began on the teddy, or the mouse where no film lies. */
+  private hand(): { x: number; y: number } | null {
+    const at = this.pan.held ?? (this.pan.dragging ? null : this.handAt), s = this.worldC.scale.x || 1;
+    return at && { x: (at.x - this.worldC.x) / s, y: (at.y - this.worldC.y) / s };
+  }
+  /** Does this screen point lie on the teddy, and on no film? Then a press there is his (owner, 2026-12-29: "they can pet the
+   *  bear"), and the cursor over him is a small hand. */
+  private onTeddy(x: number, y: number): boolean {
+    const s = this.worldC.scale.x || 1;
+    if (this.entering || this.exiting || !this.teddy?.under((x - this.worldC.x) / s, (y - this.worldC.y) / s)) return false;
+    const under = this.app.renderer.events.rootBoundary;
+    under.rootTarget = this.app.stage; // (Pixi sets it at its first event: a tablet's first touch may come before that)
+    return under.hitTest(x, y) === (this.app.stage as unknown);
+  }
+
   /** What lives on the ground, dimmer while a film is awake. */
   private dimGround(alpha: number, duration: number): void {
     this.ground = alpha;
@@ -785,7 +808,7 @@ export class WorksWorld {
   }
 
   /** His paws off the films, the lights on. */
-  private quietTeddy(): void { this.tug(-1, null); this.teddy?.letGo(); }
+  private quietTeddy(): void { this.tug(-1, null); this.teddy?.letGo(); setCursorHand(false); }
 
   /** The teddy has hold of a film's edge: it stands `by` world px from its place, in whole screen pixels; null puts it
    *  back exactly. Never a film that is awake, and nothing while the floor is leaving. */

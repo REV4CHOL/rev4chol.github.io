@@ -154,6 +154,10 @@ dd .rvl-x { filter: drop-shadow(0 0 0.4em rgba(255, 46, 99, 0.5)); }
 #cursor.is-unmoved { visibility: hidden; }
 #cursor.no-tag .cursor-label { visibility: hidden; }
 #cursor.no-box .x { outline: none; }
+/* over the teddy on WORK the cross is a small hand (works/teddy/; owner, 2026-12-29: "they can pet the bear"): his own dots,
+   three px each */
+#cursor.is-hand .x { width: 39px; height: 33px; outline: none; background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA0AAAALCAYAAACksgdhAAAAdklEQVR42mNggAI2Nrb/bGxs//GxUQAbG9v//3+//P//98t/fGyYZiYGEsDP7+8Y2NjY/pOkCQYYYVb+/P6OKA3snEIQ5xGrAQZIct71s/uwhx4ufO3UJsygx6cRXQMjukZk/8GcY2ATwvDr1y+4WhZsoUMIAADBAHy+Gi3dbAAAAABJRU5ErkJggg==) center / 100% 100% no-repeat; image-rendering: pixelated; }
+#cursor.is-hand .x::before, #cursor.is-hand .x::after, #cursor.is-hand .cursor-label, #cursor.is-hand .cursor-coords { display: none; }
 
 /* ---- boot (src/shell/boot.ts): it hangs on <html>, outside the body's zoom, so it is laid out in screen px ---- */
 #boot {

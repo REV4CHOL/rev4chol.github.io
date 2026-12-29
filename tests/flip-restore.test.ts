@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/lib/transitions', () => ({ leaveTo: vi.fn() }));
 vi.mock('../src/lib/sound', () => ({ sound: { click: vi.fn(), hover: vi.fn() } }));
-vi.mock('../src/shell/cursor', () => ({ setCursorLabel: vi.fn() }));
+vi.mock('../src/shell/cursor', () => ({ setCursorHand: vi.fn(), setCursorLabel: vi.fn() }));
 vi.mock('pixi-filters', () => ({ GlitchFilter: class { seed = 0; offset = 0; }, RGBSplitFilter: class {} }));
 
 import { WorksWorld } from '../src/works/world';

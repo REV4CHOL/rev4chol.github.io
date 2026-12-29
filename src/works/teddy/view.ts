@@ -5,8 +5,8 @@
  *  the middle of his body: a robot beside his feet is behind them), and for two acts on `front`, over the meadow, where
  *  the robots that stand before him join him; both lie under the films, so no act of his can cover one.
  *
- *  THE SHEETS COME AS HE NEEDS THEM: the first (how he gets about) and the opening act's at once, the others when the
- *  plan first asks for one. MOTION OFF: he sits, one picture.
+ *  THE SHEETS COME AS HE NEEDS THEM: the first (how he gets about) and the opening act's at once, the petting's and the
+ *  box's a few seconds on, the others when the plan first asks for one. MOTION OFF: he sits, one picture.
  *
  *  ONE SIZE (`dotFor` in plan.ts), never rounded to the canvas's pixels: at rest a dot of his may be one and a half of
  *  them. Then his picture is drawn first with its dots a whole number of pixels larger (`big`) and that is drawn down to
@@ -18,7 +18,7 @@ import { K } from '../life-cast';
 import { stream, STEPS, toFloor, toWorld, type Box, type Senses, type WorldRect } from '../life-plan';
 import type { FloorLife } from '../life';
 import { radiusOf } from '../slab';
-import { BACK, before, calm, chase, createDen, dotFor, GAITS, giant, nearestToy, NEEDS, OPENINGS, perform, poke, relight, sized, stepBear, type Act, type BearSenses, type Den, type Mask } from './plan';
+import { BACK, before, calm, chase, createDen, dotFor, GAITS, giant, nearestToy, NEEDS, OPENINGS, perform, poke, relight, sized, stepBear, touches, type Act, type BearSenses, type Den, type Mask } from './plan';
 import sheet from './sheet.json';
 
 const clips = sheet.clips as Record<string, number[]>;
@@ -35,6 +35,8 @@ export interface TeddyOptions {
   /** the robots: his toys, and the layer he shares with them */
   life: FloorLife;
   senses(): Senses;
+  /** the visitor's hand on the bare floor, world px: the mouse there, or a finger that began on him */
+  hand(): { x: number; y: number } | null;
   /** film `i` stands `by` world px from its place; null puts it back */
   tug(i: number, by: { x: number; y: number } | null): void;
   /** the floor's lights, films excepted */
@@ -48,6 +50,8 @@ export interface FloorTeddy {
   tick(dtMs: number): void;
   /** a press at this world point: true when it was on him */
   poke(x: number, y: number): boolean;
+  /** would a hand at this world point pet him? */
+  under(x: number, y: number): boolean;
   /** the lights he put out come on at once: a film wakes, the floor leaves */
   letGo(): void;
   /** what he is doing, where the middle of his picture stands on the screen, how tall he sits there, and the room between him and the
@@ -81,7 +85,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
   sprite.visible = cord.visible = false;
   const bases = new Map<number, Texture>(), asked = new Set<number>();
   let den: Den | null = null;
-  let clock = 0, zoomWas = 0, moving = 0, drawn: (Mask & { from: number }) | null = null, dark = false, tugging = -1, lent = -1;
+  let clock = 0, steps = 0, zoomWas = 0, moving = 0, drawn: (Mask & { from: number }) | null = null, dark = false, tugging = -1, lent = -1;
 
   const fetchSheet = (i: number): void => {
     if (asked.has(i)) return;
@@ -90,7 +94,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       .catch(() => { /* no sheet: what is on it is left out; without the first there is no teddy, and the floor is whole */ });
   };
   const ready = (clip: string): boolean => { const i = sheetOf(clip); fetchSheet(i); return bases.has(i); };
-  const senses = (): BearSenses => ({ ...o.senses(), toys: o.life.toys(), dot: dotFor(o.opened()), toyDot: o.life.dot() });
+  const senses = (): BearSenses => ({ ...o.senses(), hand: o.hand(), toys: o.life.toys(), dot: dotFor(o.opened()), toyDot: o.life.dot() });
   /** His picture with dots of `n` pixels, his foot always at one place in it. */
   const pen = new Sprite();
   let large: RenderTexture | null = null, inked = '';
@@ -204,13 +208,14 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
         clock += Math.min(dtMs, 250);
         if (clock >= STEP_MS) {
           const now = senses();
-          for (let k = 0; clock >= STEP_MS && k < 3; k++) { clock -= STEP_MS; stepBear(den, now); touch(); }
+          for (let k = 0; clock >= STEP_MS && k < 3; k++) { clock -= STEP_MS; stepBear(den, now); touch(); if (++steps === 48) for (const c of ['nuzzle', 'box.on', 'melt']) ready(c); }
           if (clock >= STEP_MS) clock = 0;
         }
       }
       place(moving <= 0);
     },
     poke: (x, y) => (den && !reducedMotion() ? poke(den, x, y) : false),
+    under: (x, y) => den !== null && !reducedMotion() && den.bear.fx.mask === null && touches(den, x, y) !== null,
     letGo: () => { if (den && relight(den)) { touch(); place(moving <= 0); } },
     who() {
       if (!den) return null;

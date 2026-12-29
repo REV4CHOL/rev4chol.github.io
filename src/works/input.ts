@@ -47,6 +47,11 @@ export class PanController {
   private activeId: number | null = null;
   /** Every live pointer, so a lifted first finger can hand the drag to a survivor. */
   private touches = new Map<number, { x: number; y: number }>();
+  /** The press in progress began on something that keeps it (`keeps`): the wall stays where it is, and this is where the
+   *  hand is; a second finger makes it a pinch like any other. */
+  held: { x: number; y: number } | null = null;
+  /** Does what lies at this screen point keep a press for itself? (works/teddy/: a hand on him pets him) */
+  keeps: ((x: number, y: number) => boolean) | null = null;
   /** Finger distance of the pinch in progress, or null when not pinching. */
   private pinchDist: number | null = null;
 
@@ -180,6 +185,7 @@ export class PanController {
       this.activeId = null;
       this.dragging = false;
       this.pinchDist = null;
+      this.held = null;
     }
     this.touches.set(id, { x: e.clientX, y: e.clientY });
     // capture on the actual down-target (the Pixi canvas), not this.el: capturing on the
@@ -196,6 +202,7 @@ export class PanController {
     // extra fingers must not restart or steer the one-finger drag — but exactly two
     // fingers begin a pinch: zoom + pan by the midpoint from here on
     if (this.dragging && this.activeId !== null && id !== this.activeId) {
+      this.held = null;
       if (this.zoomHost && this.touches.size === 2) {
         if (!pageZoomed()) { // (zoomed, two fingers are the browser's; the moves before it takes them zoom no wall)
           const [p1, p2] = [...this.touches.values()];
@@ -216,6 +223,7 @@ export class PanController {
     this.raw = { ...this.pos };
     this.last = { x: e.clientX, y: e.clientY };
     this.lastStamp = this.stamp(e);
+    this.held = this.keeps?.(e.clientX, e.clientY) ? { x: e.clientX, y: e.clientY } : null;
   };
 
   private onMove = (e: PointerEvent) => {
@@ -228,6 +236,13 @@ export class PanController {
     }
     if (!this.dragging || id !== this.activeId) return;
     const now = this.stamp(e);
+    if (this.held) { // (counted, so that a stroke is no tap)
+      this.held = { x: e.clientX, y: e.clientY };
+      this.lastGestureDist += Math.hypot(e.clientX - this.last.x, e.clientY - this.last.y);
+      this.last = { ...this.held };
+      this.lastStamp = now;
+      return;
+    }
     this.applyDelta(e.clientX - this.last.x, e.clientY - this.last.y, now - this.lastStamp);
     this.last = { x: e.clientX, y: e.clientY };
     this.lastStamp = now;
@@ -288,6 +303,7 @@ export class PanController {
     }
     this.activeId = null;
     this.dragging = false;
+    this.held = null;
     // A pointer that sat still before release leaves a stale, possibly-seconds-old
     // velocity in this.vel (it's only ever written on move) — don't fling from it.
     // Nor from a finger the browser took for its own (pointercancel: it is moving the zoomed page, not throwing the wall).

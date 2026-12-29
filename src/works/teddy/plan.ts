@@ -15,7 +15,13 @@
  *  each of them one as wide as it is drawn; `airTo` (works/life-plan.ts) measures between them, for both sides. His way
  *  goes round them and is laid anew when one steps into it (`detour`); they keep off him, his next steps and the places
  *  his act needs (`giant`), and one that stands there leaves. A stride that would still take him into one waits
- *  (`barred`). In his arms, or about to be, a robot is let through: the hug. */
+ *  (`barred`). In his arms, or about to be, a robot is let through: the hug.
+ *
+ *  HIS HOME is a band round the wall of films (owner, 2026-12-29: "Dont let the bear go too far from the center. Keep him
+ *  around in a prefix vicinity"): every place he stands, sits, leaps to or lands at lies in it (`homeOf`). To its other
+ *  sides he goes in a CARDBOARD BOX (`box`): he hides in it, is gone, and it lands on another side with him in it.
+ *
+ *  HE IS PETTED by a hand that moves over him (`stroked`, `pet`), and answers a press with a cuddle and a trick (`poke`). */
 import { airTo, CELL, girth, gridFor, keepOut, mayStand, SPARE, toFloor, toWorld, type Box, type Giant, type Grid, type P, type Senses, type Stretch, type WorldRect } from '../life-plan';
 import { K } from '../life-cast';
 
@@ -44,16 +50,18 @@ export const GAITS = ['waddle', 'cub', 'bounce'] as const;
 export const ACTS = [
   'wave', 'under', 'peek', 'hug', 'butterfly', 'pop', 'roll', 'film', 'tug', 'look', 'light', 'sniff', 'line', 'doze', 'lake',
 ] as const;
-export type Act = (typeof ACTS)[number];
+/** ...and the box, which comes by the clock and not by the deck. */
+export type Act = (typeof ACTS)[number] | 'box';
 /** What he is first seen doing: the next of these at every load (view.ts counts them), at the place where he is. */
-export const OPENINGS: readonly Act[] = ['wave', 'roll', 'peek', 'butterfly', 'sniff', 'look', 'light', 'doze'];
+export const OPENINGS: readonly Act[] = ['wave', 'box', 'roll', 'peek', 'butterfly', 'sniff', 'look', 'light', 'doze'];
 /** The clips he faces the visitor in, each from this frame on: his approved face is never shown mirrored there, whichever way he
  *  walked last (owner 2026-12-29: "whenever the bear look straight at me, I want his eye to always be like this"). */
 export const FACING: Readonly<Record<string, number>> = {
   rest: 0, 'gaze.l': 0, 'gaze.m': 0, 'gaze.r': 0, look: 0, wave: 0, peek: 0, butterfly: 0, roll: 0, doze: 0, pop: 0, hug: 0, reach: 0, dark: 0, giggle: 0, up: 0, down: 2, tug: 44,
+  nuzzle: 0, hold: 0, melt: 0, tickle: 0, boop: 0, squish: 0, 'box.on': 0, 'box.bang': 0, 'box.poof': 0, 'box.none': 0, 'box.in': 0,
 };
 /** The clip an act cannot begin without, where it is not named after its act (its sheet may still be on its way). */
-export const NEEDS: Partial<Record<Act, string>> = { under: 'wave', light: 'reach', line: 'tight' };
+export const NEEDS: Partial<Record<Act, string>> = { under: 'wave', light: 'reach', line: 'tight', box: 'box.on' };
 type Pose = 'sit' | 'stand' | 'four';
 
 /** Drawn px he covers in a step of each gait; the bounce covers ground only while he is in the air. */
@@ -72,6 +80,8 @@ export interface BearSenses extends Senses {
   dot?: number;
   /** ...and a dot of the robots' at this zoom */
   toyDot?: number;
+  /** the visitor's hand on the bare floor: the mouse, or a finger that began on him */
+  hand?: { x: number; y: number } | null;
 }
 /** The half of the floor he is drawn on: `axis` beyond `at` (sign 1) or short of it (sign -1). */
 export interface Mask { axis: 'u' | 'v'; at: number; sign: 1 | -1 }
@@ -89,7 +99,9 @@ export interface Fx {
 const noFx = (): Fx => ({ mask: null, cord: 0, dark: false, pane: null, hold: -1, lent: -1 });
 
 type Beat =
-  | { k: 'play'; clip: string; n?: number; flip?: boolean; calm?: boolean; each?: (b: Bear, n: number) => void }
+  | { k: 'play'; clip: string; from?: number; n?: number; flip?: boolean; calm?: boolean; each?: (b: Bear, n: number) => void }
+  | Rub
+  | { k: 'hop' }
   | { k: 'go'; gait: Gait; to: P; calm?: boolean; way?: boolean }
   | { k: 'ring'; from: number; to: number }
   | { k: 'leap'; to: P }
@@ -98,6 +110,9 @@ type Beat =
   | Out
   | { k: 'set'; run: (b: Bear, s: BearSenses) => void };
 
+/** Under the visitor's hand: a clip that goes round from frame `loop` on for as long as the hand strokes him, `least` steps and
+ *  `most`; kept up that long, `more` takes the place of what was to come. */
+interface Rub { k: 'rub'; clip: string; loop: number; least: number; most: number; more?: (q: Script) => void }
 /** Out of sight at a film's edge: he comes out at one of these, the first where no robot stands on the ground `way` names. */
 interface Out { k: 'out'; among: Edge[]; way: (e: Edge) => P[]; then: (q: Script, e: Edge) => void }
 export interface Bear {
@@ -112,7 +127,7 @@ export interface Bear {
   fx: Fx;
   /** a point a robot should run from, taken by whoever moves the robots */
   startle: P | null;
-  act: Act | 'rest' | 'chase' | 'pounce' | 'poke';
+  act: Act | 'rest' | 'chase' | 'pounce' | 'poke' | 'pet';
   done: string[];
 }
 export interface Den {
@@ -121,7 +136,11 @@ export interface Den {
   z: number;
   panes: Box[]; films: number; closed: Box[]; world: WorldRect;
   grid: Grid; blocked: Uint8Array; area: Int32Array;
+  /** the cells he may stand on, one after the other */
+  ground: number[];
   ring: { u: number; v: number; r: number };
+  /** the band round the wall he keeps to */
+  home: Box;
   len: (clip: string) => number;
   ready: (clip: string) => boolean;
   rand: () => number;
@@ -129,7 +148,11 @@ export interface Den {
   opening: Act | null; patience: number; gait: (typeof GAITS)[number] | null;
   /** how far every cell is from the one he last set out from */
   flood: { from: number; toys: Toy[]; clear?: Int32Array; any?: Int32Array } | null;
-  cool: { pointer: number; film: number; chase: number };
+  cool: { pointer: number; film: number; chase: number; box: number; nose: number };
+  /** the hand at the last step; steps it has moved over him without leaving him, and steps since it last did */
+  hand: { x: number; y: number } | null; strokes: number; rub: number;
+  /** the sides of the wall the box has taken him to, the last at the end; how he vanished last */
+  sides: Side[]; vanish: 'box.poof' | 'box.none';
   still: number; was: { x: number; y: number } | null;
   woke: number; awake: Box | null; roused: Box | null;
   /** the robots as they stand at this step, a dot of theirs over K, the ground his act needs, steps he has waited for one */
@@ -150,12 +173,15 @@ const broad = (d: Den, p: P, half: number): Stretch => { const by = (half * K * 
 const held = (b: Bear): number => (b.act === 'hug' && b.fx.hold >= 0 ? b.fx.hold : b.fx.lent);
 const kindOf = (t: Toy): { half: number } => ({ half: t.body ?? 24 * K });
 const solid = (d: Den, at: Stretch[]): Giant => ({ r: girth(BODY * K * d.z), at, toy: d.toy, held: held(d.bear) });
+/** How far ahead of him the robots make way, drawn px of his (a good three of his own widths: round the wall there is not much room to
+ *  pass; at a third of that he stood waiting two to three times as long). */
+const CLEARS = 100;
 /** Where the beat takes him in a while (a hop, a leap: all of it): the robots make room for that too. */
 function ahead(d: Den): P {
   const b = d.bear, n = b.queue[0];
   if (n?.k === 'leap') return n.to;
   if (n?.k !== 'go') return b;
-  const f = b.at % 12, hop = HOP.slice(f).reduce((x, y) => x + y, 0), next = n.gait === 'bounce' && f > 2 && hop ? hop : 30; // (in the air: to where he lands, no further)
+  const f = b.at % 12, hop = HOP.slice(f).reduce((x, y) => x + y, 0), next = n.gait === 'bounce' && f > 2 && hop ? hop : CLEARS; // (in the air: to where he lands, no further)
   const du = n.to.u - b.u, dv = n.to.v - b.v, far = Math.hypot(du, dv), t = far ? Math.min(1, (next * U * d.z) / far) : 0;
   return { u: b.u + du * t, v: b.v + dv * t };
 }
@@ -199,12 +225,20 @@ export function shown(s: { view: Senses['view']; avoid?: Senses['avoid']; dot?: 
 }
 
 const sizeOf = (s: BearSenses): number => (s.dot ?? K) / K;
-/** The ground he may stand on at his size, in pieces he can walk about in. */
-function groundFor(o: { panes: Box[]; closed: Box[]; world: WorldRect }, z: number): Pick<Den, 'grid' | 'blocked' | 'area'> & { sizes: number[] } {
-  // The floor's bounds are the camera's, not his: he may walk out of the picture and come back into it elsewhere.
-  const w = o.world, roam = { minX: w.minX - 480, maxX: w.maxX + 480, minY: w.minY - 480, maxY: w.maxY + 480 };
-  const grid = gridFor(roam), n = grid.cols * grid.rows, blocked = new Uint8Array(n), area = new Int32Array(n).fill(-1), r = reach(z), feet = by(z, FEET);
-  for (let i = 0; i < n; i++) { const p = mid(grid, i); if (!mayStand([], roam, r, p.u, p.v) || !clearOf(o.panes, r, p) || o.closed.some((c) => within(keepOut(c, feet), p))) blocked[i] = 1; }
+/** HIS HOME (owner, 2026-12-29, of two pictures: "B: Round the whole wall"): the wall of films and the floor round it, on every
+ *  side as near as his picture may stand to it and `BAND` dots beyond. */
+const BAND = 160;
+export function homeOf(panes: Box[], z: number): Box {
+  const r = reach(z), far = r.half / 1.6 + BAND * K * z, near = r.up / 0.8 + BAND * K * z;
+  return { u0: Math.min(...panes.map((p) => p.u0)) - far, v0: Math.min(...panes.map((p) => p.v0)) - far, u1: Math.max(...panes.map((p) => p.u1)) + near, v1: Math.max(...panes.map((p) => p.v1)) + near };
+}
+/** The ground he may stand on at his size, in pieces he can walk about in: his home, off the films and the meadow. */
+function groundFor(o: { panes: Box[]; closed: Box[]; world: WorldRect }, z: number): Pick<Den, 'grid' | 'blocked' | 'area' | 'home' | 'ground'> & { sizes: number[] } {
+  // (the floor's bounds are the camera's, not his: his home alone holds him, and the grid is as large as that)
+  const h = homeOf(o.panes, z), a = reach(z), corners = [toWorld(h.u0, h.v0), toWorld(h.u1, h.v0), toWorld(h.u0, h.v1), toWorld(h.u1, h.v1)], xs = corners.map((p) => p.x), ys = corners.map((p) => p.y);
+  const roam = { minX: Math.min(...xs) - a.half - CELL, maxX: Math.max(...xs) + a.half + CELL, minY: Math.min(...ys) - a.up - CELL, maxY: Math.max(...ys) + a.down + CELL };
+  const grid = gridFor(roam), n = grid.cols * grid.rows, blocked = new Uint8Array(n), area = new Int32Array(n).fill(-1), r = a, feet = by(z, FEET), home = h;
+  for (let i = 0; i < n; i++) { const p = mid(grid, i); if (!within(home, p) || !mayStand([], roam, r, p.u, p.v) || !clearOf(o.panes, r, p) || o.closed.some((c) => within(keepOut(c, feet), p))) blocked[i] = 1; }
   const sizes: number[] = [];
   for (let i = 0; i < n; i++) {
     if (blocked[i] || area[i] >= 0) continue;
@@ -218,7 +252,7 @@ function groundFor(o: { panes: Box[]; closed: Box[]; world: WorldRect }, z: numb
     }
     sizes.push(size);
   }
-  return { grid, blocked, area, sizes };
+  return { grid, blocked, area, sizes, home, ground: [...blocked.keys()].filter((i) => !blocked[i]) };
 }
 /** The floor opens at another scale (the window's new size): he is another size to it, and starts again from where he is.
  *  True when he had to; asked at every step, and with the motion off too. */
@@ -235,7 +269,7 @@ export function createDen(o: {
   panes: Box[]; films: number; closed: Box[]; world: WorldRect; ring: Den['ring'];
   len: Den['len']; ready?: Den['ready']; rand: () => number; senses: BearSenses; opening?: Act; gait?: (typeof GAITS)[number];
 }): Den | null {
-  const z = sizeOf(o.senses), { grid, blocked, area, sizes } = groundFor(o, z), n = blocked.length;
+  const z = sizeOf(o.senses), { grid, blocked, area, sizes, home, ground } = groundFor(o, z), n = blocked.length;
   // where he is first seen: whole, in the middle of things, on ground wide enough to wander
   let best = -1, score = 0;
   const seat = { z, toys: o.senses.toys, toy: (o.senses.toyDot ?? K) / K, bear: { fx: noFx() } } as unknown as Den; // (what `roomy` reads)
@@ -251,8 +285,8 @@ export function createDen(o: {
   const at = mid(grid, best);
   return {
     bear: { ...at, sunk: 0, clip: 'rest', frame: 0, flip: false, pose: 'sit', queue: [], at: 0, fx: noFx(), startle: null, act: 'rest', done: [] },
-    z, panes: o.panes, films: o.films, closed: o.closed, world: o.world, grid, blocked, area, ring: o.ring, len: o.len, ready: o.ready ?? (() => true), rand: o.rand,
-    deck: [], last: '', opening: o.opening ?? null, patience: 60, flood: null, gait: o.gait ?? null, cool: { pointer: 60, film: 0, chase: 0 }, still: 0, was: null, woke: 0, awake: null, roused: null,
+    z, panes: o.panes, films: o.films, closed: o.closed, world: o.world, grid, blocked, area, home, ground, ring: o.ring, len: o.len, ready: o.ready ?? (() => true), rand: o.rand,
+    deck: [], last: '', opening: o.opening ?? null, patience: 60, flood: null, gait: o.gait ?? null, cool: { pointer: 60, film: 0, chase: 0, box: 240, nose: 0 }, hand: null, strokes: 0, rub: 99, sides: [], vanish: 'box.none', still: 0, was: null, woke: 0, awake: null, roused: null,
     toys: o.senses.toys, toy: (o.senses.toyDot ?? K) / K, claims: [], wait: 0, lair: null,
   };
 }
@@ -326,6 +360,7 @@ class Script {
   /** the ground this act needs clear of robots: every step of it off the way there */
   readonly claims: Stretch[] = [];
   constructor(readonly d: Den, public pose: Pose, public p: P) {}
+  rub(clip: string, loop: number, least: number, most: number, more?: Rub['more']): this { this.beats.push({ k: 'rub', clip, loop, least, most, more }); return this; }
   play(clip: string, o: Partial<Extract<Beat, { k: 'play' }>> = {}): this { this.beats.push({ k: 'play', clip, ...o }); return this; }
   set(run: (b: Bear, s: BearSenses) => void): this { this.beats.push({ k: 'set', run }); return this; }
   fx(f: Partial<Fx>): this { return this.set((b) => { Object.assign(b.fx, f); }); }
@@ -395,9 +430,9 @@ function journey(d: Den, q: Script, gait: Gait, legs: P[]): void {
 /** Free cells, a handful at random: enough to choose a place among. */
 function somewhere(d: Den, n: number): P[] {
   const out: P[] = [], home = d.area[nearest(d, d.bear)];
-  for (let t = 0; t < n * 12 && out.length < n; t++) {
-    const i = Math.floor(d.rand() * d.blocked.length);
-    if (!d.blocked[i] && d.area[i] === home) out.push(mid(d.grid, i));
+  for (let t = 0; t < n * 4 && out.length < n; t++) {
+    const i = d.ground[Math.floor(d.rand() * d.ground.length)];
+    if (d.area[i] === home) out.push(mid(d.grid, i));
   }
   return out;
 }
@@ -429,11 +464,14 @@ function whole(d: Den, axis: 'u' | 'v', side: 'far' | 'near', edge: P): boolean 
   }
   return true;
 }
+/** Is this place in his home? A spring may carry him `SPRING` floor units (at size 1) past its edge: he walks back in. */
+const SPRING = 240;
+const athome = (d: Den, p: P, slack = 0): boolean => p.u > d.home.u0 - slack && p.u < d.home.u1 + slack && p.v > d.home.v0 - slack && p.v < d.home.v1 + slack;
 /** How far from the water's edge he sits, floor units (at size 1): his paw just reaches the water. */
 const SHORE = 440;
 /** Is his picture there clear of every film? By his own outline, broad below and his head above, where the grid keeps the
  *  whole box of his widest frame away: for the few places (the ring, the water) that lie closer in than that. */
-const fits = (d: Den, p: P): boolean => clearOf(d.panes, by(d.z, { up: 90 * K, down: 4 * K, half: 48 * K }), p) && clearOf(d.panes, by(d.z, { up: 165 * K, down: 4 * K, half: 40 * K }), p);
+const fits = (d: Den, p: P, slack = 0): boolean => athome(d, p, slack) && clearOf(d.panes, by(d.z, { up: 90 * K, down: 4 * K, half: 48 * K }), p) && clearOf(d.panes, by(d.z, { up: 165 * K, down: 4 * K, half: 40 * K }), p);
 /** The free ground nearest to such a place, when it is near enough to step in from. */
 function door(d: Den, at: P, cells: number): P | null {
   const i = nearest(d, at), p = i < 0 ? null : mid(d.grid, i);
@@ -449,13 +487,13 @@ const maskOf = (e: Edge): Mask => ({ axis: e.axis, at: e.edge[e.axis], sign: e.s
 const deep = (e: Edge, z: number): P => past(e, (e.side === 'near' ? 320 : 840) * z);
 
 /** How much wider than he sits an act of his is, dots to either side. */
-const WIDE: Partial<Record<Act, number>> = { roll: 40, sniff: 47 };
+const WIDE: Partial<Record<Act, number>> = { roll: 40, sniff: 47, box: 20 };
 
 /** One act, from where he is: the way to its place and what he does there; false when this floor has no place for it. */
 export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean {
   const b = d.bear, z = d.z, q = new Script(d, b.pose, { u: b.u, v: b.v });
   const begin = (legs: P[]): void => journey(d, q, gaitFor(d, s, legs), legs);
-  const ok = (): boolean => { take(b, q, act); d.last = act; b.done.push(act); return true; };
+  const ok = (): boolean => { take(b, q, act); if (act !== 'box') d.last = act; b.done.push(act); return true; };
   switch (act) {
     case 'under': { // in under a film on all fours, out from under another stretch, before the films or behind them
       const gates = [...both(d, 'near', false, true), ...both(d, 'far', false, true)], way = pick(d, reachable(d, s, gates));
@@ -566,6 +604,14 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       q.go('waddle', [{ u: way.at.u, v: way.p.v }, way.at], false).to('sit').play('lake', { flip: way.flip }).go('waddle', [{ u: way.at.u, v: way.p.v }, way.p], false).to('sit');
       return ok();
     }
+    case 'box': { // he hides in a cardboard box, is gone, and it lands on another side of the wall
+      if (here) { q.here(WIDE.box).to('sit').play('box.in'); b.done.push('landed'); d.sides.push(sideOf(d, b)); return ok(); } // (the floor opens: it lands)
+      if (!elsewhere(d, s).length) return false;
+      if (shown(s, b) < UNSEEN) { q.to('sit').play('box.none', { from: 43 }).beats.push({ k: 'hop' }); return ok(); } // (nobody sees him go)
+      d.vanish = d.vanish === 'box.poof' ? 'box.none' : 'box.poof';
+      q.here(WIDE.box).to('sit').play('box.on').play(d.vanish).beats.push({ k: 'hop' });
+      return ok();
+    }
     default: { // what he can do anywhere
       const all = here ? [] : somewhere(d, 90).map((p) => ({ p })).filter(({ p }) => Math.hypot(p.u - b.u, p.v - b.v) > 4 * CELL), seen = all.filter(({ p }) => shown(s, p) > 0.95);
       const way = pick(d, reachable(d, s, seen)) ?? pick(d, reachable(d, s, all));
@@ -580,6 +626,33 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       return ok();
     }
   }
+}
+/** The four sides of the wall, as the screen shows them: upper left, upper right, lower right, lower left. */
+type Side = 'ul' | 'ur' | 'lr' | 'll';
+export function sideOf(d: Den, p: P): Side {
+  const h = d.home, u = (p.u - (h.u0 + h.u1) / 2) / (h.u1 - h.u0), v = (p.v - (h.v0 + h.v1) / 2) / (h.v1 - h.v0);
+  return Math.abs(u) > Math.abs(v) ? (u < 0 ? 'ul' : 'lr') : v < 0 ? 'ur' : 'll';
+}
+/** How much of the box, as it is lifted over his head, would stand behind the page's words, dots by dots of him. */
+function words(s: BearSenses, p: P): number {
+  const w = toWorld(p.u, p.v), dot = s.dot ?? K, x0 = w.x - 72 * dot, x1 = w.x + 72 * dot, y0 = w.y - 290 * dot;
+  let over = 0;
+  for (const r of s.avoid ?? []) over += Math.max(0, Math.min(x1, r.x + r.w) - Math.max(x0, r.x)) * Math.max(0, Math.min(w.y, r.y + r.h) - Math.max(y0, r.y));
+  return over / (110 * 165 * dot * dot);
+}
+/** Where the box may land: places a way off with no robot by. Of the other sides the visitor sees him on, the one he has been away
+ *  from longest, where it hides the fewest words; else further along on this one; else (`any`: after a while, or when nobody sees him here either) anywhere.
+ *  (Over his head the box stands higher than he does and may slip behind a film's edge: he is under every film.) */
+function elsewhere(d: Den, s: BearSenses, any = false): { p: P; side: Side }[] {
+  const b = d.bear, from = sideOf(d, b), out: { p: P; side: Side; w: number }[] = [], old = (o: Side): number => d.sides.lastIndexOf(o);
+  for (let t = 0; t < 400 && out.length < 160; t++) {
+    const p = mid(d.grid, d.ground[Math.floor(d.rand() * d.ground.length)]);
+    if (Math.hypot(p.u - b.u, p.v - b.v) > 8 * CELL && nearestToy(d, [broad(d, p, WIDE.box!)]).air > 0) out.push({ p, side: sideOf(d, p), w: shown(s, p) });
+  }
+  const seen = out.filter((o) => o.w > 0.6), side = [...new Set(seen.map((o) => o.side))].filter((o) => o !== from).sort((x, y) => old(x) - old(y))[0] ?? from;
+  const there = seen.filter((o) => o.side === side).map((o) => ({ ...o, w: o.w - 2 * words(s, o.p) })), best = Math.max(...there.map((o) => o.w));
+  if (there.length) return there.filter((o) => o.w > best - 0.08);
+  return any || shown(s, b) < UNSEEN ? out : [];
 }
 /** How far the film has given at step n of the tug: the numbers of scripts/teddy/acts.py `pull`. */
 export function pull(n: number): number {
@@ -601,11 +674,11 @@ function pounce(q: Script, axis: 'u' | 'v', from: P, prey: P | null): void {
 }
 /** A robot near by: he follows it on all fours and pounces; it gets away. */
 export function chase(d: Den, s: BearSenses): boolean {
-  const b = d.bear, far = LEAP * d.z, near = s.toys.map((t, i) => ({ t, i, f: Math.hypot(t.u - b.u, t.v - b.v) })).filter((o) => o.t.walks && o.f < 30 * CELL && shown(s, o.t) > 0.4).sort((x, y) => x.f - y.f).slice(0, 6);
+  const b = d.bear, z = d.z, far = LEAP * z, near = s.toys.map((t, i) => ({ t, i, f: Math.hypot(t.u - b.u, t.v - b.v) })).filter((o) => o.t.walks && o.f < 30 * CELL && shown(s, o.t) > 0.4).sort((x, y) => x.f - y.f).slice(0, 6);
   for (const { t, i } of near) for (const axis of ['u', 'v'] as const) {
     const by = (BACK * K * d.z) / 0.8, touch = girth(BODY * K * d.z) + girth(kindOf(t).half * d.toy) + 10; // (he lands with his paws at it, never in it)
     const back = far + Math.sqrt(Math.max(0, touch * touch - by * by)) - by, from = axis === 'u' ? { u: t.u - back, v: t.v } : { u: t.u, v: t.v - back }, to = axis === 'u' ? { u: from.u + far, v: from.v } : { u: from.u, v: from.v + far };
-    if (shown(s, from) < 0.8 || shown(s, to) < 0.8 || !clear(d, from, to) || !fits(d, to)) continue;
+    if (shown(s, from) < 0.8 || shown(s, to) < 0.8 || !clear(d, from, to) || !fits(d, to, SPRING * z)) continue;
     const start = door(d, from, 9), legs = start && route(d, b, start);
     if (!start || !legs || length(b, legs) > 40 * CELL) continue;
     const q = new Script(d, b.pose, { u: b.u, v: b.v });
@@ -618,7 +691,7 @@ export function chase(d: Den, s: BearSenses): boolean {
   return false;
 }
 /** On all fours he is low and long: he may spring closer to a film than he may stand. */
-const low = (d: Den, p: P): boolean => clearOf(d.panes, by(d.z, { up: 134 * K, down: 8 * K, half: 74 * K }), p) && !d.closed.some((c) => within(keepOut(c, by(d.z, FEET)), p));
+const low = (d: Den, p: P): boolean => athome(d, p, SPRING * d.z) && clearOf(d.panes, by(d.z, { up: 134 * K, down: 8 * K, half: 74 * K }), p) && !d.closed.some((c) => within(keepOut(c, by(d.z, FEET)), p));
 const clear = (d: Den, a: P, b: P): boolean => [0, 0.25, 0.5, 0.75, 1].every((t) => low(d, { u: a.u + (b.u - a.u) * t, v: a.v + (b.v - a.v) * t }));
 
 /** Everything put back as it was: the lights, the film, the robot, his place on free ground. */
@@ -634,19 +707,65 @@ export function relight(d: Den): boolean {
   b.fx = noFx(); b.pose = 'stand'; b.queue = [{ k: 'play', clip: 'giggle' }]; b.at = 0; show(b, 'giggle', 0);
   return true;
 }
-/** Is he at something that may be broken off (resting, wandering, an idle)? */
-const idle = (b: Bear): boolean => { const n = b.queue[0]; return !n || n.k === 'watch' || ((n.k === 'play' || n.k === 'go') && n.calm === true); };
+/** Is he at something that may be broken off (resting, wandering, an idle, a hand on him)? */
+const idle = (b: Bear): boolean => { const n = b.queue[0]; return !n || n.k === 'watch' || n.k === 'rub' || ((n.k === 'play' || n.k === 'go') && n.calm === true); };
 
-/** A press at this world point: when it is on him he answers. */
+/** Where on him this point of the world falls: his head, his nose, his tummy, the box he hides in; null beside him. */
+export type Touch = 'head' | 'nose' | 'tum' | 'box';
+export function touches(d: Den, x: number, y: number): Touch | null {
+  const b = d.bear, w = toWorld(b.u, b.v), dot = K * d.z, dx = (x - w.x) / dot, up = (w.y - y) / dot;
+  const flat = b.clip === 'tickle' || (b.clip === 'roll' && b.frame > 12 && b.frame < 62), boxed = b.clip === 'box.on' ? b.frame >= 28 : /^box\.(bang|poof|none)$/.test(b.clip) || (b.clip === 'box.in' && b.frame < 30);
+  if (b.sunk > 0 || Math.abs(dx) > (flat ? 100 : boxed ? 70 : 55) || up < -6 || up > (flat ? 80 : b.pose === 'four' ? 105 : 165)) return null;
+  if (boxed) return 'box';
+  if (flat) return 'tum';
+  if (b.pose !== 'four' && Math.hypot(dx, up - NOSE) < 13) return 'nose';
+  return b.pose === 'four' || up > NECK ? 'head' : 'tum';
+}
+/** So little of him in view is out of the visitor's sight. */
+const UNSEEN = 0.15;
+/** How high his nose and his neck are as he sits, dots. */
+const NOSE = 112, NECK = 88;
+/** A hand that has left him, or lies still, for so many steps has stopped petting him; so many strokes over him begin it (a hand
+ *  that only crosses him makes one or two). */
+const STILL = 9, STROKES = 4;
+/** Is a hand moving over him? Counted at every step. */
+function stroked(d: Den, s: BearSenses): void {
+  const h = s.hand ?? null, on = h !== null && touches(d, h.x, h.y) !== null, moved = h !== null && d.hand !== null && Math.hypot(h.x - d.hand.x, h.y - d.hand.y) > 2 * K * d.z;
+  d.strokes = !on ? 0 : moved ? d.strokes + 1 : d.strokes;
+  d.rub = on && moved ? 0 : Math.min(d.rub + 1, 99);
+  const was = d.hand && touches(d, d.hand.x, d.hand.y);
+  d.hand = h && { ...h };
+  if (!on || !moved || d.strokes < STROKES || d.opening) return;
+  const now = touches(d, h!.x, h!.y)!, at = now === 'nose' && was !== 'nose' ? 'head' : now; // (a hand that strokes his whole face crosses his nose)
+  if (at === 'box') found(d); else if (idle(d.bear) && d.bear.act !== 'pet' && d.bear.act !== 'poke' && d.ready('nuzzle')) pet(d, at);
+}
+/** Petted (owner, 2026-12-29: "they can pet the bear and it will react in cute ways"): his head in the hand, and kept up the hand in
+ *  both paws, then asleep under it; his tummy tickled; his nose touched. */
+function pet(d: Den, at: Touch): void {
+  const b = d.bear, q = new Script(d, b.pose, { u: b.u, v: b.v }), more = d.ready('melt'), lies = d.ready('roll'); // (each asks for its sheet)
+  if (at === 'nose' && more && d.cool.nose === 0) { q.here().to('sit').play('boop', { calm: true }); d.cool.nose = 96; }
+  else if (at === 'tum' && more && lies) q.here(WIDE.roll).to('sit').play('roll', { n: 20 }).rub('tickle', 0, 20, 360).play('roll', { from: 54 });
+  else q.here().to('sit').rub('nuzzle', 0, 14, 60, (h) => h.rub('hold', 6, 40, 96, !more ? undefined : (m) => { m.rub('melt', 24, 48, 480); if (lies) m.play('doze', { from: 66 }); }).play('hold', { from: 54, calm: true }));
+  take(b, q, 'pet'); b.done.push(`pet ${at}`);
+}
+/** Found in his box: it jumps, and he is off. */
+function found(d: Den): void {
+  const b = d.bear, n = b.queue[0];
+  if (n?.k === 'play' && n.clip === 'box.on' && b.frame >= 32) { b.queue[0] = { k: 'play', clip: 'box.bang' }; b.at = 0; b.done.push('found'); }
+}
+/** A press at this world point: when it is on him he answers, a quick cuddle first (owner, 2026-12-29: "react in cute ways, before
+ *  playing the acompanying animation whenever user click on it"). */
 export function poke(d: Den, x: number, y: number): boolean {
-  const b = d.bear, w = toWorld(b.u, b.v), tall = b.pose === 'four' ? 105 : 165, dot = K * d.z;
-  if (b.sunk > 0 || Math.abs(x - w.x) > 55 * dot || y > w.y + 6 * dot || y < w.y - tall * dot) return false;
+  const b = d.bear, at = touches(d, x, y);
+  if (!at) return false;
+  if (at === 'box') { found(d); return true; }
   if (!idle(b)) return true;
-  const act = pick(d, (['wave', 'peek', 'roll'] as const).filter((a) => d.ready(a) && a !== d.last));
-  if (!act) return true;
+  const act = pick(d, (['wave', 'peek', 'roll'] as const).filter((a) => d.ready(a) && a !== d.last)), cute = at === 'nose' && d.ready('boop') ? 'boop' : d.ready('squish') ? 'squish' : null;
+  if (!act && !cute) return true;
   const q = new Script(d, b.pose, { u: b.u, v: b.v });
-  q.to('sit').play(act);
-  take(b, q, 'poke'); d.last = act;
+  if (cute) q.to('sit').play(cute);
+  if (act) { q.here(WIDE[act] ?? 0).to('sit').play(act); d.last = act; }
+  take(b, q, 'poke');
   return true;
 }
 
@@ -661,7 +780,14 @@ function decide(d: Den, s: BearSenses): void {
   }
   const rest = b.act !== 'rest' && b.pose === 'sit' && shown(s, b) > 0.25;
   d.claims = [];
+  if (d.strokes > 0 && d.rub <= STILL && b.pose === 'sit') { b.act = 'rest'; b.queue = [{ k: 'play', clip: 'rest', n: 6, calm: true }]; b.at = 0; return; } // (a hand comes to him: he stays for it)
   if (rest) { b.act = 'rest'; b.queue = [{ k: 'play', clip: 'rest', n: 10 + Math.floor(d.rand() * 34), calm: true }]; b.at = 0; return; }
+  // the box: about once a minute, and at once when the visitor has gone on and he is out of sight
+  const lost = shown(s, b) < 2 * UNSEEN;
+  if ((d.cool.box === 0 || (lost && d.cool.box < 360)) && can(d, 'box') && (!lost || elsewhere(d, s).some((o) => shown(s, o.p) > 0.9))) {
+    if (perform(d, s, 'box')) { d.cool.box = 480 + Math.floor(d.rand() * 360); return; }
+    d.cool.box = 60;
+  }
   if (d.cool.chase === 0 && d.rand() < 0.4 && chase(d, s)) { d.cool.chase = 420; return; }
   for (let t = 0; t < ACTS.length; t++) {
     if (!d.deck.length) d.deck = shuffled(d);
@@ -679,12 +805,15 @@ export function stepBear(d: Den, s: BearSenses): void {
   if (c.pointer > 0) c.pointer--;
   if (c.film > 0) c.film--;
   if (c.chase > 0) c.chase--;
+  if (c.box > 0) c.box--;
+  if (c.nose > 0) c.nose--;
   // how long the pointer has lain still, and how long the same film has been awake
   d.still = s.pointer && d.was && Math.hypot(s.pointer.x - d.was.x, s.pointer.y - d.was.y) < 6 * K ? d.still + 1 : 0;
   d.was = s.pointer ? { ...s.pointer } : null;
   d.woke = s.awake && d.awake && same(s.awake, d.awake) ? d.woke + 1 : 0;
   d.awake = s.awake;
   if (s.awake) relight(d);
+  stroked(d, s);
   if (d.opening && b.queue.length && (can(d, d.opening) || --d.patience <= 0)) { b.queue = []; b.at = 0; }
   if (idle(b) && !d.opening) {
     if (d.woke >= 9 && c.film === 0 && !(d.roused && same(d.roused, s.awake!)) && d.ready('film')) { // a film plays: he runs to watch it
@@ -701,7 +830,7 @@ export function stepBear(d: Den, s: BearSenses): void {
         const axis = dx > 0 ? 'u' : 'v', from = { u: b.u, v: b.v }, to = axis === 'u' ? { u: b.u + far, v: b.v } : { u: b.u, v: b.v + far };
         c.pointer = 200;
         const q = new Script(d, b.pose, from);
-        if (clear(d, from, to) && fits(d, to) && shown(s, to) > 0.8 && roomy(d, from, to)) { pounce(q, axis, from, null); take(b, q, 'pounce'); b.done.push('pounce'); } else { q.to('sit').play(dx > 0 ? 'gaze.r' : 'gaze.l', { n: 24 }).play('wave'); take(b, q, 'poke'); }
+        if (clear(d, from, to) && fits(d, to, SPRING * d.z) && shown(s, to) > 0.8 && roomy(d, from, to)) { pounce(q, axis, from, null); take(b, q, 'pounce'); b.done.push('pounce'); } else { q.to('sit').play(dx > 0 ? 'gaze.r' : 'gaze.l', { n: 24 }).play('wave'); take(b, q, 'poke'); }
       }
     }
   }
@@ -754,10 +883,10 @@ function barred(d: Den): 'wait' | 'off' | null {
     const here = solid(d, [stretch(d, b, b)]), next = solid(d, [stretch(d, b, to)]); // (a hop, a leap: all of the way there)
     const t = d.toys.find((o, i) => { if (i === here.held) return false; const air = airTo(next, kindOf(o), o); return air < 0 && air < airTo(here, kindOf(o), o) - 0.01; });
     if (t) {
-      if (d.wait % 12 === 4) b.startle = { u: t.u, v: t.v };
+      if (d.wait % 12 === 1) b.startle = { u: t.u, v: t.v };
       const home = free(d, b);
-      if (++d.wait > (idle(b) ? 1 : home || d.lair ? 3 : 9) * WAITS) { // (it will not go: he goes back where he was hidden, or thinks of something else)
-        if (b.fx.mask && d.lair) { d.wait = 0; b.queue = [{ k: 'go', gait: 'cub', to: d.lair.p }, d.lair.out]; b.at = 0; d.claims = []; } else calm(d);
+      if (++d.wait > (idle(b) ? 0.5 : home || d.lair ? 3 : 9) * WAITS) { // (it will not go: he goes back where he was hidden, or thinks of something else)
+        if (b.fx.mask && d.lair) { d.wait = 0; b.queue = [{ k: 'go', gait: 'cub', to: d.lair.p }, d.lair.out]; b.at = 0; d.claims = []; } else { calm(d); if (d.cool.box < 360) d.cool.box = 0; } // (the box takes him out of it)
         return 'off';
       }
       const [clip, last] = b.pose === 'sit' ? ['gaze.m', false] : b.pose === 'stand' ? ['up', true] : ['crouch', true];
@@ -776,9 +905,9 @@ function beat(d: Den, s: BearSenses, n: Exclude<Beat, { k: 'set' }>): boolean {
   const b = d.bear, at = b.at++;
   switch (n.k) {
     case 'play': {
-      const len = d.len(n.clip), last = (n.n ?? len) - 1;
+      const len = d.len(n.clip), from = n.from ?? 0, last = (n.n ?? len - from) - 1;
       if (n.flip !== undefined) b.flip = n.flip;
-      show(b, n.clip, at % len);
+      show(b, n.clip, (from + at) % len);
       n.each?.(b, at);
       if (at < last) return false;
       if (settle[n.clip]) b.pose = settle[n.clip];
@@ -826,6 +955,25 @@ function beat(d: Den, s: BearSenses, n: Exclude<Beat, { k: 'set' }>): boolean {
       n.then(q.set((x) => { x.u = p.u; x.v = p.v; }), e);
       b.queue.splice(1, b.queue.length - 1, ...q.beats);
       d.claims = [...ways(e), ...q.claims]; d.lair = { p, out: n };
+      return true;
+    }
+    case 'rub': {
+      const len = d.len(n.clip);
+      show(b, n.clip, at < len ? at : n.loop + ((at - n.loop) % (len - n.loop)));
+      if (at + 1 < n.least || (d.rub <= STILL && at + 1 < n.most)) return false;
+      if (d.rub <= STILL && n.more) { const q = new Script(d, b.pose, { u: b.u, v: b.v }); n.more(q); b.queue.splice(1, b.queue.length - 1, ...q.beats); }
+      return true;
+    }
+    case 'hop': { // gone: the box lands on the side he has been away from longest
+      if (at % 4) return false;
+      const to = pick(d, elsewhere(d, s, at > 4 * WAITS)) ?? (at > 8 * WAITS ? { p: { u: b.u, v: b.v }, side: sideOf(d, b) } : null); // (nowhere to go for long: here)
+      if (!to) return false;
+      b.u = to.p.u; b.v = to.p.v;
+      d.sides = [...d.sides.slice(-7), to.side];
+      const q = new Script(d, 'sit', to.p);
+      q.here(WIDE.box).play('box.in');
+      b.queue.splice(1, b.queue.length - 1, ...q.beats);
+      d.claims = q.claims; b.done.push('landed');
       return true;
     }
     case 'watch': { // he looks after the nearest robot

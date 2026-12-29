@@ -850,3 +850,42 @@ describe('a glide under the hand', () => {
     expect(grab).toHaveBeenCalledTimes(1);
   });
 });
+
+// WHAT KEEPS A PRESS (owner, 2026-12-29: "they can pet the bear"): a press that begins on the teddy is a hand on him.
+describe('a press that begins on something that keeps it', () => {
+  const big = { minX: -1000, maxX: 1000, minY: -1000, maxY: 1000 };
+  it('moves the hand and not the wall, and a stroke is no tap', () => {
+    const { pan, listeners } = makeController(big, true);
+    pan.keeps = (x, y) => x === 100 && y === 100;
+    fireDown(listeners, 100, 100, 1, undefined, 0);
+    expect(pan.held).toEqual({ x: 100, y: 100 });
+    for (let i = 1; i <= 6; i++) fireMove(listeners, 100 + (i % 2 ? 12 : -12), 100, 1, i * 16);
+    expect(pan.held).toEqual({ x: 88, y: 100 });
+    expect(pan.pos).toEqual({ x: 0, y: 0 });
+    expect(pan.lastGestureDist).toBeGreaterThan(8);
+    fireUp(listeners, 1, 120);
+    for (let i = 0; i < 20; i++) pan.tick();
+    expect([pan.held, pan.pos]).toEqual([null, { x: 0, y: 0 }]); // (and nothing flings)
+  });
+  it('a quick press on it is still a tap', () => {
+    const { pan, listeners } = makeController(big);
+    pan.keeps = () => true;
+    fireDown(listeners, 100, 100); fireMove(listeners, 102, 101, 1); fireUp(listeners, 1);
+    expect(pan.lastGestureDist).toBeLessThan(8);
+  });
+  it('a press beside it moves the wall as ever, also when it passes over it', () => {
+    const { pan, listeners } = makeController(big, false);
+    pan.keeps = (x) => x === 100;
+    fireDown(listeners, 60, 100); fireMove(listeners, 100, 100, 1); fireMove(listeners, 140, 100, 1);
+    expect([pan.held, pan.pos.x]).toEqual([null, 80]);
+  });
+  it('a second finger makes it a pinch like any other', () => {
+    const { host, state } = makeZoom({ x: 100, y: 100 });
+    const { pan, listeners } = makeController(big, false, () => {}, host);
+    pan.keeps = () => true;
+    fireDown(listeners, 80, 100, 1); fireDown(listeners, 120, 100, 2);
+    expect(pan.held).toBe(null);
+    fireMove(listeners, 60, 100, 1); fireMove(listeners, 140, 100, 2);
+    expect(state.s).toBeGreaterThan(1.5);
+  });
+});

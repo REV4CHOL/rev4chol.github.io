@@ -6,7 +6,7 @@ import { hoverFit, hoverFitIn, onRestingPane, previewBox, previewLift, previewNu
 
 vi.mock('../src/lib/transitions', () => ({ leaveTo: vi.fn() }));
 vi.mock('../src/lib/sound', () => ({ sound: { click: vi.fn(), hover: vi.fn() } }));
-vi.mock('../src/shell/cursor', () => ({ setCursorLabel: vi.fn() }));
+vi.mock('../src/shell/cursor', () => ({ setCursorHand: vi.fn(), setCursorLabel: vi.fn() }));
 import { WorksWorld } from '../src/works/world';
 
 // (2026-12-23: a PC opens on the whole category, so COLORIST's twenty films stand at 0.32 on a full-HD screen and at 0.16

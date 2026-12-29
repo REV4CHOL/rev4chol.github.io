@@ -3,11 +3,13 @@
 import hashlib, json, os, sys
 from multiprocessing import Pool
 from acts import *
+import pets, box
 from grow import grow
 K=1.5; SIDE=2048
-# four sheets, so that a tablet holds only what he is doing: how he gets about and rests; then what he does, in three
+# so many sheets that a tablet holds only what he is doing: how he gets about and rests; what he does, in three; petted; the box
 SHEETS=(('waddle','waddle.b','cub','cub.b','bounce','bounce.b','run','run.b','down','up','crouch','plop','trip','creep','wiggle','leap','land','rest','gaze.l','gaze.m','gaze.r'),
-        ('look','wave','peek','sniff','butterfly'),('film','roll','doze'),('tight','tight.b','wobble','pop','tug','hug','reach','dark','giggle','lake'))
+        ('look','wave','peek','sniff','butterfly'),('film','roll','doze'),('tight','tight.b','wobble','pop','tug','hug','reach','dark','giggle','lake'),
+        ('nuzzle','hold','squish'),('melt','tickle','boop'),('box.on','box.bang','box.poof','box.none','box.in'))
 def pair(c):
     """where his two open eyes stand in a small picture, uncovered, and whether they are mirrored; None: shut, wide, hidden, or lying down"""
     s=eyes(HEADS['front'][0]); x0,y0=min(x for g in s for x,_ in g),min(y for g in s for _,y in g); h=HEADS['front'][0].load(); P={(x-x0,y-y0):h[x,y] for g in s for x,y in g}; w=max(x for x,_ in P); p=c.load()
@@ -28,11 +30,11 @@ def alike(c,g):
         if q[z] in DK: q[z]=A
     for (i,j),v in REF.items(): q[u(x)+(29-i if m else i),u(y)+j]=v
     return g
-def big(im):
+def big(im,g=None):
     """a card grown: its trimmed picture, and where (X, G) falls in it"""
     b=im.getbbox()
     if not b: return Image.new('RGBA',(1,1)),0,0
-    c=im.crop((b[0]-3,b[1]-3,b[2]+3,b[3]+3)); g=alike(c.crop((1,1,c.width-1,c.height-1)),grow(c,K)); t=g.getbbox(); return g.crop(t),(X-b[0]+3)*K-t[0],(G-b[1]+3)*K-t[1]
+    c=im.crop((b[0]-3,b[1]-3,b[2]+3,b[3]+3)); o=alike(c.crop((1,1,c.width-1,c.height-1)),grow(c,K)); t=o.getbbox(); return o.crop(t),(X-b[0]+3)*K-t[0],((g or G)-b[1]+3)*K-t[1]
 def one(a):
     name,n=a; f=CLIPS[name][0](n); has=sorted(q for part in (f if isinstance(f,tuple) else (f,)) if isinstance(part,Pic) for q in part.parts)
     assert has==([] if name=='dark' else ['arm','arm','head','leg','leg']),f'{name} {n}: he has {has}'      # (in the dark only his eyes)
@@ -42,7 +44,7 @@ def one(a):
             if part is None: W_.alpha_composite(im,(ox-im.width//2+dx,round(oy+dy*K)))
             else: g,ax,ay=big(part); W_.alpha_composite(g,(round(ox-ax),round(oy-ay)))
         t=W_.getbbox(); g,ax,ay=W_.crop(t),ox-t[0],oy-t[1]
-    else: g,ax,ay=big(f.im)
+    else: g,ax,ay=big(f.im,getattr(f,'g',None))
     return a,g.size,g.tobytes(),round(ax),round(ay)
 def main():
     out=sys.argv[1] if len(sys.argv)>1 else os.path.join(HERE,'../..'); jobs=[(k,n) for k,(f,N) in CLIPS.items() for n in range(N)]
