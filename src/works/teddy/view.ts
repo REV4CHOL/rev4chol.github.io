@@ -11,7 +11,7 @@
  *  ONE SIZE (`dotFor` in plan.ts), never rounded to the canvas's pixels: at rest a dot of his may be one and a half of
  *  them. Then his picture is drawn first with its dots a whole number of pixels larger (`big`) and that is drawn down to
  *  his size, so every dot keeps its edges and none is wider than its neighbour. A whole dot is drawn as it is. */
-import { Assets, Container, Graphics, Rectangle, RenderTexture, Sprite, Texture } from 'pixi.js';
+import { Container, Graphics, Rectangle, RenderTexture, Sprite, Texture } from 'pixi.js';
 import type { Application, Renderer } from 'pixi.js';
 import { reducedMotion } from '../../lib/env';
 import { K } from '../life-cast';
@@ -20,6 +20,7 @@ import type { FloorLife } from '../life';
 import { changes } from '../rest';
 import { radiusOf } from '../slab';
 import { BACK, before, calm, chase, createDen, dotFor, GAITS, giant, nearestToy, NEEDS, OPENINGS, perform, poke, relight, sized, stepBear, touches, type Act, type BearSenses, type Den, type Mask } from './plan';
+import { BEAR, design } from '../designs';
 import sheet from './sheet.json';
 
 const clips = sheet.clips as Record<string, number[]>;
@@ -108,7 +109,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
   const fetchSheet = (i: number): void => {
     if (asked.has(i)) return;
     asked.add(i);
-    void Assets.load<Texture>(`/content/teddy/${sheet.files[i]}`).then((t) => { t.source.scaleMode = 'nearest'; bases.set(i, t); stepped = true; if (i === 0) wake(); })
+    void design(BEAR[i]).then((t) => { t.source.scaleMode = 'nearest'; bases.set(i, t); stepped = true; if (i === 0) wake(); })
       .catch(() => { /* no sheet: what is on it is left out; without the first there is no teddy, and the floor is whole */ });
   };
   const ready = (clip: string): boolean => { const i = sheetOf(clip); fetchSheet(i); return bases.has(i); };

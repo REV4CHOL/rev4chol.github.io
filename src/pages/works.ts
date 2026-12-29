@@ -449,7 +449,8 @@ startPage(
         let limit: ReturnType<typeof setTimeout> | undefined;
         const all = Promise.allSettled([
           mediaList(),
-          ...(floorIn ? [floorIn] : []),
+          // the floor's own designs come before its films' loops are asked for (works/designs.ts): the floor opens whole
+          ...(floorIn ? [floorIn.then((m) => m?.readyDesigns())] : []),
           ...firstPosters(ps, channelFromSearch(location.search), phone).map(
             (p) =>
               new Promise((res) => {

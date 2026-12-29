@@ -29,6 +29,7 @@ import {
   CARD_H, CARD_W, floorToWorld, HOVER_LIFT, HOVER_M, ISO, WORLD_PAD, hoverFit, hoverFitIn, onRestingPane, previewBox, previewLift, previewNudge, tabsOver,
 } from './constants';
 import { buildDebris } from './debris';
+import { designsCome, readyDesigns } from './designs';
 import { buildFields, SLAB_LABEL } from './fields';
 import { mountMeadow, type Meadow } from './meadow/view';
 import { grey, restsOf, seatOf, type Seat } from './overseer/plan';
@@ -76,11 +77,15 @@ function waitingPoster(): PosterResult {
 
 /** The overseer's eyes stay on a pointer this long after it last moved, ms; then they go back to the house. */
 const EYED = 6000;
+/** How long the films' loops leave the line to the floor's own designs, ms. */
+const LOOPS_WAIT = 6000;
 /** ...and the shade over him reaches this far past the page's words, screen px. */
 const PAST = 44;
 
 /** What the header takes at the top of the floor, and the readouts at its foot, screen px: no figure idles there. */
 const HEAD = 96, FOOT = 40;
+
+export { readyDesigns }; // (the page asks for them with the floor's own module, under the loading screen)
 
 export class WorksWorld {
   tiles = new Map<string, ProjectTile>();
@@ -128,6 +133,8 @@ export class WorksWorld {
    *  floor is built (a load, a chapter flip, the return from THE LIST) and at once when the tier steps down or the
    *  wall's own watch gives a verdict. A step up changes no video until the next build. */
   mode: FloorMode = 'own';
+  /** the floor's designs are still coming: the films leave them the line (works/designs.ts) */
+  private yields = false;
   /** the chapter this floor shows: its wall's key in the manifest (`human`, `machine`) */
   private chapter = '';
   private wall: WallVideo | null = null;
@@ -566,7 +573,15 @@ export class WorksWorld {
       w.afterTick(tk.deltaMS);
       w.rest.tick(app.ticker, { x: w.worldC.x, y: w.worldC.y, scale: w.worldC.scale.x, seen: w.seen, busy: w.pan.dragging || w.hoveredSlug !== null || w.entering || w.exiting || w.strayHold > 0 });
     });
-    // THE FLOOR'S VIDEO, from the machine's class and the tier (lib/quality.ts)
+    // THE FLOOR'S VIDEO, from the machine's class and the tier (lib/quality.ts). Where the loading screen's ceiling came
+    // before the floor's designs, the films leave them the line a little longer (works/designs.ts)
+    if (!designsCome()) {
+      w.yields = true;
+      void inTime(readyDesigns(), LOOPS_WAIT).then(() => {
+        w.yields = false;
+        if (w.offQuality && !w.paused && !w.exiting) w.takeMode(w.modeNow()); // (not a floor that has gone)
+      });
+    }
     w.takeMode(w.modeNow());
     quality.floorBuilt();
     w.watchPage();
@@ -763,7 +778,7 @@ export class WorksWorld {
   }
 
   private modeNow(): FloorMode {
-    return floorMode(this.facts());
+    return this.yields ? 'starved' : floorMode(this.facts()); // (only the pointed pane plays)
   }
 
   /** Take a mode up. Every switch happens under the posters: the own loops that are leaving are given back, each

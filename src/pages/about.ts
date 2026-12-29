@@ -113,7 +113,7 @@ function render(site: SiteContent, about: AboutContent): void {
     : [
         { k: 'CLASS', v: caps.join(' / ') },
         { k: 'STATUS', v: 'ACTIVE — ACCEPTING PROCEDURES' },
-        { k: 'CONTACT', v: site.email || 'SEE TRANSMIT BELOW' },
+        { k: 'CONTACT', v: site.email || 'SEE BELOW' },
       ];
   document.getElementById('a-facts')!.innerHTML = facts
     .map((f) => `<dt>${escapeHtml(f.k.toUpperCase())}</dt><dd><span>${crossedHtml(f.v.toUpperCase())}</span></dd>`)
@@ -123,7 +123,8 @@ function render(site: SiteContent, about: AboutContent): void {
   // two banks in the ident grammar — creative rides the alert plate,
   // technical rides the field plate, a hazard spine between them and an
   // oversized ghost SKILL stamped behind. Falls back to the chip matrix
-  // when about.json carries no skills.
+  // when about.json carries no skills. Each bank reads A to Z from the top, whatever the file's order (owner, 2026-12-29:
+  // "Please organise them both in alphabetic order from top to bottom").
   const capsEl = document.getElementById('a-caps')!;
   const hasSkills = about.skills.creative.length > 0 || about.skills.technical.length > 0;
   if (hasSkills) {
@@ -131,7 +132,7 @@ function render(site: SiteContent, about: AboutContent): void {
     // plate, name, machined rail, category cap — color-coded per bank and
     // inverting on hover. Uniform hardware, so nothing can ever clip.
     const bank = (kind: 'c' | 't', label: string, items: string[]) => {
-      const bars = items
+      const bars = [...items].sort(A_TO_Z.compare)
         .map(
           (s, i) =>
             `<div class="a-bar" data-kind="${kind}" data-stamp>
@@ -156,20 +157,10 @@ function render(site: SiteContent, about: AboutContent): void {
       .join('');
   }
 
-  // -- TRANSMIT? finale -------------------------------------------------
-  const socials = site.socials
-    .map((s) => `<a class="a-social" href="${escapeHtml(s.href)}" target="_blank" rel="noopener">${escapeHtml(s.label.toUpperCase())}</a>`)
-    .join('');
-  document.getElementById('a-transmit')!.innerHTML = `
-    <h2 class="a-transmit-q" data-stamp>TRANSMIT?</h2>
-    <div class="a-yesno" data-stamp>
-      <a class="a-yes" href="/contact.html" data-internal data-cursor="SEND ▸">YES ▸ INITIATE CONTACT</a>
-    </div>
-    ${site.email ? `<p class="a-mail micro" data-stamp>DIRECT LINE :: <a href="mailto:${escapeHtml(site.email)}">${escapeHtml(site.email.toUpperCase())}</a></p>` : ''}
-    ${socials ? `<div class="a-socials" data-stamp>${socials}</div>` : ''}`;
-
-  document.getElementById('a-eof')!.innerHTML =
-    `<span>EOF ▪ P·OP/01 ▪ ${escapeHtml(site.name.toUpperCase())}</span>`;
+  // -- the finale: one way on, to CONTACT, where the address and the other channels stand (owner, 2026-12-29: "Keep only
+  // Initiate Contact") -------------------------------------------------
+  document.getElementById('a-transmit')!.innerHTML =
+    '<div data-stamp><a class="a-yes" href="/contact.html" data-internal data-cursor="SEND ▸">INITIATE CONTACT</a></div>';
 
   armStamps();
   const main = document.getElementById('app')!;
@@ -178,6 +169,9 @@ function render(site: SiteContent, about: AboutContent): void {
   // orrery's clear places are read once more where everything came to rest
   playEntrance(main, () => { resyncHole(); art?.resync(); });
 }
+
+/** One alphabet for capitals and small letters, as THE LIST has it (works/index-list.ts). */
+const A_TO_Z = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 
 /** The photo's hole and the readouts' yield, read again (armPhotoHole gives it). */
 let resyncHole: () => void = () => {};
@@ -220,10 +214,10 @@ function loadArt(): void {
  *  ink (a range over the text: a paragraph's box is wider than its lines); hardware that carries words (a skill bar, a
  *  plate, a button) as its box. */
 const WORD_TEXT = [
-  '.a-status', '.a-name', '.a-statement', '.a-portrait figcaption', '.a-subj-tag', '.a-callout', '.a-cal-label',
-  '.a-rail-tag', '.a-bio p', '.a-spec dt', '.a-spec dd', '.a-transmit-q', '.a-mail', '.a-eof span',
+  '.a-status', '.a-name', '.a-statement', '.a-portrait figcaption', '.a-subj-tag', '.a-callout',
+  '.a-rail-tag', '.a-bio p', '.a-spec dt', '.a-spec dd',
 ].join(', ');
-const WORD_BOXES = '.a-name-plate, .a-ticker, .a-scope, .a-skill-head, .a-bar, .a-chip, .a-courier, .a-yes, .a-social';
+const WORD_BOXES = '.a-ticker, .a-scope, .a-skill-head, .a-bar, .a-chip, .a-courier, .a-yes';
 function pageWords(): DOMRect[] {
   const range = document.createRange();
   const text = [...document.querySelectorAll<HTMLElement>(WORD_TEXT)].map((el) => {

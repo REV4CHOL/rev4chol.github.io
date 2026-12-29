@@ -4,12 +4,13 @@
  *  (overseer/deep.ts), over the furniture and under everyone else; `shade`, over that alone, which keeps to the window and
  *  lies under the page's words; and `plate`, as large as the wall and right under the films, so that he never shows between
  *  them or through one that stands back. All of it waits for his sheet: without it the floor is as it was. */
-import { Assets, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import gsap from 'gsap';
 import { reducedMotion } from '../../lib/env';
 import type { ViewRect } from '../priority';
 import { changes } from '../rest';
 import { mountDeep, type Deep } from './deep';
+import { design, GOD } from '../designs';
 import god from './god.json';
 import { DOT, driftBy, grey, hiddenBy, lookAt, MID, PARTS, RING, ringAt, standAt, wavesOf, type Eye, type Point, type Seat, type Spot } from './plan';
 
@@ -113,7 +114,7 @@ export function mountOverseer(worldC: Container, seat: Seat, wall: Point[], open
     gsap.to(rise, { v: 1, duration: calm ? 0 : 1.1, delay: calm ? 0 : 0.3, ease: 'power1.inOut' });
     landing = gsap.delayedCall(calm ? 0 : LANDED, () => { plate.visible = true; });
   }
-  void Assets.load<Texture>(`/content/overseer/god.png?v=${god.v}`).then((sheet) => {
+  void design(GOD).then((sheet) => {
     if (gone) return;
     sheet.source.scaleMode = 'nearest';
     build(sheet);
