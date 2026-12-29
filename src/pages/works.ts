@@ -55,7 +55,7 @@ const timeLeft = (): number => {
   return Math.max(0, CAP_MS - FINALE_MS - (performance.now() - start));
 };
 
-oneFloor();
+oneFloor(() => window.matchMedia(REEL_QUERY).matches); // (a phone builds no floor: its strips stay kept, as they were)
 startPage(
   'work',
   async ({ hud }) => {
@@ -383,7 +383,7 @@ startPage(
       if (next && !broken) void flip(next); // (the tab now showing: flip ignores it)
     };
     const tuneTo = async (key: ChannelKey) => {
-      quality.floorBuilt(); // (from the press on, the page's own work: it says nothing about the machine)
+      if (!reelOn) quality.floorBuilt(); // (from the press on, the page's own work: it says nothing about the machine)
       active = key;
       paint();
       // (the entry keeps what it shows: works/back-state.ts; the address keeps its other parameters: works/channels.ts)

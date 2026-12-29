@@ -449,3 +449,11 @@ describe('his pictures (npm run teddy)', () => {
     }
   });
 });
+
+it("nothing that listens on his desk, which outlives the floors, is made inside a floor's teddy: it would keep that whole floor", () => {
+  const view = readFileSync('src/works/teddy/view.ts', 'utf8').replace(/\r\n/g, '\n'), mount = view.indexOf('export function mountTeddy(');
+  expect(view.indexOf("source.once('unload'")).toBeGreaterThan(0);
+  expect(view.indexOf("source.once('unload'")).toBeLessThan(mount);
+  expect(view.slice(mount)).not.toMatch(/desk\.[\w.]*(\.on|\.once|addEventListener)\(/);
+  expect(view.slice(mount)).toContain('for (const c of [hole, cord]) if (!c.destroyed) c.destroy();');
+});

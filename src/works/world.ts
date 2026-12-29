@@ -37,7 +37,7 @@ import { mountMeadow, type Meadow } from './meadow/view';
 import { grey, restsOf, seatOf, type Seat } from './overseer/plan';
 import { mountOverseer, type Overseer, type Sight } from './overseer/view';
 import { mountTeddy, type FloorTeddy } from './teddy/view';
-import { endFilters, GRAIN, joltCamera, misregister, streakBurst, type Burst, type Misreg } from './flipfx';
+import { endFilter, endFilters, GRAIN, joltCamera, misregister, streakBurst, type Burst, type Misreg } from './flipfx';
 import { paneToWake } from './hover';
 import { PanController } from './input';
 import { BlankPane } from './blank';
@@ -1234,7 +1234,13 @@ export class WorksWorld {
       glitch.offset = 30 + Math.random() * 90;
     };
     this.app.ticker.add(jitter);
-    this.offEnter.push(() => { this.app.ticker.remove(jitter); endFilters(this.worldC); });
+    this.offEnter.push(() => {
+      this.app.ticker.remove(jitter);
+      endFilters(this.worldC);
+      // (a change of tab may have put its own in their place before the page left: these two are ended by name)
+      endFilter(glitch);
+      endFilter(rgb);
+    });
     // bfcache restore (Back from the project page) resumes this exact tab with `entering`
     // still true and the burst never torn down — undo it so the floor comes back sane.
     this.armRestore(() => this.resetBurst(tile, stood));

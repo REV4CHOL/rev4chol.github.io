@@ -8,7 +8,7 @@ import { BlurFilter, Container, Rectangle, Sprite, Texture } from 'pixi.js';
 import { dprCap, reducedMotion } from '../../lib/env';
 import { quality } from '../../lib/quality';
 import type { ViewRect } from '../priority';
-import { design, DOTS, LIGHTS } from '../designs';
+import { design, DOTS, LIGHTS, staysUp } from '../designs';
 import { changes } from '../rest';
 import { dropSpare } from '../spare';
 import deep from './deep.json';
@@ -124,6 +124,7 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
   void Promise.all([design(LIGHTS), design(DOTS)]).then(([soft, dots]) => {
     if (gone) return;
     dots.source.scaleMode = 'nearest';
+    staysUp(soft, dots);
     build(soft, dots);
   }).catch(() => { /* no deep: he sits in the dark, in his own light */ });
 

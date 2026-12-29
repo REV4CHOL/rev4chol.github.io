@@ -43,6 +43,17 @@ describe('the buffers Pixi keeps for later (src/works/spare.ts)', () => {
     said.mockRestore();
   });
 
+  // (where the browser gives no WebGL, Pixi draws on a plain canvas: its filters hold no such group, and the throw stopped the
+  // floor's ticker for good)
+  it("Pixi's canvas renderer has nothing to forget: the idle buffers go all the same", async () => {
+    const { CanvasFilterSystem } = await import('pixi.js');
+    const idle = TexturePool.getOptimalTexture(300, 200, 1, false);
+    TexturePool.returnTexture(idle);
+    minds(new CanvasFilterSystem({} as never) as never);
+    expect(dropSpare()).toBe(1);
+    minds(null);
+  });
+
   it('a buffer in use at every frame is left where it lies when only the idle ones are asked for', () => {
     const busy = TexturePool.getOptimalTexture(300, 200, 1, false), idle = TexturePool.getOptimalTexture(300, 200, 1, false);
     busy.source._gcLastUsed = performance.now();

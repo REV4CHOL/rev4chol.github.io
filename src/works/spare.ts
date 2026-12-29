@@ -13,7 +13,8 @@ import { Texture, TexturePool, type FilterSystem } from 'pixi.js';
 /** What Pixi's filters remember (private fields, as the pool's: tests/spare.test.ts). */
 interface Memory {
   _filterStack: { inputTexture: Texture | null; backTexture: Texture | null; filters: unknown; container: unknown }[];
-  _globalFilterBindGroup: { resources: Record<number, unknown>; setResource(r: unknown, i: number): void };
+  /** none on Pixi's canvas renderer, which draws where the browser gives no WebGL */
+  _globalFilterBindGroup?: { resources: Record<number, unknown>; setResource(r: unknown, i: number): void };
 }
 let filters: Memory | null = null;
 
@@ -21,6 +22,7 @@ let filters: Memory | null = null;
 export function minds(system: FilterSystem | null): void { filters = system as unknown as Memory | null; }
 
 function forget({ _filterStack: stack, _globalFilterBindGroup: held }: Memory): void {
+  if (!held) return; // (it holds no buffer over. A throw in here stopped the floor's ticker for good)
   for (const f of stack) f.inputTexture = f.backTexture = f.filters = f.container = null;
   const none = Texture.EMPTY.source;
   if (held.resources[1]) { held.setResource(none, 1); held.setResource(none.style, 2); }

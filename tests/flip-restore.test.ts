@@ -138,6 +138,15 @@ it('a floor that goes mid-burst takes the burst off the engine, which the next f
   expect(ended).toHaveBeenCalledTimes(2);
 });
 
+it("a film pressed and then a tab: the burst's own filters are ended though others stand in their place", () => {
+  const { w, worldC } = liveFloor(), ended = vi.fn();
+  w.enter('a');
+  for (const f of worldC.filters) f.on('destroy', ended);
+  worldC.filters = [];
+  w.destroy();
+  expect(ended).toHaveBeenCalledTimes(2);
+});
+
 it('what the floor put on the engine (its ticker, its size, its canvas) comes off with it, once', () => {
   const { w } = liveFloor(), off = vi.fn();
   Object.assign(w, { offEngine: [off, off] });

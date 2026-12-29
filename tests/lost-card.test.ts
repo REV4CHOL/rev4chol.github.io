@@ -63,6 +63,21 @@ describe('a graphics card taken away', () => {
     expect(f.onLost).not.toHaveBeenCalled();
   });
 
+  // (an older Safari or Firefox: the pane stood on its poster for the rest of the visit while its film played under it)
+  it('a browser that cannot say when a frame is shown: the film is back once it holds one it can draw', () => {
+    const f = floor(), ready: (() => void)[] = [];
+    f.pane.video = { readyState: 4, addEventListener: (t: string, g: () => void) => { if (t === 'canplay') ready.push(g); } };
+    f.fire(LOST);
+    f.fire(BACK);
+    expect(f.pane.videoSprite.visible).toBe(true);
+    f.pane.video.readyState = 1;
+    f.fire(LOST);
+    f.fire(BACK);
+    expect(f.pane.videoSprite.visible).toBe(false);
+    ready.forEach((g) => g());
+    expect(f.pane.videoSprite.visible).toBe(true);
+  });
+
   it('and not given back: the page is told after three seconds, once', () => {
     const f = floor();
     f.fire(LOST);

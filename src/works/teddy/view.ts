@@ -85,6 +85,18 @@ function deskOf(renderer: Renderer): Desk {
   return d;
 }
 
+/** A clean sheet on the desk, `w` by `h`. One the card has given up is made anew (Pixi would go on drawing into the old one,
+ *  and he would not be seen). OUT HERE, NOT IN `mountTeddy`: what listens on the desk lives as long as the desk, and a
+ *  function made in there keeps the whole floor it was made on (two floors stood in memory where one should). */
+function sheetFor(desk: Desk, w: number, h: number): RenderTexture {
+  desk.large?.destroy(true);
+  const large = desk.large = RenderTexture.create({ width: w, height: h, resolution: 1, scaleMode: 'linear' });
+  desk.inked = '';
+  desk.lost = false;
+  large.source.once('unload', () => { if (desk.large === large) { desk.lost = true; desk.inked = ''; } });
+  return large;
+}
+
 /** The load's number: every floor built takes the next opening act and the next way of walking. */
 function turn(): number {
   try {
@@ -118,25 +130,18 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
   const desk = deskOf(app.renderer);
   function big(i: number, cut: Texture, f: number[], n: number): RenderTexture {
     const w = 2 * ROOM.side * n, h = (ROOM.up + ROOM.down) * n, { pen } = desk;
-    if (!desk.large || desk.lost || desk.large.width !== w || desk.large.height !== h) {
-      desk.large?.destroy(true);
-      const large = desk.large = RenderTexture.create({ width: w, height: h, resolution: 1, scaleMode: 'linear' });
-      desk.inked = '';
-      desk.lost = false;
-      // (one the card has given up is made anew: Pixi would go on drawing into the old one, and he would not be seen)
-      large.source.once('unload', () => { if (desk.large === large) { desk.lost = true; desk.inked = ''; } });
-    }
+    const large = desk.large && !desk.lost && desk.large.width === w && desk.large.height === h ? desk.large : sheetFor(desk, w, h);
     if (desk.inked !== `${i} ${n}`) {
       desk.inked = `${i} ${n}`;
       pen.texture = cut;
       pen.scale.set(n);
       pen.position.set((ROOM.side - f[5]) * n, (ROOM.up - f[6]) * n);
-      app.renderer.render({ container: pen, target: desk.large, clear: true, clearColor: [0, 0, 0, 0] });
+      app.renderer.render({ container: pen, target: large, clear: true, clearColor: [0, 0, 0, 0] });
     }
-    return desk.large;
+    return large;
   }
   const n = turn(), opening = OPENINGS[n % OPENINGS.length];
-  front.once('destroyed', () => { desk.pen.texture = Texture.EMPTY; desk.inked = ''; }); // (the desk stays for the next floor)
+  front.once('destroyed', () => { desk.pen.texture = Texture.EMPTY; desk.inked = ''; for (const c of [hole, cord]) if (!c.destroyed) c.destroy(); }); // (the desk stays for the next floor; what hangs nowhere at that moment nobody else would end)
   fetchSheet(0);
   if (!reducedMotion()) fetchSheet(sheetOf(NEEDS[opening] ?? opening));
 

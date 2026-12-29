@@ -51,5 +51,11 @@ export function readyDesigns(): Promise<void> {
   }));
 }
 
+/** THE OVERSEER'S SHEETS STAY ON THE CARD while the page lives. Pixi takes away what has not been drawn for a minute, and he
+ *  is not drawn where the films fill the window: all of him went back up in the one frame that showed the wall's edge again. */
+export function staysUp(...sheets: Texture[]): void {
+  for (const t of sheets) t.source.autoGarbageCollect = false;
+}
+
 /** They have all been answered: the films may have the line. */
 export const designsCome = (): boolean => come;

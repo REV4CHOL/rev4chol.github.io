@@ -545,7 +545,7 @@ describe("a floor's own building says nothing about the machine, nor does a floo
 
   it('it is told as a tab is pressed, before anything of the change is done', () => {
     const page = readFileSync('src/pages/works.ts', 'utf8');
-    expect(page).toMatch(/const tuneTo = async \(key: ChannelKey\) => \{\s+quality\.floorBuilt\(\);/);
+    expect(page).toMatch(/const tuneTo = async \(key: ChannelKey\) => \{\s+if \(!reelOn\) quality\.floorBuilt\(\);/);
     expect(readFileSync('src/works/world.ts', 'utf8').match(/quality\.floorBuilt\(\);/g)!.length).toBeGreaterThanOrEqual(3);
   });
 });

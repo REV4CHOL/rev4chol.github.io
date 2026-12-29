@@ -10,7 +10,7 @@ import { reducedMotion } from '../../lib/env';
 import type { ViewRect } from '../priority';
 import { changes } from '../rest';
 import { mountDeep, type Deep } from './deep';
-import { design, GOD } from '../designs';
+import { design, GOD, staysUp } from '../designs';
 import god from './god.json';
 import { DOT, driftBy, grey, hiddenBy, lookAt, MID, PARTS, RING, ringAt, standAt, wavesOf, type Eye, type Point, type Seat, type Spot } from './plan';
 
@@ -117,6 +117,7 @@ export function mountOverseer(worldC: Container, seat: Seat, wall: Point[], open
   void design(GOD).then((sheet) => {
     if (gone) return;
     sheet.source.scaleMode = 'nearest';
+    staysUp(sheet);
     build(sheet);
   }).catch(() => { /* no sheet, no overseer: the floor is whole without him */ });
 

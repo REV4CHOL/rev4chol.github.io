@@ -255,20 +255,20 @@ export class ProjectTile extends Container {
   }
 
   /** Arm the first-frame gate for the element's CURRENT source: the sprite
-   *  goes visible only once a frame has really been presented. Browsers
-   *  without requestVideoFrameCallback keep the old optimistic behavior. */
+   *  goes visible only once a frame has really been presented. A browser
+   *  without requestVideoFrameCallback cannot say when: there it goes visible
+   *  once the element holds a frame it can draw. */
   private armFrameGate(v: HTMLVideoElement): void {
     this.frameSeen = false;
     this.show();
-    if (!('requestVideoFrameCallback' in v)) {
-      this.frameSeen = true;
-      return;
-    }
-    v.requestVideoFrameCallback(() => {
+    const seen = (): void => {
       if (this.video !== v) return; // stale element
       this.frameSeen = true;
       this.show();
-    });
+    };
+    if ('requestVideoFrameCallback' in v) v.requestVideoFrameCallback(seen);
+    else if ((v as HTMLVideoElement).readyState >= 2) seen(); // (HAVE_CURRENT_DATA)
+    else (v as HTMLVideoElement).addEventListener('canplay', seen, { once: true });
   }
 
   private createVideo(): void {

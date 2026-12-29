@@ -41,7 +41,8 @@ export function joltCamera(stage: Container, amp = 1): void {
 
 /** One of these filters, given back. The glitch reads its slices from a small picture of its own, which its own `destroy` takes
     away while the shader still holds it (Pixi warns of that), and it never ends the shader: here the shader lets go first. */
-function endFilter(f: Filter): void {
+export function endFilter(f: Filter): void {
+  if (f._destroyed) return;
   Shader.prototype.destroy.call(f);
   if (f instanceof GlitchFilter) f.destroy();
 }

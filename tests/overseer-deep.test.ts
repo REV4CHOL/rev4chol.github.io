@@ -194,3 +194,10 @@ describe('its place on the floor', () => {
     expect(HIS_LIGHT).toBeGreaterThan(0.2);
   });
 });
+
+it('his sheets stay on the card while he is out of sight: he comes back with the first picture that shows an edge of the wall', () => {
+  // (Pixi takes away what has not been drawn for a minute, and all of him then went back up in one frame, in the middle of a drag)
+  expect(readFileSync('src/works/overseer/view.ts', 'utf8')).toContain('staysUp(sheet);');
+  expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('staysUp(soft, dots);');
+  expect(readFileSync('src/works/designs.ts', 'utf8')).toContain('t.source.autoGarbageCollect = false;');
+});
