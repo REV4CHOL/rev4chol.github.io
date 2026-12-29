@@ -12,6 +12,7 @@ import type { Berth } from './layout';
 import { stripName } from './legend';
 import { micro } from './look';
 import { loadPosterCanvas, type PosterResult } from './poster';
+import { PosterCover } from './poster-cover';
 import { spineFit } from './spine';
 
 /** A vertical pane's spine: the id strip turned up its left edge */
@@ -45,6 +46,9 @@ export class ProjectTile extends Container {
    *  sprite stays hidden (poster showing) until then, so a stalled decoder
    *  can never park a black rectangle over a good poster. */
   private frameSeen = false;
+  /** the floor's light is full, so a film hides the poster it lies on (`cover`) */
+  private lit = true;
+  private readonly posterCover = new PosterCover((on) => { this.posterSprite.visible = on; });
   /** when this pane was last told to play its own loop (the page's clock) */
   private playSince = 0;
   /** hover.mp4 confirmed absent — stop re-attempting it on every hover, which
@@ -68,7 +72,7 @@ export class ProjectTile extends Container {
     if (!this.video) return; // creation failed
     this.mode = 'live';
     this.playSince = performance.now();
-    if (this.videoSprite) this.videoSprite.visible = this.frameSeen;
+    this.show();
     void this.video.play().catch(() => { /* poster remains visible underneath */ });
   }
 
@@ -114,7 +118,22 @@ export class ProjectTile extends Container {
     if (this.mode === 'sleep') return;
     this.mode = 'sleep';
     this.video?.pause();
-    if (this.videoSprite) this.videoSprite.visible = false;
+    this.show();
+  }
+
+  /** WHAT THE PANE SHOWS: its own loop, awake and with a frame seen, over its tile of the wall, over its poster, which is
+   *  not drawn under a film that hides it (poster-cover.ts). Every change of the three ends here. */
+  private show(): void {
+    if (this.videoSprite) this.videoSprite.visible = this.mode !== 'sleep' && this.frameSeen;
+    const film = this.videoSprite?.visible ? this.videoSprite : this.wallSprite;
+    this.posterCover.under(this.lit && film ? film.texture.source : null);
+  }
+
+  /** May the poster be left undrawn under its film? Not on a floor whose films are dimmed, fading or in flight: the dimming
+   *  is multiplied into the poster and the film alike, and the one shows through the other (world.ts `cover`). */
+  cover(on: boolean): void {
+    this.lit = on;
+    this.show();
   }
 
   hasVideo(): boolean {
@@ -166,6 +185,7 @@ export class ProjectTile extends Container {
     if (this.wallSprite) {
       this.wallSprite.destroy();
       this.wallSprite = undefined;
+      this.show();
     }
     if (!tex) return;
     const s = new Sprite(tex);
@@ -174,6 +194,7 @@ export class ProjectTile extends Container {
     s.height = this.ch;
     this.wallSprite = s;
     this.card.addChildAt(s, this.card.getChildIndex(this.posterSprite) + 1);
+    this.show();
   }
 
   hasWall(): boolean {
@@ -238,7 +259,7 @@ export class ProjectTile extends Container {
    *  without requestVideoFrameCallback keep the old optimistic behavior. */
   private armFrameGate(v: HTMLVideoElement): void {
     this.frameSeen = false;
-    if (this.videoSprite) this.videoSprite.visible = false;
+    this.show();
     if (!('requestVideoFrameCallback' in v)) {
       this.frameSeen = true;
       return;
@@ -246,7 +267,7 @@ export class ProjectTile extends Container {
     v.requestVideoFrameCallback(() => {
       if (this.video !== v) return; // stale element
       this.frameSeen = true;
-      if (this.videoSprite) this.videoSprite.visible = this.mode !== 'sleep';
+      this.show();
     });
   }
 
@@ -296,7 +317,7 @@ export class ProjectTile extends Container {
   private attachVideoSprite(): void {
     if (!this.video) return;
     if (this.videoSprite) {
-      this.videoSprite.visible = this.mode !== 'sleep' && this.frameSeen;
+      this.show();
       return;
     }
     const s = new Sprite(videoTexture(this.video));
@@ -313,7 +334,7 @@ export class ProjectTile extends Container {
     this.videoSprite = s;
     // above the poster and the wall's tile, below the labels
     this.card.addChildAt(s, this.card.getChildIndex(this.wallSprite ?? this.posterSprite) + 1);
-    s.visible = this.mode !== 'sleep' && this.frameSeen;
+    this.show();
   }
 
   private ensureGlow(): PaneGlow {
