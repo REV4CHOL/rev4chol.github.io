@@ -108,6 +108,7 @@ describe('the styles hand the touches back while the page is zoomed', () => {
     expect(at).toBeLessThan(css.lastIndexOf('body { visibility: visible; }'));
     // (Pixi writes `none` on its canvas inline)
     expect(css).toContain('\nhtml.rvl-zoomed #floor canvas { touch-action: auto !important; }');
+    expect(css).toContain('\nhtml.rvl-zoomed #hero-host canvas { touch-action: auto !important; }'); // (home.html, at rest)
     const bare = css.slice(0, at).replace(/\/\*[\s\S]*?\*\//g, '');
     expect(bare.split('{').length).toBe(bare.split('}').length); // (outside every @media)
   });

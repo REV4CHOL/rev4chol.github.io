@@ -181,7 +181,7 @@ describe('ABOUT: the portrait is listed by the build, never probed', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 30000); // (it loads the build's whole set-up first: past 5 s on a busy machine)
 });
 
 /** Walk a JPEG's segments up to the start of scan: [marker, length] for each. */

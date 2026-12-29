@@ -11,9 +11,10 @@
  *  - A FILE CUT SHORT IS ASKED FOR AGAIN: a page left while its files are still coming may have them stopped, and the
  *    floor the browser then brings back on Back had no second try.
  *  - The teddy's other sheets are his later tricks: only their bytes are fetched ahead, so that they do not stand in line
- *    behind the films; each is decoded when a trick first needs it. */
+ *    behind the films; each is decoded when a trick first needs it. Under MOTION OFF he only sits, and none is fetched. */
 import { Assets, type Texture } from 'pixi.js';
 import cast from '../lib/cast.json';
+import { reducedMotion } from '../lib/env';
 import { dataSaverNow } from '../lib/quality';
 import scene from './meadow/scene.json';
 import deep from './overseer/deep.json';
@@ -46,7 +47,7 @@ let asked: Promise<void> | null = null, come = false;
 export function readyDesigns(): Promise<void> {
   return (asked ??= Promise.allSettled(OPENING.map(design)).then(() => {
     come = true;
-    if (dataSaverNow()) return;
+    if (dataSaverNow() || reducedMotion()) return;
     for (const address of BEAR.slice(1)) void fetch(address, { priority: 'low' }).then((r) => r.blob()).catch(() => { /* asked for again when he needs it */ });
   }));
 }

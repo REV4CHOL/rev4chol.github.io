@@ -1318,8 +1318,10 @@ body.is-gliding > #grain, body.is-gliding > .scan-layer { display: none; }
 html.rvl-zoomed .rl-strip { touch-action: pinch-zoom; }
 html.rvl-zoomed-far .rl-strip, html.rvl-zoomed #floor,
 html.rvl-zoomed body.page-about { touch-action: auto; }
-/* (Pixi writes `touch-action: none` on the wall's canvas itself, inline: only !important reaches it) */
+/* (Pixi writes `touch-action: none` on its canvas itself, inline: only !important reaches it; the wall's, and the old
+   homepage's reel) */
 html.rvl-zoomed #floor canvas { touch-action: auto !important; }
+html.rvl-zoomed #hero-host canvas { touch-action: auto !important; }
 
 /* ---- the reveal ----
    Every page inlines body{visibility:hidden} in <head>; this final rule fires
