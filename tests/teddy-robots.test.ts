@@ -5,7 +5,7 @@ import { CHANNELS } from '../src/works/channels';
 import { castFor, spotsFor, USUAL, type BakedFigure } from '../src/works/life-cast';
 import { airTo, createLife, girth, keep, startle, stepLife, stream, toFloor, type Giant, type Life } from '../src/works/life-plan';
 import { radiusOf, slabBox } from '../src/works/slab';
-import { ACTS, chase, createDen, giant, nearestToy, SHELVED, stepBear, type Act, type BearSenses, type Den, type Toy } from '../src/works/teddy/plan';
+import { ACTS, chase, createDen, giant, nearestToy, perform, SHELVED, stepBear, type Act, type BearSenses, type Den, type Toy } from '../src/works/teddy/plan';
 import sheet from '../src/works/teddy/sheet.json';
 import { chapterFloor } from './chapter-floor';
 import { opened } from './floor-view';
@@ -145,6 +145,23 @@ describe('neither holds the other up', () => {
   it('nor does he come back to the same robot at the same spot', () => {
     const twice = all.flatMap(({ room, held }) => held.filter((e, i) => { const p = held[i - 1]; return p && p.toy === e.toy && e.from - p.from - p.steps < 120 && Math.hypot(e.u - p.u, e.v - p.v) < 120; }).map((e) => `${room} at ${e.from}: ${e.what}`));
     expect(twice.length / hours).toBeLessThan(1);
+  });
+  it('with every way shut he plays where he is only when he is on free ground: never over a film\'s edge', () => {
+    let sat = 0;
+    for (const { key } of CHANNELS) for (let seed = 1; seed <= 6; seed++) {
+      const { bear: d, senses } = stage(key, 1920, 950, true, seed), s = { ...senses(), view: { x: -1e5, y: -1e5, w: 2e5, h: 2e5 }, avoid: [] }, { grid: g } = d;
+      const cell = (i: number): { u: number; v: number } => ({ u: g.u0 + ((i % g.cols) + 0.5) * 80, v: g.v0 + (Math.floor(i / g.cols) + 0.5) * 80 });
+      const edge = d.ground.map((i) => i + 1).find((i) => d.blocked[i] === 1 && (i % g.cols) > 0)!;
+      for (const [at, plays] of [[d.ground[0], true], [edge, false]] as const) {
+        Object.assign(d.bear, cell(at), { queue: [], pose: 'sit' });
+        const kept = d.area.slice();
+        d.area.forEach((_, i) => { d.area[i] = i; }); // (no cell he could walk to from another)
+        expect(perform(d, s, 'butterfly'), `${key} ${seed} ${plays}`).toBe(plays);
+        d.area.set(kept); d.flood = null;
+        if (plays) sat++;
+      }
+    }
+    expect(sat).toBe(CHANNELS.length * 6);
   });
   it('a robot that will not go: within a second he sits down and looks at it, and lets that way be', () => {
     let met = 0;
