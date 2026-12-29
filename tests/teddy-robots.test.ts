@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import cast from '../src/lib/cast.json';
 import { CHANNELS } from '../src/works/channels';
 import { castFor, spotsFor, USUAL, type BakedFigure } from '../src/works/life-cast';
-import { airTo, createLife, keep, startle, stepLife, stream, toFloor, type Giant, type Life } from '../src/works/life-plan';
+import { airTo, createLife, girth, keep, startle, stepLife, stream, toFloor, type Giant, type Life } from '../src/works/life-plan';
 import { radiusOf, slabBox } from '../src/works/slab';
-import { ACTS, createDen, giant, nearestToy, SHELVED, stepBear, type Act, type BearSenses, type Den, type Toy } from '../src/works/teddy/plan';
+import { ACTS, chase, createDen, giant, nearestToy, SHELVED, stepBear, type Act, type BearSenses, type Den, type Toy } from '../src/works/teddy/plan';
 import sheet from '../src/works/teddy/sheet.json';
 import { chapterFloor } from './chapter-floor';
 import { opened } from './floor-view';
@@ -14,7 +14,7 @@ import { opened } from './floor-view';
  *  detection, so he would automatically avoid colliding and phasing through the robots"). Before it he walked into one
  *  of them about 400 to 700 times an hour and stood in one for a quarter of it and more. */
 const clips = sheet.clips as Record<string, number[]>;
-interface Stage { life: Life; bear: Den; step(): void; toys(): Toy[] }
+interface Stage { life: Life; bear: Den; step(): void; toys(): Toy[]; senses(): BearSenses }
 function stage(key: (typeof CHANNELS)[number]['key'], w: number, h: number, fine: boolean, seed: number): Stage {
   const f = chapterFloor(key), c = f.carpet, m = toFloor((c.minX + c.maxX) / 2, (c.minY + c.maxY) / 2), o = opened(f, w, h, fine);
   const { kinds, counts } = castFor(cast.figures as unknown as Record<string, BakedFigure>, USUAL, o.castDot), closed = [slabBox(c)];
@@ -23,7 +23,7 @@ function stage(key: (typeof CHANNELS)[number]['key'], w: number, h: number, fine
   const senses = (): BearSenses => ({ pointer: null, awake: null, view: o.view, avoid: o.avoid, toys: toys(), dot: o.dot, toyDot: o.toyDot });
   const bear = createDen({ panes: f.panes, films: f.films, closed, world: f.world, ring: { ...m, r: (1.58 * radiusOf(c)) / 0.8 }, len: (k) => clips[k].length, rand: stream(seed), senses: senses() })!;
   return {
-    life, bear, toys,
+    life, bear, toys, senses,
     step() { // (the order of a frame: works/world.ts ticks the cast, then him)
       stepLife(life, { ...senses(), giant: giant(bear) });
       stepBear(bear, senses());
@@ -104,4 +104,143 @@ describe('he and the robots are solid to each other', () => {
     expect(view).toMatch(/const mind = \(\): void => \{ if \(den\) o\.life\.mind\(/);
     expect(view.match(/\bmind\(\);/g)!.length).toBe(2);
   });
+});
+
+/** NEITHER HOLDS THE OTHER UP (owner, 2026-12-29, of him on all fours against a sheep: "These two just keep pushing at each other hit
+ *  boxes, and they cant move for around 6-7 seconds of just pushing each other"). A hold-up is told by what is seen: on his way he
+ *  stands where he is, and two of them with neither two seconds nor half his width between them are one. Before: 5 an hour of over
+ *  three seconds, the longest 35, and 128 times an hour he set out and was stopped again at once. */
+const WAY = ['go', 'ring', 'leap'], GAIT = /^(waddle|cub|bounce|run|tight|creep|leap)/;
+interface Held { from: number; steps: number; stood: number; again: number; what: string; toy: number; u: number; v: number }
+function heldUp(s: Stage, steps: number): Held[] {
+  const d = s.bear, half = girth(54 * 4 * d.z), out: Held[] = [];
+  let e: Held | null = null, last = 0, stood = 0;
+  for (let i = 0; i < steps; i++) {
+    const { u, v, act, queue } = d.bear, k = queue[0]?.k;
+    s.step();
+    const b = d.bear, on = WAY.includes(b.queue[0]?.k), held = on && WAY.includes(k) && b.u === u && b.v === v && !GAIT.test(b.clip);
+    if (e && (!on || b.act !== act || i - last > 24 || Math.hypot(b.u - e.u, b.v - e.v) > half)) e = null;
+    if (held) {
+      if (!e) out.push(e = { from: i, steps: 0, stood: 0, again: 0, what: `${b.act} ${b.clip}`, toy: nearestToy(d).i, u, v }); else if (!stood) e.again++;
+      e.steps = i - e.from + 1; e.u = u; e.v = v; last = i;
+    }
+    stood = held ? stood + 1 : 0;
+    if (e) e.stood = Math.max(e.stood, stood);
+  }
+  return out;
+}
+describe('neither holds the other up', () => {
+  const all: { room: string; held: Held[] }[] = [], hours = (CHANNELS.length * 3 * 2 * 28_800) / 43_200;
+  it.concurrent.each(CHANNELS.flatMap(({ key }) => [[key, 1920, 950, true, 1], [key, 1440, 790, true, 2], [key, 1366, 939, false, 3], [key, 1920, 950, true, 4], [key, 1440, 790, true, 5], [key, 1366, 939, false, 6]] as const))('%s in a window of %i x %i: he stands before a robot a second at the most', async (key, w, h, fine, seed) => {
+    const held = heldUp(stage(key, w, h, fine, seed), 28_800);
+    all.push({ room: `${key} ${w} ${seed}`, held });
+    expect(held.filter((e) => e.stood > 13 || e.steps > 36).map((e) => `${e.what} at ${e.from}: ${(e.steps / 12).toFixed(1)} s`)).toEqual([]);
+  }, 60_000);
+  it('robots do come in his way, and he does not set out only to be stopped again', () => {
+    const held = all.flatMap((r) => r.held);
+    expect(held.length / hours, 'met').toBeGreaterThan(8);
+    expect(held.filter((e) => e.steps > 18).length / hours, 'over a second and a half with the starts between, an hour').toBeLessThan(0.7);
+    expect(held.reduce((n, e) => n + e.again, 0) / hours, 'stopped again at once, an hour').toBeLessThan(6);
+  });
+  it('nor does he come back to the same robot at the same spot', () => {
+    const twice = all.flatMap(({ room, held }) => held.filter((e, i) => { const p = held[i - 1]; return p && p.toy === e.toy && e.from - p.from - p.steps < 120 && Math.hypot(e.u - p.u, e.v - p.v) < 120; }).map((e) => `${room} at ${e.from}: ${e.what}`));
+    expect(twice.length / hours).toBeLessThan(1);
+  });
+  it('a robot that will not go: within a second he sits down and looks at it, and lets that way be', () => {
+    let met = 0;
+    for (const { key } of CHANNELS) for (let seed = 1; seed <= 8; seed++) {
+      const { bear: d, senses } = stage(key, 1920, 950, true, seed);
+      let stood = 0, most = 0, toys: Toy[] = [], sat = false;
+      for (let i = 0; i < 4000 && !sat; i++) {
+        const b = d.bear, n = b.queue[0], was = { u: b.u, v: b.v };
+        // (once he is well on his way one is put down before him, and stays there whatever he does)
+        if (!toys.length && n?.k === 'go' && n.way && n.gait !== 'bounce' && Math.hypot(n.to.u - b.u, n.to.v - b.v) > 900) { const f = Math.hypot(n.to.u - b.u, n.to.v - b.v); toys = [{ figure: 'sheep', u: b.u + ((n.to.u - b.u) / f) * 520, v: b.v + ((n.to.v - b.v) / f) * 520, walks: true, body: 80 }]; }
+        stepBear(d, { ...senses(), toys });
+        b.startle = null;
+        if (!toys.length) continue;
+        stood = b.u === was.u && b.v === was.v && WAY.includes(b.queue[0]?.k) && !GAIT.test(b.clip) ? stood + 1 : 0;
+        most = Math.max(most, stood);
+        if (b.done.includes('gave way')) sat = true;
+      }
+      expect(most, `${key} ${seed}`).toBeLessThanOrEqual(13);
+      if (!sat) continue;
+      met++;
+      for (let i = 0; i < 12; i++) stepBear(d, { ...senses(), toys });
+      expect(d.bear.pose, `${key} ${seed}`).toBe('sit');
+      expect(d.bear.clip, `${key} ${seed}`).toMatch(/^(gaze|down|plop)/);
+      // (ten seconds on, if he set out again it was not up against it)
+      for (let i = 0, k = 0; i < 120; i++) { const { u, v } = d.bear; stepBear(d, { ...senses(), toys }); k = d.bear.u === u && d.bear.v === v && WAY.includes(d.bear.queue[0]?.k) && !GAIT.test(d.bear.clip) ? k + 1 : 0; expect(k, `${key} ${seed}: again`).toBeLessThan(4); }
+    }
+    expect(met).toBeGreaterThan(5);
+  });
+  it('the one he stalks is never in his own way: he goes round it, or lets it be', () => {
+    let stalked = 0;
+    const through: string[] = [];
+    for (const { key } of CHANNELS) for (let seed = 1; seed <= 6; seed++) {
+      const s = stage(key, 1920, 950, true, seed), d = s.bear;
+      for (let i = 0; i < 12_000; i++) {
+        s.step();
+        if (i % 40 || d.bear.queue[0]?.k === 'hop' || d.bear.sunk || d.bear.fx.mask) continue;
+        const e = { ...d, bear: { ...d.bear, fx: { ...d.bear.fx }, queue: [], done: [] } } as Den;
+        if (!chase(e, s.senses())) continue;
+        stalked++;
+        const i0 = e.bear.fx.hold >= 0 ? e.bear.fx.hold : -1, set = e.bear.queue.find((q) => q.k === 'set') as { run: (b: Den['bear'], s: BearSenses) => void };
+        set.run(e.bear, s.senses());
+        const prey = d.toys[e.bear.fx.hold];
+        expect([i0, !!prey]).toEqual([-1, true]);
+        let at = { u: d.bear.u, v: d.bear.v }, near = Infinity;
+        for (const q of e.bear.queue) if (q.k === 'go') {
+          for (let t = 0; t <= 1; t += 0.05) near = Math.min(near, nearestToy({ ...d, toys: [prey], bear: { ...d.bear, u: at.u + (q.to.u - at.u) * t, v: at.v + (q.to.v - at.v) * t, fx: { ...d.bear.fx, hold: -1, lent: -1 } } } as Den).air);
+          at = q.to;
+        }
+        if (near < 0) through.push(`${key} ${seed} at ${i}: ${Math.round(near)}`);
+      }
+    }
+    expect(stalked).toBeGreaterThan(40);
+    expect(through).toEqual([]);
+  }, 60_000);
+});
+
+describe('a robot in his way', () => {
+  const one = (): { life: Life; a: Life['actors'][number]; g: Giant } => {
+    const { life, bear: d } = stage('human', 1920, 950, true, 3), a = life.actors.find((o) => life.kinds[o.kind].figure === 'sheep')!;
+    const far = { u: a.u - 230, v: a.v }, g = { ...giant(d), at: [[far, far], [far, { u: a.u + 200, v: a.v }]] as Giant['at'], held: -1 };
+    return { life, a, g };
+  };
+  const step = (life: Life, g: Giant): void => stepLife(life, { pointer: null, awake: null, view: life.view, giant: g });
+  it('kept for him it stands quite still, though his way lies over it', () => {
+    const { life, a, g } = one();
+    keep(a);
+    for (let i = 0; i < 40; i++) { step(life, g); expect([a.state, a.goal], `step ${i}`).toEqual(['idle', null]); keep(a); }
+  });
+  it('is told to go once: one already on its way out is not begun again', () => {
+    const { life, a, g } = one();
+    startle(life, a, g.at[0][0]);
+    expect(a.state).toBe('move');
+    for (let i = 0; i < 3; i++) step(life, g);
+    const was = { goal: a.goal, frame: a.frame };
+    startle(life, a, g.at[0][0]);
+    expect({ goal: a.goal, frame: a.frame }).toEqual(was);
+    expect(a.hurry).toBeGreaterThan(30);
+  });
+  it('gets on when it walks, and does not turn on the spot: three ways begun within a second, each stopped before its end', () => {
+    let hours = 0, spun = 0;
+    const stuck: string[] = [];
+    for (const { key } of CHANNELS) for (let seed = 1; seed <= 4; seed++) {
+      const s = stage(key, 1920, 950, true, seed), at = s.life.actors.map((a) => ({ goal: a.goal, turns: [] as number[], u: a.u, v: a.v, still: 0 }));
+      for (let i = 0; i < 14_400; i++) {
+        s.step();
+        s.life.actors.forEach((a, n) => {
+          const o = at[n];
+          if (a.goal && o.goal && a.goal !== o.goal && Math.hypot(a.u - o.goal.u, a.v - o.goal.v) > 30) { o.turns.push(i); if (i - (o.turns.at(-3) ?? -99) < 12) spun++; }
+          o.still = a.state === 'move' && !s.life.kinds[a.kind].travel && a.u === o.u && a.v === o.v ? o.still + 1 : 0; // (a hopper stands between its hops)
+          if (o.still === 6) stuck.push(`${key} ${seed} ${s.life.kinds[a.kind].figure} at ${i}`);
+          Object.assign(o, { goal: a.goal, u: a.u, v: a.v });
+        });
+      }
+      hours += 14_400 / 43_200;
+    }
+    expect(stuck).toEqual([]);
+    expect(spun / hours, 'an hour, all the robots of a floor').toBeLessThan(8); // (80 before)
+  }, 60_000);
 });

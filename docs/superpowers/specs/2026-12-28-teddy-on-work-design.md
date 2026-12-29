@@ -68,7 +68,7 @@ Measured: the same tab at the same zoom in both; a dot of his was 1.5 screen pix
 
 - Each has a round body on the floor. His is 54 dots to either side; a robot's is its picture's width (`body`).
 - He plans round them (`route`, `detour`), checks each stretch before he takes it (`barred`: the whole of a hop or a leap), waits
-  three seconds at most, then goes round or does something else. He comes out from under a film only where the way out is free.
+  a second at most (three until the evening of 2026-12-29), then goes round or does something else. He comes out from under a film only where the way out is free.
 - They go round him (`shut`), stop short of him (`stopped`) and leave the ground he is about to need (`makeWay`), never across him.
 - What is his, from the firmest: his body, his next steps, the ground his act needs. None enters a firmer one from outside it.
 - One that already stands on the ground his act needs may cross that to get out. Without it a robot between a film and his path
@@ -77,3 +77,20 @@ Measured: the same tab at the same zoom in both; a dot of his was 1.5 screen pix
 - The one robot he may touch is the sheep in his arms. The one he stalks is as solid as the rest: he lands beside it.
 - Measured on simulated floors, 30,000 steps each: 391 to 708 overlaps an hour before, none after; he still walks about as much.
 - The lake lies past the screen's edge at the opening since the wall fills the window: he plays there once the view is dragged to it.
+
+### Neither holds the other up (owner, 2026-12-29)
+
+"These two just keep pushing at each other hit boxes, and they cant move for around 6-7 seconds of just pushing each other and not doing
+and anything and just keep being re-suspended mid animation."
+
+- What it was: he stalked a robot whose place lay on his own way to it. It stood still for him, so he stood before it for nine seconds, and
+  at every step it set out and was put back. And at the heels of a slow robot every stride let through began his patience anew: he set out
+  and stopped again up to five times a second, for up to 35 seconds.
+- One count for all of a hold-up (`bar`): a second in all (`PATIENCE`), however many strides are let through between.
+- He stands in one picture, lays claim to nothing ahead of him, tells the robot once, and sets out again only with room for more than a stride.
+- After that he gives way (`giveWay`): he sits down, looks at it, waves now and then, and does something else. At a film's edge he steps back
+  onto free ground first. Held up again at the same spot, he takes the box.
+- No way of his is laid through a robot any more, near by or stalked.
+- A robot he keeps waiting stays quite still; one on its way out is not begun again; none sets out on a way it is stopped on at once.
+- Measured over 72 simulated hours: hold-ups of over three seconds from 5 an hour to none, starts that stopped at once from 123 an hour to
+  under one; he gives way about 12 times an hour and walks as much as he did.

@@ -89,6 +89,8 @@ export interface Actor {
   /** what it does when its trick ends: 'flee' from, 'seek' toward `mind` */
   after: 'flee' | 'seek' | null;
   mind: P | null;
+  /** steps for which it still stands where it is for the teddy (`keep`) */
+  kept: number;
 }
 
 /** A place on the floor a figure may like: a piece of the furniture, by its name. */
@@ -279,7 +281,7 @@ export function createLife(
       const { p } = cells.splice(at, 1)[0];
       life.actors.push({
         kind, u: p.u, v: p.v, state: 'idle', facing: life.rand() < 0.5 ? 'sw' : 'se', frame: Math.floor(life.rand() * Math.max(1, k.frames.idle)),
-        goal: null, more: 0, wait: secs(life, [0.5, k.rest[1]]), cool: 0, hurry: 0, after: null, mind: null,
+        goal: null, more: 0, wait: secs(life, [0.5, k.rest[1]]), cool: 0, hurry: 0, after: null, mind: null, kept: 0,
       });
     }
   });
@@ -300,22 +302,30 @@ function shut(life: Life, a: Actor, p: P, spare: number): boolean {
 /** Would this stride toward its goal take it into him? Off a cell's middle the first strides of a way out may lead past him
  *  before they lead away: one that is in him, or on ground he is about to take, is let go on to a goal further out (without
  *  this it stood there, starting and stopping), but never into his body from outside it. */
-function stopped(life: Life, a: Actor, to: P): boolean {
+function stopped(life: Life, a: Actor, to: P, goal = a.goal ?? to): boolean {
   if (!life.giant) return false;
-  const k = life.kinds[a.kind], goal = a.goal ?? to;
+  const k = life.kinds[a.kind];
   return firm(life.giant).some((g, i) => { const here = airTo(g, k, a), air = airTo(g, k, to); return air < 0 && air <= here && (here >= 0 || (i < 2 && airTo(g, k, goal) <= here)); });
 }
 
-/** It stands where he is, or where he is about to be: it goes at once, and not back into him. True when it set out. */
+/** What a figure covers in a step of a leg, floor units (a hopper: of the part of it that it is in the air for). */
+const strideOf = (k: Kind, a: Actor): number => (k.speed * (a.hurry > 0 ? 1.7 : 1) * (k.travel ? 1 / (k.travel[1] - k.travel[0]) : 1)) / STEPS;
+
+/** It stands where he is, or where he is about to be: it goes at once, and not back into him. True when it set out from
+ *  rest. */
 function makeWay(life: Life, a: Actor, i: number): boolean {
   const g = life.giant, k = life.kinds[a.kind];
-  if (!g || i === g.held || airTo(g, k, a) >= -1) return false;
+  if (!g || i === g.held || a.kept > 0 || airTo(g, k, a) >= -1) return false; // (one he keeps waiting stays: it set out and was put back 185 times an hour)
   let from: P = g.at[0][0], near = Infinity;
   for (const s of g.at) { const p = nearOn(s, a), f = apart(p, a); if (f < near) { near = f; from = p; } }
   if (a.goal && (airTo(g, k, a.goal) > airTo(g, k, a) + 1 || apart(from, a.goal) > near + 1)) return false; // (it is on its way out)
-  if (!leg(life, a, { p: from, away: true })) return false;
-  a.hurry = Math.max(a.hurry, 2 * STEPS); a.more = 0; a.mind = null;
-  return true;
+  const { state, frame, hurry } = a;
+  a.hurry = Math.max(hurry, 2 * STEPS);
+  if (!leg(life, a, { p: from, away: true })) { a.hurry = hurry; return false; }
+  a.more = 0; a.mind = null;
+  if (state !== 'move') return true;
+  a.frame = frame; // (it turns in its stride, and takes it at this step: choosing its way out anew at every one, it stood there for as long as he did)
+  return false;
 }
 
 /** One leg from where it stands: the best of the four ways along the grain (a walker) or of eight (a floater), as
@@ -344,6 +354,8 @@ function leg(life: Life, a: Actor, want: { p: P; away: boolean } | null): boolea
     }
     const p = centre(life.grid, c0 + d.du * n, r0 + d.dv * n);
     let score = (0.6 + life.rand()) * Math.sqrt(n);
+    const f = Math.hypot(p.u - a.u, p.v - a.v), t = f ? Math.min(1, strideOf(k, a) / f) : 0, first: P = { u: a.u + (p.u - a.u) * t, v: a.v + (p.v - a.v) * t };
+    if (stopped(life, a, first, p)) continue; // (no way for it: it set out on such a one at every step, and got nowhere)
     score *= inView(view, p.u, p.v, 80) ? 3 : inView(view, a.u, a.v) ? 0.5 : 1;
     const films = toFilms(life.panes, p.u, p.v);
     score *= (films < 500 ? 2 : films < 1100 ? 1 : 0.5) * liking(life, k, p);
@@ -353,10 +365,7 @@ function leg(life: Life, a: Actor, want: { p: P; away: boolean } | null): boolea
     }
     for (const o of life.actors) if (o !== a && Math.hypot(o.u - p.u, o.v - p.v) < 200) score *= 0.3;
     if (behindType(life.avoid, k, p)) score *= 0.04;
-    if (life.giant) { // (straight away from him, sooner than past him)
-      const f = Math.hypot(p.u - a.u, p.v - a.v), t = f ? Math.min(1, 12 / f) : 0;
-      if (shut(life, a, { u: a.u + (p.u - a.u) * t, v: a.v + (p.v - a.v) * t }, 0)) score *= 0.02;
-    }
+    if (shut(life, a, first, 0)) score *= 0.02; // (straight away from him, sooner than past him)
     if (want) {
       const gain = (far(p) - far({ u: a.u, v: a.v })) * (want.away ? 1 : -1);
       score *= gain > 0 ? 6 * (1 + gain / CELL) : 0.15;
@@ -380,7 +389,7 @@ function perform(life: Life, a: Actor, after: Actor['after'], mind: P | null): v
 function react(life: Life, a: Actor): void {
   const k = life.kinds[a.kind];
   const [after, mind] = [a.after, a.mind];
-  a.after = null; a.mind = null;
+  a.after = null; a.mind = null; a.kept = 0;
   a.state = 'idle'; a.frame = 0; a.wait = secs(life, k.rest);
   if (!after || !mind) return;
   a.hurry = (after === 'flee' ? 3 : 4) * STEPS;
@@ -401,10 +410,12 @@ export function poke(life: Life, x: number, y: number): boolean {
   return true;
 }
 
-/** The teddy pounced here (works/teddy/): whoever stands near `at` runs from him, whatever its temper. */
+/** The teddy pounced here (works/teddy/), or waits for it to go: whoever stands near `at` runs from him, whatever its temper. One that is
+ *  on its way out already runs the faster and is not begun again (owner, 2026-12-29: "just keep being re-suspended mid animation"). */
 export function startle(life: Life, at: P, from: P): void {
   for (const a of life.actors) {
     if (Math.hypot(a.u - at.u, a.v - at.v) > 260) continue;
+    if (a.state === 'move' && a.goal && apart(a.goal, from) > apart(a, from) + CELL / 2) { a.hurry = Math.max(a.hurry, 3 * STEPS); a.more = 0; a.mind = null; continue; }
     a.after = 'flee'; a.mind = from; a.cool = COOL * STEPS;
     react(life, a);
     a.more = 0; a.mind = null; // (one dash: only the shy keep running from a thing they mind)
@@ -414,7 +425,7 @@ export function startle(life: Life, at: P, from: P): void {
 export function keep(a: Actor): void {
   a.goal = null; a.more = 0;
   if (a.state === 'move') { a.state = 'idle'; a.frame = 0; }
-  a.wait = Math.max(a.wait, 4);
+  a.wait = Math.max(a.wait, 4); a.kept = 4; // (his clock and theirs may be three steps apart)
 }
 
 /** One step of the 12-step clock for the whole cast. */
@@ -441,6 +452,7 @@ export function stepLife(life: Life, s: Senses): void {
     const k = life.kinds[a.kind];
     if (a.cool > 0) a.cool--;
     if (a.hurry > 0) a.hurry--;
+    if (a.kept > 0) a.kept--;
     // the pointer comes near: it answers once, in its own way
     if (s.pointer && a.state !== 'act' && a.cool === 0) {
       const m = middle(a, k);
@@ -467,21 +479,20 @@ export function stepLife(life: Life, s: Senses): void {
       continue;
     }
     // on a leg
+    let turned = false;
     const n = Math.max(1, k.frames.move || k.frames.idle);
     a.frame = (a.frame + 1) % n;
     const part = a.frame / n;
     const covering = !k.travel || (part >= k.travel[0] && part < k.travel[1]);
     if (a.goal && covering) {
-      const share = k.travel ? 1 / (k.travel[1] - k.travel[0]) : 1;
-      const stride = (k.speed * (a.hurry > 0 ? 1.7 : 1) * share) / STEPS;
-      const du = a.goal.u - a.u, dv = a.goal.v - a.v, d = Math.hypot(du, dv);
+      const stride = strideOf(k, a), du = a.goal.u - a.u, dv = a.goal.v - a.v, d = Math.hypot(du, dv);
       const to: P = d <= stride ? a.goal : { u: a.u + (du / d) * stride, v: a.v + (dv / d) * stride };
-      if (stopped(life, a, to)) { a.goal = null; a.more = Math.max(1, a.more); } // (he is in the way: it goes another)
+      if (stopped(life, a, to)) { a.goal = null; a.more = Math.max(1, a.more); turned = true; } // (he is in the way: it goes another)
       else { a.u = to.u; a.v = to.v; if (d <= stride) a.goal = null; }
     }
     if (!a.goal) {
-      const want = a.hurry > 0 && a.mind ? { p: a.mind, away: k.temper === 'shy' } : null;
-      if (a.more > 0 && leg(life, a, want)) { a.more--; continue; }
+      const { frame } = a, want = a.hurry > 0 && a.mind ? { p: a.mind, away: k.temper === 'shy' } : null;
+      if (a.more > 0 && leg(life, a, want)) { a.more--; if (turned) a.frame = frame; continue; }
       a.state = 'idle'; a.frame = 0; a.more = 0; a.wait = secs(life, k.rest);
       if (a.hurry === 0) a.mind = null;
     }
