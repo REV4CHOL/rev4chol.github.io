@@ -10,6 +10,7 @@ import { PaneGlow } from './glow';
 import type { LoopSample } from './loop-health';
 import type { Berth } from './layout';
 import { stripName } from './legend';
+import { micro } from './look';
 import { loadPosterCanvas, type PosterResult } from './poster';
 import { spineFit } from './spine';
 
@@ -415,7 +416,7 @@ export class ProjectTile extends Container {
       // micro tag riding the top-right edge, inverted on the accent
       const tag = new Text({
         text: 'FEATURED',
-        style: { fontFamily: 'Martian Mono', fontSize: 7, fill: 0x060606, letterSpacing: 2 },
+        style: micro(7, 0x060606, 2),
       });
       const tagW = tag.width + 12;
       frame.rect(hw - tagW - 8, -hh + 8, tagW, 12).fill({ color: acc, alpha: 0.95 });
@@ -427,14 +428,14 @@ export class ProjectTile extends Container {
       // a `short` name IS the pane's whole strip (the owner's exact text —
       // APL 2026 TEASER already carries its year); otherwise year · slug, in words (legend.stripName)
       text: stripName(project),
-      style: { fontFamily: 'Martian Mono', fontSize: 10, fill: project.accent, letterSpacing: 2 },
+      style: micro(10, project.accent, 2),
     });
     id.alpha = 0.92;
 
     // PLACEHOLDER (owner's testers, 2026-09-27): a pane standing in for a film to come says so on its strip,
     // right-aligned after the year · slug (on a spine: at its top end), so nobody takes the specimen for the work
     const ph = isPlaceholder(project)
-      ? new Text({ text: 'PLACEHOLDER', style: { fontFamily: 'Martian Mono', fontSize: 8, fill: 0xedede6, letterSpacing: 2 } })
+      ? new Text({ text: 'PLACEHOLDER', style: micro(8, 0xedede6, 2) })
       : null;
     if (vertical) {
       // up the spine, bottom to top from just above its foot, clear of the top corner; scaled down only if it
@@ -461,7 +462,7 @@ export class ProjectTile extends Container {
 
     const code = new Text({
       text: `RVL/${String(Math.abs(placed.col * 7 + placed.row * 13) % 9000 + 1000)}`,
-      style: { fontFamily: 'Martian Mono', fontSize: 8, fill: 0xedede6, letterSpacing: 1.5 },
+      style: micro(8, 0xedede6, 1.5),
     });
     code.alpha = 0.5;
     // (a vertical pane's top is the accent bar's and the FEATURED tag's: the code stands at its foot, right)
