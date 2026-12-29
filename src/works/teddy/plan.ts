@@ -709,6 +709,12 @@ export function relight(d: Den): boolean {
 }
 /** Is he at something that may be broken off (resting, wandering, an idle, a hand on him)? */
 const idle = (b: Bear): boolean => { const n = b.queue[0]; return !n || n.k === 'watch' || n.k === 'rub' || ((n.k === 'play' || n.k === 'go') && n.calm === true); };
+/** May the visitor's hand stop him? At all of that, and in the middle of a mischief too ("each time user touch the bear") for as
+ *  long as he holds nothing, hides behind nothing, and walks or sits quietly on free floor. */
+function loose(d: Den): boolean {
+  const b = d.bear, f = b.fx, n = b.queue[0];
+  return idle(b) || ((n.k === 'go' || n.k === 'ring' || /^(rest|wave|look|film|gaze|giggle)/.test(b.clip)) && !f.mask && !f.pane && !f.cord && !f.dark && f.lent < 0 && f.hold < 0 && b.sunk === 0 && free(d, b));
+}
 
 /** Where on him this point of the world falls: his head, his nose, his tummy, the box he hides in; null beside him. */
 export type Touch = 'head' | 'nose' | 'tum' | 'box';
@@ -737,7 +743,7 @@ function stroked(d: Den, s: BearSenses): void {
   d.hand = h && { ...h };
   if (!on || !moved || d.strokes < STROKES || d.opening) return;
   const now = touches(d, h!.x, h!.y)!, at = now === 'nose' && was !== 'nose' ? 'head' : now; // (a hand that strokes his whole face crosses his nose)
-  if (at === 'box') found(d); else if (idle(d.bear) && d.bear.act !== 'pet' && d.bear.act !== 'poke' && d.ready('nuzzle')) pet(d, at);
+  if (at === 'box') found(d); else if (loose(d) && d.bear.act !== 'pet' && d.bear.act !== 'poke' && d.ready('nuzzle')) pet(d, at);
 }
 /** Petted (owner, 2026-12-29: "they can pet the bear and it will react in cute ways"): his head in the hand, and kept up the hand in
  *  both paws, then asleep under it; his tummy tickled; his nose touched. */
@@ -759,7 +765,7 @@ export function poke(d: Den, x: number, y: number): boolean {
   const b = d.bear, at = touches(d, x, y);
   if (!at) return false;
   if (at === 'box') { found(d); return true; }
-  if (!idle(b)) return true;
+  if (!loose(d)) return true;
   const act = pick(d, (['wave', 'peek', 'roll'] as const).filter((a) => d.ready(a) && a !== d.last)), cute = at === 'nose' && d.ready('boop') ? 'boop' : d.ready('squish') ? 'squish' : null;
   if (!act && !cute) return true;
   const q = new Script(d, b.pose, { u: b.u, v: b.v });

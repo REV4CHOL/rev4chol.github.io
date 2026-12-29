@@ -20,7 +20,8 @@ PC and tablet only. The phone's WORK has no teddy, and waits for the owner's wor
 - A click or a tap: a quick cuddle (the boop on his nose), then his trick (wave, peek-a-boo, roll).
 - A press that begins on him is his: the wall stays where it is. A second finger makes it a pinch, as everywhere.
 - On a PC the cursor over him is a small hand.
-- He is petted only at what may be broken off (resting, walking, an idle), never in the middle of a mischief.
+- He stops for a hand whenever he rests, walks or idles, in a mischief too, unless he holds something (a film, a robot, the
+  lights' cord), hides behind a film, or is in the middle of a leap or a fall.
 
 ## Home
 

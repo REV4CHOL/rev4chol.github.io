@@ -77,16 +77,32 @@ describe('petting him', () => {
     expect(r.d.bear.done.filter((x) => x.startsWith('pet'))).toEqual([]);
     expect(readFileSync('src/works/world.ts', 'utf8')).toMatch(/w\.handAt = over && e\.target === app\.stage \? w\.pointerAt : null;/);
   });
-  it('petted on his way somewhere he stops for it; in the middle of a mischief he goes on', () => {
-    let met = 0;
-    for (let seed = 1; seed < 30 && met < 6; seed++) {
-      const r = room(seed % 3, seed);
-      for (let i = 0; i < 2000 && r.d.bear.queue[0]?.k !== 'go'; i++) stepBear(r.d, r.s);
-      const loose = (r.d.bear.queue[0] as { calm?: boolean })?.calm === true;
-      for (let i = 0; i < 14; i++) stepBear(r.d, { ...r.s, hand: on(r.d, i % 2 ? 6 : -6, 90) });
-      if (loose) { met++; expect(r.d.bear.act, `seed ${seed}`).toBe('pet'); } else expect(r.d.bear.act).not.toBe('pet');
+  it('stops for a hand within two seconds, whatever he was about, when he walks or sits in plain sight', () => {
+    // (the first release left one try in eight unanswered: the wave after a mischief, a pause before one)
+    const deaf: string[] = []; let busy = 0;
+    for (const n of [0, 1, 2]) for (let seed = 1; seed <= 60; seed++) {
+      const r = room(n, seed, 1180, 820, false), { d, s } = r;
+      for (let i = 0; i < 72 + seed * 7; i++) stepBear(d, s);
+      for (let i = 0; i < 2000 && (!/^(rest|look|wave|waddle|cub|tight)$/.test(d.bear.clip) || d.bear.fx.mask); i++) stepBear(d, s);
+      const was = `${floors[n].key} ${seed}: ${d.bear.act} ${d.bear.queue[0]?.k} ${d.bear.clip}`; let got = false, own = false;
+      for (let i = 0; i < 26 && !got; i++) { stepBear(d, { ...s, hand: on(d, i % 2 ? 8 : -8, d.bear.pose === 'four' ? 80 : 145) }); got = d.bear.act === 'pet'; own ||= d.blocked[Math.floor((d.bear.v - d.grid.v0) / 80) * d.grid.cols + Math.floor((d.bear.u - d.grid.u0) / 80)] === 1 || /^(trip|box)/.test(d.bear.clip); }
+      if (!got && own) busy++; else if (!got) deaf.push(was); // (at a film's very edge, falling, or already pulling out his box)
     }
-    expect(met).toBeGreaterThan(3);
+    expect(deaf).toEqual([]);
+    expect(busy).toBeLessThan(9); // (one in twenty)
+  });
+  it('keeps hold of what he has in his paws, and of his hiding place', () => {
+    let held = 0;
+    for (let seed = 1; seed < 40; seed++) {
+      const { d, s } = room(seed % 3, seed);
+      if (!perform(d, s, seed % 2 ? 'tug' : 'light')) continue;
+      for (let i = 0; i < 1500 && !d.bear.fx.pane && !d.bear.fx.dark && !d.bear.fx.cord; i++) stepBear(d, s);
+      if (!d.bear.fx.pane && !d.bear.fx.dark && !d.bear.fx.cord) continue;
+      const act = d.bear.act;
+      for (let i = 0; i < 5; i++) stepBear(d, { ...s, hand: on(d, i % 2 ? 8 : -8, 90) });
+      held++; expect(d.bear.act).toBe(act);
+    }
+    expect(held).toBeGreaterThan(5);
   });
   it('a press: a quick cuddle, then his trick', () => {
     for (let seed = 1; seed <= 6; seed++) {
