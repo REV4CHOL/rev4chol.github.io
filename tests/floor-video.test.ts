@@ -50,7 +50,7 @@ describe("the floor's video follows the mode (pins)", () => {
 
   it("the wall unit is the world's: the panes give their tiles back before it is destroyed, at THE LIST and at a flip", () => {
     expect(world).toMatch(/private dropWall\(\): void \{[\s\S]*?tile\.setWall\(null\);[\s\S]*?this\.wall\.destroy\(\);/);
-    expect(world).toMatch(/destroy\(\): void \{[\s\S]*?this\.dropWall\(\);[\s\S]*?this\.app\.destroy\(true, \{ children: true \}\);/);
+    expect(world).toMatch(/\n  destroy\(\): void \{[\s\S]*?this\.dropWall\(\);[\s\S]*?clearEngine\(\);/);
   });
 
   it('a pinned page obeys no watch, and a floor on its way out takes up no new video', () => {
@@ -67,9 +67,9 @@ describe('waste removed on every tier (pins)', () => {
     expect(tile).toContain('if (!hasHoverClip(this.project.slug) || this.hoverMissing) return;');
   });
 
-  it("each pane's poster texture is destroyed with its source, before the app is", () => {
+  it("each pane's poster texture is destroyed with its source, before the scene is", () => {
     expect(tile).toMatch(/destroyPoster\(\): void \{[\s\S]*?tex\.destroy\(true\);/);
-    expect(world).toMatch(/destroy\(\): void \{[\s\S]*?tile\.destroyPoster\(\);[\s\S]*?this\.app\.destroy\(true, \{ children: true \}\);/);
+    expect(world).toMatch(/\n  destroy\(\): void \{[\s\S]*?tile\.destroyPoster\(\);[\s\S]*?clearEngine\(\);/);
   });
 });
 

@@ -114,7 +114,7 @@ describe('a floor that rests and is stirred', () => {
   });
 
   it('the floor tells it all of that at every tick', () => {
-    const world = readFileSync('src/works/world.ts', 'utf8'), from = world.indexOf('app.ticker.add((tk) => {'), tick = world.slice(from, world.indexOf('\n    });', from));
+    const world = readFileSync('src/works/world.ts', 'utf8').replace(/\r\n/g, '\n'), from = world.indexOf('const tick = (tk: Ticker): void => {'), tick = world.slice(from, world.indexOf('\n    };', from));
     expect(tick).toContain('w.rest.tick(app.ticker, {');
     for (const what of ['w.worldC.x', 'w.worldC.y', 'w.worldC.scale.x', 'seen: w.seen', 'w.pan.dragging', 'w.hoveredSlug !== null', 'w.entering', 'w.exiting', 'w.strayHold > 0']) expect(tick).toContain(what);
   });

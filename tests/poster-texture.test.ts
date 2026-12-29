@@ -2,7 +2,7 @@ import { Cache, Texture } from 'pixi.js';
 import { afterEach, describe, expect, it } from 'vitest';
 
 // WHY A POSTER'S TEXTURE IS DESTROYED BY HAND (spec 2026-11-24-work-wall-video-design, §4.7). The floor is torn down
-// with app.destroy(true, { children: true }), which destroys every sprite and leaves every texture. A poster's texture
+// with destroy({ children: true, context: true }) on its scene, which destroys every sprite and leaves every texture. A poster's texture
 // comes from Texture.from(canvas), and Pixi keeps such a texture in its cache, keyed by the canvas, until the texture
 // itself is destroyed. So each chapter flip left a chapter's poster canvases and textures behind. This test holds the
 // two facts the fix stands on, so an upgrade of Pixi that changes either is seen here.

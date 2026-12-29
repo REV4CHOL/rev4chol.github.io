@@ -1,17 +1,17 @@
 // PixiJS without eval, before any renderer starts: the site's Content-Security-Policy allows none (src/lib/csp.ts)
 import 'pixi.js/unsafe-eval';
-import { Application, ColorMatrixFilter, Container, Texture } from 'pixi.js';
+import { Assets, ColorMatrixFilter, Container, Text, Texture, type Application, type TextureSource, type Ticker } from 'pixi.js';
 import gsap from 'gsap';
 import { GlitchFilter, RGBSplitFilter } from 'pixi-filters';
 import type { FloorItem, Project } from '../lib/content';
 import { isBlank, wallFor } from '../lib/content';
 import { dprCap, finePointer, isMobile, reducedMotion } from '../lib/env';
 import { textureBytes } from '../lib/meter';
-import { dropPixiTouchHook } from '../lib/pixi-touch-hook';
 import { posterZoom } from '../lib/poster-lock';
 import {
   floorMode, maxFpsFor, modeAfterTierChange, ownLoopCap, quality, tickFps, type FloorFacts, type FloorMode,
 } from '../lib/quality';
+import type { Tier } from '../lib/quality';
 import { offerFloorReadings, type FloorReadings } from '../lib/readout';
 import type { WallEntry } from '../lib/wall-files';
 import { fillCrossed } from '../lib/cross';
@@ -21,6 +21,7 @@ import { fillTitle, settleLockup } from '../lib/title';
 import { scrambleEl } from '../lib/scramble';
 import { sound } from '../lib/sound';
 import { leaveTo } from '../lib/transitions';
+import { breath, inTurn } from '../lib/turns';
 import { setCursorHand, setCursorLabel } from '../shell/cursor';
 import { captionSpot } from './caption';
 import { captionMeta, markFloorOpened } from './legend';
@@ -29,13 +30,14 @@ import {
   CARD_H, CARD_W, floorToWorld, HOVER_LIFT, HOVER_M, ISO, WORLD_PAD, hoverFit, hoverFitIn, onRestingPane, previewBox, previewLift, previewNudge, tabsOver,
 } from './constants';
 import { buildDebris } from './debris';
-import { designsCome, readyDesigns } from './designs';
+import { BEAR, designsCome, OPENING, readyDesigns } from './designs';
+import { clearEngine, dropEngine, takeEngine } from './engine';
 import { buildFields, SLAB_LABEL } from './fields';
 import { mountMeadow, type Meadow } from './meadow/view';
 import { grey, restsOf, seatOf, type Seat } from './overseer/plan';
 import { mountOverseer, type Overseer, type Sight } from './overseer/view';
 import { mountTeddy, type FloorTeddy } from './teddy/view';
-import { GRAIN, joltCamera, misregister, streakBurst, type Burst, type Misreg } from './flipfx';
+import { endFilters, GRAIN, joltCamera, misregister, streakBurst, type Burst, type Misreg } from './flipfx';
 import { paneToWake } from './hover';
 import { PanController } from './input';
 import { BlankPane } from './blank';
@@ -51,12 +53,26 @@ import { inTime } from './in-time';
 import { loadPosterCanvas, type PosterResult } from './poster';
 import type { TileRect, ViewRect } from './priority';
 import { FloorRest } from './rest';
+import { dropSpare, dropSpareSoon } from './spare';
 import { nearestPane, strayed } from './stray';
 import { ProjectTile } from './tile';
 import { WallVideo } from './wall';
 import { readWallMemory, sessionStore, writeWallMemory, type WallMemory } from './wall-watch';
 
-export interface WorldHooks { onCoords(x: number, y: number): void }
+export interface WorldHooks {
+  onCoords(x: number, y: number): void;
+  /** the graphics card was taken away and has not come back: this floor will not be seen again (watchCard) */
+  onLost(): void;
+}
+
+/** How long a lost graphics card is waited for, ms: a browser that gives it back does so within a second or two. */
+const LOST_MS = 3000;
+
+/** Every text from here down is written again at the next frame. */
+function freshTexts(c: Container): void {
+  if (c instanceof Text) c.unload();
+  for (const child of c.children) freshTexts(child);
+}
 
 /** How long the floor waits for its chapter's posters before it stands with the ones it has, ms. */
 const POSTER_WAIT = 2500;
@@ -85,13 +101,14 @@ const PAST = 44;
 /** What the header takes at the top of the floor, and the readouts at its foot, screen px: no figure idles there. */
 const HEAD = 96, FOOT = 40;
 
-export { readyDesigns }; // (the page asks for them with the floor's own module, under the loading screen)
+export { dropEngine, readyDesigns }; // (the page asks for the designs with the floor's own module, under the loading screen; the engine's end where its card is gone)
 export { readyPosters } from './poster'; // (...and for the other tabs' posters once its first floor stands)
 
 export class WorksWorld {
   tiles = new Map<string, ProjectTile>();
+  /** the page's one engine and its camera (works/engine.ts): this floor's while it stands, never its to destroy */
   protected app!: Application;
-  protected worldC = new Container();
+  protected worldC!: Container;
   protected tilesLayer = new Container();
   protected fxLayer = new Container();
   protected fieldsC!: Container;
@@ -123,11 +140,19 @@ export class WorksWorld {
   /** enter()'s Back-restore listener and its 4 s failsafe — disarmed in destroy(): a chapter flip can tear the floor
    *  down while its film is opening, and a dead floor's restore threw on the Back (Pixi has let go of its ticker) */
   private offEnter: Array<() => void> = [];
+  /** the floor has been taken down, whole or half built */
+  private gone = false;
+  /** what the floor has put on the engine (its ticker, its renderer, its canvas), each with its way off again */
+  private offEngine: Array<() => void> = [];
   /** the page's last lifecycle event, for the readout (`?stats=1`) */
   private pageEvent: { name: string; at: number } | null = null;
 
   /** the floor stands still while the page shows its list of films (pause/resume) */
   private paused = false;
+  /** ...and while the page lies in the browser's back cache (goAway/comeBack) */
+  private away = false;
+  /** ...and while the graphics card is gone (watchCard) */
+  private blind = false;
 
   /** WHAT THE FLOOR PLAYS (lib/quality.ts floorMode; owner 2026-11-24: one combined video per chapter "for weak
    *  machines only"): each pane's own loop, or the chapter's wall video as tiles, or neither. Worked out when the
@@ -283,24 +308,31 @@ export class WorksWorld {
     return [...this.tiles.values(), ...this.blanks];
   }
 
+  /** A floor on the page's engine. One that fails half-way takes itself down again, and the engine with it: the next try
+   *  starts from nothing. */
   static async create(host: HTMLElement, stream: FloorItem[], hooks: WorldHooks, chapter: string): Promise<WorksWorld> {
     const w = new WorksWorld();
     w.hooks = hooks;
     w.chapter = chapter;
     w.wallMem = readWallMemory(sessionStore());
+    try {
+      await w.build(host, stream);
+      return w;
+    } catch (e) {
+      if (w.app) w.destroy();
+      dropEngine();
+      throw e;
+    }
+  }
+
+  private async build(host: HTMLElement, stream: FloorItem[]): Promise<void> {
+    const w = this;
     quality.floorBuilt(); // (the long frames of a build are its own work, not stalls: lib/quality.ts)
 
-    const app = new Application();
-    await app.init({
-      backgroundAlpha: 0,
-      antialias: true,
-      resolution: dprCap(),
-      autoDensity: true,
-      resizeTo: host,
-    });
-    dropPixiTouchHook(app);
-    host.append(app.canvas);
+    const { app, camera } = await takeEngine(host);
     w.app = app;
+    w.worldC = camera;
+    w.watchCard();
     app.ticker.maxFPS = tickFps(maxFpsFor(quality.tier())); // (lib/quality.ts: the display's rate at FULL, 60 at BALANCED, 30 at LITE)
 
     // the layout runs on the whole stream (held places and open gaps keep their spots); only films get posters
@@ -312,14 +344,20 @@ export class WorksWorld {
     const placed = floorLayout(stream);
     const placedBySlug = new Map(placed.map((pl) => [pl.slug, pl]));
 
+    // THE FLOOR IS BUILT IN SLICES (lib/turns.ts): in one piece it stopped a slow laptop's page, and the static over it, for
+    // more than a second at every change of tab. The panes come as many a frame as fit, each poster handed to the card in its
+    // pane's own turn; then the furniture, the cast, the meadow, the teddy and the overseer, a frame to breathe after each.
+    // The camera stays off the stage meanwhile and the stage hears nobody, so a floor half built is neither seen nor touched.
     w.tilesLayer.sortableChildren = true;
-    projects.forEach((p, i) => {
+    await Promise.all(projects.map((p, i) => inTurn(() => {
+      if (w.gone) return; // (another pane's turn failed, and took the floor down)
       const pl = placedBySlug.get(p.slug)!;
       const tile = new ProjectTile(p, pl, posters[i] ?? waitingPoster());
       if (!posters[i]) void loads[i].then((r) => w.takePoster(tile, r));
       w.tiles.set(p.slug, tile);
       w.tilesLayer.addChild(tile);
-    });
+      app.renderer.texture.initSource(tile.posterSprite.texture.source);
+    })));
     for (const it of stream) {
       if (!isBlank(it)) continue;
       const pane = new BlankPane(placedBySlug.get(it.slug)!);
@@ -343,7 +381,7 @@ export class WorksWorld {
     // on a change the canvas re-sizes at the tier's resolution, the ticker takes its cap, the carpet's hover filter
     // comes or goes, the glows follow, and the loops re-count on the next playback pass. Nothing reloads.
     let tierWas = quality.tier();
-    w.offQuality = quality.on((t) => {
+    const onTier = (t: Tier): void => {
       app.renderer.resize(app.screen.width, app.screen.height, dprCap());
       app.ticker.maxFPS = tickFps(maxFpsFor(t));
       if (w.hoveredSlug) w.tilesLayer.filters = t > 0 ? [w.desat] : [];
@@ -354,7 +392,7 @@ export class WorksWorld {
       tierWas = t;
       if (mode !== w.mode) w.takeMode(mode);
       else w.playback.update(w.viewRect(), w.hoveredSlug);
-    });
+    };
 
     w.desat.saturate(-0.35, false);
     for (const tile of w.tiles.values()) {
@@ -376,9 +414,9 @@ export class WorksWorld {
       });
       w.watchPress(tile, slug);
     }
-    app.stage.eventMode = 'static';
-    app.stage.hitArea = app.screen;
-    app.renderer.on('resize', () => { app.stage.hitArea = app.screen; w.measureTabs(); w.refit?.(); });
+    const onSize = () => { app.stage.hitArea = app.screen; w.measureTabs(); w.refit?.(); };
+    app.renderer.on('resize', onSize);
+    w.offEngine.push(() => app.renderer.off('resize', onSize));
     w.measureTabs();
     app.stage.on('pointertap', (e) => {
       // (the main button only: a right or a middle click on the dark floor is the browser's, as on a pane)
@@ -409,8 +447,12 @@ export class WorksWorld {
       w.followPointer(next);
     });
     // the pointer left the floor's canvas, for the page's chrome or out of the window: no pane stays awake
-    app.canvas.addEventListener('pointerleave', () => { if (finePointer()) w.unhover(); });
-    app.canvas.addEventListener('pointerleave', () => { w.pointerAt = w.handAt = null; }); // (and the cast loses sight of it)
+    const onLeave = () => {
+      if (finePointer()) w.unhover();
+      w.pointerAt = w.handAt = null; // (and the cast loses sight of it)
+    };
+    app.canvas.addEventListener('pointerleave', onLeave);
+    w.offEngine.push(() => app.canvas.removeEventListener('pointerleave', onLeave));
 
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const t of [...w.panes(), ...w.gaps]) {
@@ -429,59 +471,10 @@ export class WorksWorld {
     w.fieldsC = buildFields(carpet);
     w.debrisC = buildDebris(placed);
     w.worldC.addChild(w.fieldsC, w.debrisC, w.tilesLayer, w.fxLayer);
-    // THE FLOOR'S LIFE (works/life.ts; owner 2026-11-29: "more of those 3D pixel animated elements ... floating around
-    // in the Work section in the dark space"): the cast, on one layer over the furniture and under every pane, so
-    // nothing of it can stand over a film. A held place counts as a film; an open gap is free ground. The owner chose
-    // "The usual · 18" of three shown; a floor built at LITE takes the few (works/life-cast.ts).
-    const ground = {
-      panes: [
-        ...[...w.tiles.values()].map((t) => paneBox(t.x, t.y, t.cw, t.ch, t.sizeMul)),
-        ...w.blanks.map((b) => paneBox(b.x, b.y, CARD_W, CARD_H, b.sizeMul)),
-      ],
-      closed: [slabBox(carpet)],
-      world: { minX, maxX, minY, maxY },
-    };
-    /** how far out the wall may go, and the scale this window opens it at (the opening, further down) */
-    let openedAt = Infinity, opensAt = 0;
-    w.life = mountLife(app, w.worldC, {
-      ...ground,
-      carpet,
-      seed: (Math.random() * 0xffffffff) >>> 0,
-      density: quality.tier() > 0 ? USUAL : FEW,
-      light: CAST_LIGHT,
-      senses: () => w.senses(),
-      dot: () => castDot(opensAt || 0.5, finePointer()),
-    });
-    w.worldC.addChildAt(w.life.layer, 2);
-    // THE MEADOW (works/meadow/; owner 2026-12-27: a steampunk house, a meadow and a lake with a robot who fishes, where
-    // the flat slab was): over the furniture and the cast, whose figures never stand on it and pass behind its trees,
-    // and under every pane.
-    w.meadow = mountMeadow(app, w.worldC, carpet, w.fieldsC.getChildByLabel(SLAB_LABEL)!);
-    w.worldC.addChildAt(w.meadow.layer, 3);
-    // THE TEDDY (works/teddy/; owner 2026-12-28: "super cute, curious like a baby bear cub", "a kinda small giant"): he
-    // stands among the cast, on its layer; `front`, over the meadow and still under every pane, is where he sits at the
-    // water's edge and where his eyes show with the lights out.
-    w.teddy = mountTeddy(app, w.worldC, {
-      panes: ground.panes, films: w.tiles.size, closed: ground.closed, carpet, world: ground.world, life: w.life,
-      seed: (Math.random() * 0xffffffff) >>> 0,
-      senses: () => w.senses(),
-      hand: () => w.hand(),
-      tug: (i, by) => w.tug(i, by),
-      lights: (on) => { w.dark = !on; w.lightGround(on ? 0.3 : 0.09); },
-      opened: () => opensAt || w.worldC.scale.x || 1,
-    });
-    w.worldC.addChildAt(w.teddy.front, 4);
-    // THE OVERSEER (works/overseer/; owner 2026-12-29: "an impossible giant ... looking down on the panes and everything
-    // we've built"): far beyond the house in a deep of his own, over the furniture and under all who live here; the shade under the page's words
-    // over him alone; a dark plate the size of the wall right under the films.
+    await breath();
     w.seat = { carpet, at: seatOf(carpet) };
-    const { u0, u1, v0, v1 } = carpet.wall!, IN = 6; // (a little inside the films' own edge)
-    w.overseer = mountOverseer(w.worldC, w.seat.at, [floorToWorld(u0 + IN, v0 + IN), floorToWorld(u1 - IN, v0 + IN), floorToWorld(u1 - IN, v1 - IN), floorToWorld(u0 + IN, v1 - IN)], () => opensAt || w.worldC.scale.x || 1);
-    w.worldC.addChildAt(w.overseer.space, 2);
-    w.worldC.addChildAt(w.overseer.shade, 3);
-    w.worldC.addChildAt(w.overseer.plate, w.worldC.getChildIndex(w.tilesLayer));
-    app.stage.addChild(w.worldC);
-
+    /** how far out the wall may go, and the scale this window opens it at (the opening, just below) */
+    let openedAt = Infinity, opensAt = 0;
     // full pinch-out on any device reveals what a ~1920px desktop sees —
     // a phone reaches ~0.2, a tablet ~0.4, a wide screen keeps 0.5
     const minZoom = () => Math.max(0.16, Math.min(0.5, app.screen.width / 1920));
@@ -557,8 +550,67 @@ export class WorksWorld {
       } else openedAt = Math.min(next.scale, s); // (never a floor over where the wall stands: the next pinch would jump)
     };
 
+    // THE FLOOR'S LIFE (works/life.ts; owner 2026-11-29: "more of those 3D pixel animated elements ... floating around
+    // in the Work section in the dark space"): the cast, on one layer over the furniture and under every pane, so
+    // nothing of it can stand over a film. A held place counts as a film; an open gap is free ground. The owner chose
+    // "The usual · 18" of three shown; a floor built at LITE takes the few (works/life-cast.ts).
+    const ground = {
+      panes: [
+        ...[...w.tiles.values()].map((t) => paneBox(t.x, t.y, t.cw, t.ch, t.sizeMul)),
+        ...w.blanks.map((b) => paneBox(b.x, b.y, CARD_W, CARD_H, b.sizeMul)),
+      ],
+      closed: [slabBox(carpet)],
+      world: { minX, maxX, minY, maxY },
+    };
+    w.life = mountLife(app, w.worldC, {
+      ...ground,
+      carpet,
+      seed: (Math.random() * 0xffffffff) >>> 0,
+      density: quality.tier() > 0 ? USUAL : FEW,
+      light: CAST_LIGHT,
+      senses: () => w.senses(),
+      dot: () => castDot(opensAt || 0.5, finePointer()),
+    });
+    w.worldC.addChildAt(w.life.layer, 2);
+    await breath();
+    // THE MEADOW (works/meadow/; owner 2026-12-27: a steampunk house, a meadow and a lake with a robot who fishes, where
+    // the flat slab was): over the furniture and the cast, whose figures never stand on it and pass behind its trees,
+    // and under every pane.
+    w.meadow = mountMeadow(app, w.worldC, carpet, w.fieldsC.getChildByLabel(SLAB_LABEL)!);
+    w.worldC.addChildAt(w.meadow.layer, 3);
+    await breath();
+    // THE TEDDY (works/teddy/; owner 2026-12-28: "super cute, curious like a baby bear cub", "a kinda small giant"): he
+    // stands among the cast, on its layer; `front`, over the meadow and still under every pane, is where he sits at the
+    // water's edge and where his eyes show with the lights out.
+    w.teddy = mountTeddy(app, w.worldC, {
+      panes: ground.panes, films: w.tiles.size, closed: ground.closed, carpet, world: ground.world, life: w.life,
+      seed: (Math.random() * 0xffffffff) >>> 0,
+      senses: () => w.senses(),
+      hand: () => w.hand(),
+      tug: (i, by) => w.tug(i, by),
+      lights: (on) => { w.dark = !on; w.lightGround(on ? 0.3 : 0.09); },
+      opened: () => opensAt || w.worldC.scale.x || 1,
+    });
+    w.worldC.addChildAt(w.teddy.front, 4);
+    await breath();
+    // THE OVERSEER (works/overseer/; owner 2026-12-29: "an impossible giant ... looking down on the panes and everything
+    // we've built"): far beyond the house in a deep of his own, over the furniture and under all who live here; the shade under the page's words
+    // over him alone; a dark plate the size of the wall right under the films.
+    const { u0, u1, v0, v1 } = carpet.wall!, IN = 6; // (a little inside the films' own edge)
+    w.overseer = mountOverseer(w.worldC, w.seat.at, [floorToWorld(u0 + IN, v0 + IN), floorToWorld(u1 - IN, v0 + IN), floorToWorld(u1 - IN, v1 - IN), floorToWorld(u0 + IN, v1 - IN)], () => opensAt || w.worldC.scale.x || 1);
+    w.worldC.addChildAt(w.overseer.space, 2);
+    w.worldC.addChildAt(w.overseer.shade, 3);
+    w.worldC.addChildAt(w.overseer.plate, w.worldC.getChildIndex(w.tilesLayer));
+    await breath();
+
+    // FROM HERE IN ONE PIECE: the floor goes onto the stage whole, and from now on it moves, plays and answers. Whoever asked
+    // for it flies it in before the next frame is drawn (pages/works.ts).
+    app.stage.addChild(w.worldC);
+    app.stage.eventMode = 'static';
+    app.stage.hitArea = app.screen;
+
     let coordsClock = 0;
-    app.ticker.add((tk) => {
+    const tick = (tk: Ticker): void => {
       w.pan.tick(tk.deltaMS);
       w.worldC.position.set(app.screen.width / 2 + w.pan.pos.x, app.screen.height / 2 + w.pan.pos.y);
       coordsClock += tk.deltaMS;
@@ -573,7 +625,9 @@ export class WorksWorld {
       if (finePointer()) setCursorHand(w.handAt !== null && (!w.pan.dragging || w.pan.held !== null) && w.onTeddy(w.handAt.x, w.handAt.y)); // (he moves under a resting mouse too)
       w.afterTick(tk.deltaMS);
       w.rest.tick(app.ticker, { x: w.worldC.x, y: w.worldC.y, scale: w.worldC.scale.x, seen: w.seen, busy: w.pan.dragging || w.hoveredSlug !== null || w.entering || w.exiting || w.strayHold > 0 });
-    });
+    };
+    app.ticker.add(tick);
+    w.offEngine.push(() => app.ticker.remove(tick));
     // THE FLOOR'S VIDEO, from the machine's class and the tier (lib/quality.ts). Where the loading screen's ceiling came
     // before the floor's designs, the films leave them the line a little longer (works/designs.ts)
     if (!designsCome()) {
@@ -584,10 +638,11 @@ export class WorksWorld {
       });
     }
     w.takeMode(w.modeNow());
+    w.offQuality = quality.on(onTier);
+    if (quality.tier() !== tierWas) onTier(quality.tier()); // (it changed while the floor was being built)
     quality.floorBuilt();
     w.watchPage();
     offerFloorReadings(() => w.readings()); // (the readout, ?stats=1: lib/readout.ts)
-    return w;
   }
 
   /** THE PAGE SHOWS AGAIN (owner, on the iPad: "after a while on tablet, the work section got frozen (no panes playing
@@ -608,10 +663,14 @@ export class WorksWorld {
     const onShow = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
       seen('shown from the back cache');
+      this.comeBack();
       this.wall?.resume();
       this.replayLoops();
     };
-    const onHide = (e: PageTransitionEvent) => seen(e.persisted ? 'left into the back cache' : 'left');
+    const onHide = (e: PageTransitionEvent) => {
+      seen(e.persisted ? 'left into the back cache' : 'left');
+      if (e.persisted) this.goAway();
+    };
     const onFreeze = () => seen('frozen');
     const onResume = () => seen('resumed');
     document.addEventListener('visibilitychange', onVisibility);
@@ -626,6 +685,87 @@ export class WorksWorld {
       document.removeEventListener('freeze', onFreeze);
       document.removeEventListener('resume', onResume);
     };
+  }
+
+  /** THE PAGE GOES INTO THE BACK CACHE, where the browser may keep it for ten minutes behind the film the visitor opened, with
+   *  everything the card holds for it. What the card can have again from the page at any time is given back: the sheets, the
+   *  posters, the films' frames, the idle buffers. Nothing is drawn meanwhile, or the next frame would ask for it all again;
+   *  the canvas keeps its last picture. */
+  private goAway(): void {
+    this.away = true;
+    this.app.stop();
+    for (const s of this.lent()) s.unload();
+    dropSpare();
+  }
+
+  /** ...and back out of it: each picture goes onto the card again with the first frame that needs it. A film the browser took
+   *  the frames from shows its poster until it has one (it would come back black). */
+  private comeBack(): void {
+    if (!this.away) return;
+    this.away = false;
+    this.coverFilms(false);
+    this.drawOn();
+  }
+
+  /** The pictures the page can hand the card again. Never a text's: Pixi draws the next text on the same canvas. */
+  private lent(): Set<TextureSource> {
+    const out = new Set<TextureSource>();
+    for (const address of [...OPENING, ...BEAR]) if (Assets.cache.has(address)) out.add(Assets.get<Texture>(address).source);
+    for (const tile of this.tiles.values()) {
+      out.add(tile.posterSprite.texture.source);
+      if (tile.videoSprite) out.add(tile.videoSprite.texture.source);
+      const wall = this.wall?.textureFor(tile.project.slug);
+      if (wall) out.add(wall.source);
+    }
+    return out;
+  }
+
+  /** THE GRAPHICS CARD MAY BE TAKEN AWAY under the page: its driver starts again, a laptop changes cards, too many pages want
+   *  it. Pixi takes it back when the browser offers it and sends it each picture again as that is drawn. Not a text's, whose
+   *  canvas has gone to other texts since: every text is set afresh. The posters stand over the films until each has a new
+   *  frame. Nothing is drawn meanwhile. A card that has not come back after LOST_MS will not: the page is told, and builds
+   *  the floor on a new engine (pages/works.ts). A floor half built waits until it stands, a hidden page until it shows. */
+  private watchCard(): void {
+    const { canvas } = this.app;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const hold = () => {
+      clearTimeout(wait);
+      wait = setTimeout(() => (this.offPage && !document.hidden ? this.hooks.onLost() : hold()), LOST_MS);
+    };
+    const onLost = () => {
+      this.blind = true;
+      this.app.stop();
+      hold();
+    };
+    const onBack = () => {
+      clearTimeout(wait);
+      this.blind = false;
+      freshTexts(this.worldC);
+      this.coverFilms(true);
+      this.drawOn();
+    };
+    canvas.addEventListener('webglcontextlost', onLost);
+    canvas.addEventListener('webglcontextrestored', onBack);
+    this.offEngine.push(() => {
+      clearTimeout(wait);
+      canvas.removeEventListener('webglcontextlost', onLost);
+      canvas.removeEventListener('webglcontextrestored', onBack);
+    });
+  }
+
+  /** The posters stand over the films until each has a new frame (tile.ts, the frame gate; a wall is built afresh under its
+   *  posters): over all of them, or over those alone that have no frame to show. */
+  private coverFilms(all: boolean): void {
+    const bare = (readyState: number) => all || readyState < 2; // (HAVE_CURRENT_DATA)
+    for (const tile of this.tiles.values()) if (tile.video && bare(tile.video.readyState)) tile['armFrameGate'](tile.video);
+    if (!this.wall || this.exiting || !bare(this.wall.reading().readyState)) return;
+    this.dropWall();
+    this.takeMode(this.mode);
+  }
+
+  /** The ticker runs again, unless something else holds the floor still. */
+  private drawOn(): void {
+    if (!this.paused && !this.away && !this.blind) this.app.start();
   }
 
   /** Every awake pane's own loop that the browser paused plays again (tile.ts replay). Nothing plays under THE LIST
@@ -752,6 +892,7 @@ export class WorksWorld {
     this.playback.releaseAll();
     this.dropWall();
     this.app.stop();
+    dropSpare(); // (what the last film awake was dimmed in, and the overseer's blur: a hundred MB on a large screen)
   }
 
   /** Back from the list: a build like any other. The mode is worked out anew and the videos come back under the
@@ -760,7 +901,7 @@ export class WorksWorld {
     if (!this.paused) return;
     this.paused = false;
     this.measureTabs(); // (under THE LIST the tabs are hidden and cannot be measured: the screen may have turned)
-    this.app.start();
+    this.drawOn();
     this.refit?.(); // (the window may have changed under the list)
     quality.floorBuilt();
     this.takeMode(this.modeNow());
@@ -1006,6 +1147,7 @@ export class WorksWorld {
     setCursorLabel(null);
     this.hideLabel();
     this.tilesLayer.filters = [];
+    dropSpareSoon(); // (what the dimming was drawn into; the next film awake at once keeps it: it draws with it again)
     gsap.killTweensOf(this.tilesLayer);
     gsap.to(this.tilesLayer, { alpha: 1, duration: 0.3, onComplete: () => this.cover(true) });
     this.dimGround(1, 0.3);
@@ -1045,14 +1187,15 @@ export class WorksWorld {
     // `entering` would deaden every hover until a manual reload — self-heal
     const armFailsafe = (reset: () => void) => {
       const t = window.setTimeout(() => { if (!document.hidden) reset(); }, 4000);
-      window.addEventListener('pagehide', () => clearTimeout(t), { once: true });
-      this.offEnter.push(() => clearTimeout(t));
+      const gone = () => clearTimeout(t);
+      window.addEventListener('pagehide', gone, { once: true });
+      this.offEnter.push(() => { gone(); window.removeEventListener('pagehide', gone); });
     };
     if (reducedMotion()) {
       // no burst runs on this path, but `entering` still must not survive a bfcache
       // Back-restore — otherwise hover/unhover/focusProject stay guarded off forever.
-      this.armRestore(() => { this.entering = false; this.unhover(); });
-      armFailsafe(() => { this.entering = false; this.unhover(); });
+      this.armRestore(() => { this.disarm(); this.entering = false; this.unhover(); });
+      armFailsafe(() => { this.disarm(); this.entering = false; this.unhover(); });
       leaveTo(dest);
       return;
     }
@@ -1088,20 +1231,25 @@ export class WorksWorld {
       glitch.offset = 30 + Math.random() * 90;
     };
     this.app.ticker.add(jitter);
+    this.offEnter.push(() => { this.app.ticker.remove(jitter); endFilters(this.worldC); });
     // bfcache restore (Back from the project page) resumes this exact tab with `entering`
     // still true and the burst never torn down — undo it so the floor comes back sane.
-    this.armRestore(() => this.resetBurst(tile, jitter, stood));
-    armFailsafe(() => this.resetBurst(tile, jitter, stood));
+    this.armRestore(() => this.resetBurst(tile, stood));
+    armFailsafe(() => this.resetBurst(tile, stood));
     window.setTimeout(() => leaveTo(dest), 500);
+  }
+
+  /** What enter() armed and put on the engine, off again: the restore, the failsafe, the burst's filters and their jitter. */
+  private disarm(): void {
+    for (const off of this.offEnter.splice(0)) off();
   }
 
   /** Undo enter()'s burst (filters, jitter ticker, camera/tile/layer tweens, reparent; the camera back where it
    *  stood before the burst moved it) and
    *  any pre-burst hover residue (desat filter, hovered slug, glow, montage src) — only
    *  reachable via bfcache restore, since a fresh load never has a burst in flight. */
-  private resetBurst(tile: ProjectTile, jitter: () => void, stood: { x: number; y: number }): void {
-    this.app.ticker.remove(jitter);
-    this.worldC.filters = [];
+  private resetBurst(tile: ProjectTile, stood: { x: number; y: number }): void {
+    this.disarm();
     gsap.killTweensOf(this.pan.pos);
     this.pan.panTo(stood.x, stood.y); // (the wall as the visitor left it: whole, if it stood fully zoomed out)
     gsap.killTweensOf(tile.m);
@@ -1267,23 +1415,25 @@ export class WorksWorld {
     gsap.to(this.tilesLayer, { alpha: 1, duration: 0.6, onComplete: () => this.cover(true) });
   }
 
-  /** Full teardown so another world can mount on the same host (channel flip):
-   *  release every tile's video element, drop the pan listeners, hide the
-   *  floating label, then let Pixi destroy the app, canvas and scene graph. */
+  /** Full teardown, so that another floor can take the engine (a change of tab): every listener, tween and video of this one
+   *  gone, the label hidden, then the engine emptied (works/engine.ts), which destroys the scene that stood on the camera.
+   *  A floor whose building failed half-way goes the same way: it has no pan yet, or no furniture. */
   destroy(): void {
     offerFloorReadings(null);
+    this.gone = true;
     this.offQuality?.();
     this.offQuality = null;
     this.offPage?.();
     this.offPage = null;
-    for (const off of this.offEnter) off(); // (a film opening as the floor goes: no Back restores it, no failsafe resets it)
-    this.offEnter = [];
+    this.disarm(); // (a film opening as the floor goes: no Back restores it, no failsafe resets it)
+    for (const off of this.offEngine.splice(0)) off();
     this.misreg?.dispose();
+    this.misreg = null;
     for (const b of this.bursts) b.kill();
     this.bursts = [];
-    gsap.killTweensOf(this.pan.pos);
+    if (this.pan) gsap.killTweensOf(this.pan.pos);
     gsap.killTweensOf(this.app.stage.position);
-    gsap.killTweensOf([this.tilesLayer, this.fieldsC, this.debrisC, ...this.blanks, ...(this.life ? [this.life.layer] : []), ...(this.meadow ? [this.meadow.layer] : []), ...(this.teddy ? [this.teddy.front] : [])]);
+    gsap.killTweensOf([this.tilesLayer, this.fieldsC, this.debrisC, ...this.blanks, this.life?.layer, this.meadow?.layer, this.teddy?.front].filter(Boolean));
     gsap.killTweensOf(this.lit);
     this.overseer?.destroy();
     this.meadow?.destroy();
@@ -1292,13 +1442,15 @@ export class WorksWorld {
       gsap.killTweensOf(tile.pivot);
       tile.killTweens(); // no tween may outlive the scene graph it writes into
       tile.releaseVideo();
-      tile.destroyPoster(); // (the app's teardown below leaves textures: works/tile.ts)
+      tile.destroyPoster(); // (the engine's clearing below leaves textures: works/tile.ts)
     }
-    this.pan.dispose();
+    this.pan?.dispose();
     this.hideLabel();
     document.getElementById('app')?.classList.remove('is-awake');
-    for (const g of this.gaps) g.destroy({ children: true }); // (never on the scene graph, so the app's teardown misses them)
-    this.app.destroy(true, { children: true });
+    for (const g of this.gaps) g.destroy({ children: true, context: true }); // (never on the scene graph: the clearing misses them)
+    this.tilesLayer.filters = [];
+    this.desat?.destroy();
+    clearEngine();
   }
 
   /** The awake pane's caption: its words, then its place (`cx`, `cy`: where the lifted card's centre will stand on the

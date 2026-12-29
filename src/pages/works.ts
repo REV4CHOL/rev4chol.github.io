@@ -133,6 +133,7 @@ startPage(
     let flipping = false;
     let queued: ChannelKey | null = null; // (the phone's strip: the last tab tapped while it was changing: flip)
     let broken = false; // (a floor failed to build, at load or in a flip: none stands, and a press on its own tab may build it again)
+    let first: Promise<void> | null = null; // (the floor the page opens on, being built)
 
     // THE TWO VIEWS: the floor, or the list. The address decides first, then what this history entry showed, then what
     // this visit chose (works/back-state.ts: the list has an entry of its own, so the browser's Back returns to the wall)
@@ -284,14 +285,51 @@ startPage(
       const list = channelProjects(projects, key);
       if (view !== 'list') hud.setCount(list.length); // films only — a held place is not a project (THE LIST counts every film)
       const { WorksWorld, readyPosters } = await floorEngine(); // (in already, as a rule: the boot asked for it under the loading screen)
-      world = await WorksWorld.create(host, channelProjects(floor, key), {
+      const made: WorksWorld = await WorksWorld.create(host, channelProjects(floor, key), {
         onCoords: (x, y) => hud.setCoords(x, y),
+        onLost: () => void relight(made),
       }, key);
-      (window as unknown as { rvlWorld: WorksWorld }).rvlWorld = world; // debug handle for verification
+      probe.rvlWorld = world = made;
       buildSemanticList(list, world);
       // the other tabs' posters are made ready while the page rests, so that a tab opens at once (works/poster.ts); not
       // for a visitor who asks to save data: theirs come with the tab
       if (!dataSaverNow()) readyPosters(projects.filter((p) => !list.includes(p)));
+    };
+    const probe = window as unknown as { rvlWorld: WorksWorld | null }; // debug handle for verification
+
+    /** The floor goes, and the page lets go of it: the probe's handle and the hidden links held a whole dead floor each until
+     *  the next one was built. */
+    const leaveFloor = () => {
+      world?.destroy();
+      probe.rvlWorld = world = null;
+      document.getElementById('sr-projects')?.replaceChildren();
+    };
+
+    // THE GRAPHICS CARD WAS TAKEN AWAY FOR GOOD (works/world.ts watchCard): the chapter is built again on a new engine. A card
+    // lost twice in a minute is not one to build on: the visitor gets THE LIST, as where the first floor fails, and the wall is
+    // tried again when they ask for it
+    let cardLost = -Infinity;
+    const relight = async (floorLost: WorksWorld) => {
+      while (flipping) await new Promise((r) => setTimeout(r, 100));
+      if (world !== floorLost) return; // (a change of tab has built another since)
+      const again = performance.now() - cardLost < 60_000;
+      cardLost = performance.now();
+      flipping = broken = true;
+      try {
+        leaveFloor();
+        (await floorEngine()).dropEngine();
+        if (!again) {
+          await mount(active);
+          broken = false;
+          if (view === 'list') world!.pause();
+          else world!.arrive();
+        }
+      } catch (e) {
+        console.error(e);
+      } finally {
+        flipping = false;
+      }
+      if (broken) setView('list', false, view === 'list');
     };
 
     // the channel switcher — one tab a category, one floor at a time (owner, 2026-12-23: "I should sort my work through
@@ -378,10 +416,11 @@ startPage(
       } else {
         // the whole world leaves physically — panes, furniture and lattice
         // tearing off along the floor's grain under the misregistration rig
+        // (the first floor, while it is still being built, is waited for: two at once would build on one engine)
+        await first?.catch(() => { /* (told below, where it is mounted) */ });
         world?.unhover();
         await world?.exit();
-        world?.destroy();
-        world = null;
+        leaveFloor();
         await mount(key);
         // THE LIST may have opened while the floors swapped (its button stays live, as the static takes no press, and a
         // Back or a Forward can land meanwhile). setView then paused the floor that was leaving, or none while this one
@@ -422,7 +461,7 @@ startPage(
     } else {
       // (THE LIST needs no floor: a page that opens on it shows it first, and the floor is built behind it)
       if (view === 'list') openList();
-      try { await mount(active); } catch (error) { failed = { error }; broken = true; }
+      try { await (first = mount(active)); } catch (error) { failed = { error }; broken = true; }
       if (failed) setView('list', false, view === 'list');
       else setView(view); // (the view as it is now: the visitor may have changed it while the floor was built)
     }

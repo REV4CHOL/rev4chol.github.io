@@ -1,9 +1,10 @@
 import type { Application } from 'pixi.js';
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Shader, type Filter } from 'pixi.js';
 import gsap from 'gsap';
 import { GlitchFilter, RGBSplitFilter } from 'pixi-filters';
 import { ISO } from './constants';
 import type { ViewRect } from './priority';
+import { dropSpareSoon } from './spare';
 
 /* Channel-flip effects — the misprint pass. A flip is a broadcast breaking
    up: the whole world (panes, furniture, the lattice itself) physically
@@ -36,6 +37,21 @@ export function joltCamera(stage: Container, amp = 1): void {
     .to(stage.position, { x: 11 * amp, y: -6 * amp, duration: 0.05, ease: 'steps(1)' })
     .to(stage.position, { x: -8 * amp, y: 5 * amp, duration: 0.05, ease: 'steps(1)' })
     .to(stage.position, { x: 0, y: 0, duration: 0.04, ease: 'steps(1)' });
+}
+
+/** One of these filters, given back. The glitch reads its slices from a small picture of its own, which its own `destroy` takes
+    away while the shader still holds it (Pixi warns of that), and it never ends the shader: here the shader lets go first. */
+function endFilter(f: Filter): void {
+  Shader.prototype.destroy.call(f);
+  if (f instanceof GlitchFilter) f.destroy();
+}
+
+/** A container's filters off for good, and the buffers they drew into given back to the card a moment later. */
+export function endFilters(target: Container): void {
+  const gone = target.filters ?? [];
+  target.filters = [];
+  for (const f of gone) endFilter(f);
+  dropSpareSoon();
 }
 
 export interface Misreg {
@@ -73,8 +89,10 @@ export function misregister(
     if (done) return;
     done = true;
     ticker.remove(jitter);
-    if (target.destroyed) return;
-    if (target.filters?.includes(glitch)) target.filters = [];
+    if (!target.destroyed && target.filters?.includes(glitch)) target.filters = [];
+    endFilter(glitch);
+    endFilter(rgb);
+    dropSpareSoon();
   };
   const tw = gsap.to(k, {
     v: to,
@@ -144,7 +162,7 @@ export function streakBurst(world: Container, index: number, view: ViewRect, sig
   }
   const sweep = () => {
     for (const tl of tls) tl.kill();
-    if (!layer.destroyed) layer.destroy({ children: true });
+    if (!layer.destroyed) layer.destroy({ children: true, context: true });
   };
   const sweeper = gsap.delayedCall(maxEnd + 0.08, sweep);
   return {

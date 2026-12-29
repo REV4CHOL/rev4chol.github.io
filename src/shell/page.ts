@@ -81,7 +81,7 @@ export function startPage(
   // Back or Forward may show this page again from the browser's back cache, where no head runs and the track stands
   // where it was paused: the music is told first (the HUD's own listener, added as the shell mounts, reads it after)
   window.addEventListener('pageshow', (e) => { if (e.persisted) music.restored(); });
-  runBoot(tasks)
+  runBoot(tasks, undefined, active === 'work')
     .then(async () => {
       const site = await loadSite();
       const { hud } = mountShell(site, active, opts);
