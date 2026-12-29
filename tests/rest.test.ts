@@ -53,7 +53,7 @@ describe('the cast and the teddy are placed again only when they or the view mov
     expect(teddy.match(/new Sprite\(\)/g)).toHaveLength(2); // (himself, and the pen of the desk)
     expect(teddy).toMatch(/const desks = new WeakMap<Renderer, Desk>\(\);/);
     expect(teddy).toMatch(/front\.once\('destroyed', \(\) => \{ desk\.pen\.texture = Texture\.EMPTY; desk\.inked = ''; \}\);/);
-    for (const lost of ["on('unload', () => { desk.inked = ''; }", "'webglcontextrestored', () => { made.inked = ''; }"]) expect(teddy).toContain(lost);
+    for (const lost of ["once('unload', () => { if (desk.large === large) { desk.lost = true; desk.inked = ''; } });", '!desk.large || desk.lost ||', "'webglcontextrestored', () => { made.inked = ''; }"]) expect(teddy).toContain(lost);
   });
 });
 

@@ -73,12 +73,12 @@ const cuts = new Map<number, Texture>();
 
 /** WHERE HIS LARGER PICTURE IS DRAWN, once for each renderer and not once a floor: Pixi keeps the buffers of whatever a
  *  renderer has drawn for as long as that renderer lives, and it outlives the floors. */
-interface Desk { readonly pen: Sprite; large: RenderTexture | null; /** what is drawn there: a frame, and how large its dots */ inked: string }
+interface Desk { readonly pen: Sprite; large: RenderTexture | null; /** what is drawn there: a frame, and how large its dots */ inked: string; /** the card has given the picture up */ lost: boolean }
 const desks = new WeakMap<Renderer, Desk>();
 function deskOf(renderer: Renderer): Desk {
   let d = desks.get(renderer);
   if (!d) {
-    const made: Desk = d = { pen: new Sprite(), large: null, inked: '' };
+    const made: Desk = d = { pen: new Sprite(), large: null, inked: '', lost: false };
     desks.set(renderer, made);
     renderer.canvas.addEventListener('webglcontextrestored', () => { made.inked = ''; }); // (a lost graphics context comes back empty)
   }
@@ -118,11 +118,13 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
   const desk = deskOf(app.renderer);
   function big(i: number, cut: Texture, f: number[], n: number): RenderTexture {
     const w = 2 * ROOM.side * n, h = (ROOM.up + ROOM.down) * n, { pen } = desk;
-    if (!desk.large || desk.large.width !== w || desk.large.height !== h) {
+    if (!desk.large || desk.lost || desk.large.width !== w || desk.large.height !== h) {
       desk.large?.destroy(true);
-      desk.large = RenderTexture.create({ width: w, height: h, resolution: 1, scaleMode: 'linear' });
-      desk.large.source.on('unload', () => { desk.inked = ''; }); // (the card gave it up: under THE LIST, on the way to a film)
+      const large = desk.large = RenderTexture.create({ width: w, height: h, resolution: 1, scaleMode: 'linear' });
       desk.inked = '';
+      desk.lost = false;
+      // (one the card has given up is made anew: Pixi would go on drawing into the old one, and he would not be seen)
+      large.source.once('unload', () => { if (desk.large === large) { desk.lost = true; desk.inked = ''; } });
     }
     if (desk.inked !== `${i} ${n}`) {
       desk.inked = `${i} ${n}`;
