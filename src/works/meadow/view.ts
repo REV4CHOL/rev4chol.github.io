@@ -6,13 +6,17 @@
  *
  *  THE SLAB IS THE SAFETY NET: the floor is built with its ultramarine slab as before, hidden while the meadow's files
  *  are coming, and it stands only where no meadow can: no files, no WebGL 2, shaders a machine will not build, a first
- *  picture that does not look right. */
+ *  picture that does not look right.
+ *
+ *  ONE FOR THE ENGINE (works/engine.ts): the scene, its shaders, its picture and the quad are made and looked at once, for
+ *  the first floor that has the files, and go from floor to floor; a floor only gives the quad its place. */
 import { Assets, Container, Geometry, Mesh, Rectangle, RendererType, RenderTexture, Sprite, Texture } from 'pixi.js';
 import type { Application, Shader, WebGLRenderer } from 'pixi.js';
 import { gsap } from 'gsap';
 import { reducedMotion } from '../../lib/env';
 import { quality } from '../../lib/quality';
 import { design, MEADOW } from '../designs';
+import { onEngineEnd } from '../engine';
 import { slabPlace, type Carpet } from '../slab';
 import { groundShader, quadShader, setUniform } from './light';
 import { DAY, FPS, H, LP, MARK, movers, OX, OY, standing, STILL, W, type Loop, type Mover } from './plan';
@@ -79,6 +83,24 @@ const plate = (): Geometry => new Geometry({
   attributes: { aPosition: new Float32Array([0, 0, W, 0, W, H, 0, H]) }, indexBuffer: new Uint32Array([0, 1, 2, 0, 2, 3]),
 });
 
+/** The scene as this engine draws it. */
+interface Drawn {
+  picture: RenderTexture;
+  /** the picture as it lies on a floor, one art pixel a unit */
+  quad: Mesh<Geometry, Shader>;
+  /** the frame of the day in the picture; -1: none */
+  shown: number;
+  draw(f: number): void;
+}
+/** ...once it has been built and looked at; `false` on a machine that draws it wrong, which is not asked again. */
+let drawn: Drawn | false | null = null;
+
+function frameNow(): number {
+  if (reducedMotion()) return STILL;
+  const f = Math.floor((clock * FPS) / 1000) % DAY;
+  return quality.tier() > 0 ? f : f - (f % LITE_EVERY);
+}
+
 /** `slab`: the flat plane it takes the place of. */
 export function mountMeadow(app: Application, worldC: Container, carpet: Carpet, slab: Container): Meadow {
   const layer = new Container();
@@ -86,134 +108,145 @@ export function mountMeadow(app: Application, worldC: Container, carpet: Carpet,
   const place = slabPlace(carpet), unit = place.w / LP;
   layer.position.set(place.x, place.y);
   const box = { x: place.x - OX * unit, y: place.y - OY * unit, w: W * unit, h: H * unit };
-
-  let gone = false, shown = -1, picture: RenderTexture | null = null, quad: Shader | null = null;
-  let draw: ((f: number) => void) | null = null;
-  const loose: { destroy(): void }[] = [];
-  const again = (): void => { shown = -1; }; // (a lost graphics context comes back empty)
-  app.canvas.addEventListener('webglcontextrestored', again);
+  let gone = false, here: Drawn | null = null;
 
   // (in already, as a rule: works/designs.ts. The scene then stands from the floor's first frame)
   const atHand = MEADOW.every((address) => Assets.cache.has(address));
-  if (app.renderer.type === RendererType.WEBGL && (app.renderer as WebGLRenderer).context.webGLVersion === 2) {
+  if (drawn !== false && app.renderer.type === RendererType.WEBGL && (app.renderer as WebGLRenderer).context.webGLVersion === 2) {
     // THE SLAB NEVER STANDS IN FOR A MEADOW THAT IS STILL COMING (owner, 2026-12-29, of the blue plate they came Back to:
     // "wtf. Fix!"): its ground lies dark until the meadow comes up on it. It is seen where there is no meadow to come.
     slab.visible = false;
-    void Promise.all(MEADOW.map(design)).then(([sheet, ground, light]) => {
+    if (drawn) lay(drawn);
+    else void Promise.all(MEADOW.map(design)).then(([sheet, ground, light]) => {
       if (gone) return;
       for (const t of [sheet, ground, light]) t.source.scaleMode = 'nearest';
-      build(sheet, ground, light);
-    }).catch(() => { if (!gone && !quad) slab.visible = true; });
+      drawn ??= build(app, sheet, ground, light);
+      if (drawn) lay(drawn);
+      else slab.visible = true;
+    }).catch(() => { if (!gone && !here) slab.visible = true; });
   }
 
-  function build(sheet: Texture, groundT: Texture, lightT: Texture): void {
-    const root = new Container(), under = new Container(), up = new Container();
-    const bed = groundShader(groundT, lightT, false), top = groundShader(groundT, lightT, true);
-    const geometry = plate();
-    under.sortableChildren = true;
-    up.sortableChildren = true;
-    root.addChild(new Mesh({ geometry, shader: bed }), under, new Mesh({ geometry, shader: top }), up);
-
-    const put = (parent: Container, fig: string): Sprite => {
-      const f = figures[fig], s = new Sprite();
-      s.anchor.set(f.anchor[0] / f.w, f.anchor[1] / f.h);
-      parent.addChild(s);
-      return s;
-    };
-    const still = standing().map((s) => {
-      const sprite = put(up, s.fig);
-      sprite.position.set(s.x, s.y);
-      sprite.zIndex = s.z;
-      return { sprite, frames: framesOf(s.fig, 'idle', sheet), off: s.off };
-    });
-    const moving = movers(scene.loops as Record<string, Loop>).map((m: Mover) => {
-      // a swimmer throws its shadow on the bed, a walker a soft one on the grass (under everything that stands)
-      let shadow: Sprite | null = null;
-      if (m.under) { shadow = put(under, m.fig); shadow.tint = 0; shadow.alpha = 0.38; }
-      else if (m.shade) { shadow = new Sprite(softShadow(m.shade)); shadow.zIndex = -1; up.addChild(shadow); }
-      return { m, sprite: put(m.under ? under : up, m.fig), shadow };
-    });
-    picture = RenderTexture.create({ width: W, height: H, resolution: 1, antialias: false, scaleMode: 'linear' });
-
-    draw = (f) => {
-      setUniform(bed, 'uFrame', f);
-      setUniform(top, 'uFrame', f);
-      for (const s of still) s.sprite.texture = s.frames[(f + s.off) % s.frames.length];
-      for (const { m, sprite, shadow } of moving) {
-        const now = m.at(f);
-        sprite.visible = now !== null;
-        if (shadow) shadow.visible = now !== null && (now.fade === undefined || now.fade < 0.5); // (too deep to throw one)
-        if (!now) continue;
-        const list = framesOf(m.fig, now.clip, sheet);
-        sprite.texture = list[now.frame % list.length];
-        sprite.position.set(now.x, now.y);
-        if (m.under) {
-          sprite.alpha = 1 - now.fade!;
-          sprite.zIndex = -now.fade!; // (the deepest first)
-          shadow!.texture = sprite.texture; shadow!.position.set(now.x + 3, now.y + 5); shadow!.zIndex = -now.fade!;
-        } else {
-          sprite.zIndex = now.z;
-          if (shadow) shadow.position.set(now.x + 2 - m.shade![0], now.y - m.shade![1]);
-        }
-      }
-      app.renderer.render({ container: root, target: picture!, clear: true, clearColor: [0, 0, 0, 0] });
-    };
-    loose.push({ destroy: () => { root.destroy({ children: true }); geometry.destroy(); bed.destroy(); top.destroy(); picture?.destroy(true); } });
-
-    draw(shown = frameNow());
-    const g = plate(), shader = quadShader(picture), mesh = new Mesh({ geometry: g, shader });
-    loose.push({ destroy: () => { g.destroy(); shader.destroy(); } });
-    if (!looksRight(picture, lightT, mesh)) { draw = null; mesh.destroy(); slab.visible = true; return; }
-    quad = shader;
-    mesh.pivot.set(OX, OY);
-    mesh.scale.set(unit);
-    layer.addChild(mesh);
+  /** The quad onto this floor, at this floor's size. */
+  function lay(d: Drawn): void {
+    here = d;
+    d.quad.scale.set(unit);
+    layer.addChild(d.quad);
     if (atHand) return;
-    mesh.alpha = 0;
-    gsap.to(mesh, { alpha: 1, duration: reducedMotion() ? 0 : 0.35 });
-  }
-
-  /** The first picture, looked at before the slab goes: the baker's numbers came through to the last bit (a browser that
-   *  corrects the colours of pictures would shift them); grass where the grass is, water where the lake is, the cottage's
-   *  blue roof over the grass, nothing in the sky; and the quad draws. */
-  function looksRight(t: RenderTexture, numbers: Texture, mesh: Mesh<Geometry, Shader>): boolean {
-    const read = (target: Texture | Container, x: number, y: number): number[] => {
-      const frame = new Rectangle(x, y, 1, 1), of = target instanceof Texture ? new Texture({ source: target.source, frame }) : target;
-      const { pixels } = app.renderer.extract.pixels({ target: of, frame, resolution: 1 });
-      if (of instanceof Texture) of.destroy();
-      return [...pixels.slice(0, 4)];
-    };
-    const mark = read(numbers, 0, 0), grass = read(t, OX, OY + 40), lake = read(t, OX - 100, OY + 270), roof = read(t, 518, 199), sky = read(t, 4, 4), laid = read(mesh, OX, OY + 40);
-    return MARK.every((v, i) => mark[i] === v) && grass[3] === 255 && grass[1] > grass[2] && lake[3] === 255 && lake[2] > lake[0]
-      && roof[3] === 255 && roof[2] > roof[1] && sky[3] === 0 && laid[3] === 255 && laid[1] > laid[2];
-  }
-
-  function frameNow(): number {
-    if (reducedMotion()) return STILL;
-    const f = Math.floor((clock * FPS) / 1000) % DAY;
-    return quality.tier() > 0 ? f : f - (f % LITE_EVERY);
+    d.quad.alpha = 0;
+    gsap.to(d.quad, { alpha: 1, duration: reducedMotion() ? 0 : 0.35 });
   }
 
   return {
     layer,
-    get picture() { return picture; },
-    state: () => ({ stands: quad !== null, frame: shown }),
+    get picture() { return here?.picture ?? null; },
+    state: () => ({ stands: here !== null, frame: here?.shown ?? -1 }),
     tick(dtMs, view) {
-      if (!draw || !quad) return;
+      if (!here) return;
       if (!reducedMotion()) clock = (clock + Math.min(dtMs, 250)) % ((DAY * 1000) / FPS);
       const s = worldC.scale.x || 1;
-      setUniform(quad, 'uPx', Math.max(1, unit * s * app.renderer.resolution));
+      setUniform(here.quad.shader!, 'uPx', Math.max(1, unit * s * app.renderer.resolution));
       const x = box.x + layer.x - place.x, y = box.y + layer.y - place.y; // (its own place too: it rides the floor's flights)
       if (x > view.x + view.w || x + box.w < view.x || y > view.y + view.h || y + box.h < view.y) return;
       const f = frameNow();
-      if (f !== shown) draw(shown = f);
+      if (f !== here.shown) here.draw(f);
     },
     destroy() {
       gone = true;
-      app.canvas.removeEventListener('webglcontextrestored', again);
-      for (const c of layer.children) gsap.killTweensOf(c);
-      draw = null; quad = null;
-      for (const d of loose.reverse()) d.destroy();
+      if (!here) return;
+      // (off this floor before the floor goes, and as good as new for the next)
+      gsap.killTweensOf(here.quad);
+      here.quad.alpha = 1;
+      here.quad.removeFromParent();
+      here = null;
     },
   };
+}
+
+/** The scene, its first picture drawn and looked at; `false` where it does not come out right. It goes with the engine. */
+function build(app: Application, sheet: Texture, groundT: Texture, lightT: Texture): Drawn | false {
+  const root = new Container(), under = new Container(), up = new Container();
+  const bed = groundShader(groundT, lightT, false), top = groundShader(groundT, lightT, true);
+  const geometry = plate();
+  under.sortableChildren = true;
+  up.sortableChildren = true;
+  root.addChild(new Mesh({ geometry, shader: bed }), under, new Mesh({ geometry, shader: top }), up);
+
+  const put = (parent: Container, fig: string): Sprite => {
+    const f = figures[fig], s = new Sprite();
+    s.anchor.set(f.anchor[0] / f.w, f.anchor[1] / f.h);
+    parent.addChild(s);
+    return s;
+  };
+  const still = standing().map((s) => {
+    const sprite = put(up, s.fig);
+    sprite.position.set(s.x, s.y);
+    sprite.zIndex = s.z;
+    return { sprite, frames: framesOf(s.fig, 'idle', sheet), off: s.off };
+  });
+  const moving = movers(scene.loops as Record<string, Loop>).map((m: Mover) => {
+    // a swimmer throws its shadow on the bed, a walker a soft one on the grass (under everything that stands)
+    let shadow: Sprite | null = null;
+    if (m.under) { shadow = put(under, m.fig); shadow.tint = 0; shadow.alpha = 0.38; }
+    else if (m.shade) { shadow = new Sprite(softShadow(m.shade)); shadow.zIndex = -1; up.addChild(shadow); }
+    return { m, sprite: put(m.under ? under : up, m.fig), shadow };
+  });
+  const picture = RenderTexture.create({ width: W, height: H, resolution: 1, antialias: false, scaleMode: 'linear' });
+
+  const draw = (f: number): void => {
+    d.shown = f;
+    setUniform(bed, 'uFrame', f);
+    setUniform(top, 'uFrame', f);
+    for (const s of still) s.sprite.texture = s.frames[(f + s.off) % s.frames.length];
+    for (const { m, sprite, shadow } of moving) {
+      const now = m.at(f);
+      sprite.visible = now !== null;
+      if (shadow) shadow.visible = now !== null && (now.fade === undefined || now.fade < 0.5); // (too deep to throw one)
+      if (!now) continue;
+      const list = framesOf(m.fig, now.clip, sheet);
+      sprite.texture = list[now.frame % list.length];
+      sprite.position.set(now.x, now.y);
+      if (m.under) {
+        sprite.alpha = 1 - now.fade!;
+        sprite.zIndex = -now.fade!; // (the deepest first)
+        shadow!.texture = sprite.texture; shadow!.position.set(now.x + 3, now.y + 5); shadow!.zIndex = -now.fade!;
+      } else {
+        sprite.zIndex = now.z;
+        if (shadow) shadow.position.set(now.x + 2 - m.shade![0], now.y - m.shade![1]);
+      }
+    }
+    app.renderer.render({ container: root, target: picture, clear: true, clearColor: [0, 0, 0, 0] });
+  };
+  const g = plate(), shader = quadShader(picture), quad = new Mesh({ geometry: g, shader });
+  const d: Drawn = { picture, quad, shown: -1, draw };
+  const again = (): void => { d.shown = -1; }; // (a lost graphics context comes back empty)
+  app.canvas.addEventListener('webglcontextrestored', again);
+  onEngineEnd(() => {
+    drawn = null;
+    app.canvas.removeEventListener('webglcontextrestored', again);
+    quad.destroy();
+    root.destroy({ children: true });
+    for (const o of [g, shader, geometry, bed, top]) o.destroy();
+    picture.destroy(true);
+  });
+  try {
+    draw(frameNow());
+    if (!looksRight(app, picture, lightT, quad)) return false;
+  } catch { return false; }
+  quad.pivot.set(OX, OY);
+  return d;
+}
+
+/** The first picture, looked at before the meadow is shown: the baker's numbers came through to the last bit (a browser that
+ *  corrects the colours of pictures would shift them); grass where the grass is, water where the lake is, the cottage's
+ *  blue roof over the grass, nothing in the sky; and the quad draws. */
+function looksRight(app: Application, t: RenderTexture, numbers: Texture, mesh: Mesh<Geometry, Shader>): boolean {
+  const read = (target: Texture | Container, x: number, y: number): number[] => {
+    const frame = new Rectangle(x, y, 1, 1), of = target instanceof Texture ? new Texture({ source: target.source, frame }) : target;
+    const { pixels } = app.renderer.extract.pixels({ target: of, frame, resolution: 1 });
+    if (of instanceof Texture) of.destroy();
+    return [...pixels.slice(0, 4)];
+  };
+  const mark = read(numbers, 0, 0), grass = read(t, OX, OY + 40), lake = read(t, OX - 100, OY + 270), roof = read(t, 518, 199), sky = read(t, 4, 4), laid = read(mesh, OX, OY + 40);
+  return MARK.every((v, i) => mark[i] === v) && grass[3] === 255 && grass[1] > grass[2] && lake[3] === 255 && lake[2] > lake[0]
+    && roof[3] === 255 && roof[2] > roof[1] && sky[3] === 0 && laid[3] === 255 && laid[1] > laid[2];
 }
