@@ -63,7 +63,7 @@ function liveFloor() {
     pivot: { x: 0, y: 0, set(x: number, y: number) { this.x = x; this.y = y; } }, hitArea: null, // (as Pixi's own)
     m: { a: 1, b: 0, c: 0, d: 1 },
     applyMatrix: vi.fn(), killTweens: vi.fn(), releaseVideo: vi.fn(), destroyPoster: vi.fn(), setWall: vi.fn(),
-    restorePreview: vi.fn(), exitHover: vi.fn(),
+    restorePreview: vi.fn(), exitHover: vi.fn(), cover: vi.fn(),
   };
   const app = {
     dead: false,
@@ -86,7 +86,7 @@ function liveFloor() {
     offQuality: null, offPage: null, offEnter: [],
   });
   const unhover = vi.spyOn(w, 'unhover');
-  return { w, app, pan, unhover };
+  return { w, app, pan, unhover, tile };
 }
 
 const back = () => win.fire('pageshow', { persisted: true });
@@ -126,10 +126,13 @@ describe('a floor a chapter flip destroyed while its film was opening is never r
 
 describe('a live floor still comes back as the visitor left it (as before)', () => {
   it('on a Back: the burst undone, the camera where it stood, the pane put down', () => {
-    const { w, app, pan, unhover } = liveFloor();
+    const { w, app, pan, unhover, tile } = liveFloor();
     const ticker = app.ticker!;
     w.enter('a');
+    // (the films fade in the burst: their posters are drawn under them again until the floor is back at full light)
+    expect(tile.cover.mock.calls).toEqual([[false]]);
     back();
+    expect(tile.cover).toHaveBeenLastCalledWith(true);
     expect(ticker.remove).toHaveBeenCalledTimes(1);
     expect(pan.panTo).toHaveBeenCalledWith(12, 34);
     expect(unhover).toHaveBeenCalledTimes(1);
