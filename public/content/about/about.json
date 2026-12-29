@@ -19,12 +19,8 @@
       "v": "2025"
     },
     {
-      "k": "DELIVERS",
-      "v": "HDR, SDR, and everything stranger"
-    },
-    {
       "k": "STATUS",
-      "v": "Active — accepting procedures"
+      "v": "Active"
     }
   ],
   "capabilities": [
@@ -37,15 +33,15 @@
   "skills": {
     "creative": [
       "Cinematography",
+      "Coding",
       "Colorist",
-      "Storytelling",
       "Video Editing"
     ],
     "technical": [
-      "DaVinci Resolve",
-      "BorisFX's Mocha Pro",
       "Adobe Photoshop",
-      "AI Creative Suite"
+      "AI Creative Suite",
+      "Claude",
+      "DaVinci Resolve"
     ]
   }
 }

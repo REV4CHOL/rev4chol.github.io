@@ -53,8 +53,7 @@ export function wordSpans(text: string): string {
 /** Between one word and the next, ms: 40, or less for a long paragraph, which is lit within 1.2 s all the same. */
 export const wordStep = (words: number): number => Math.min(40, Math.round(1200 / Math.max(1, words)));
 
-/** THE REVEALS ON SCROLL, each once, as the entry stamps are armed (lib/stamps.ts): the calibration swatches wipe in and
- *  their codes scramble, the lead paragraph lights up word by word, the facts' values wipe in, the rack's two plates
+/** THE REVEALS ON SCROLL, each once, as the entry stamps are armed (lib/stamps.ts): the calibration swatches wipe in, the lead paragraph lights up word by word, the facts' values wipe in, the rack's two plates
  *  flick. What enters together goes one after another. */
 export function armReveals(root: HTMLElement): void {
   if (reducedMotion() || typeof IntersectionObserver === 'undefined') return;
@@ -72,8 +71,6 @@ export function armReveals(root: HTMLElement): void {
       io.unobserve(el);
       el.style.setProperty('--d', `${k++ * 70}ms`);
       el.dataset.reveal = 'in';
-      const codes = el.querySelector<HTMLElement>('.a-cal-label');
-      if (codes) void scrambleHeld(codes, 700);
     }
   }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
   for (const el of root.querySelectorAll<HTMLElement>('.a-cal, .a-bio-lead, .a-spec dd, .a-skill-head')) {

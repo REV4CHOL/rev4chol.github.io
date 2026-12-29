@@ -4,10 +4,11 @@
  *  them, at FULL alone, while a film is awake or while the visitor is still with the films. Every other softness is baked
  *  into the pictures. `sky`, the stars and the comet, lies under it all and out of the blur, which would leave nothing of a
  *  point one px wide: it only dims while a film is awake. All wait for their two sheets (scripts/overseer/deep.py); without them he is as he was. */
-import { Assets, BlurFilter, Container, Rectangle, Sprite, Texture } from 'pixi.js';
+import { BlurFilter, Container, Rectangle, Sprite, Texture } from 'pixi.js';
 import { dprCap, reducedMotion } from '../../lib/env';
 import { quality } from '../../lib/quality';
 import type { ViewRect } from '../priority';
+import { design, DOTS, LIGHTS } from '../designs';
 import deep from './deep.json';
 import { fineOf } from './fine';
 import { awayFrom, COMET, cometIn, COUNT, HIS_LIGHT, LAYERS, lensesOf, placeOf, shipAt, SOFT, starAt, starsOf, swayAt, type Layer, type Star } from './deep-plan';
@@ -106,8 +107,7 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
     }
     stands = sky.visible = back.visible = front.visible = true;
   }
-  const from = (m: Sheet): Promise<Texture> => Assets.load<Texture>(`/content/overseer/${m.file}?v=${m.v}`);
-  void Promise.all([from(deep.soft), from(deep.dots)]).then(([soft, dots]) => {
+  void Promise.all([design(LIGHTS), design(DOTS)]).then(([soft, dots]) => {
     if (gone) return;
     dots.source.scaleMode = 'nearest';
     build(soft, dots);
