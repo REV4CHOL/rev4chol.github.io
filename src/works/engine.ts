@@ -3,8 +3,10 @@
  *  the canvas, its card and its ticker stay, a floor puts itself on the `camera` and takes itself off again.
  *
  *  THE STAGE AND THE CAMERA ARE NEVER DESTROYED while the engine lives: Pixi keeps a drawing list for ever for every container
- *  it was asked to draw, and the camera is one of those (`isRenderGroup`: panning the floor moves one matrix, not every child).
- *  Whoever makes such a container of their own keeps it as long as the engine, and says with `onEngineEnd` how it goes. */
+ *  it was asked to draw. Whoever makes such a container of their own keeps it as long as the engine, and says with
+ *  `onEngineEnd` how it goes. NEVER MAKE THE CAMERA A RENDER GROUP (`isRenderGroup`), though panning would then move one matrix
+ *  and not every child: the card would round the floor's places instead of the page, and the posters' dots and the hairlines
+ *  came out otherwise on 1 pixel in 60 (2026-12-29). */
 import { Application, Container } from 'pixi.js';
 import { dprCap } from '../lib/env';
 import { dropPixiTouchHook } from '../lib/pixi-touch-hook';
@@ -28,9 +30,7 @@ async function make(host: HTMLElement): Promise<Engine> {
   dropPixiTouchHook(app);
   host.append(app.canvas);
   minds(app.renderer.filter);
-  const camera = new Container();
-  camera.isRenderGroup = true;
-  return { app, camera };
+  return { app, camera: new Container() };
 }
 
 /** The page's engine, running, its stage empty and the camera beside it: whoever takes it puts the camera on the stage when

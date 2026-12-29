@@ -74,9 +74,9 @@ describe('one engine for the page', () => {
     expect(made).toHaveLength(1);
   });
 
-  it('the camera is drawn as one group and waits beside the stage', async () => {
+  it('the camera is a plain container, and waits beside the stage', async () => {
     const { app, camera } = await takeEngine(host);
-    expect(camera.isRenderGroup).toBe(true);
+    expect(camera.isRenderGroup).toBe(false); // (the posters' dots and the hairlines are drawn otherwise on one)
     expect(camera.parent).toBeNull();
     expect(app.stage.children).toHaveLength(0);
   });
@@ -123,7 +123,6 @@ describe('cleared for the next floor', () => {
       c.emit('pointertap', {} as never);
     }
     expect(heard).not.toHaveBeenCalled();
-    expect(camera.isRenderGroup).toBe(true);
     // (it stands still, draws the empty stage once, and the pointer has nothing under it)
     expect(fake(app).calls.slice(-3)).toEqual(['stop', 'cursor default', 'render 0']);
     expect(fake(app).boundary.mappingState.trackingData).toEqual({});
