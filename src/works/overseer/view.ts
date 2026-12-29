@@ -1,21 +1,24 @@
 /** THE OVERSEER, the part that is drawn (overseer/plan.ts says who he is, where he sits and where he looks).
  *
- *  Three things go onto the floor: `layer`, he himself, over the furniture and under everyone else; `shade`, over him alone,
- *  which keeps to the window and lies under the page's words; and `plate`, as large as the wall and right under the films, so
- *  that he never shows between them or through one that stands back. All of it waits for his sheet: without it the floor is
- *  as it was. */
+ *  Three things go onto the floor: `space`, he himself (`layer`) between what is behind him and what is before him
+ *  (overseer/deep.ts), over the furniture and under everyone else; `shade`, over that alone, which keeps to the window and
+ *  lies under the page's words; and `plate`, as large as the wall and right under the films, so that he never shows between
+ *  them or through one that stands back. All of it waits for his sheet: without it the floor is as it was. */
 import { Assets, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import gsap from 'gsap';
 import { reducedMotion } from '../../lib/env';
 import type { ViewRect } from '../priority';
+import { mountDeep, type Deep } from './deep';
 import god from './god.json';
 import { DOT, driftOf, grey, lookAt, MID, PARTS, RING, ringAt, standAt, type Eye, type Point, type Seat, type Spot } from './plan';
 
 /** What he sees: the floor in the window, what his eyes turn to (null: the house), how deep the page's words reach from the
- *  window's top and foot (screen px), and whether the teddy has the lights out. */
-export interface Sight { view: ViewRect; at: Point | null; words: { top: number; foot: number }; dark: boolean }
+ *  window's top and foot (screen px), whether the teddy has the lights out, whether a film is awake. */
+export interface Sight { view: ViewRect; at: Point | null; words: { top: number; foot: number }; dark: boolean; film: boolean }
 
 export interface Overseer {
+  readonly space: Container;
+  readonly deep: Deep;
   readonly layer: Container;
   readonly shade: Container;
   readonly plate: Graphics;
@@ -62,10 +65,12 @@ function veilOf(): Texture {
   return veil;
 }
 
-/** `wall`: the corners of the films' wall on the floor, world px. */
-export function mountOverseer(worldC: Container, seat: Seat, wall: Point[]): Overseer {
-  const layer = new Container(), shade = new Container(), plate = new Graphics();
-  layer.eventMode = shade.eventMode = plate.eventMode = 'none';
+/** `wall`: the corners of the films' wall on the floor, world px; `open`: the scale the floor opened at. */
+export function mountOverseer(worldC: Container, seat: Seat, wall: Point[], open: () => number): Overseer {
+  const space = new Container(), layer = new Container(), shade = new Container(), plate = new Graphics();
+  const deep = mountDeep(space, seat, wall.reduce((x, p) => x + p.x / wall.length, 0), open);
+  space.addChild(deep.back, layer, deep.front);
+  space.eventMode = shade.eventMode = plate.eventMode = 'none';
   plate.poly(wall).fill(VOID);
   plate.visible = layer.visible = shade.visible = false;
   layer.scale.set(DOT * seat.k);
@@ -109,7 +114,7 @@ export function mountOverseer(worldC: Container, seat: Seat, wall: Point[]): Ove
   }).catch(() => { /* no sheet, no overseer: the floor is whole without him */ });
 
   return {
-    layer, shade, plate,
+    space, deep, layer, shade, plate,
     light(v) { light = v; },
     tick(dtMs, s) {
       if (!stands) return;
@@ -118,7 +123,8 @@ export function mountOverseer(worldC: Container, seat: Seat, wall: Point[]): Ove
       layer.position.set(at.x, at.y);
       layer.tint = grey(light * rise.v);
       swell += ((s.dark ? 1 : 0) - swell) * (calm ? 1 : 1 - Math.exp(-dt / 400));
-      aura!.alpha = rise.v * (0.86 + 0.14 * swell + (calm ? 0 : 0.08 * (1 - swell) * Math.sin((2 * Math.PI * clock) / 11)));
+      deep.tick(dtMs, s.view, worldC.scale.x || 1, light * rise.v, s.film);
+      aura!.alpha = deep.his * rise.v * (0.86 + 0.14 * swell + (calm ? 0 : 0.08 * (1 - swell) * Math.sin((2 * Math.PI * clock) / 11)));
       if (!calm || first) {
         // (whole dots, all on his one grid: a dot between two would change its width as it goes)
         for (const f of floats) f.box.y = calm ? 0 : Math.round(driftOf(f.name, clock));
@@ -155,6 +161,7 @@ export function mountOverseer(worldC: Container, seat: Seat, wall: Point[]): Ove
     destroy() {
       gone = true;
       stands = false;
+      deep.destroy();
       landing?.kill();
       gsap.killTweensOf(rise);
     },

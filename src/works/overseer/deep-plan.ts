@@ -1,0 +1,126 @@
+/** THE DEEP round the overseer (owner, 2026-12-29: "more cinematic effects, like depth of fields ... to really emphasise the
+ *  total immersive monumental scale and the depth of this god sitting against the deepest depths of the universe"; of four
+ *  looks shown they took all in one, round him only): a black sun behind his head, clouds he rises out of, blocks nearer than
+ *  he is and out of focus, stars, tiny ships, a comet. Here is where each stands and how far it is; overseer/deep.ts draws it.
+ *  Pure; no Pixi.
+ *
+ *  Depth is one number, `follows`: how far a thing moves for a floor that moves by one. The stars hardly do, he does by half,
+ *  what is nearer than he is by more. Places are dots from his middle, as he stands where the floor ends. */
+import type { ViewRect } from '../priority';
+import { DOT, FOLLOWS, type Point, type Seat } from './plan';
+
+export interface Layer {
+  pic: string;
+  at: readonly [number, number];
+  follows: number;
+  /** dots a px of its picture */
+  size: number;
+  /** the least quality (lib/quality.ts) it shows at */
+  tier: 0 | 1 | 2;
+  /** before him, not behind */
+  front?: true;
+  /** in his dots, on whole ones; else it is out of focus, or light */
+  dots?: true;
+  add?: true;
+  alpha?: number;
+  /** how it grows as the visitor zooms: 1 with the floor (the default); a far thing hardly does */
+  grows?: number;
+  /** its drift: dots along and down, one turn (s), where in it it begins */
+  sway?: readonly [number, number, number, number];
+  /** one turn round itself, s */
+  turn?: number;
+  /** how much of its light comes and goes, every 9 s */
+  breath?: number;
+}
+
+/** From the farthest to the nearest. */
+export const LAYERS: readonly Layer[] = [
+  { pic: 'haze', at: [40, -330], follows: 0.24, size: 4.4, tier: 1, add: true, grows: 0.35 },
+  { pic: 'rays', at: [96, -330], follows: 0.44, size: 6.2, tier: 2, add: true, turn: 420, breath: 0.25 },
+  { pic: 'sun', at: [96, -330], follows: 0.44, size: 2, tier: 0, add: true },
+  { pic: 'bank', at: [20, -134], follows: 0.46, size: 1, tier: 0, dots: true, sway: [14, 0, 120, 0.3] },
+  { pic: 'dark', at: [-10, 92], follows: 0.55, size: 4.6, tier: 0, front: true },
+  { pic: 'lap', at: [-10, -66], follows: 0.56, size: 1, tier: 0, dots: true, front: true, sway: [18, 0, 100, 0.6] },
+  { pic: 'blockA', at: [-322, -122], follows: 0.7, size: 1.9, tier: 1, front: true, sway: [6, 5, 26, 0] },
+  { pic: 'blockC', at: [-640, -400], follows: 0.74, size: 2.4, tier: 1, front: true, sway: [9, 8, 36, 0.62] },
+  { pic: 'blockB', at: [292, -138], follows: 0.76, size: 1.7, tier: 1, front: true, sway: [8, 6, 31, 0.31] },
+];
+
+/** How much of his own wide light stays before the sun. */
+export const HIS_LIGHT = 0.28;
+/** The blur, screen px of a window 900 high: him as WORK opens, and all of the deep behind a film that is awake. */
+export const SOFT = { open: 2, film: 9 };
+export const COUNT = { stars: [110, 220, 460], lenses: [0, 12, 34], ships: 3 } as const;
+
+/** Where a picture stands: world px, and how much larger than its dots it is drawn. `open`: the scale the floor opened at. */
+export function placeOf(s: Seat, view: ViewRect, scale: number, open: number, at: readonly [number, number], follows: number, grows = 1): Point & { by: number } {
+  const dot = DOT * s.k, by = (scale / open) ** (grows - 1), v = { x: view.x + view.w / 2, y: view.y + view.h / 2 };
+  // (his middle from the window's, where the floor ends)
+  const him = { x: s.x + (1 - FOLLOWS) * (s.far - s.from.x) - s.far, y: s.y - s.from.y };
+  return { x: v.x + (him.x + at[0] * dot - follows * (v.x - s.far)) * by, y: v.y + (him.y + at[1] * dot - follows * (v.y - s.from.y)) * by, by };
+}
+
+/** How much out of focus he is for a visitor who looks here, 0..1: whole over the films, gone where the house is. `mid`: the
+ *  middle of the films, world px. */
+export function awayFrom(s: Seat, view: ViewRect, mid: number): number {
+  const t = Math.min(1, Math.max(0, (s.from.x - (view.x + view.w / 2)) / (s.from.x - mid)));
+  return t * t * (3 - 2 * t);
+}
+
+/** A drift, dots. */
+export function swayAt(l: Layer, t: number): [number, number] {
+  if (!l.sway) return [0, 0];
+  const [x, y, turn, from] = l.sway, v = Math.sin(2 * Math.PI * (t / turn + from));
+  return [x * v, y * v];
+}
+
+/** the same numbers every time */
+export function dice(seed: number): () => number {
+  let v = seed;
+  return () => { v = (v * 16807) % 2147483647; return v / 2147483647; };
+}
+
+export interface Star { x: number; y: number; follows: number; light: number; from: number; big: boolean; small: boolean; colour: number }
+const STARLIGHT = [0xf1ebff, 0xd9cbff, 0x9fe8d8, 0xb79cff, 0x8a73e6];
+export function starsOf(n: number): Star[] {
+  const r = dice(77);
+  return Array.from({ length: n }, () => {
+    const big = r() > 0.93, follows = 0.05 + 0.17 * r(), colour = STARLIGHT[Math.floor(r() * STARLIGHT.length)];
+    return { big, follows, colour, x: r(), y: r(), light: big ? 0.95 : 0.25 + 0.65 * r() * r(), from: r(), small: !big && r() < 0.8 };
+  });
+}
+/** Past the window's edge a star comes in again on the other side; px. */
+const PAST = 24, SKY = { w: 4000, h: 3000 }, FARGROWS = 0.3;
+/** Where a star is in the window, whole screen px. */
+export function starAt(q: Pick<Star, 'x' | 'y' | 'follows'>, view: ViewRect, scale: number, open: number): Point {
+  const m = open * (scale / open) ** FARGROWS;
+  const wrap = (v: number, long: number): number => { const all = long + 2 * PAST; return Math.round((((v % all) + all) % all) - PAST); };
+  return { x: wrap(q.x * SKY.w - q.follows * (view.x + view.w / 2) * m, view.w * scale), y: wrap(q.y * SKY.h - q.follows * (view.y + view.h / 2) * m, view.h * scale) };
+}
+
+/** The far lights out of focus: on his side of the floor, behind him. */
+export function lensesOf(n: number): Layer[] {
+  const r = dice(41), colours = [0xb79cff, 0x7f6bff, 0x58d0ee, 0xff5c8a, 0xf1ebff, 0x7f6bff];
+  return Array.from({ length: n }, (_, i) => {
+    const q = r(), pink = i % colours.length === 3;
+    return { pic: 'lens', at: [-560 + 1000 * r(), -620 + 640 * r()] as const, follows: 0.14 + 0.2 * r(), size: 0.09 + 0.3 * q * q, tier: 1 as const, add: true as const, grows: 0.4,
+      alpha: (0.1 + 0.3 * r() * (1 - q * 0.6)) * (pink ? 0.6 : 1), sway: [4, 3, 30 + 30 * r(), r()] as const, colour: colours[i % colours.length] };
+  });
+}
+
+/** A ship, before him: dots from his middle, and which way it goes. */
+export function shipAt(i: number, t: number): { x: number; y: number; back: boolean } {
+  const p = (t / (46 + 9 * i) + 0.32 + i * 0.21) % 1, back = i % 2 === 1;
+  return { x: Math.round(-560 + 980 * (back ? 1 - p : p)), y: Math.round(-196 + 62 * i - 26 * Math.sin(p * 4)), back };
+}
+
+/** THE COMET: the first a while after the floor stands, then one about every minute; how long it takes to cross, s. */
+const COMET = { first: 16, every: 64, takes: 9 };
+/** The comet now: its head in shares of the window, how it lies (radians) and how bright it is; null: none. */
+export function cometAt(t: number): { x: number; y: number; lies: number; light: number; nth: number } | null {
+  const since = t - COMET.first, nth = Math.floor(since / COMET.every), p = (since - nth * COMET.every) / COMET.takes;
+  if (since < 0 || p >= 1) return null;
+  // (from the upper right to the lower left, each a little higher or lower than the last)
+  const drop = 0.10 * ((nth * 0.618) % 1);
+  return { x: 1.10 - 1.12 * p, y: 0.16 + drop + 0.40 * p, lies: Math.PI - 0.2, light: Math.min(1, 6 * p, 3 * (1 - p)), nth };
+}

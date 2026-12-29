@@ -225,6 +225,7 @@ export class WorksWorld {
       at: film ? { x: film.x, y: film.y } : eyed && { x: (eyed.x - this.worldC.x) / s, y: (eyed.y - this.worldC.y) / s },
       words: this.reach,
       dark: this.dark,
+      film: film !== undefined,
     };
   }
 
@@ -460,12 +461,12 @@ export class WorksWorld {
     });
     w.worldC.addChildAt(w.teddy.front, 4);
     // THE OVERSEER (works/overseer/; owner 2026-12-29: "an impossible giant ... looking down on the panes and everything
-    // we've built"): far beyond the house, over the furniture and under all who live here; the shade under the page's words
+    // we've built"): far beyond the house in a deep of his own, over the furniture and under all who live here; the shade under the page's words
     // over him alone; a dark plate the size of the wall right under the films.
     w.seat = { carpet, at: seatOf(carpet) };
     const { u0, u1, v0, v1 } = carpet.wall!, IN = 6; // (a little inside the films' own edge)
-    w.overseer = mountOverseer(w.worldC, w.seat.at, [floorToWorld(u0 + IN, v0 + IN), floorToWorld(u1 - IN, v0 + IN), floorToWorld(u1 - IN, v1 - IN), floorToWorld(u0 + IN, v1 - IN)]);
-    w.worldC.addChildAt(w.overseer.layer, 2);
+    w.overseer = mountOverseer(w.worldC, w.seat.at, [floorToWorld(u0 + IN, v0 + IN), floorToWorld(u1 - IN, v0 + IN), floorToWorld(u1 - IN, v1 - IN), floorToWorld(u0 + IN, v1 - IN)], () => opensAt || w.worldC.scale.x || 1);
+    w.worldC.addChildAt(w.overseer.space, 2);
     w.worldC.addChildAt(w.overseer.shade, 3);
     w.worldC.addChildAt(w.overseer.plate, w.worldC.getChildIndex(w.tilesLayer));
     app.stage.addChild(w.worldC);
