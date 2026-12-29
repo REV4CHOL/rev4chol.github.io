@@ -52,8 +52,11 @@ export const ACTS = [
 ] as const;
 /** ...and the box, which comes by the clock and not by the deck. */
 export type Act = (typeof ACTS)[number] | 'box';
+/** Put away for now, not taken out (owner 2026-12-29: "remove and shelf the bear turning off light feature for now"): he never
+ *  chooses one of these. `perform` still plays it when it is asked for by name, so its tests go on. Emptied, it is back. */
+export const SHELVED: ReadonlySet<Act> = new Set<Act>(['light']);
 /** What he is first seen doing: the next of these at every load (view.ts counts them), at the place where he is. */
-export const OPENINGS: readonly Act[] = ['wave', 'box', 'roll', 'peek', 'butterfly', 'sniff', 'look', 'light', 'doze'];
+export const OPENINGS: readonly Act[] = (['wave', 'box', 'roll', 'peek', 'butterfly', 'sniff', 'look', 'light', 'doze'] as Act[]).filter((a) => !SHELVED.has(a));
 /** The clips he faces the visitor in, each from this frame on: his approved face is never shown mirrored there, whichever way he
  *  walked last (owner 2026-12-29: "whenever the bear look straight at me, I want his eye to always be like this"). */
 export const FACING: Readonly<Record<string, number>> = {
@@ -392,7 +395,7 @@ function take(b: Bear, q: Script, act: Bear['act']): void { b.queue = q.beats; b
 
 const pick = <T,>(d: Den, list: T[]): T | undefined => list[Math.floor(d.rand() * list.length)];
 function shuffled(d: Den): Act[] {
-  const a = [...ACTS];
+  const a: Act[] = ACTS.filter((q) => !SHELVED.has(q));
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(d.rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   if (a[a.length - 1] === d.last) a.reverse(); // (none twice running, over the seam of two deals too)
   return a;

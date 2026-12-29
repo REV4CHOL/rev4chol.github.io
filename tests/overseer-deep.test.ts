@@ -6,6 +6,7 @@ import { readPng } from '../scripts/meadow/png.mjs';
 import { CHANNELS } from '../src/works/channels';
 import deep from '../src/works/overseer/deep.json';
 import { awayFrom, cometAt, COUNT, HIS_LIGHT, LAYERS, lensesOf, placeOf, shipAt, starAt, starsOf, swayAt } from '../src/works/overseer/deep-plan';
+import { fineOf } from '../src/works/overseer/fine';
 import { DOT, FOLLOWS, MID, PARTS, seatOf, standAt } from '../src/works/overseer/plan';
 import { chapterFloor } from './chapter-floor';
 import { opened } from './floor-view';
@@ -114,6 +115,15 @@ describe('its place on the floor', () => {
     expect(world).toContain('w.worldC.addChildAt(w.overseer.space, 2);\r\n    w.worldC.addChildAt(w.overseer.shade, 3);'.replace('\r\n', world.includes('\r\n') ? '\r\n' : '\n'));
     expect(view).toContain('deep.tick(dtMs, s.view, worldC.scale.x || 1, light * rise.v, s.film);');
     expect(view).toContain('deep.destroy();');
+  });
+  it('does not shake him as a film wakes: one hem, whatever the blur, and px he always falls on whole', () => {
+    // (owner 2026-12-29: "whenever I highlight a pane, the god start shaking": Pixi's hem grows with the blur, and on a coarser
+    // picture each px of it moved him 3 px to and fro)
+    expect(draws).toMatch(/focus\.strength = blur;\s+focus\.padding = HEM;/);
+    for (const [w, dpr, fine] of [[1366, 1, 1], [1600, 1, 1], [1920, 1.25, 1.25], [2560, 1, 1], [1440, 2, 1], [3440, 1, 0.5], [2560, 1.5, 0.75], [3840, 2, 0.5]]) { expect(fineOf(w, dpr), `${w} at ${dpr}`).toBe(fine); expect(64 * fine % 1).toBe(0); }
+    // he and what is round him hold still while it is awake; the sky goes on
+    expect(view).toContain('if (!calm && !s.film) clock += dt / 1000;');
+    expect(draws).toContain('if (!calm) { clock += dt / 1000; if (!film) round += dt / 1000; }');
   });
   it('blurs live at FULL alone, never on a machine that struggles; without its sheets he keeps all his light', () => {
     expect(draws).toMatch(/const full = quality\.tier\(\) === 2;/);

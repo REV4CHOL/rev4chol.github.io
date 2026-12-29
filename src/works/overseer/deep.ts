@@ -9,6 +9,7 @@ import { dprCap, reducedMotion } from '../../lib/env';
 import { quality } from '../../lib/quality';
 import type { ViewRect } from '../priority';
 import deep from './deep.json';
+import { fineOf } from './fine';
 import { awayFrom, cometAt, COUNT, HIS_LIGHT, LAYERS, lensesOf, placeOf, shipAt, SOFT, starAt, starsOf, swayAt, type Layer, type Star } from './deep-plan';
 import { DOT, grey, type Seat } from './plan';
 
@@ -30,11 +31,14 @@ type Sheet = typeof deep.soft | typeof deep.dots;
 const PULLS = 170;
 /** Under this the blur is not drawn at all, px. */
 const NONE = 0.04;
-/** The blur is worked out on a picture no wider than this, px. */
-const WIDE = 1920;
+/** What is blurred reaches this far past the window, px: always the same. Pixi's own hem grows with the blur, and each px of it
+ *  moved the whole picture: he shook 3 px to and fro as a film woke (owner 2026-12-29). */
+const HEM = 64;
 
 /** Its time goes on from floor to floor, as his does. */
 let clock = 0;
+/** ...and that of what is round him, which holds still with him while a film is awake (the sky goes on). */
+let round = 0;
 const cuts = new Map<string, Texture>();
 const point = (): Texture => Texture.WHITE;
 let cross: Texture | null = null;
@@ -118,8 +122,9 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
     if (blur < NONE) { blur = 0; if (plane.filters?.length) plane.filters = []; return; }
     focus ??= new BlurFilter({ strength: 0, quality: 3 });
     // (a slight blur on every px the screen has, or he would jump as it comes and goes)
-    focus.resolution = blur < 0.6 * SOFT.open * ((view.h * scale) / 900) ? dprCap() : Math.min(1, WIDE / (view.w * scale));
+    focus.resolution = blur < 0.6 * SOFT.open * ((view.h * scale) / 900) ? dprCap() : fineOf(view.w * scale, dprCap());
     focus.strength = blur;
+    focus.padding = HEM; // (after the strength, which sets its own)
     area.x = view.x; area.y = view.y; area.width = view.w; area.height = view.h;
     plane.filterArea = area;
     if (!plane.filters?.length) plane.filters = [focus];
@@ -131,7 +136,7 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
     tick(dtMs, view, scale, light, film) {
       if (!stands) return;
       const calm = reducedMotion(), tier = quality.tier(), dt = Math.min(dtMs, 100), at = open(), W = view.w * scale, H = view.h * scale;
-      if (!calm) clock += dt / 1000;
+      if (!calm) { clock += dt / 1000; if (!film) round += dt / 1000; }
       there = calm ? 1 : Math.min(1, there + dt / 900);
       back.alpha = front.alpha = there;
       back.tint = front.tint = grey(light);
@@ -150,16 +155,16 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
       for (const { s, l } of things) {
         s.visible = tier >= l.tier && (l.pic !== 'lens' || lens++ < COUNT.lenses[tier]);
         if (!s.visible) continue;
-        let [x, y] = calm ? [0, 0] : swayAt(l, clock);
+        let [x, y] = calm ? [0, 0] : swayAt(l, round);
         if (l.dots) { x = Math.round(x); y = Math.round(y); }
         const p = placeOf(seat, view, scale, at, [l.at[0] + x, l.at[1] + y], l.follows, l.grows);
         s.position.set(p.x, p.y);
         s.scale.set(l.size * dot * p.by);
-        if (l.turn && !calm) s.rotation = (2 * Math.PI * clock) / l.turn;
-        s.alpha = (l.alpha ?? 1) * (l.breath && !calm ? 1 - l.breath * (0.5 + 0.5 * Math.sin((2 * Math.PI * clock) / 9)) : 1);
+        if (l.turn && !calm) s.rotation = (2 * Math.PI * round) / l.turn;
+        s.alpha = (l.alpha ?? 1) * (l.breath && !calm ? 1 - l.breath * (0.5 + 0.5 * Math.sin((2 * Math.PI * round) / 9)) : 1);
       }
       ships.forEach((s, i) => {
-        const p = shipAt(i, calm ? 0 : clock), q = placeOf(seat, view, scale, at, [p.x, p.y], 0.56);
+        const p = shipAt(i, calm ? 0 : round), q = placeOf(seat, view, scale, at, [p.x, p.y], 0.56);
         s.position.set(q.x, q.y);
         s.scale.set((p.back ? -1 : 1) * dot, dot);
       });

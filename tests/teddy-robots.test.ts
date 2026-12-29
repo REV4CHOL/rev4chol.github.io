@@ -5,7 +5,7 @@ import { CHANNELS } from '../src/works/channels';
 import { castFor, spotsFor, USUAL, type BakedFigure } from '../src/works/life-cast';
 import { airTo, createLife, keep, startle, stepLife, stream, toFloor, type Giant, type Life } from '../src/works/life-plan';
 import { radiusOf, slabBox } from '../src/works/slab';
-import { ACTS, createDen, giant, nearestToy, stepBear, type BearSenses, type Den, type Toy } from '../src/works/teddy/plan';
+import { ACTS, createDen, giant, nearestToy, SHELVED, stepBear, type Act, type BearSenses, type Den, type Toy } from '../src/works/teddy/plan';
 import sheet from '../src/works/teddy/sheet.json';
 import { chapterFloor } from './chapter-floor';
 import { opened } from './floor-view';
@@ -62,7 +62,7 @@ describe('he and the robots are solid to each other', () => {
     expect(waited / 28_800, 'he hardly ever stands waiting').toBeLessThan(0.08);
   }, 60_000);
   it('and he still does all he did', () => {
-    expect([...ACTS, 'chase'].filter((a) => a !== 'lake' && !seen.has(a))).toEqual([]); // (the lake lies past the screen's edge at the opening: tests/teddy.test.ts)
+    expect([...ACTS, 'chase'].filter((a) => a !== 'lake' && !SHELVED.has(a as Act) && !seen.has(a))).toEqual([]); // (the lake lies past the screen's edge at the opening: tests/teddy.test.ts)
   });
   it('one that stands where he sits down leaves, and not through him', () => {
     const slow: string[] = [];

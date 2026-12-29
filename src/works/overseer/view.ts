@@ -122,7 +122,7 @@ export function mountOverseer(worldC: Container, seat: Seat, wall: Point[], open
     tick(dtMs, s) {
       if (!stands) return;
       const calm = reducedMotion(), dt = Math.min(dtMs, 100), size = DOT * seat.k, at = standAt(seat, s.view);
-      if (!calm) clock += dt / 1000;
+      if (!calm && !s.film) clock += dt / 1000; // (he holds still while a film is awake: only his eyes turn)
       layer.position.set(at.x, at.y);
       layer.tint = grey(light * rise.v);
       swell += ((s.dark ? 1 : 0) - swell) * (calm ? 1 : 1 - Math.exp(-dt / 400));

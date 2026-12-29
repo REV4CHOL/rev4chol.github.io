@@ -6,7 +6,7 @@ import { K } from '../src/works/life-cast';
 import { createLife, keep, startle, stepLife, stream, toFloor, toWorld, type Kind } from '../src/works/life-plan';
 import { radiusOf, slabBox } from '../src/works/slab';
 import {
-  ACTS, calm, chase, clearOf, createDen, dotFor, FACING, GAITS, nearestToy, NEEDS, OPENINGS, perform, poke, pull, REACH, relight, route, shown, sized, stepBear,
+  ACTS, calm, chase, clearOf, createDen, dotFor, FACING, GAITS, nearestToy, NEEDS, OPENINGS, perform, poke, pull, REACH, relight, route, SHELVED, shown, sized, stepBear,
   type Act, type BearSenses, type Den, type Toy,
 } from '../src/works/teddy/plan';
 import sheet from '../src/works/teddy/sheet.json';
@@ -79,7 +79,7 @@ describe('the teddy keeps off the films (owner 2026-12-28: "make sure the panes 
       }
       for (const x of d.bear.done) seen.add(x);
     }
-    for (const a of [...ACTS, 'chase', 'trip']) expect(seen.has(a), `never seen: ${a}`).toBe(true);
+    for (const a of [...ACTS.filter((q) => !SHELVED.has(q)), 'chase', 'trip']) expect(seen.has(a), `never seen: ${a}`).toBe(true);
   }, 120_000);
   it('goes from one film\'s edge to another only while nothing of him shows', () => {
     let gone = 0;
@@ -235,6 +235,15 @@ describe('each mischief', () => {
     expect(pull(0)).toBe(0); expect(pull(12)).toBe(0); expect(pull(48)).toBe(0); expect(pull(70)).toBe(0);
     for (let n = 0; n < 84; n++) expect(Math.abs(pull(n))).toBeLessThanOrEqual(1.2);
   });
+  it('leaves the lights alone: the trick is put away, not taken out', () => {
+    // (owner 2026-12-29: "remove and shelf the bear turning off light feature for now")
+    expect([...SHELVED]).toEqual(['light']); expect(OPENINGS).not.toContain('light');
+    for (let seed = 1; seed <= 6; seed++) {
+      const d = den(floors[seed % floors.length], seed), s = look({ toys: near(d) }), did = new Set<string>();
+      for (let i = 0; i < 12000; i++) { stepBear(d, s); did.add(d.bear.act); expect(d.bear.fx.dark || d.bear.fx.cord > 0).toBe(false); }
+      expect(did.size, `${seed}`).toBeGreaterThan(8);
+    }
+  }, 60_000);
   it('the lights come on the moment a film wakes', () => {
     const d = den(floors[0], 3);
     expect(perform(d, look(), 'light', true)).toBe(true);
