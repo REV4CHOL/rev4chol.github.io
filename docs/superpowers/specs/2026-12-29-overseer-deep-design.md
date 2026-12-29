@@ -12,7 +12,7 @@ a comet now and then, the focus comes to him.**
 | | follows the floor by | |
 |---|---|---|
 | stars | .05 to .22 | whole px, over the whole floor, faint far from him |
-| a comet | none: it crosses the window | crosses once a minute or so, in 9 s |
+| a comet | none: it crosses the window's upper left, the one open sky before him; never behind the hole | crosses once a minute or so, in 9 s |
 | haze, small lights out of focus | .14 to .34 | on his side of the floor only |
 | the black hole | .44 | behind his head, as large as he is; light traced round it (`scripts/overseer/hole.py`), and nothing seen through it |
 | a bank of clouds | .46 | in dots |

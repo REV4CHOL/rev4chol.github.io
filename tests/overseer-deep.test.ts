@@ -105,11 +105,11 @@ describe('what moves in it', () => {
   });
   it('a comet comes about once a minute, crosses the window in under ten seconds, and is never all at once there or gone', () => {
     let seconds = 0, came = 0, was = false;
-    for (let t = 0; t < 1200; t += 0.05) { const c = cometAt(t); if (c) { seconds += 0.05; if (!was) { came++; expect(c.light).toBeLessThan(0.1); expect(c.x).toBeGreaterThan(1); } } was = c !== null; }
+    for (let t = 0; t < 1200; t += 0.05) { const c = cometAt(t); if (c) { seconds += 0.05; if (!was) { came++; expect(c.light).toBeLessThan(0.1); expect(c.y).toBeLessThan(0); } } was = c !== null; }
     expect(cometAt(10)).toBe(null);
     expect(came).toBeGreaterThan(15); expect(came).toBeLessThan(22);
     expect(seconds / came).toBeLessThan(10);
-    expect(cometAt(16 + 8.99)!.light).toBeLessThan(0.05); expect(cometAt(16 + 8.99)!.x).toBeLessThan(0.05);
+    expect(cometAt(16 + 8.99)!.light).toBeLessThan(0.05); expect(cometAt(16 + 8.99)!.x).toBeLessThan(-281 * 1.7 / 900); // (its tail out of the window too)
   });
   it('clouds and ships go by whole dots at their own slow pace', () => {
     for (let i = 0; i < 3; i++) { const p = shipAt(i, 12.34); expect(Number.isInteger(p.x) && Number.isInteger(p.y)).toBe(true); }

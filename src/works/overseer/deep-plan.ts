@@ -117,11 +117,13 @@ export function shipAt(i: number, t: number): { x: number; y: number; back: bool
 
 /** THE COMET: the first a while after the floor stands, then one about every minute; how long it takes to cross, s. */
 const COMET = { first: 16, every: 64, takes: 9 };
-/** The comet now: its head in shares of the window, how it lies (radians) and how bright it is; null: none. */
+/** The comet now: its head from the window's upper left corner, in heights of the window, how it lies (radians) and how bright
+ *  it is; null: none. It crosses the upper left, the one stretch of sky neither he nor the black hole takes from the visitor
+ *  who stands before him (from the upper right it went along behind the hole's disc and then behind him, and was never seen). */
 export function cometAt(t: number): { x: number; y: number; lies: number; light: number; nth: number } | null {
   const since = t - COMET.first, nth = Math.floor(since / COMET.every), p = (since - nth * COMET.every) / COMET.takes;
   if (since < 0 || p >= 1) return null;
-  // (from the upper right to the lower left, each a little higher or lower than the last)
-  const drop = 0.10 * ((nth * 0.618) % 1);
-  return { x: 1.10 - 1.12 * p, y: 0.16 + drop + 0.40 * p, lies: Math.PI - 0.2, light: Math.min(1, 6 * p, 3 * (1 - p)), nth };
+  // (in over the top, down and out at the left, each a little higher or lower than the last)
+  const drop = 0.06 * ((nth * 0.618) % 1) - 0.02;
+  return { x: 0.80 - 1.44 * p, y: -0.07 + drop + 0.634 * p, lies: Math.PI - Math.atan2(0.634, 1.44), light: Math.min(1, 6 * p, 3 * (1 - p)), nth };
 }

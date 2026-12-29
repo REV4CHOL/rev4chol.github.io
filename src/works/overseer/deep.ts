@@ -171,7 +171,7 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
       const c = calm || !tier ? null : cometAt(clock);
       comet!.visible = c !== null;
       if (c) {
-        comet!.position.set(view.x + (c.x * W) / scale, view.y + (c.y * H) / scale);
+        comet!.position.set(view.x + (c.x * H) / scale, view.y + (c.y * H) / scale);
         comet!.rotation = c.lies;
         comet!.scale.set((1.7 * H) / 900 / scale);
         comet!.alpha = c.light;

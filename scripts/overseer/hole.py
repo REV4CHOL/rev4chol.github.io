@@ -67,7 +67,7 @@ def half(a):
 def black_hole(gauss, ramp, stops):
     """its light, 0..255, and how much of what lies behind it hides, 0..1"""
     hit, fell, along = trace()
-    light, left = np.zeros((H, W)), np.ones((H, W))
+    light, left, disc = np.zeros((H, W)), np.ones((H, W)), np.zeros((H, W))
     for r, side in hit:
         on = np.isfinite(r) & (r > IN * .94) & (r < OUT)
         R, A = np.where(on, r, IN), np.where(on, side, 0)
@@ -78,15 +78,16 @@ def black_hole(gauss, ramp, stops):
         # fainter from deep down, brighter where the disc comes this way
         shift = np.sqrt(np.clip(1 - 1.5 / R, .02, 1)) / np.clip(1 - np.sqrt(.5 / R ** 3) * along, .25, 3)
         light += np.where(on, left * strength * (.28 + 2.375 * np.clip(t - .22, 0, 1) ** 1.35) * shift ** 1.25 * 1.5, 0)
+        disc = np.maximum(disc, np.where(on, np.clip((1 - out) / .3, 0, 1), 0))
         left *= np.where(on, 1 - .86 * np.clip(strength * 3.2, 0, 1) * np.clip(.35 + 1.1 * t, 0, 1) * np.clip((1 - out) / .5, 0, 1), 1)
     y, x = np.mgrid[0:H, 0:W].astype(float)
     r = np.hypot(x - W / 2 + .5, y - H / 2 + .5) / UNIT
     toward = np.clip(1 / np.clip(1 - .442 * along / abs(along).max(), .4, 2), .5, 1.7)
     light += left * toward * (.95 * np.exp(-((r - SHADOW - .057) / .030) ** 2) + .16 * np.exp(-np.clip(r - SHADOW - .062, 0, None) / .22) * (r > SHADOW + .022))
-    # nothing is seen through its shadow, nor through the dark between that and the disc, nor much through the disc (owner: "the
-    # comet cannot be seen through the black hole")
+    # nothing is seen through its shadow, nor through the dark between that and the disc, nor through the disc, its dim streaks
+    # included, but at its thin rim (owner: "the comet cannot be seen through the black hole")
     inner = np.clip((3.62 - r) / .2, 0, 1)
-    light, hides, dark = half(np.clip(light, 0, 1.6)), half(np.maximum(np.maximum(fell, inner), 1 - left)), half(fell * 1.)
+    light, hides, dark = half(np.clip(light, 0, 1.6)), half(np.maximum(np.maximum(fell, inner), np.maximum(disc * disc * (3 - 2 * disc), 1 - left))), half(fell * 1.)
     glow = .30 * gauss(light, 5) + .26 * gauss(light, 16) + .24 * gauss(light, 42)
     v = 1.02 * (1 - np.exp(-1.25 * (light + glow * np.where(dark > .5, .55, 1))))
     h, w = v.shape
