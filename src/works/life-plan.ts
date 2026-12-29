@@ -112,9 +112,13 @@ const apart = (a: P, b: P): number => Math.hypot(a.u - b.u, a.v - b.v);
 /** THE ONE MEASURE between him and a figure standing at p: floor units of air between their bodies, below 0 when they
  *  are in each other. */
 export function airTo(g: Giant, k: Pick<Kind, 'half' | 'body'>, p: P): number {
+  return toHim(g, p) - g.r - girth((k.body ?? k.half) * g.toy);
+}
+/** How far p is from the ground he takes, floor units: every kind's, so it is asked once a cell (`createLife`). */
+function toHim(g: Giant, p: P): number {
   let near = Infinity;
   for (const s of g.at) near = Math.min(near, apart(nearOn(s, p), p));
-  return near - g.r - girth((k.body ?? k.half) * g.toy);
+  return near;
 }
 /** A figure keeps this much further off him than it must, floor units, wherever it goes: room to see both. */
 export const SPARE = 48;
@@ -183,13 +187,11 @@ export function paneBox(x: number, y: number, cw: number, ch: number, mul: numbe
  *  inside the floor's bounds. */
 export function mayStand(panes: Box[], world: WorldRect, k: Reach, u: number, v: number, closed: Box[] = []): boolean {
   const { x, y } = toWorld(u, v);
-  if (!onFloor(world, k, x, y)) return false;
+  if (x - k.half < world.minX || x + k.half > world.maxX || y - k.up < world.minY || y + k.down > world.maxY) return false;
   for (const p of panes) if (inside(keepOut(p, k), u, v)) return false;
   for (const c of closed) if (inside(keepOut(c, k), u, v)) return false;
   return true;
 }
-const onFloor = (world: WorldRect, k: Reach, x: number, y: number): boolean =>
-  !(x - k.half < world.minX || x + k.half > world.maxX || y - k.up < world.minY || y + k.down > world.maxY);
 
 export function gridFor(world: WorldRect): Grid {
   const cs = [toFloor(world.minX, world.minY), toFloor(world.maxX, world.minY), toFloor(world.minX, world.maxY), toFloor(world.maxX, world.maxY)];
@@ -209,15 +211,22 @@ function middles(g: Grid): { x: Float64Array; y: Float64Array } {
   }
   return { x, y };
 }
-/** `mayStand` for every cell: the boxes a figure of this kind keeps out of are worked out once, and a row asks only those it
- *  runs through. */
-function blockedFor(g: Grid, mid: ReturnType<typeof middles>, panes: Box[], world: WorldRect, k: Reach, closed: Box[]): Uint8Array {
-  const out = new Uint8Array(g.cols * g.rows), shut = [...panes, ...closed].map((b) => keepOut(b, k));
+/** `mayStand` for every cell, a row at a time. Along a row x and y only grow, so the cells inside the floor's bounds are one
+ *  run of it, and each box a figure of this kind keeps out of (worked out once) shuts one run more. */
+function blockedFor(g: Grid, { x, y }: ReturnType<typeof middles>, panes: Box[], world: WorldRect, k: Reach, closed: Box[]): Uint8Array {
+  const out = new Uint8Array(g.cols * g.rows).fill(1), shut = [...panes, ...closed].map((b) => keepOut(b, k));
   for (let r = 0; r < g.rows; r++) {
-    const { v } = centre(g, 0, r), across = shut.filter((b) => v > b.v0 && v < b.v1);
-    for (let c = 0; c < g.cols; c++) {
-      const { u } = centre(g, c, r), i = r * g.cols + c;
-      if (!onFloor(world, k, mid.x[i], mid.y[i]) || across.some((b) => inside(b, u, v))) out[i] = 1;
+    const v = g.v0 + (r + 0.5) * CELL, end = (r + 1) * g.cols;
+    let i = r * g.cols;
+    while (i < end && (x[i] - k.half < world.minX || y[i] - k.up < world.minY)) i++;
+    while (i < end && !(x[i] + k.half > world.maxX || y[i] + k.down > world.maxY)) out[i++] = 0;
+    for (const b of shut) {
+      if (!(v > b.v0 && v < b.v1)) continue;
+      for (let c = Math.max(0, Math.floor((b.u0 - g.u0) / CELL - 0.5)); c < g.cols; c++) {
+        const u = g.u0 + (c + 0.5) * CELL;
+        if (u >= b.u1) break;
+        if (u > b.u0) out[r * g.cols + c] = 1;
+      }
     }
   }
   return out;
@@ -264,8 +273,10 @@ function behindType(avoid: Life['avoid'], k: Kind, p: P): boolean {
   const w = toWorld(p.u, p.v);
   return behind(avoid, k, w.x, w.y);
 }
-const behind = (avoid: Life['avoid'], k: Kind, x: number, y: number): boolean =>
-  avoid.some((r) => x + k.half > r.x && x - k.half < r.x + r.w && y + k.down > r.y && y - k.up < r.y + r.h);
+function behind(avoid: Life['avoid'], k: Kind, x: number, y: number): boolean {
+  for (const r of avoid) if (x + k.half > r.x && x - k.half < r.x + r.w && y + k.down > r.y && y - k.up < r.y + r.h) return true;
+  return false;
+}
 
 /** The cast takes the floor: each figure on a free cell, in what the visitor sees first where there is room, near the
  *  films rather than lost in the dark, not on top of one another, and not behind the page's own type (`avoid`: a slow
@@ -278,11 +289,12 @@ export function createLife(
   const life: Life = {
     panes, closed, world, spots, view, avoid, grid, kinds, blocked: kinds.map((k) => blockedFor(grid, mid, panes, world, k, closed)), actors: [], step: 0, rand: stream(seed), awake: null, giant,
   };
-  // WHAT A CELL IS WORTH, kept from one figure to the next. Its place in the view and its distance to the films are every
-  // kind's (0: not asked yet); how near it lies to the nearest figure placed (1: APART or further) is lowered by each new one,
-  // round that one alone. (Every cell was measured against every figure again for each new one, and against every film for each
-  // kind: 250 ms of a slow laptop's tab change. The draws and the sums are the same, in the same order: tests/life-place.test.ts)
-  const n = grid.cols * grid.rows, sight = new Float64Array(n), films = new Float64Array(n), room = new Float64Array(n).fill(1);
+  // WHAT A CELL IS WORTH, kept from one figure to the next. Its place in the view, its distance to the films and to the teddy
+  // are every kind's (`sight` 0: not asked yet); how near it lies to the nearest figure placed (`room` 1: APART or further) is
+  // lowered by each new one, round that one alone. (Every cell was measured against every figure again for each new one, and
+  // against every film and the teddy for each kind: 250 ms of a slow laptop's tab change. The draws and the sums are the
+  // same, in the same order: tests/life-place.test.ts)
+  const n = grid.cols * grid.rows, sight = new Float64Array(n), films = new Float64Array(n), him = new Float64Array(n), room = new Float64Array(n).fill(1);
   const settle = (a: P): void => {
     const [c0, r0] = cellAt(grid, a.u, a.v), R = Math.ceil(APART / CELL);
     for (let r = Math.max(0, r0 - R); r <= Math.min(grid.rows - 1, r0 + R); r++) for (let c = Math.max(0, c0 - R); c <= Math.min(grid.cols - 1, c0 + R); c++) {
@@ -292,20 +304,23 @@ export function createLife(
   };
   const at = new Int32Array(n), score = new Float64Array(n), w = new Float64Array(n);
   kinds.forEach((k, kind) => {
-    const liked = k.likes ? spots.filter((s) => k.likes!.includes(s.name)) : [];
+    const liked = k.likes ? spots.filter((s) => k.likes!.includes(s.name)) : [], shut = life.blocked[kind], his = giant ? girth((k.body ?? k.half) * giant.toy) : 0;
     let cells = 0;
-    for (let r = 0; r < grid.rows; r++) for (let c = 0; c < grid.cols; c++) {
-      if (!free(life, kind, c, r)) continue;
-      const p = centre(grid, c, r), i = r * grid.cols + c;
-      if (giant && airTo(giant, k, p) < SPARE) continue;
+    for (let i = 0; i < n; i++) {
+      if (shut[i]) continue;
+      const p = centre(grid, i % grid.cols, Math.floor(i / grid.cols));
       if (!sight[i]) {
         const near = toFilms(panes, p.u, p.v);
         sight[i] = inView(view, p.u, p.v, 60) ? IN_SIGHT : 1;
         films[i] = near < 500 ? 3 : near < 1100 ? 1.5 : 0.4;
+        if (giant) him[i] = toHim(giant, p);
       }
+      if (giant && him[i] - giant.r - his < SPARE) continue; // (`airTo`)
       const seen = sight[i] * (behind(avoid, k, mid.x[i], mid.y[i]) ? 0.04 : 1);
+      let like = 1;
+      for (const s of liked) if (Math.abs(p.u - s.p.u) < s.r && Math.hypot(p.u - s.p.u, p.v - s.p.v) < s.r) { like = LIKED; break; }
       at[cells] = i;
-      score[cells++] = seen * films[i] * (liked.some((s) => Math.abs(p.u - s.p.u) < s.r && Math.hypot(p.u - s.p.u, p.v - s.p.v) < s.r) ? LIKED : 1);
+      score[cells++] = seen * films[i] * like;
     }
     for (let i = 0; i < counts[kind] && cells; i++) {
       // far from the figures already placed: a weighted draw over what is left
