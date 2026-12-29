@@ -26,11 +26,13 @@ import { captionSpot } from './caption';
 import { captionMeta, markFloorOpened } from './legend';
 import { openingFor, reopens, type Box } from './opening';
 import {
-  CARD_H, CARD_W, HOVER_LIFT, HOVER_M, ISO, WORLD_PAD, hoverFit, hoverFitIn, onRestingPane, previewBox, previewLift, previewNudge, tabsOver,
+  CARD_H, CARD_W, floorToWorld, HOVER_LIFT, HOVER_M, ISO, WORLD_PAD, hoverFit, hoverFitIn, onRestingPane, previewBox, previewLift, previewNudge, tabsOver,
 } from './constants';
 import { buildDebris } from './debris';
 import { buildFields, SLAB_LABEL } from './fields';
 import { mountMeadow, type Meadow } from './meadow/view';
+import { grey, restsOf, seatOf, type Seat } from './overseer/plan';
+import { mountOverseer, type Overseer, type Sight } from './overseer/view';
 import { mountTeddy, type FloorTeddy } from './teddy/view';
 import { GRAIN, joltCamera, misregister, streakBurst, type Burst, type Misreg } from './flipfx';
 import { paneToWake } from './hover';
@@ -70,6 +72,11 @@ function waitingPoster(): PosterResult {
   ctx.fillRect(0, 0, WAITING_W, 9);
   return { canvas, degraded: true };
 }
+
+/** The overseer's eyes stay on a pointer this long after it last moved, ms; then they go back to the house. */
+const EYED = 6000;
+/** ...and the shade over him reaches this far past the page's words, screen px. */
+const PAST = 44;
 
 /** What the header takes at the top of the floor, and the readouts at its foot, screen px: no figure idles there. */
 const HEAD = 96, FOOT = 40;
@@ -150,6 +157,13 @@ export class WorksWorld {
   meadow: Meadow | null = null;
   /** the teddy (works/teddy/view.ts); null on a floor that has none yet */
   teddy: FloorTeddy | null = null;
+  /** the giant beyond the house (works/overseer/), and where he sits */
+  overseer: Overseer | null = null;
+  private seat: { carpet: Carpet; at: Seat } | null = null;
+  /** where the pointer, or a finger, was last seen, screen px, and when */
+  private seen: { x: number; y: number; at: number } | null = null;
+  /** how much light is left on the cast and the meadow, on the teddy's own layer, on the overseer */
+  private lit = { ground: 1, front: 1, god: 1 };
   /** the film he has hold of and where it lies; how far the ground is dimmed for a film awake; his lights-out */
   private tugged: { tile: ProjectTile; x: number; y: number } | null = null;
   private ground = 1;
@@ -194,6 +208,26 @@ export class WorksWorld {
   private words: Box[] = [];
   private wordsAt = -Infinity;
 
+  /** How deep the page's words reach over the overseer from the window's top and foot, screen px (looked at with the cast's
+   *  words; the list button brings a ground of its own). */
+  private reach = { top: 0, foot: 0 };
+  private measureReach(): void {
+    const at = this.app.canvas.getBoundingClientRect(), foot = document.getElementById('ch-switch')?.getBoundingClientRect();
+    const tops = [...document.querySelectorAll('.nav-links, .hud-tr, .floor-hint .fh-text')].map((el) => el.getBoundingClientRect()).filter((b) => b.height);
+    this.reach = { top: Math.max(0, ...tops.map((b) => b.bottom - at.top)) + PAST, foot: (foot?.height ? at.bottom - foot.top : 0) + PAST };
+  }
+  /** What the overseer sees. */
+  private sight(): Sight {
+    const s = this.worldC.scale.x || 1, film = this.hoveredSlug ? this.tiles.get(this.hoveredSlug) : undefined;
+    const eyed = this.seen && performance.now() - this.seen.at < EYED ? this.seen : null;
+    return {
+      view: this.viewRect(),
+      at: film ? { x: film.x, y: film.y } : eyed && { x: (eyed.x - this.worldC.x) / s, y: (eyed.y - this.worldC.y) / s },
+      words: this.reach,
+      dark: this.dark,
+    };
+  }
+
   /** The screen changed under the floor: set by create() once the floor has opened */
   private refit: (() => void) | null = null;
 
@@ -205,7 +239,7 @@ export class WorksWorld {
     // between, each where it stands. Until 2026-12-29 the legend and the tabs closed the whole width beside them, and
     // the wall that fills the window leaves the cast the corners there)
     const v = this.viewRect(), top = HEAD / s, foot = FOOT / s, now = performance.now();
-    if (now - this.wordsAt > 2000) { this.wordsAt = now; this.words = this.chrome(true); }
+    if (now - this.wordsAt > 2000) { this.wordsAt = now; this.words = this.chrome(true); this.measureReach(); }
     const x = this.worldC.x, y = this.worldC.y;
     return {
       pointer: this.pointerAt && !this.pan.dragging
@@ -345,7 +379,10 @@ export class WorksWorld {
     });
     // hover follows the pointer: on every move, the pane under it is the one awake (paneToWake says why the panes'
     // own pointerover/pointerout could not be trusted)
+    const see = (e: { global: { x: number; y: number } }): void => { w.seen = { x: e.global.x, y: e.global.y, at: performance.now() }; };
+    app.stage.on('pointerdown', see); // (a tablet's finger is seen where it lands and while it drags)
     app.stage.on('globalpointermove', (e) => {
+      see(e);
       if (!finePointer()) return;
       const over = document.elementFromPoint(e.clientX, e.clientY) === app.canvas; // (asked once a move)
       w.pointerAt = over ? { x: e.global.x, y: e.global.y } : null;
@@ -422,6 +459,15 @@ export class WorksWorld {
       opened: () => opensAt || w.worldC.scale.x || 1,
     });
     w.worldC.addChildAt(w.teddy.front, 4);
+    // THE OVERSEER (works/overseer/; owner 2026-12-29: "an impossible giant ... looking down on the panes and everything
+    // we've built"): far beyond the house, over the furniture and under all who live here; the shade under the page's words
+    // over him alone; a dark plate the size of the wall right under the films.
+    w.seat = { carpet, at: seatOf(carpet) };
+    const { u0, u1, v0, v1 } = carpet.wall!, IN = 6; // (a little inside the films' own edge)
+    w.overseer = mountOverseer(w.worldC, w.seat.at, [floorToWorld(u0 + IN, v0 + IN), floorToWorld(u1 - IN, v0 + IN), floorToWorld(u1 - IN, v1 - IN), floorToWorld(u0 + IN, v1 - IN)]);
+    w.worldC.addChildAt(w.overseer.layer, 2);
+    w.worldC.addChildAt(w.overseer.shade, 3);
+    w.worldC.addChildAt(w.overseer.plate, w.worldC.getChildIndex(w.tilesLayer));
     app.stage.addChild(w.worldC);
 
     // full pinch-out on any device reveals what a ~1920px desktop sees —
@@ -433,7 +479,7 @@ export class WorksWorld {
     const zoomFloor = () => (finePointer() && openedAt < Infinity ? openedAt : Math.min(minZoom(), openedAt));
     w.pan = new PanController(
       host,
-      { minX: -maxX, maxX: -minX, minY: -maxY, maxY: -minY },
+      { minX: -Math.max(maxX, w.seat.at.far), maxX: -minX, minY: -maxY, maxY: -minY }, // (as far right as the overseer needs)
       !reducedMotion(),
       // pinch-to-zoom drives the world container's scale; the controller keeps the
       // point under the fingers fixed and scales the pan bounds to match
@@ -511,6 +557,7 @@ export class WorksWorld {
       w.life?.tick(tk.deltaMS);
       w.meadow?.tick(tk.deltaMS, w.viewRect());
       w.teddy?.tick(tk.deltaMS);
+      w.overseer?.tick(tk.deltaMS, w.sight());
       if (finePointer()) setCursorHand(w.handAt !== null && (!w.pan.dragging || w.pan.held !== null) && w.onTeddy(w.handAt.x, w.handAt.y)); // (he moves under a resting mouse too)
       w.afterTick(tk.deltaMS);
     });
@@ -664,7 +711,9 @@ export class WorksWorld {
     const rects: TileRect[] = [...this.tiles.values()].map((t) => ({
       slug: t.project.slug, cx: t.x, cy: t.y, hw: t.extentX(), hh: t.extentY(),
     }));
-    if (!strayed(this.viewRect(), rects)) return;
+    // (the lake and the overseer are places to be, not empty floor)
+    const rests = this.seat ? restsOf(this.seat.carpet, this.seat.at, this.viewRect()).slice(0, this.overseer?.state().stands ? 2 : 1) : [];
+    if (!strayed(this.viewRect(), [...rects, ...rests])) return;
     const home = nearestPane(this.viewRect(), rects);
     if (!home) return;
     const zs = this.worldC.scale.x || 1;
@@ -799,12 +848,17 @@ export class WorksWorld {
   /** ...and all of it next to dark while the teddy has the lights out: the films alone stay lit. */
   private lightGround(duration: number): void {
     const on = this.dark ? 0.1 : 1;
-    const to = (o: Container | undefined, alpha: number): void => { if (o) gsap.to(o, { alpha, duration, overwrite: 'auto' }); };
-    to(this.life?.layer, this.ground * on);
-    to(this.meadow?.layer, this.ground * on);
-    to(this.teddy?.front, this.ground);
-    to(this.fieldsC, on);
-    to(this.debrisC, on);
+    // (by colour, never by letting light through: the overseer sits behind them, and he is as bright in the dark as ever)
+    gsap.to(this.lit, {
+      ground: this.ground * on, front: this.ground, god: this.ground, duration, overwrite: true,
+      onUpdate: () => {
+        const { ground, front, god } = this.lit;
+        for (const o of [this.life?.layer, this.meadow?.layer]) if (o) o.tint = grey(ground);
+        if (this.teddy) this.teddy.front.tint = grey(front);
+        this.overseer?.light(god);
+      },
+    });
+    for (const o of [this.fieldsC, this.debrisC]) if (o) gsap.to(o, { alpha: on, duration, overwrite: 'auto' });
   }
 
   /** His paws off the films, the lights on. */
@@ -1116,6 +1170,7 @@ export class WorksWorld {
   exit(): Promise<void> {
     this.quietTeddy();
     this.exiting = true;
+    this.overseer?.leave();
     if (reducedMotion()) return Promise.resolve();
     // world-unit travel: divide by the pinch scale so the screen distance covered
     // stays the same however far the visitor is zoomed in or out
@@ -1200,6 +1255,8 @@ export class WorksWorld {
     gsap.killTweensOf(this.pan.pos);
     gsap.killTweensOf(this.app.stage.position);
     gsap.killTweensOf([this.tilesLayer, this.fieldsC, this.debrisC, ...this.blanks, ...(this.life ? [this.life.layer] : []), ...(this.meadow ? [this.meadow.layer] : []), ...(this.teddy ? [this.teddy.front] : [])]);
+    gsap.killTweensOf(this.lit);
+    this.overseer?.destroy();
     this.meadow?.destroy();
     this.dropWall();
     for (const tile of this.tiles.values()) {

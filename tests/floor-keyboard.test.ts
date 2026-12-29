@@ -59,7 +59,7 @@ function floor() {
   Object.assign(w, {
     entering: false, exiting: false, paused: false, hoveredSlug: null, focusSlug: null, keySlug: null, keyPressed: false,
     tiles, worldC, tilesLayer, fxLayer, pan, app: { screen: { width: 1920, height: 1080 } },
-    life: null, labelEl: null, playback: { update: vi.fn() },
+    life: null, lit: { ground: 1, front: 1, god: 1 }, labelEl: null, playback: { update: vi.fn() },
   });
   for (const [slug, t] of tiles) w.watchPress(t, slug); // (each pane's presses, as create() has them noted)
   const hover = vi.fn((slug: string) => {

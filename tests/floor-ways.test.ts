@@ -288,7 +288,7 @@ describe('the floor is wired (pins)', () => {
   });
 
   it('a strayed floor glides back to the nearest pane', () => {
-    expect(world).toContain('strayed(this.viewRect(), rects)');
+    expect(world).toContain('strayed(this.viewRect(), [...rects, ...rests])'); // (the lake and the overseer are places to rest: tests/overseer.test.ts)
     expect(world).toContain('nearestPane(this.viewRect(), rects)');
     expect(world).toContain('this.pan.coasting');
   });

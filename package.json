@@ -16,7 +16,8 @@
     "figures": "node scripts/make-figures.mjs",
     "figures:loader": "node scripts/make-figures.mjs --loader",
     "meadow": "node scripts/make-meadow.mjs",
-    "teddy": "python scripts/teddy/bake.py"
+    "teddy": "python scripts/teddy/bake.py",
+    "overseer": "python scripts/overseer/bake.py"
   },
   "dependencies": {
     "gsap": "^3.12.5",
