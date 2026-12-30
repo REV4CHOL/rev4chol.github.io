@@ -11,6 +11,8 @@ export interface Shot {
   eye: V3; yaw: number; pitch: number;
   /** what it is sharp on, how many dots away that is, and how fast it goes soft from there */
   aim: V3; sharp: number; soft: number;
+  /** 1: wherever he is before the lens, it is sharp on HIM, not on `aim` (stage.ts knows where he stands: the train takes us round him) */
+  his: number;
   rooms: readonly number[]; dark: readonly [god: number, city: number, tower: number, windows: number];
   sign: number; front: number; cut: number;
   lamp: { at: V3; r: number; c: V3 };
@@ -51,7 +53,7 @@ export function stop({ eye, look, focus, ...more }: Stop): Shot {
   const d = [look[0] - eye[0], look[1] - eye[1], look[2] - eye[2]], l = Math.hypot(...d), to = d.map((v) => v / l);
   const aim = typeof focus === 'number' ? (eye.map((v, i) => v + to[i] * focus) as unknown as V3) : inHouse(focus);
   return {
-    eye, yaw: Math.atan2(d[2], d[0]) / RAD, pitch: Math.asin(d[1] / l) / RAD, aim, sharp: awayFrom(eye, to, aim), soft: 10, rooms: all(1), dark: [0.88, 0.62, 1.45, 0.85], sign: 1, front: 0.1, cut: 0,
+    eye, yaw: Math.atan2(d[2], d[0]) / RAD, pitch: Math.asin(d[1] / l) / RAD, aim, sharp: awayFrom(eye, to, aim), soft: 10, his: 0, rooms: all(1), dark: [0.88, 0.62, 1.45, 0.85], sign: 1, front: 0.1, cut: 0,
     lamp: NO_LAMP, rim: 1.5, line: 1.2, near: 5, veil: 0.8, light: [1.02, 1, 1], shade: [0.8, 0.82, 1.18], warm: 0.25, wide: Math.tan(35 * RAD), hole: 0.85, face: 0, facts: 0, signal: 0, lap: 0, hold: 0, ...more,
   };
 }
@@ -76,10 +78,10 @@ export const STORY: readonly Shot[] = [
   /* the dark room */ stop({ ...inside, lap: 44, eye: inHouse([196, 462, 462]), look: inHouse([134, 216, 438]), focus: [110, 236, 455], rooms: lit(['grade'], 0.22), lamp: lampAt([96, 226, 462], 70, [2.6, 0.95, 0.42]), light: [1.12, 0.98, 0.86], shade: [0.95, 0.85, 1.1] }),
   /* the cutting room */ stop({ ...inside, lap: 82, eye: inHouse([486, 250, 376]), look: inHouse([230, 118, 350]), focus: [250, 110, 350], rooms: lit(['cut'], 0.2), lamp: lampAt([236, 104, 356], 80, [0.95, 0.5, 0.22]), light: [1.08, 0.99, 0.9], shade: [0.9, 0.88, 1.1] }),
   /* the eye */ stop({ ...inside, lap: 112, eye: inHouse([500, 236, 290]), look: inHouse([230, 112, 262]), focus: [250, 110, 262], rooms: lit(['hall'], 0.22), lamp: lampAt([236, 104, 266], 70, [0.28, 0.95, 1.35]), light: [0.92, 1.03, 1.08], shade: [0.75, 0.95, 1.12], warm: 0.25 }),
-  /* behind him */ stop({ lap: 196, eye: [-128, 70, 128], look: [-22, 112, -120], focus: [130, 130, 300], soft: 7, rooms: all(1.3), line: 1.3, front: 0.5, face: 1 }),
+  /* behind him */ stop({ lap: 196, eye: [-128, 70, 128], look: [-22, 112, -120], focus: [130, 130, 300], soft: 7, his: 1, rooms: all(1.3), line: 1.3, front: 0.5, face: 1 }),
   /* CREATIVE */ stop({ ...skills, lap: 238, eye: [-48, 32, 4], look: [-15.3, 14.6, -2.4], focus: [110, 250, 106], rooms: lit(['cinema', 'coding', 'color', 'directing'], 0.22), light: [1.08, 0.99, 0.92] }),
   /* TECHNICAL */ stop({ ...skills, lap: 280, eye: [-8, 31, 52], look: [2.6, 14.8, 15.3], focus: [250, 110, 106], rooms: lit(['effects', 'layers', 'claude', 'resolve'], 0.22) }),
-  /* the facts, in the hole's dark */ stop({ lap: 352, hold: 1, eye: OPEN, look: [-16, 112, 50], focus: 90, soft: 8, hole: 0.55, facts: 1 }),
+  /* the facts, in the hole's dark */ stop({ lap: 352, hold: 1, eye: OPEN, look: [-16, 112, 50], focus: 90, soft: 8, his: 1, hole: 0.55, facts: 1 }),
   /* the long ride */ stop({ lap: 360, hold: 1, eye: TRACKING, look: away(TRACKING, -34, -5), focus: [130, 130, 420], soft: 8, rooms: all(1.35), line: 1.4, hole: 0.6, face: 1, signal: 1 }),
 ];
 /** What a way is bent towards, and how long it takes, s. Between two rooms the camera draws back a little; from the eye it goes out and up as his back
@@ -91,6 +93,15 @@ const WAYS: readonly { secs: number; by?: Shot }[] = [
   { secs: 8, by: stop({ lap: 322, hold: 0.5, eye: [-190, 104, 230], look: [40, 104, -120], focus: [130, 130, 300], soft: 6, rooms: all(1.3), line: 1.4, front: 0.5, hole: 0.75 }) },
   { secs: 4.4 },
 ];
+/** WHERE HE IS THE ONE IN FOCUS (owner, 2026-12-30, of the shot behind the building: "This shot should have focus on GOD instead"; and before the hole: "This shot too"): how much the lens leaves the
+ *  building for him, 0..1, by where his middle stands on the picture (0..1 each way) and how far off he is. The ride takes him out of the picture and back:
+ *  the lens lets go of him as his middle passes the edge, and is on the building until he comes again. */
+export function onHim(his: number, x: number, y: number, far: number): number {
+  const off = Math.max(Math.abs(x - 0.5), 0.6 * Math.abs(y - 0.5)) * 2;
+  return his * smooth(clamp((1.45 - off) / 0.45)) * smooth(clamp((far - 120) / 80));
+}
+/** how fast it goes soft from him: he is as deep as he is wide, and all of him is sharp */
+export const SOFT_ON_HIM = 3;
 /** how long the camera takes between two neighbouring stops, s */
 export const legSecs = (from: number, to: number): number => WAYS[Math.max(0, Math.min(WAYS.length - 1, Math.min(from, to)))].secs;
 /** Where the hole is seen from the train: along, up, out. */
@@ -117,7 +128,7 @@ export function mixShots(a: Shot, b: Shot, t: number): Shot {
   // (it stays sharp on what it leaves, then on what it comes to, and never on the air between them)
   const eye = between(a.eye, b.eye, t), yaw = a.yaw + turn * t, pitch = n('pitch'), aim = mixed(a.aim, b.aim, t) as unknown as V3;
   return {
-    eye, yaw, pitch, aim, sharp: awayFrom(eye, lookOf(yaw, pitch), aim), soft: n('soft'),
+    eye, yaw, pitch, aim, sharp: awayFrom(eye, lookOf(yaw, pitch), aim), soft: n('soft'), his: n('his'),
     rooms: mixed(a.rooms, b.rooms, t), dark: mixed(a.dark, b.dark, t) as unknown as Shot['dark'], sign: n('sign'), front: n('front'), cut: n('cut'),
     lamp: { at: lamp.at, r: lamp.r, c: lamp.c.map((v) => v * glow) as unknown as V3 }, rim: n('rim'), line: n('line'), near: n('near'), veil: n('veil'),
     light: mixed(a.light, b.light, t) as unknown as V3, shade: mixed(a.shade, b.shade, t) as unknown as V3, warm: n('warm'), wide: n('wide'), hole: n('hole'), lap: n('lap'), hold: n('hold'),
