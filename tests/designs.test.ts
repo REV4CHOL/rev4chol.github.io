@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import city from '../src/works/overseer/city.json';
 
 // THE FLOOR OPENED WITHOUT ITS DESIGNS (owner, 2026-12-29, with a picture of WORK as films, bare furniture and the blue
 // plate: "It took some long time before our current work section designs spring up"): they were asked for only once the
@@ -17,12 +18,13 @@ vi.mock('../src/lib/quality', async (real) => {
 });
 
 const fresh = async () => { vi.resetModules(); return import('../src/works/designs'); };
-const fetched: string[] = [];
+const fetched: string[] = [], solids: string[] = [];
+const whole = city.bytes.vertices + city.bytes.indices + city.bytes.poses;
 beforeEach(() => {
   load.mockReset().mockResolvedValue({});
   saver.on = calm.on = false;
-  fetched.length = 0;
-  vi.stubGlobal('fetch', (a: string) => { fetched.push(a); return Promise.resolve({ blob: () => Promise.resolve() }); });
+  fetched.length = solids.length = 0;
+  vi.stubGlobal('fetch', (a: string) => { (a.includes(city.solids) ? solids : fetched).push(a); return Promise.resolve({ ok: true, blob: () => Promise.resolve(), arrayBuffer: () => Promise.resolve(new ArrayBuffer(whole)) }); });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -31,7 +33,7 @@ const code = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const 
 describe("the floor's designs come before its films", () => {
   it('every picture the floor opens on is on the list, and is a file of the site', async () => {
     const d = await fresh();
-    expect(d.OPENING).toEqual([...d.MEADOW, d.GOD, d.LIGHTS, d.DOTS, d.CLOUDS, d.CAST, d.BEAR[0]]);
+    expect(d.OPENING).toEqual([...d.MEADOW, d.GOD, d.LIGHTS, d.DOTS, d.CLOUDS, d.CITY, d.CAST, d.BEAR[0]]);
     for (const a of [...d.OPENING, ...d.BEAR]) expect(existsSync(`public${a.split('?')[0]}`), a).toBe(true);
   });
 
@@ -44,6 +46,26 @@ describe("the floor's designs come before its films", () => {
     await Promise.all([d.readyDesigns(), d.readyDesigns()]);
     expect(load.mock.calls.map(([a]) => a)).toEqual([...d.OPENING]);
     for (const [, options] of load.mock.calls) expect(options).toMatchObject({ strategy: 'retry' });
+    expect(solids).toEqual([`/content/overseer/${city.solids}?v=${city.v}`]); // (the city's solids, with them)
+  });
+
+  it("the city's solids are whole or are asked for again, and given up in the end with nothing else held back", async () => {
+    vi.useFakeTimers();
+    try {
+      const sent = [new ArrayBuffer(whole - 1), new ArrayBuffer(whole)];
+      let asks = 0;
+      vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, blob: () => Promise.resolve(), arrayBuffer: () => Promise.resolve(sent[Math.min(asks++, 1)]) }));
+      let d = await fresh();
+      const got = d.citySolids();
+      await vi.advanceTimersByTimeAsync(1500);
+      expect((await got).byteLength).toBe(whole); expect(asks).toBe(2);
+      vi.stubGlobal('fetch', () => { asks++; return Promise.reject(new Error('offline')); });
+      asks = 0; d = await fresh();
+      const all = d.readyDesigns();
+      await vi.advanceTimersByTimeAsync(9000);
+      await expect(all).resolves.toBeUndefined();
+      expect(asks).toBeGreaterThanOrEqual(5); expect(d.designsCome()).toBe(true);
+    } finally { vi.useRealTimers(); }
   });
 
   it('one that never comes holds no one: the rest stand, and it is not said to have come before they all answered', async () => {

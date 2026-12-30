@@ -17,6 +17,7 @@ import cast from '../lib/cast.json';
 import { reducedMotion } from '../lib/env';
 import { dataSaverNow } from '../lib/quality';
 import scene from './meadow/scene.json';
+import city from './overseer/city.json';
 import deep from './overseer/deep.json';
 import god from './overseer/god.json';
 import bear from './teddy/sheet.json';
@@ -32,21 +33,35 @@ export const GOD = `/content/overseer/god.png?v=${god.v}`;
 export const LIGHTS = `/content/overseer/${deep.soft.file}?v=${deep.soft.v}`;
 export const DOTS = `/content/overseer/${deep.dots.file}?v=${deep.dots.v}`;
 export const CLOUDS = `/content/overseer/${deep.clouds.file}?v=${deep.clouds.v}`;
+export const CITY = `/content/overseer/${city.file}?v=${city.v}`;
 export const MEADOW = (['cast', 'ground', 'light'] as const).map((name) => `/content/meadow/${name}.png?v=${scene.v}`);
 export const BEAR = bear.files.map((file) => `/content/teddy/${file}`);
 
 /** What the floor opens on: the land first, then those who live on it. */
-export const OPENING: readonly string[] = [...MEADOW, GOD, LIGHTS, DOTS, CLOUDS, CAST, BEAR[0]];
+export const OPENING: readonly string[] = [...MEADOW, GOD, LIGHTS, DOTS, CLOUDS, CITY, CAST, BEAR[0]];
 
 /** A design's sheet: asked for once however many ask, and again if it was cut short. */
 export const design = (address: string): Promise<Texture> =>
   Assets.load<Texture>(address, { strategy: 'retry', retryCount: 4, retryDelay: 1500 });
 
+let solids: Promise<ArrayBuffer> | null = null;
+/** The solids of the city that rides round the overseer: asked for as the sheets are, and kept as long as the page. */
+export const citySolids = (): Promise<ArrayBuffer> => (solids ??= (async () => {
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(`/content/overseer/${city.solids}?v=${city.v}`), b = r.ok ? await r.arrayBuffer() : null;
+      if (b?.byteLength === city.bytes.vertices + city.bytes.indices + city.bytes.poses) return b;
+    } catch { /* asked for again */ }
+    if (i === 4) { solids = null; throw new Error('the city did not come'); }
+    await new Promise((go) => { setTimeout(go, 1500); });
+  }
+})());
+
 let asked: Promise<void> | null = null, come = false;
 
 /** Every picture the floor opens on, come or given up (it never rejects). */
 export function readyDesigns(): Promise<void> {
-  return (asked ??= Promise.allSettled(OPENING.map(design)).then(() => {
+  return (asked ??= Promise.allSettled([...OPENING.map(design), citySolids()]).then(() => {
     come = true;
     if (dataSaverNow() || reducedMotion()) return;
     for (const address of BEAR.slice(1)) void fetch(address, { priority: 'low' }).then((r) => r.blob()).catch(() => { /* asked for again when he needs it */ });

@@ -8,7 +8,7 @@ import { BlurFilter, Container, Rectangle, Sprite, Texture, type Application } f
 import { dprCap, reducedMotion } from '../../lib/env';
 import { quality } from '../../lib/quality';
 import type { ViewRect } from '../priority';
-import { CLOUDS, design, DOTS, LIGHTS, staysUp } from '../designs';
+import { CITY, citySolids, CLOUDS, design, DOTS, LIGHTS, staysUp } from '../designs';
 import { changes } from '../rest';
 import { dropSpare } from '../spare';
 import { cut } from './cut';
@@ -117,12 +117,20 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
     }
     stands = sky.visible = back.visible = front.visible = true;
   }
+  const riders = Promise.all([citySolids(), design(CITY)]);
+  riders.catch(() => { /* met below; it may fail before the rest has come */ });
   void Promise.all([LIGHTS, DOTS, CLOUDS].map(design)).then(([soft, dots, clouds]) => {
     if (gone) return;
     dots.source.scaleMode = 'nearest';
     clouds.source.scaleMode = 'nearest';
     staysUp(soft, dots, clouds);
     build(soft, dots, clouds);
+    void riders.then(([bytes, sheet]) => { // (nothing waits for the city: until it has come the line lies empty)
+      if (gone) return;
+      sheet.source.scaleMode = 'nearest';
+      staysUp(sheet);
+      ring!.ride(bytes, sheet);
+    }).catch(() => { /* no city */ });
   }).catch(() => { /* no deep: he sits in the dark, in his own light */ });
 
   /** What the blur draws at from now on (0: it does not), and what it left behind given back once that has settled. */

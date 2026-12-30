@@ -1,13 +1,14 @@
 /** THE STORM AND THE RAILWAY round the overseer, the part that is drawn (overseer/ring-plan.ts says where everything is).
  *
- *  TWO SMALL PICTURES, what passes behind him and what passes before him, a px a dot of his. Each is put together in three
- *  steps: the clouds and the haze under the track and those over it are painted as LIGHT alone, how bright and how thick; one
- *  shader turns that into thirteen tones of black and grey and their dots; the track lies between the two. So a cloud in the shade is a
- *  darker cloud and no greyer one, and haze over a cloud is one air with it.
+ *  TWO SMALL PICTURES, what passes behind him and what passes before him, a px a dot of his. What is in one, from the farthest:
+ *  the clouds and the haze under the track, the lamps' light on them, the loose stones, the track, THE SHIFTING CITY
+ *  (overseer/city.ts), the clouds and the haze over it. Clouds are painted as LIGHT alone, how bright and how thick, each
+ *  layer into a picture of its own; one shader turns that into thirteen tones of black and grey and their dots. So a cloud in the shade is
+ *  a darker cloud and no greyer one, and haze over a cloud is one air with it.
  *
- *  ALL OF IT IS DONE IN HIS DOTS, never in the screen's px (an eighth of them), one side at a time, and only as often as the
- *  drift needs: the floor's own sixty frames a second pay for two plain pictures. Out of sight, while a film is awake, at LITE
- *  and under MOTION OFF nothing is painted.
+ *  ALL OF IT IS DONE IN HIS DOTS, never in the screen's px (an eighth of them), and only as often as something in it has
+ *  moved: one layer of cloud at a time, and the side of him the city is on. The floor's own sixty frames a second pay for
+ *  two plain pictures. Out of sight, while a film is awake, at LITE and under MOTION OFF nothing is painted.
  *
  *  ONE FOR THE ENGINE (works/engine.ts), as the meadow is: it goes from floor to floor. Without WebGL 2 the track stands
  *  alone in the dark. */
@@ -16,6 +17,8 @@ import type { Application, Texture, WebGLRenderer } from 'pixi.js';
 import { quality } from '../../lib/quality';
 import { staysUp } from '../designs';
 import { onEngineEnd } from '../engine';
+import { cityOf, type City } from './city';
+import { platesAt, RUNS } from './city-plan';
 import { cut } from './cut';
 import deep from './deep.json';
 import { bobOf, cloudAt, cloudsOf, DRAWN, FOOT, LAMPS, LAYS, onRing, PUFF, puffAt, puffsOf, ROWS, SIDES, striking, type Lay } from './ring-plan';
@@ -64,8 +67,10 @@ export interface Ring {
   readonly front: Container;
   /** `t`: the time of what is round him, s; `still`: nothing moves (its lightning goes out) */
   tick(dtMs: number, t: number, still: boolean): void;
-  /** its pictures' time, s (-1: not painted) and how many have been painted (the proofs' probe) */
-  state(): { at: number; painted: number };
+  /** the city's solids and their sheet have come: it is on the line from the next picture on (however late they are; once) */
+  ride(bytes: ArrayBuffer, sheet: Texture): void;
+  /** its pictures' time, s (-1: not painted), how many layers of cloud have been painted and how often the city has been drawn (the proofs' probe) */
+  state(): { at: number; painted: number; ran: number };
 }
 
 let made: Ring | null = null;
@@ -77,13 +82,15 @@ export function ringOf(app: Application, soft: Texture, dots: Texture, clouds: T
 function build(app: Application, soft: Texture, dots: Texture, storm: Texture): Ring {
   const back = new Container(), front = new Container(), { corners } = deep.ring;
   const webgl2 = app.renderer.type === RendererType.WEBGL && (app.renderer as WebGLRenderer).context.webGLVersion === 2;
-  const lights = webgl2 ? lightsOf(app, soft, storm) : null;
+  const program = webgl2 ? GlProgram.from({ vertex, fragment, name: 'storm', preferredVertexPrecision: 'highp', preferredFragmentPrecision: 'highp' }) : null;
+  const layers = program ? LAYS.map((l) => layerOf(app, l, program, soft, storm)) : [];
+  let riders: City | null = null, ended = false;
   const sides = [sideOf(back, false), sideOf(front, true)];
 
   /** One side of him: its picture, and what is put into it. */
-  function sideOf(shown: Container, before: boolean): { draw(t: number, calm: boolean): void; end(): void } {
-    const lays = LAYS.filter((l) => l.before === before), [x, y, w, h] = SIDES[before ? 1 : 0], name = before ? 'front' : 'back';
-    const picture = pictureOf(w, h), root = new Container(), layers = lights ? lays.map((l, i) => lights.layer(l, i)) : [], stones: { s: Sprite; y: number }[] = [];
+  function sideOf(shown: Container, before: boolean): { ridden: boolean; draw(t: number, anew?: boolean): void; end(): void } {
+    const [x, y, w, h] = SIDES[before ? 1 : 0], name = before ? 'front' : 'back', mine = layers.filter((l) => l.before === before);
+    const picture = pictureOf(w, h), root = new Container(), seat = new Container(), stones: { s: Sprite; y: number }[] = [];
     root.position.set(-x, -y);
     const put = (n: keyof typeof corners): Sprite => {
       const s = new Sprite(cut(dots, deep.dots, n));
@@ -91,7 +98,7 @@ function build(app: Application, soft: Texture, dots: Texture, storm: Texture): 
       root.addChild(s);
       return s;
     };
-    if (layers[0]) root.addChild(layers[0].quad);
+    if (mine[0]) root.addChild(mine[0].quad);
     for (const a of LAMPS) if (Math.sin(a) > 0 === before) { // (the lamps by the line light the cloud beside them)
       const s = put('lamplight'), p = onRing(a, 20, 6);
       s.position.set(Math.round(p.x) + corners.lamplight[0], Math.round(p.y) + corners.lamplight[1]);
@@ -99,44 +106,60 @@ function build(app: Application, soft: Texture, dots: Texture, storm: Texture): 
     }
     for (const n of Object.keys(corners) as (keyof typeof corners)[]) if (n.startsWith(`stone${name}`)) { const s = put(n); stones.push({ s, y: s.y }); }
     put(`track${name}`);
-    if (layers[1]) root.addChild(layers[1].quad);
+    root.addChild(seat);
+    if (mine[1]) root.addChild(mine[1].quad);
     const sprite = new Sprite(picture);
     sprite.position.set(x, y);
     shown.addChild(sprite);
     return {
-      draw(t, calm) {
-        for (const l of layers) l.paint(t, calm);
+      ridden: false,
+      draw(t, anew = false) {
         stones.forEach((q, i) => { q.s.y = q.y + bobOf(i, t); });
+        if (riders) { // (one city, drawn into the side that is being made; where it was at its own last step: a cloud's picture between two of them does not move it)
+          if (riders.shown.parent !== seat) seat.addChild(riders.shown);
+          this.ridden = riders.draw(rode, before, anew);
+        }
         app.renderer.render({ container: root, target: picture, clear: true, clearColor: [0, 0, 0, 0] });
       },
-      end() { shown.removeFromParent(); shown.destroy({ children: true }); root.destroy({ children: true }); picture.destroy(true); for (const l of layers) l.end(); },
+      end() { shown.removeFromParent(); shown.destroy({ children: true }); root.destroy({ children: true }); picture.destroy(true); },
     };
   }
 
-  let at = -1, painted = 0, next = 0, wait = 0, was = false;
-  const paint = (t: number, calm: boolean): void => { sides[next].draw(t, calm); next = 1 - next; painted++; at = t; };
+  let at = -1, rode = 0, painted = 0, ran = 0, next = 0, clouds = 0, runs = 0, was = false;
+  const paint = (t: number, calm: boolean): number => { const i = next; layers[i].paint(t, calm); next = (next + 1) % layers.length; painted++; return LAYS[i].before ? 1 : 0; };
+  const all = (t: number, calm: boolean): void => { layers.forEach(() => paint(t, calm)); rode = t; for (const q of sides) q.draw(t, true); at = t; };
+  /** is it time for the next of `rate` a second? */
+  const due = (waited: number, rate: number): boolean => rate > 0 && waited >= 1000 / rate - 1;
   const again = (): void => { at = -1; }; // (a lost graphics context comes back empty)
   app.canvas.addEventListener('webglcontextrestored', again);
   onEngineEnd(() => {
     made = null;
+    ended = true;
     app.canvas.removeEventListener('webglcontextrestored', again);
+    riders?.end();
     for (const q of sides) q.end();
-    lights?.end();
+    for (const l of layers) l.end();
   });
 
   return {
     back, front,
-    state: () => ({ at, painted }),
+    state: () => ({ at, painted, ran }),
+    ride(bytes, sheet) {
+      if (riders || ended || !webgl2) return;
+      riders = cityOf(app, bytes, sheet, SIDES);
+      again();
+    },
     tick(dtMs, t, still) {
-      const rate = DRAWN[quality.tier()], calm = still || !rate;
-      if (at < 0 || (calm && !was && striking(at))) { paint(t, calm); paint(t, calm); } // (the first picture; no lightning stands still in the sky)
+      const tier = quality.tier(), calm = still || !DRAWN[tier]; // (at LITE the storm stands, the city rides)
+      if (at < 0 || (calm && !was && striking(at))) all(t, calm); // (the first picture; no lightning stands still in the sky)
       was = calm;
-      if (calm) return;
-      const due = 1000 / (rate * 2);
-      wait = Math.min(wait + dtMs, 2 * due);
-      if (wait < due) return;
-      wait -= due;
-      paint(t, false);
+      if (still) return;
+      const changed = [false, false], each = DRAWN[tier] * Math.max(1, layers.length), runner = riders ? RUNS[tier] : 0;
+      clouds += dtMs;
+      runs += dtMs;
+      if (due(clouds, each)) { clouds = Math.min(clouds - 1000 / each, 1000 / each); if (layers.length) changed[paint(t, false)] = true; else changed[0] = changed[1] = true; }
+      if (due(runs, runner)) { runs = Math.min(runs - 1000 / runner, 1000 / runner); ran++; rode = t; const on = platesAt(t); sides.forEach((q, i) => { if (q.ridden || on.some((p) => p.before === (i === 1))) changed[i] = true; }); }
+      sides.forEach((q, i) => { if (changed[i]) { q.draw(t); at = t; } });
     },
   };
 }
@@ -147,23 +170,9 @@ function pictureOf(w: number, h: number): RenderTexture {
   return picture;
 }
 
-/** What the clouds are painted into as light, and what turns it into tones: two pictures, under the track and over it, which
- *  both sides use in turn. */
-function lightsOf(app: Application, soft: Texture, storm: Texture): { layer(lay: Lay, i: number): Painted; end(): void } {
-  const program = GlProgram.from({ vertex, fragment, name: 'storm', preferredVertexPrecision: 'highp', preferredFragmentPrecision: 'highp' });
-  const pots = [0, 1].map((i) => {
-    const mine = LAYS.filter((_, k) => k % 2 === i), picture = pictureOf(Math.max(...mine.map((l) => l.box[2])), Math.max(...mine.map((l) => l.box[3])));
-    return { picture, shader: new Shader({ glProgram: program, resources: { uPicture: picture.source, storm: new UniformGroup({ uTop: { value: deep.ring.light * HEAD, type: 'f32' } }) } }) };
-  });
-  return {
-    layer: (lay, i) => layerOf(app, lay, pots[i].picture, pots[i].shader, soft, storm),
-    end() { for (const p of pots) { p.shader.destroy(); p.picture.destroy(true); } },
-  };
-}
-
-interface Painted { quad: Container; paint(t: number, calm: boolean): void; end(): void }
-/** One of the four layers: what is painted as light into `picture`, and the quad that shows it in tones. */
-function layerOf(app: Application, lay: Lay, picture: RenderTexture, shader: Shader, soft: Texture, storm: Texture): Painted {
+interface Painted { before: boolean; quad: Container; paint(t: number, calm: boolean): void; end(): void }
+/** One of the four layers of cloud: what is painted as light into its picture, and the quad that shows it in tones. */
+function layerOf(app: Application, lay: Lay, program: GlProgram, soft: Texture, storm: Texture): Painted {
   const [x, y, w, h] = lay.box, root = new Container();
   root.position.set(-x, -y);
   const many = (n: number): Sprite[] => {
@@ -202,15 +211,16 @@ function layerOf(app: Application, lay: Lay, picture: RenderTexture, shader: Sha
     };
   });
 
+  const picture = pictureOf(w, h), shader = new Shader({ glProgram: program, resources: { uPicture: picture.source, storm: new UniformGroup({ uTop: { value: deep.ring.light * HEAD, type: 'f32' } }) } });
   const geometry = new Geometry({ attributes: { aPosition: new Float32Array([0, 0, w, 0, w, h, 0, h]) }, indexBuffer: new Uint32Array([0, 1, 2, 0, 2, 3]) });
   const quad = new Mesh({ geometry, shader });
   quad.position.set(x, y);
   return {
-    quad,
+    before: lay.before, quad,
     paint(t, calm) {
       for (const coat of coats) coat(t, calm);
       app.renderer.render({ container: root, target: picture, clear: true, clearColor: [0, 0, 0, 0] });
     },
-    end() { root.destroy({ children: true }); geometry.destroy(); },
+    end() { root.destroy({ children: true }); geometry.destroy(); shader.destroy(); picture.destroy(true); },
   };
 }

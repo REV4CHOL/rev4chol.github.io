@@ -18,7 +18,8 @@
     "meadow": "node scripts/make-meadow.mjs",
     "teddy": "python scripts/teddy/bake.py",
     "overseer": "python scripts/overseer/bake.py",
-    "overseer:deep": "python scripts/overseer/deep.py"
+    "overseer:deep": "python scripts/overseer/deep.py",
+    "overseer:city": "python scripts/overseer/city/bake.py"
   },
   "dependencies": {
     "gsap": "^3.12.5",

@@ -97,7 +97,9 @@ export const LAYS: readonly Lay[] = [
   { before: true, box: [-666, -312, 1342, 416], paint: [haze(5, 16, -40, 20, 0.55, 0.34, 0.7), 1, haze(6, 50, -64, 20, 0.75, 0.26, 0.56), 0, haze(7, 96, -124, 22, 1, 0.06, 0.22)] },
 ];
 /** The two pictures the page shows, behind him and before him: the wider layer of each holds the other and the track. */
-export const SIDES = [LAYS[0].box, LAYS[3].box] as const;
+const [, , , fore] = LAYS, [aft] = LAYS;
+const higher = ([x, y, w, h]: Lay['box'], by: number): Lay['box'] => [x, y - by, w, h + by]; // (the city's towers stand over the storm)
+export const SIDES = [higher(aft.box, 100), higher(fore.box, 96)] as const;
 /** A cloud's foot is this far down its picture; a puff is four dots a px. */
 export const FOOT = 0.72, PUFF = 4;
 

@@ -1,0 +1,221 @@
+/** THE SHIFTING CITY, the part that is drawn (overseer/city-plan.ts says where its plates and their parts are; the baker,
+ *  scripts/overseer/city/bake.py, turns the drawn city into little solids).
+ *
+ *  A CITY THAT TURNS AS IT GOES ROUND CANNOT BE A SHEET OF PICTURES: eight plates from every side, each shifting, would be
+ *  hundreds of megabytes. So it is some thousands of triangles, drawn at ONE PX A DOT into one small picture, and that
+ *  picture keeps what is seen there and no colour: how light it is, of what stuff, which body it belongs to, how near it is.
+ *  A second step makes dots of it as every other thing of his was made: twelve flat tones a stuff, a light edge, a shade
+ *  under what stands above, a black line where one body stands before another and round it all. */
+import { Buffer as Bytes, BufferUsage, Container, Geometry, GlProgram, Mesh, RenderTarget, RenderTexture, Shader, UniformGroup } from 'pixi.js';
+import type { Application, Texture } from 'pixi.js';
+import { staysUp } from '../designs';
+import city from './city.json';
+import { partAt, platesAt, REACH, turnAt, type Plate } from './city-plan';
+
+/** His light on a thing, by the way it looks (the eye's axes): from above, and from the left. */
+const LAMP = [-0.14142, 0.2227, 0.01427];
+/** The most moving parts a plate has, and its still self. */
+const PARTS = 1 + Math.max(...city.plates.map((p) => p.parts));
+/** Nearer or farther than this from his middle nothing of it can be, dots. */
+const DEPTH = 700;
+
+const vertex = `#version 300 es
+in vec4 aPlace; // x, y, z in 1/64 dot, its body
+in vec4 aFacing; // the way it looks times 127, its part
+in vec2 aTile; // its texel on the sheet, in 1/8
+out vec2 vTile;
+out float vLight;
+out float vNear;
+flat out float vBody;
+uniform mat3 uProjectionMatrix;
+uniform vec4 uParts[${PARTS * 3}];
+uniform vec3 uAhead;
+uniform vec3 uUp;
+uniform vec3 uSide;
+uniform vec3 uAt;
+uniform float uBody;
+void main() {
+  int i = int(aFacing.w) * 3;
+  vec4 p = vec4(aPlace.xyz / 64.0, 1.0);
+  vec3 n = aFacing.xyz / 127.0;
+  vec3 q = vec3(dot(uParts[i], p), dot(uParts[i + 1], p), dot(uParts[i + 2], p));
+  vec3 m = vec3(dot(uParts[i].xyz, n), dot(uParts[i + 1].xyz, n), dot(uParts[i + 2].xyz, n));
+  vec3 e = uAhead * q.x + uUp * q.y + uSide * q.z;
+  vec3 f = uAhead * m.x + uUp * m.y + uSide * m.z;
+  vNear = uAt.z + e.z;
+  gl_Position = vec4((uProjectionMatrix * vec3(uAt.x + e.x, uAt.y - e.y, 1.0)).xy, -vNear / ${DEPTH.toFixed(1)}, 1.0);
+  vTile = aTile / 8.0;
+  vLight = dot(f, vec3(${LAMP.join(', ')}));
+  vBody = 1.0 + mod(aPlace.w + uBody, 250.0); // (every plate counts its bodies from 1: no two of them the same where one plate stands before another)
+}`;
+const fragment = `#version 300 es
+in vec2 vTile;
+in float vLight;
+in float vNear;
+flat in float vBody;
+out vec4 finalColor;
+uniform sampler2D uSheet;
+void main() {
+  vec4 s = texelFetch(uSheet, ivec2(vTile), 0);
+  if (s.g > 0.99) discard; // (a hole)
+  finalColor = vec4(s.r + vLight / 1.5, s.g, vBody / 255.0, (1.0 + mod(floor(vNear + 1024.0), 255.0)) / 255.0);
+}`;
+
+/** The stuffs of the city from their night to their light, in the baker's order. */
+const STUFFS = [
+  '060606 0a0a14 0f0e2b 17164a 221f6b 352f8f 5147b0 7665d6 9a86f0 bba9fb d9cbff f1ebff', // metal
+  '060606 05050f 0a0838 0e0a50 150e7e 1c14b0 2418ff 4a40ff 6f66ff 9a94ff c4c0ff f1ebff', // ultra
+  '060606 0b0b16 151524 212136 32324c 4a4a68 6c6c8a 8a8aa8 a9a9c8 c2c2d4 ddddde ffffff', // steel
+  '060606 1c1c2a 34344a 565670 6e6e86 84849a 9c9cab b0b0ba c6c6c6 d8d8d2 edede6 ffffff', // bone
+  '060606 141c00 233000 3a4d00 4f6800 6c8c00 93c400 a9dc00 c8ff00 d6ff4a efffa6 fbffe6', // lime
+  '060606 1e0410 3a081a 5c0c28 8a1238 b01a44 d8285a ff2e63 ff5c85 ff8fa9 ffc6d4 ffeef2', // pink
+  '060606 04101c 08284a 0c3a70 0e4a8c 1a68c0 2e8cff 44a4ff 5cc8f8 8cdcf0 b8f0e4 e8fff8', // sky
+  '060606 14060c 2a0e18 4a1c22 6b2828 8a3a30 a94e3c c96a4a e08a62 f4ac84 ffd0b4 fff0e2', // copper
+  '060606 08080f 0a0a14 0c0b1e 0f0e2b 12103a 17164a 201d66 2c2683 3a329a 4f45b4 7665d6', // night
+];
+const rgb = (h: string): string => `vec3(${[0, 2, 4].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(4)).join(', ')})`;
+const TONES = STUFFS.flatMap((s) => s.split(' ')).map(rgb);
+const dotsVertex = `#version 300 es
+in vec2 aPosition;
+out vec2 vPx;
+uniform mat3 uProjectionMatrix;
+uniform mat3 uWorldTransformMatrix;
+uniform mat3 uTransformMatrix;
+uniform vec4 uBox;
+void main() {
+  vPx = uBox.xy + aPosition * uBox.zw;
+  gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(vPx, 1.0)).xy, 0.0, 1.0);
+}`;
+const dotsFragment = `#version 300 es
+in vec2 vPx;
+out vec4 finalColor;
+uniform sampler2D uSeen;
+const vec3 TONES[${TONES.length}] = vec3[](${TONES.join(', ')});
+const vec4 INK = vec4(${rgb('060606').slice(5, -1)}, 1.0);
+vec4 seen(ivec2 at) { return texelFetch(uSeen, clamp(at, ivec2(0), textureSize(uSeen, 0) - 1), 0) * 255.0; }
+/** how much nearer another body stands there, 0 where there is none */
+float before(vec4 me, ivec2 at) {
+  vec4 q = seen(at);
+  if (q.a < 0.5 || abs(q.b - me.b) < 0.5) return 0.0;
+  return mod(q.a - me.a + 382.0, 255.0) - 127.0;
+}
+void main() {
+  ivec2 at = ivec2(floor(vPx));
+  vec4 me = seen(at);
+  if (me.a < 0.5) {
+    if (seen(at + ivec2(1, 0)).a + seen(at - ivec2(1, 0)).a + seen(at + ivec2(0, 1)).a + seen(at - ivec2(0, 1)).a < 0.5) discard;
+    finalColor = INK;
+    return;
+  }
+  int kind = int(me.g + 0.5), stuff = kind & 15;
+  bool glows = (kind & 16) != 0, edge = (kind & 32) != 0;
+  float t = me.r / 170.0 - 0.3;
+  if (!glows) {
+    if (max(max(before(me, at + ivec2(1, 0)), before(me, at - ivec2(1, 0))), max(before(me, at + ivec2(0, 1)), before(me, at - ivec2(0, 1)))) > 2.5) { finalColor = INK; return; }
+    if (stuff == 8 && edge) { finalColor = vec4(${rgb('b79cff').slice(5, -1)}, 1.0); return; }
+    if (edge) t += 0.085;
+  }
+  if (before(me, at + ivec2(2, -3)) > 3.5) t -= 0.06;
+  if (before(me, at + ivec2(3, -5)) > 3.5) t -= 0.04;
+  if (glows) t = clamp(t, 0.6, 0.97);
+  finalColor = vec4(TONES[stuff * 12 + clamp(int(floor(t * 12.0)), 1, 11)], 1.0);
+}`;
+
+export interface City {
+  /** what is put into a side's picture, dots from his middle */
+  readonly shown: Container;
+  /** draws what of it is on one side of him at `t`; false: nothing is. What it drew last is not drawn again, but `anew`. */
+  draw(t: number, before: boolean, anew: boolean): boolean;
+  end(): void;
+}
+
+/** `box`: what the small picture takes of his world: x, y, and the size that holds either side of him. */
+export function cityOf(app: Application, bytes: ArrayBuffer, sheet: Texture, boxes: readonly (readonly [number, number, number, number])[]): City {
+  const W = Math.max(...boxes.map((b) => b[2])), H = Math.max(...boxes.map((b) => b[3]));
+  const picture = RenderTexture.create({ width: W, height: H, resolution: 1, antialias: false, scaleMode: 'nearest' });
+  staysUp(picture);
+  const target = new RenderTarget({ colorTextures: [picture.source], depth: true });
+  const { vertices, indices, poses } = city.bytes, ways = new Int16Array(bytes, vertices + indices, poses / 2);
+  const corners = new Bytes({ data: new Uint8Array(bytes, 0, vertices), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
+  const program = GlProgram.from({ vertex, fragment, name: 'city', preferredVertexPrecision: 'highp', preferredFragmentPrecision: 'highp' });
+  const stage = new Container();
+  const plates = city.plates.map((p, i) => {
+    const at = { buffer: corners, stride: 16 }, from = p.vertex[0] * 16;
+    const geometry = new Geometry({
+      attributes: {
+        aPlace: { ...at, format: 'sint16x4', offset: from },
+        aFacing: { ...at, format: 'sint8x4', offset: from + 8 },
+        aTile: { ...at, format: 'uint16x2', offset: from + 12 },
+      },
+      indexBuffer: new Uint16Array(bytes, vertices + p.index[0] * 2, p.index[1]),
+    });
+    const parts = new Float32Array(PARTS * 12);
+    parts[0] = parts[5] = parts[10] = 1;
+    const where = new UniformGroup({
+      uParts: { value: parts, type: 'vec4<f32>', size: PARTS * 3 },
+      uAhead: { value: new Float32Array(3), type: 'vec3<f32>' }, uUp: { value: new Float32Array(3), type: 'vec3<f32>' },
+      uSide: { value: new Float32Array(3), type: 'vec3<f32>' }, uAt: { value: new Float32Array(3), type: 'vec3<f32>' },
+      uBody: { value: i * 73, type: 'f32' },
+    });
+    const shader = new Shader({ glProgram: program, resources: { uSheet: sheet.source, where } }), mesh = new Mesh({ geometry, shader });
+    mesh.blendMode = 'none';
+    mesh.state.depthTest = mesh.state.depthMask = true; // (Pixi's own way for flat things writes no depth)
+    mesh.state.culling = true; // (a solid's far sides are never seen: half the triangles)
+    mesh.state.clockwiseFrontFace = true;
+    stage.addChild(mesh);
+    return { mesh, geometry, shader, parts, u: where.uniforms, n: p.parts, first: p.pose };
+  });
+
+  const looks = new UniformGroup({ uBox: { value: new Float32Array(4), type: 'vec4<f32>' } });
+  const quad = new Geometry({ attributes: { aPosition: new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]) }, indexBuffer: new Uint32Array([0, 1, 2, 0, 2, 3]) });
+  const dots = new Shader({ glProgram: GlProgram.from({ vertex: dotsVertex, fragment: dotsFragment, name: 'city-dots', preferredVertexPrecision: 'highp', preferredFragmentPrecision: 'highp' }), resources: { uSeen: picture.source, looks } });
+  const shown = new Container(), face = new Mesh({ geometry: quad, shader: dots });
+  shown.addChild(face);
+
+  /** the least box round the plates that are drawn, in the picture's px */
+  function around(list: readonly Plate[], x: number, y: number): void {
+    const u = looks.uniforms.uBox as Float32Array;
+    let l = W, t = H, r = 0, b = 0;
+    for (const p of list) { l = Math.min(l, p.x - x - REACH.side); r = Math.max(r, p.x - x + REACH.side); t = Math.min(t, p.y - y - REACH.up); b = Math.max(b, p.y - y + REACH.down); }
+    l = Math.max(0, l); t = Math.max(0, t);
+    u[0] = l; u[1] = t; u[2] = Math.max(0, Math.min(W, r) - l); u[3] = Math.max(0, Math.min(H, b) - t);
+  }
+
+  let last = NaN, side = false;
+  return {
+    shown,
+    draw(t, before, anew) {
+      if (!anew && t === last && before === side) return shown.visible;
+      last = t; side = before;
+      const all = platesAt(t), [x, y] = boxes[before ? 1 : 0], here = all.filter((p) => p.before === before);
+      shown.visible = here.length > 0;
+      if (!here.length) return false;
+      all.forEach((p, i) => {
+        const q = plates[i];
+        q.mesh.visible = p.before === before;
+        if (!q.mesh.visible) return;
+        const turn = turnAt(p.a);
+        (q.u.uAhead as Float32Array).set(turn.ahead);
+        (q.u.uUp as Float32Array).set(turn.up);
+        (q.u.uSide as Float32Array).set(turn.side);
+        (q.u.uAt as Float32Array).set([p.x - x, p.y - y, p.near]);
+        for (let k = 0; k < q.n; k++) partAt(ways, q.first + k, t, q.parts, 12 * (k + 1));
+      });
+      app.renderer.render({ container: stage, target, clear: true, clearColor: [0, 0, 0, 0] });
+      shown.position.set(x, y);
+      around(here, x, y);
+      return true;
+    },
+    end() {
+      shown.removeFromParent();
+      shown.destroy({ children: true });
+      stage.destroy({ children: true });
+      for (const p of plates) { p.geometry.destroy(); p.shader.destroy(); }
+      corners.destroy();
+      quad.destroy();
+      dots.destroy();
+      target.destroy();
+      picture.destroy(true);
+    },
+  };
+}

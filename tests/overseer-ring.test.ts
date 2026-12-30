@@ -68,8 +68,8 @@ describe('its clouds', () => {
       for (const l of LAYS) if (l.before === (i === 1)) expect(inside(...(l.box as [number, number, number, number]))).toBe(true);
       for (const [n, [x, y]] of Object.entries(R.corners)) if (n.includes(i ? 'front' : 'back')) { const [, , w, h] = (deep.dots.pics as unknown as Record<string, number[]>)[n]; expect(inside(x, y - 2, w, h + 4), n).toBe(true); }
     }
-    const px = (l: readonly number[]): number => l[2] * l[3] * 4; // (what they cost the card: the two that are shown, the two the light is painted into)
-    expect(2 * (px(SIDES[0]) + px(SIDES[1]))).toBeLessThan(9 * 1024 * 1024);
+    const px = (l: readonly number[]): number => l[2] * l[3] * 4, all = [...SIDES, ...LAYS.map((l) => l.box)].reduce((s, b) => s + px(b), 0); // (what they cost the card: the two that are shown, the four of light)
+    expect(all).toBeLessThan(12 * 1024 * 1024);
   });
   it('have a sheet of light alone: no colour in the map but the page\'s own tones', () => {
     const tones = [...draws.match(/const TONES = \[([^\]]+)\]/)![1].matchAll(/0x([0-9a-f]{6})/g)].map((m) => [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)));
@@ -92,21 +92,22 @@ describe('its lightning', () => {
   it('is not there where nothing moves', () => {
     const c = cloudsOf(1)[4], t = STILL + STRIKES.first + 0.02;
     expect(cloudAt(c, 1, t, true).lit).toBeLessThanOrEqual(cloudAt(c, 1, t).lit);
-    expect(draws).toContain('if (at < 0 || (calm && !was && striking(at))) { paint(t, calm); paint(t, calm); }');
+    expect(draws).toContain('if (at < 0 || (calm && !was && striking(at))) all(t, calm);');
   });
 });
 
 describe('what it costs', () => {
-  it('paints one side a frame at most, fewer at BALANCED, once at LITE, none while he holds still or is out of sight', () => {
+  it('paints one layer of cloud a frame at most, fewer at BALANCED, once at LITE, none while he holds still or is out of sight', () => {
     expect(DRAWN[0]).toBe(0); expect(DRAWN[1]).toBeLessThan(DRAWN[2]); expect(DRAWN[2]).toBeLessThanOrEqual(12);
-    expect(draws).toMatch(/was = calm;\s+if \(calm\) return;/); expect(draws).toMatch(/wait -= due;\s+paint\(t, false\);/);
+    expect(draws).toMatch(/was = calm;\s+if \(still\) return;/); expect(draws).toContain('rate > 0 && waited'); expect(draws).toContain('changed[paint(t, false)] = true;');
+    expect(draws).toContain('sides.forEach((q, i) => { if (changed[i]) { q.draw(t); at = t; } });'); // (a side nothing has changed in is not made again)
     expect(deepTs).toContain('ring!.tick(dt, STILL + round, calm || film);');
     expect(deepTs.indexOf('if (out) { pull(dt, view, scale, true); return; }')).toBeLessThan(deepTs.indexOf('ring!.tick('));
     expect(deepTs).toContain('ring.tick(0, STILL + round, reducedMotion());'); // (the first under the loading screen)
   });
   it('is one for the engine: it goes from floor to floor, back on the card after a loss, and ends with the engine', () => {
     expect(draws).toContain('return (made ??= build(app, soft, dots, clouds));');
-    expect(draws).toMatch(/onEngineEnd\(\(\) => \{\s+made = null;/); expect(draws).toContain('for (const q of sides) q.end();'); expect(draws).toContain('lights?.end();');
+    expect(draws).toMatch(/onEngineEnd\(\(\) => \{\s+made = null;/); expect(draws).toContain('for (const q of sides) q.end();'); expect(draws).toContain('for (const l of layers) l.end();'); expect(draws).toContain('riders?.end();');
     expect(draws).toContain("addEventListener('webglcontextrestored', again);"); expect(draws).toContain('staysUp(picture);');
     expect(deepTs).toContain('if (ring?.back.parent === back) for (const c of [ring.back, ring.front]) c.removeFromParent();');
   });
