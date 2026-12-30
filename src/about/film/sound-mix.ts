@@ -219,7 +219,7 @@ export class Duck {
 /* ------------------------------------------------------------------------------------------ what comes by itself -- */
 
 /** What the universe does whatever the visitor does: he passes before the hole once a lap, the energy goes through him, his head turns,
- *  the signal goes out for as long as somebody stands before it, a hologram comes up. At most one thing a call: what is left comes at
+ *  the signal rings once for whoever comes to stand before it, a hologram comes up. At most one thing a call: what is left comes at
  *  the next. */
 const LAP_LEAST = 20, PULSE_LEAST = 1.5, GAZE_LEAST = 14;
 /** his head turns slowly: at its fastest `turning` is a little under a half (measured over three laps), so a turn is heard from here on */
@@ -229,8 +229,8 @@ export class Moments {
   private stands = true;
   private pulses = NaN; private pulsed = -Infinity;
   private turning = 1; private turned = -Infinity;
-  private calls = false; private due = 0;
-  next(h: Heard, now: number, dice: () => number): Cue | null {
+  private called = false; private due = NaN;
+  next(h: Heard, now: number): Cue | null {
     if (h.flying >= 0) return null;
     const up = holoAt(h.place), rests = Math.abs(h.place - Math.round(h.place)) < 1e-3;
     if (up < 0.02) this.stands = false;
@@ -249,10 +249,11 @@ export class Moments {
     this.turning = h.turning;
     if (turns && rests && h.him.ahead > 0.1 && now - this.turned >= GAZE_LEAST) { this.turned = now; return 'gaze'; }
 
-    if (!rests || Math.round(h.place) !== LAST) { this.calls = false; return null; }
-    if (!this.calls) { this.calls = true; this.due = now + 1.6; }
-    if (now < this.due) return null;
-    this.due = now + 5 + 2 * dice();
+    // (one ring as the signal comes up, and no more while somebody stands there: the owner, "only one bell ring at the start is enough")
+    if (!rests || Math.round(h.place) !== LAST) { this.called = false; this.due = NaN; return null; }
+    if (Number.isNaN(this.due)) this.due = now + 1.6;
+    if (this.called || now < this.due) return null;
+    this.called = true;
     return 'call';
   }
 }

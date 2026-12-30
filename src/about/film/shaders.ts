@@ -190,7 +190,7 @@ void main() {
   float k = dot(r, uHoleDir); if (k > 0.0) { vec3 p = r / k - uHoleDir; vec2 u = vec2(dot(p, uHoleX) / dot(uHoleX, uHoleX), dot(p, uHoleY) / dot(uHoleY, uHoleY)) + 0.5; if (u.x > 0.0 && u.y > 0.0 && u.x < 1.0 && u.y < 1.0) {
     vec2 Z = vec2(textureSize(uHole, 0)), at = floor(vec2(u.x, 1.0 - u.y) * Z / uCell), h = vec2(0.0); ivec2 top = ivec2(Z) - 1;
     if (uFine > 0.5) { for (int i = 0; i < 4; i++) h += 0.25 * holeAt(clamp(ivec2((at + (vec2(i & 1, i >> 1) + 0.5) * 0.5) * uCell), ivec2(0), top)); } else h = holeAt(clamp(ivec2((at + 0.5) * uCell), ivec2(0), top));
-    float v = h.x, d = bayer(at), t = 0.0; bool own = h.y > 0.3; for (int i = 0; i < 9; i++) t += clamp((v - uAt[i]) / (uAt[i + 1] - uAt[i]), 0.0, 1.0); t = floor(t + 0.5 + 0.56 * clamp(t - 1.0, 0.0, 1.0) * (d - 0.5));
+    float v = h.x, d = bayer(at), t = 0.0; bool own = h.y > 0.3 + 0.5 * (d - 0.5) * smoothstep(0.82, 0.94, u.x); /* (the disc's far end is blunt: it comes apart there, or it stops at a wall) */ for (int i = 0; i < 9; i++) t += clamp((v - uAt[i]) / (uAt[i + 1] - uAt[i]), 0.0, 1.0); t = floor(t + 0.5 + 0.56 * clamp(t - 1.0, 0.0, 1.0) * (d - 0.5));
     vec3 e = lin(uTone[int(clamp(own ? t : max(t, 1.0), 0.0, 9.0))]); e *= (1.0 + 1.5 * smoothstep(0.35, 1.0, v)) * uHoleK; c = own ? e : mix(c, max(c, e), floor(clamp(v / 0.12, 0.0, 1.0) * 5.0 + d) / 5.0 * 0.8); } }
   oC = vec4(c, 1.0);
 }`;
