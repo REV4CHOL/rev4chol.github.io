@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import city from '../src/works/overseer/city.json';
+import god from '../src/works/overseer/god.json';
 import { LAP, MOMENTS, OF_ONE, partAt, platesAt, REACH, RUNS, SPEED, turnAt, type Three } from '../src/works/overseer/city-plan';
 import { onRing, SIDES, STILL } from '../src/works/overseer/ring-plan';
 
@@ -25,6 +26,13 @@ describe('the way it rides', () => {
     }
     platesAt(STILL + LAP + 3).forEach((p, i) => { const q = platesAt(STILL + 3)[i]; expect([p.x, p.y]).toEqual([q.x, q.y]); });
     expect(LAP).toBeGreaterThan(60); expect(SPEED / RUNS[2]).toBe(1); expect(SPEED / RUNS[1]).toBe(2); // (whole dots a picture)
+  });
+  it('goes round his raised arm, never through it (owner, 2026-12-30: "wouldnt have to no-clip through the god\'s arm")', () => {
+    // (his arm and hand are 209 dots deep behind his middle and 58 before it, as scripts/overseer/bake.py builds them; a plate is 60 dots to each side of the rails)
+    const reach = Math.min(...god.parts.filter((p) => ['nightarm', 'palm', 'thumb'].includes(p.name)).map((p) => p.pic[4] - god.middle[0]));
+    expect(reach).toBeLessThan(-490);
+    for (let a = 0; a < 2 * Math.PI; a += 0.01) for (const up of [0, 120]) { const inner = onRing(a, -60, up); if (inner.x < 0 && inner.near > -209 && inner.near < 58) expect(inner.x).toBeLessThan(reach - 12); }
+    expect(onRing(Math.PI, -60).x).toBeLessThan(reach - 60); // (and there is sky to be seen between them)
   });
   it('keeps its plates nose to tail, all before him ten seconds after the floor opened', () => {
     const plates = platesAt(STILL + 10);

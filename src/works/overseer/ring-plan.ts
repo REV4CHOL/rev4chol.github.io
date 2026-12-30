@@ -34,10 +34,10 @@ export const DRAWN = [0, 4, 8] as const;
  *  far a cloud strays from its line, how much higher every sixth stands before him (over the rails). */
 interface Row { out: number; up: readonly [number, number]; n: number; lit: readonly [number, number]; strays: number; odd: number }
 export const ROWS: readonly Row[] = [
-  { out: 86, up: [-116, -70], n: 34, lit: [0.7, 0.88], strays: 12, odd: 0 },
-  { out: 42, up: [-98, -66], n: 36, lit: [0.9, 0.92], strays: 9, odd: 34 },
-  { out: -42, up: [-62, -84], n: 32, lit: [0.86, 0.86], strays: 8, odd: 0 },
-  { out: -66, up: [-52, -92], n: 28, lit: [0.72, 0.74], strays: 10, odd: 0 },
+  { out: 86, up: [-116, -70], n: 41, lit: [0.7, 0.88], strays: 12, odd: 0 },
+  { out: 42, up: [-98, -66], n: 43, lit: [0.9, 0.92], strays: 9, odd: 34 },
+  { out: -42, up: [-62, -84], n: 39, lit: [0.86, 0.86], strays: 8, odd: 0 },
+  { out: -66, up: [-52, -92], n: 34, lit: [0.72, 0.74], strays: 10, odd: 0 },
 ];
 export const KINDS = Object.keys(deep.clouds.pics).length;
 export interface Cloud { kind: number; a: number; out: number; up: number; odd: number; lit: number }
@@ -56,7 +56,7 @@ export function cloudAt(c: Cloud, row: number, t: number, calm = false): Seen {
   const a = c.a + (RIDES * t) / R.rx, s = Math.sin(a), { up, lit } = ROWS[row], f = soft(s, -0.35, 0.55);
   const p = onRing(a, c.out, up[1] + (up[0] - up[1]) * f + c.up + c.odd * soft(s, 0.15, 0.6));
   // (lit most on the black hole's side, in shade at the far left)
-  const side = 0.74 + 0.46 * Math.min(1, Math.max(0, (p.x + 440) / 880)) ** 1.3;
+  const side = 0.74 + 0.46 * Math.min(1, Math.max(0, (p.x - R.x + R.rx) / (2 * R.rx))) ** 1.3;
   return { ...p, before: soft(s, -PASSES, PASSES), lit: (lit[1] + (lit[0] - lit[1]) * f + c.lit) * side * (calm ? 1 : 1 + 0.8 * strikeAt(t, a)) };
 }
 
@@ -91,15 +91,15 @@ export const striking = (t: number): boolean => { const since = t - STILL - STRI
 /** A LAYER: behind him or before him, its paint from the farthest (a number is a row), and what of the picture it takes: x, y, w, h. */
 export interface Lay { before: boolean; paint: readonly (number | Haze)[]; box: readonly [number, number, number, number] }
 export const LAYS: readonly Lay[] = [
-  { before: false, box: [-650, -372, 1288, 396], paint: [haze(1, 70, -30, 20, 0.8, 0.26, 0.6), 0, haze(2, 40, -36, 20, 0.85, 0.3, 0.7), 1] },
-  { before: false, box: [-550, -322, 1090, 292], paint: [haze(3, -30, -40, 18, 0.6, 0.34, 0.74), 2, haze(8, -70, -76, 18, 0.6, 0.22, 0.5), 3] },
-  { before: true, box: [-532, -284, 1052, 286], paint: [3, haze(4, -50, -30, 18, 0.7, 0.32, 0.64), 2] },
-  { before: true, box: [-666, -312, 1342, 416], paint: [haze(5, 16, -40, 20, 0.55, 0.34, 0.7), 1, haze(6, 50, -64, 20, 0.75, 0.26, 0.56), 0, haze(7, 96, -124, 22, 1, 0.06, 0.22)] },
+  { before: false, box: [-824, -378, 1455, 408], paint: [haze(1, 70, -30, 24, 0.8, 0.26, 0.6), 0, haze(2, 40, -36, 24, 0.85, 0.3, 0.7), 1] },
+  { before: false, box: [-724, -331, 1257, 308], paint: [haze(3, -30, -40, 22, 0.6, 0.34, 0.74), 2, haze(8, -70, -76, 22, 0.6, 0.22, 0.5), 3] },
+  { before: true, box: [-705, -291, 1217, 301], paint: [3, haze(4, -50, -30, 22, 0.7, 0.32, 0.64), 2] },
+  { before: true, box: [-839, -319, 1507, 427], paint: [haze(5, 16, -40, 24, 0.55, 0.34, 0.7), 1, haze(6, 50, -64, 24, 0.75, 0.26, 0.56), 0, haze(7, 96, -124, 26, 1, 0.06, 0.22)] },
 ];
 /** The two pictures the page shows, behind him and before him: the wider layer of each holds the other and the track. */
 const [, , , fore] = LAYS, [aft] = LAYS;
 const higher = ([x, y, w, h]: Lay['box'], by: number): Lay['box'] => [x, y - by, w, h + by]; // (the city's towers stand over the storm)
-export const SIDES = [higher(aft.box, 100), higher(fore.box, 96)] as const;
+export const SIDES = [higher(aft.box, 104), higher(fore.box, 100)] as const;
 /** A cloud's foot is this far down its picture; a puff is four dots a px. */
 export const FOOT = 0.72, PUFF = 4;
 

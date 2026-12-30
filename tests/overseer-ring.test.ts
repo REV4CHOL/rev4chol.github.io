@@ -26,7 +26,7 @@ describe('the ring', () => {
     let on = 0, n = 0;
     for (let d = 1; d < 360; d++) { const p = onRing((d * Math.PI) / 180), pic = d < 180 ? 'trackfront' : 'trackback'; n++; if (solid(pic, p.x, p.y)) on++; }
     expect(on / n).toBeGreaterThan(0.97);
-    expect(LAMPS).toHaveLength(24);
+    expect(LAMPS).toHaveLength(30);
   });
 });
 
@@ -69,7 +69,7 @@ describe('its clouds', () => {
       for (const [n, [x, y]] of Object.entries(R.corners)) if (n.includes(i ? 'front' : 'back')) { const [, , w, h] = (deep.dots.pics as unknown as Record<string, number[]>)[n]; expect(inside(x, y - 2, w, h + 4), n).toBe(true); }
     }
     const px = (l: readonly number[]): number => l[2] * l[3] * 4, all = [...SIDES, ...LAYS.map((l) => l.box)].reduce((s, b) => s + px(b), 0); // (what they cost the card: the two that are shown, the four of light)
-    expect(all).toBeLessThan(12 * 1024 * 1024);
+    expect(all).toBeLessThan(14 * 1024 * 1024);
   });
   it('have a sheet of light alone: no colour in the map but the page\'s own tones', () => {
     const tones = [...draws.match(/const TONES = \[([^\]]+)\]/)![1].matchAll(/0x([0-9a-f]{6})/g)].map((m) => [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)));
@@ -113,6 +113,6 @@ describe('what it costs', () => {
   });
   it('lies behind him over the hole and before him over the dark, and its stones hang by whole dots', () => {
     expect(deepTs).toContain("if (l.pic === 'hole') back.addChild(ring!.back);"); expect(deepTs).toContain("if (l.pic === 'dark') front.addChild(ring!.front);");
-    for (let i = 0; i < 13; i++) for (let t = 0; t < 9; t += 0.7) expect(Math.abs(bobOf(i, t))).toBeLessThanOrEqual(2);
+    for (let i = 0; i < 16; i++) for (let t = 0; t < 9; t += 0.7) expect(Math.abs(bobOf(i, t))).toBeLessThanOrEqual(2);
   });
 });

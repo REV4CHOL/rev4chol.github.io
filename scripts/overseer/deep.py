@@ -166,7 +166,7 @@ for n, q in soft.items():
         raise SystemExit(f'{n} is cut off at its edge')
 storm = {f'cloud{i}': np.dstack([np.repeat(t[..., None], 3, 2), a]).__mul__(255).round().astype(np.uint8) for i, (t, a) in enumerate(clouds.clouds())}
 made, total = {}, 0
-for name, pics, w2, gap, ext, fine in (('soft', soft, 1100, 4, 'webp', 90), ('dots', dots, 1040, 2, 'png', 0), ('clouds', storm, 780, 2, 'webp', 78)):
+for name, pics, w2, gap, ext, fine in (('soft', soft, 1100, 4, 'webp', 90), ('dots', dots, 1160, 2, 'png', 0), ('clouds', storm, 780, 2, 'webp', 78)):
     img, spots = sheet(pics, w2, gap)
     buf = io.BytesIO()
     if ext == 'webp':

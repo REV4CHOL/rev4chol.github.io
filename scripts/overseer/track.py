@@ -5,9 +5,13 @@ import math
 import numpy as np
 from blocks import VIEW, rot
 
-RING = dict(x=-10, y=-205, rx=440, ry=102, roll=7)
+#: its left end lies well outside his raised arm (owner, 2026-12-30: "Extend the tracks here further from the arm, so our train and
+#: buildings wouldnt have to no-clip through the god's arm"; it was 440 wide and ended inside the hand). His arm reaches 497 dots
+#: to the left; the city's inner side passes at 570, and nowhere round the ring do the two share a place.
+RING = dict(x=-100, y=-206, rx=530, ry=110, roll=7)
 WIDE = 1.5
-LAMPS = (3.75, 15)  # the first, and one every so many degrees
+LAMPS = (3, 12)  # the first, and one every so many degrees
+STONE, BED, TIE = 7.5, 2.5, 1.875  # one of his stones, a length of bed and of rail, from tie to tie: degrees
 
 ramp = lambda s: np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in s.split()], np.uint8)
 STUFF = ('metal', 'night', 'ultra', 'bone', 'lime')
@@ -29,7 +33,7 @@ class Ring:
 
 
 R = Ring(**RING)
-W, H, OX, OY = 1200, 700, 600, 520  # the canvas, his middle on it
+W, H, OX, OY = 1440, 700, 780, 520  # the canvas, his middle on it
 
 
 class Model:
@@ -102,7 +106,7 @@ def spot(a, out=0, up=0):
 
 
 def slab(a):
-    k = int(round(a / 9 - .5))
+    k = int(round(a / STONE - .5))
     q = (k * 7 % 5) / 5
     return k, q, (22 + 15 * q) * WIDE
 
@@ -111,23 +115,23 @@ def track(front):
     s, lo, hi = Model(), *((0, 180) if front else (180, 360))
     along = lambda step, off: np.arange(lo + off, hi, step)
     long = lambda d: math.radians(d) * R.r
-    for a in along(9, 4.5):  # his stones
+    for a in along(STONE, STONE / 2):  # his stones
         k, q, deep = slab(a)
         night = k % 3 == 2
 
         def paint(U, V, w, h):
             seam = (abs(V - h * (.4 + .2 * q)) < .6) | ((abs(U - w * (.35 + .3 * q)) < .6) & (V < h * (.4 + .2 * q))) | ((abs(U - w * .72) < .6) & (V > h * (.4 + .2 * q)))
             return np.where(seam & (not night), -.12, 0)
-        s.box(spot(a, 0, -deep / 2 - 6), (long(9) - 5, deep, 44 * WIDE + 8 * (k % 2)), 'night' if night else 'metal', .24 if night else .54 + .05 * (k % 2), turn(a), paint=paint)
+        s.box(spot(a, 0, -deep / 2 - 6), (long(STONE) - 5, deep, 44 * WIDE + 8 * (k % 2)), 'night' if night else 'metal', .24 if night else .54 + .05 * (k % 2), turn(a), paint=paint)
         if k % 4 == 0:
             s.box(spot(a, 22 * WIDE + 1 + 4 * (k % 2), -deep * .45 - 4), (10, 4, 1.5), 'lime', .8, turn(a), glow=True)
-    for a in along(3, 1.5):  # the bed
-        s.box(spot(a, 0, -4), (long(3) + 1, 4, 44 * WIDE - 6), 'metal', .62, turn(a), part=4)
-    for a in along(2.25, 1.125):  # the ties
+    for a in along(BED, BED / 2):  # the bed
+        s.box(spot(a, 0, -4), (long(BED) + 1, 4, 44 * WIDE - 6), 'metal', .62, turn(a), part=4)
+    for a in along(TIE, TIE / 2):  # the ties
         s.box(spot(a, 0, -1), (7, 4, 40 * WIDE), 'ultra', .46, turn(a), part=2)
     for out in (-11 * WIDE, 11 * WIDE):  # the rails
-        for a in along(3, 1.5):
-            s.box(spot(a, out, 2), (long(3) * (1 + out / R.r) + .8, 4, 5), 'bone', .80, turn(a), part=int(out + 50))
+        for a in along(BED, BED / 2):
+            s.box(spot(a, out, 2), (long(BED) * (1 + out / R.r) + .8, 4, 5), 'bone', .80, turn(a), part=int(out + 50))
     for a in along(LAMPS[1], LAMPS[0]):
         s.box(spot(a, 22 * WIDE + 2, 6), (3, 9, 3), 'metal', .5, turn(a))
         s.box(spot(a, 22 * WIDE + 2, 12), (5, 4, 5), 'lime', .8, turn(a), glow=True)
@@ -136,7 +140,7 @@ def track(front):
 
 def stones():
     """a small stone hangs under every third block, loose"""
-    for a in np.arange(4.5, 360, 9):
+    for a in np.arange(STONE / 2, 360, STONE):
         k, q, deep = slab(a)
         if k % 3 == 1:
             s = Model()
