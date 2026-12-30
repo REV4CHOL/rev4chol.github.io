@@ -5,6 +5,8 @@
 import { SIZE, type V3 } from '../story';
 import type { Head } from '../world';
 
+/** THE FILM THAT HANGS DOWN BOTH WALLS beside the lift: where it begins along the wall and how wide it is, units. What is drawn on a wall keeps clear of it. */
+export const BELT = { at: 205, wide: 11 } as const;
 export interface Pieces {
   /** place in the world at lap 0, 3 a vertex */ P: Float32Array;
   /** the way it looks (127ths), then its type: 0 a plane, 1 a board that turns to the lens, 2 a line; +4 read smoothly */ N: Int8Array;

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { acrossSign, DISPLAY, fitted, MICRO, pack, paintedWords, roomsOf, SIGN, SKILL_ROOMS, type Tile, WIDEST } from '../src/about/film/painted';
+import { BELT } from '../src/about/film/life/pieces';
+import { acrossSign, DISPLAY, fitted, MICRO, namePlace, pack, paintedWords, roomsOf, SIGN, SKILL_ROOMS, type Tile, WIDEST, wordsOf } from '../src/about/film/painted';
 import { BIO_AT, filmWords } from '../src/about/film/words';
 import { FILM_MOST, parseAbout, parseJson, parseSite } from '../src/lib/content';
 
@@ -143,6 +144,23 @@ describe('the words on the building', () => {
       expect(word.over * k - down).toBeLessThanOrEqual(place.over + 1e-9);
       expect(word.under * k + down).toBeLessThanOrEqual(place.under + 1e-9);
     }
+  });
+  it('no name of a room ends under the film that hangs down the wall, nor past its own room, however long it is (owner 2026-12-30: "This text is clipping on left. Fix. Ensure this never happen again")', () => {
+    const long = (n: number): string[] => Array.from({ length: 4 }, (_, i) => String.fromCharCode(65 + i).repeat(n));
+    for (const n of [1, 6, 19, 40]) {
+      const words = wordsOf(paintedWords('REVACHOL', { ...about, skills: { creative: long(n), technical: long(n) } }));
+      for (const r of SKILL_ROOMS) {
+        const side = r.bank === 'technical', { from, to } = namePlace(r), mid = (from + to) / 2, w = words.find((q) => q.side === side && Math.abs(q.at[side ? 1 : 0] - mid) < 1e-9 && Math.abs(q.at[2] - r.z - 4.6) < 1e-9)!;
+        for (const wide of [10, 94, 97, 194, 600]) { // (its width in the owner's own face is measured on the page: whatever it is)
+          const half = (wide * fitted({ long: wide, over: 5.3, under: 0 }, w.place).k) / 2, a = mid - half, b = mid + half;
+          expect(a, `${r.id} ${wide}`).toBeGreaterThanOrEqual(r.u + 4 - 1e-9);
+          expect(b, `${r.id} ${wide}`).toBeLessThanOrEqual(r.u + 105 - 4 + 1e-9);
+          expect(b <= BELT.at - 4 + 1e-9 || a >= BELT.at + BELT.wide + 4, `${r.id} ${wide}: under the film`).toBe(true);
+        }
+      }
+    }
+    // (one number for both: the film is drawn where the names are told it hangs)
+    expect(read('src/about/film/life/roof.ts').match(/BELT\.at, .*?BELT\.wide|BELT\.at, z, BELT\.wide/g)).toHaveLength(2);
   });
   it('its pictures lie side by side on a sheet no wider than 2048, with air between them', () => {
     const tiles: Tile[] = Array.from({ length: 60 }, (_, i) => ({ w: 40 + ((i * 97) % 900), h: 30 + ((i * 31) % 110), x: 0, y: 0 })), { w, h } = pack(tiles);

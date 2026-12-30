@@ -6,7 +6,7 @@
  *  is made smaller until it fits its place, and nothing ever stands over an edge. Units are the house's (x out, y back along the
  *  train, z up). */
 import type { AboutContent } from '../../lib/content';
-import { makePieces, PLANE, SMOOTH, Writer, type Pieces } from './life/pieces';
+import { BELT, makePieces, PLANE, SMOOTH, Writer, type Pieces } from './life/pieces';
 import { aToZ } from './words';
 import type { Head } from './world';
 
@@ -124,14 +124,21 @@ const DEPTH = 9, SLICES = 5;
 /** twice the sign's middle: what is turned about it stands at this less its own place */
 const MID = { x: 2 * SIGN.X - DEPTH, y: 2 * SIGN.Y - SIGN.len } as const;
 
+/** How long a room is along its wall, and the air a name keeps from either end of its place. */
+const ROOM = 105, KEEP = 4;
+/** THE PLACE OF A ROOM'S NAME on the edge of its floor, from and to, along the wall: inside its own room, and it ends before whatever hangs
+ *  before that wall (owner, 2026-12-30, of ADOBE AFTER EFFECTS, its first letter lost in the film's holes: "This text is clipping on left.
+ *  Fix. Ensure this never happen again"). A name longer than that is made smaller, never cut. */
+export const namePlace = (r: { u: number }): { from: number; to: number } => ({ from: r.u + KEEP, to: Math.min(r.u + ROOM, r.u < BELT.at ? BELT.at : Infinity) - KEEP });
+
 /** A word on a plane: the middle of its line, whether it stands on the side wall (its line then runs towards the train's head), its size and what its place has. */
-interface Word { text: string; at: readonly [number, number, number]; side: boolean; size: number; gap: number; face: Face; colour: string; cls: number; body: number; place: Room }
-function wordsOf(w: PaintedWords): Word[] {
+export interface Word { text: string; at: readonly [number, number, number]; side: boolean; size: number; gap: number; face: Face; colour: string; cls: number; body: number; place: Room }
+export function wordsOf(w: PaintedWords): Word[] {
   const out: Word[] = [], put = (text: string | undefined, rest: Omit<Word, 'text' | 'cls'>): void => { if (text) out.push({ text, cls: 2, ...rest }); };
   for (const r of SKILL_ROOMS) {
     // (half-way out under the floor's ledge: farther in, the ledge hides their tops from above, farther out they leave the floor's edge behind them)
-    const wall = 264, mid = r.u + 52.5, side = r.bank === 'technical', z = r.z + 4.6;
-    put(w.rooms[r.id]?.toUpperCase(), { at: side ? [wall, mid, z] : [mid, wall, z], side, size: 6.6, gap: 0.05, face: 'room', colour: BONE, body: 5000 + r.group, place: { long: 97, over: 5.5, under: 2.5 } });
+    const wall = 264, { from, to } = namePlace(r), mid = (from + to) / 2, side = r.bank === 'technical', z = r.z + 4.6;
+    put(w.rooms[r.id]?.toUpperCase(), { at: side ? [wall, mid, z] : [mid, wall, z], side, size: 6.6, gap: 0.05, face: 'room', colour: BONE, body: 5000 + r.group, place: { long: to - from, over: 5.5, under: 2.5 } });
   }
   put(w.banks.creative, { at: [52, 268, 215.4], side: false, size: 13, gap: 0.1, face: 'board', colour: LIME, body: 5006, place: { long: 88, over: 11.3, under: 3.6 } });
   put(w.banks.technical, { at: [268, 59, 215.4], side: true, size: 13, gap: 0.1, face: 'board', colour: LIME, body: 5006, place: { long: 102, over: 11.3, under: 3.6 } });

@@ -1,6 +1,7 @@
 /** ALIVE OUT ON THE HOUSE: the crew on the sign and on the roof, the lift in its glass shaft, the film that runs beside it. The house's own
  *  units: x out, y back along the train, z up. */
 import { clamp, lerp, mod, Trip, type Live } from './live';
+import { BELT } from './pieces';
 import { cG, cK, cP, cU, cW, tints } from './room';
 
 const ROOF = 518, FRONT = 260;
@@ -79,7 +80,7 @@ export function theFilm(k: Live): void {
   for (let face = 0; face < 2; face++) for (let z = 0, at = (LOOP * 4 - run + face * 40) % LOOP; z < ROOF; ) {
     // (the sheet's rows run down: what stands `at` above the picture's foot)
     const h = Math.min(LOOP - at, ROOF - z);
-    if (face) k.simg('film', FRONT + 1, 205, z, 11, h, 0, LOOP - at - h); else k.img('film', 205, FRONT + 1, z, 11, h, 0, LOOP - at - h);
+    if (face) k.simg('film', FRONT + 1, BELT.at, z, BELT.wide, h, 0, LOOP - at - h); else k.img('film', BELT.at, FRONT + 1, z, BELT.wide, h, 0, LOOP - at - h);
     z += h; at = 0;
   }
 }
