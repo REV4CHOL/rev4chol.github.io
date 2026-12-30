@@ -14,6 +14,7 @@ import sheet from '../src/works/teddy/sheet.json';
 import { readPng } from '../scripts/meadow/png.mjs';
 import { chapterFloor } from './chapter-floor';
 import { opened as openedAt } from './floor-view';
+import { EDGE, LIFTED, needs, overFilm } from './teddy-outline';
 
 const clips = sheet.clips as Record<string, number[]>, frames = sheet.frames as number[][];
 const len = (clip: string): number => { if (!clips[clip]) throw new Error(`no clip ${clip}`); return clips[clip].length; };
@@ -28,7 +29,7 @@ function den(f: Floor, seed: number, over: Partial<Parameters<typeof createDen>[
   const c = f.carpet, m = toFloor((c.minX + c.maxX) / 2, (c.minY + c.maxY) / 2);
   return createDen({ panes: f.panes, films: f.films, closed: [slabBox(c)], world: f.world, ring: { ...m, r: (1.58 * radiusOf(c)) / 0.8 }, len, rand: stream(seed), senses: look({ view: viewOf(f), dot: over.dot }), ...over })!;
 }
-/** The sizes he is drawn at: as large as a dot of K (a tablet), as on a PC's COLORIST (it opens at 0.38), and on the widest screens (0.7). */
+/** The sizes he is drawn at: as large as a dot of K, as on a PC's COLORIST (it opens at 0.38), and on the widest screens (0.7). */
 const SIZES = [1, dotFor(0.38) / K, dotFor(0.7) / K];
 /** The toys stand on ground a robot could stand on, near where he is. */
 function near(d: Den): Toy[] {
@@ -56,8 +57,7 @@ const part = (d: Den, test: (p: { u: number; v: number }) => boolean): boolean =
   return false;
 };
 const over = (d: Den, by: number) => (p: { u: number; v: number }): boolean => d.panes.some((q) => p.u > q.u0 + by && p.u < q.u1 - by && p.v > q.v0 + by && p.v < q.v1 - by);
-/** What the panes, which lie over him, would have to hide; and what the visitor sees of him. */
-const showsThrough = (d: Den): boolean => part(d, over(d, 60));
+/** What the visitor sees of him. */
 const showing = (d: Den): boolean => { const o = over(d, -9); return part(d, (p) => !o(p)); };
 
 describe('the teddy keeps off the films (owner 2026-12-28: "make sure the panes are not being visually obstructed")', () => {
@@ -70,11 +70,9 @@ describe('the teddy keeps off the films (owner 2026-12-28: "make sure the panes 
         if (i % 600 === 0) toys = near(d);
         stepBear(d, look({ toys, view: viewOf(f), dot, toyDot: dot }));
         const b = d.bear;
-        // (at a film's edge for a mischief the panes lie over him: only then may his place be off the free ground; the box he
-      // lifts over his head may slip behind a film's edge: his place under it is free ground, tests/teddy-pets.test.ts)
-        const atEdge = b.fx.mask !== null || ['under', 'pop', 'tug', 'lake', 'line', 'hug', 'film'].includes(b.act) || b.clip.startsWith('box') || b.queue[0]?.k === 'hop';
-        if (!atEdge && !(b.fx.lent >= 0)) expect(clearOf(d.panes, { up: (b.clip === 'leap' ? 134 : b.pose === 'four' ? 110 : 165) * dot, down: 4 * dot, half: 40 * dot }, b), `${f.key} ${seed} step ${i}: ${b.act} ${b.clip}`).toBe(true);
-        if (!atEdge && showsThrough(d)) throw new Error(`${f.key} ${seed} step ${i}: ${b.act} ${b.clip} over a film`);
+        // (as he is drawn, to the dot. At a film's far edge he has it in his paws or its light on him, and it lies over him; so it does over
+        // the box, that flies up over his head: his place under it is free ground, tests/teddy-pets.test.ts)
+        if (!EDGE.has(b.act) && !LIFTED.test(b.clip) && b.queue[0]?.k !== 'hop' && overFilm(d, 0)) throw new Error(`${f.key} ${seed} step ${i}: ${b.act} ${b.clip} ${b.frame} over a film`);
         if (b.startle) b.startle = null;
       }
       for (const x of d.bear.done) seen.add(x);
@@ -98,11 +96,12 @@ describe('the teddy keeps off the films (owner 2026-12-28: "make sure the panes 
   });
 });
 
-describe('he is always as large (owner 2026-12-28: "I want the bear size to always be like photo 1"; 2026-12-29: "since the panes got bigger, the bear should be bigger too", 188 px)', () => {
-  it('a dot of his is 1.2 px of the page wherever the floor opened, so he sits 188 px tall on every chapter and window', () => {
-    for (const opened of [0.2, 0.245, 0.289, 0.314, 0.369, 0.411, 0.488, 0.5, 0.745]) expect(dotFor(opened) * opened).toBeCloseTo(1.2, 9);
-    expect(Math.round(157 * 1.2)).toBe(188);
-    expect(dotFor(0.1)).toBeCloseTo(K * 1.6, 9); // (on the smallest windows no larger to the films than his plan allows for)
+describe('he is always as large (owner 2026-12-28: "I want the bear size to always be like photo 1"; 2026-12-29: "since the panes got bigger, the bear should be bigger too", 188 px; 2026-12-30: "Make the bear bigger, about 75% more", 330 px)', () => {
+  it('a dot of his is 2.1 px of the page wherever the floor opened, so he sits 330 px tall on every chapter and window', () => {
+    for (const opened of [0.2, 0.245, 0.289, 0.314, 0.369, 0.411, 0.488, 0.5, 0.745]) expect(dotFor(opened) * opened).toBeCloseTo(2.1, 9);
+    expect(Math.round(157 * 2.1)).toBe(330);
+    expect((157 * 2.1) / (157 * 1.2)).toBeCloseTo(1.75, 9);
+    expect(dotFor(0.1)).toBeCloseTo(K * 2.8, 9); // (on the smallest windows no larger to the films than his plan allows for)
   });
   it('nothing of the canvas, its fineness or the tier, has a say in it', () => {
     const view = readFileSync('src/works/teddy/view.ts', 'utf8');
@@ -199,7 +198,7 @@ describe('each mischief', () => {
     for (const act of ['tug', 'light', 'hug'] as Act[]) {
       let used = 0;
       for (let seed = 1; seed < 20 && used < 3; seed++) {
-        const d = den(floors[0], seed), s = look({ toys: near(d) });
+        const d = den(floors[0], seed), s = look({ toys: act === 'hug' ? near(d) : [] }); // (these never make way: only where he needs one)
         if (!perform(d, s, act)) continue;
         let did = false;
         for (let i = 0; i < 2500 && d.bear.act === act; i++) { stepBear(d, s); if (d.bear.fx.pane || d.bear.fx.dark || d.bear.fx.lent >= 0) did = true; }
@@ -211,7 +210,7 @@ describe('each mischief', () => {
   });
   it('a robot kept waiting walks on when he is called away on the way to it', () => {
     let called = 0;
-    for (const f of floors) for (let seed = 1; seed <= 12; seed++) {
+    for (const f of floors) for (let seed = 1; seed <= 24; seed++) {
       const d = den(f, seed), s = look({ toys: near(d), view: viewOf(f) });
       if (!perform(d, s, 'hug')) continue;
       for (let i = 0; i < 12; i++) stepBear(d, s);
@@ -224,8 +223,9 @@ describe('each mischief', () => {
     }
     expect(called).toBeGreaterThan(3);
   });
-  it('takes a robot in his arms only while it is as large there as on the floor', () => {
-    for (const [toyDot, held] of [[1, true], [1.33, true], [2, false], [0.6, false]] as const) {
+  it('takes a robot in his arms as large as it stands on the floor: never one that would hide his face, nor one lost under his paws', () => {
+    // (a dot of its against one of his: 0.48 and 0.63 on a PC of a pixel ratio of 1 and 1.5, 0.95 on the widest screens)
+    for (const [toyDot, held] of [[1, true], [1.33, true], [0.63, true], [0.48, true], [2, false], [0.3, false]] as const) {
       let ok = 0;
       for (let seed = 1; seed <= 24; seed++) { const dot = K * 0.6, d = den(floors[0], seed, { dot }); if (perform(d, look({ toys: near(d), view: viewOf(floors[0]), dot, toyDot: dot * toyDot }), 'hug')) ok++; }
       expect(ok > 0, `${toyDot}`).toBe(held);
@@ -386,12 +386,22 @@ describe('his pictures (npm run teddy)', () => {
     });
   });
   it('no picture reaches further than the plan allows for', () => {
-    // (a butterfly, a Z or a heart may rise past it, never himself; the box has a rule of its own: tests/teddy-pets.test.ts)
-    const flying = new Set([...clips.butterfly, ...clips.doze, ...['nuzzle', 'hold', 'melt', 'tickle', 'squish', 'box.on', 'box.bang', 'box.poof', 'box.none', 'box.in'].flatMap((c) => clips[c])]);
-    for (const [i, [, , , w, h, ax, ay]] of frames.entries()) {
-      if (!flying.has(i)) expect(ay * K).toBeLessThanOrEqual(REACH.up * 0.85); expect((h - ay) * K).toBeLessThanOrEqual(REACH.down + 60);
-      expect(Math.max(ax, w - ax)).toBeLessThanOrEqual(150);
+    // (by his outline against a film's slanting edge. What flies off him may rise past it, never himself; the box has a rule of its own:
+    // tests/teddy-pets.test.ts; at a film's far edge it lies over him)
+    const most = { front: (REACH.up + REACH.half / 2) / K, back: (REACH.side / 2 - REACH.down) / K }, far: string[] = [];
+    for (const clip of Object.keys(clips)) if (!/^box|^hug\.|^dark$/.test(clip)) for (let n = 0; n < len(clip); n++) { const { front, back } = needs(clip, n); if (front > most.front || back > most.back) far.push(`${clip} ${n}: ${front}, ${back}`); }
+    expect(far).toEqual([]);
+    for (const [, , , w, , ax] of frames) expect(Math.max(ax, w - ax)).toBeLessThanOrEqual(150);
+  });
+  it('the sheep in his arms is a picture of its own, between him and his paws: it is drawn as large as it stands on the floor', () => {
+    expect([len('hug.toy'), len('hug.arms'), sheet.lift.length]).toEqual([len('hug'), len('hug'), len('hug')]);
+    for (let n = 0; n < len('hug'); n++) {
+      const [, , , w, h] = frames[clips['hug.toy'][n]], [, , , aw, ah] = frames[clips['hug.arms'][n]], held = w > 1 && h > 1;
+      expect(held, `${n}: its arms are there while it is`).toBe(aw > 1 && ah > 1);
+      if (held) expect(sheet.lift[n], `${n}: it hangs over his feet and under his chin`).toBeGreaterThan(20);
     }
+    const view = readFileSync('src/works/teddy/view.ts', 'utf8');
+    expect(view).toMatch(/o\.life\.dot\(\) \/ dot/);
   });
 
   // ---- what the pictures show, read back dot by dot
@@ -422,7 +432,7 @@ describe('his pictures (npm run teddy)', () => {
   it('his eyes never slant: in every picture the right one stands as high over the left as in the sitting one (owner 2026-12-29)', () => {
     const own = (clip: string, n: number): string => eyesOf(clip, n).map((p) => p.map(([x, y]) => `${x - left(p)},${y - foot(p)}`).sort().join(' ')).join('|');
     let read = 0;
-    for (const clip of Object.keys(clips)) if (!/\.b$|^(roll|dark|lake|tickle)$|^box/.test(clip)) for (let n = 0; n < len(clip); n++) { // (rolled over he lies; at the lake he shows his back; the box: tests/teddy-pets.test.ts)
+    for (const clip of Object.keys(clips)) if (!/\.(b|toy|arms)$|^(roll|dark|lake|tickle)$|^box/.test(clip)) for (let n = 0; n < len(clip); n++) { // (rolled over he lies; at the lake he shows his back; the box: tests/teddy-pets.test.ts)
       if (clip === 'peek' && ((n > 7 && n < 36) || (n > 50 && n < 73))) continue; // (behind his paws)
       if (clip === 'butterfly' && n > 20 && n < 58) continue; // (behind the butterfly)
       const e = eyesOf(clip, n);
@@ -435,7 +445,7 @@ describe('his pictures (npm run teddy)', () => {
     for (let n = 0; n < len('gaze.m'); n++) if (n !== 6) expect(own('gaze.m', n), `gaze.m ${n}`).toBe(own('rest', 0));
   });
   it('he is of one piece, and his arms grow out of his shoulders: no floor shows through at the joint (owner 2026-12-29)', () => {
-    for (const clip of Object.keys(clips)) if (clip !== 'dark' && !clip.startsWith('box')) for (const n of new Map(clips[clip].map((f, i) => [f, i])).values()) {
+    for (const clip of Object.keys(clips)) if (!/^dark$|^box|\.(toy|arms)$/.test(clip)) for (const n of new Map(clips[clip].map((f, i) => [f, i])).values()) {
       // (two dots off all round: what still hangs together is joined by more than its black line)
       const { w, h, at } = dots(clip, n), solid = new Uint8Array(w * h);
       for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { let all = 1; for (let b = -2; all && b <= 2; b++) for (let a = -2; a <= 2; a++) if (at(x + a, y + b) === -1) { all = 0; break; } solid[y * w + x] = all; }

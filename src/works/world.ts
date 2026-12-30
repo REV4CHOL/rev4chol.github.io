@@ -228,10 +228,11 @@ export class WorksWorld {
    *  and switches, the legend's words, the list button, the tabs. The opening keeps every pane clear of it
    *  (opening.ts wholeOpening): of `all` on a tablet, of the header's corners alone on a PC, whose wall fills the window
    *  behind the rest (a soft shade lies under those words: components.css). Hidden pieces are left out. */
-  private chrome(all: boolean): Box[] {
+  private chrome(all: boolean): Box[] { return this.boxesOf(all ? '.brand, .nav-links, .hud-tr, .floor-hint .fh-text, .view-toggle, #ch-switch' : '.brand, .nav-links, .hud-tr'); }
+  private boxesOf(which: string): Box[] {
     const at = this.app.canvas.getBoundingClientRect();
     const out: Box[] = [];
-    for (const el of document.querySelectorAll<HTMLElement>(all ? '.brand, .nav-links, .hud-tr, .floor-hint .fh-text, .view-toggle, #ch-switch' : '.brand, .nav-links, .hud-tr')) {
+    for (const el of document.querySelectorAll<HTMLElement>(which)) {
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) continue;
       // (the list button has no words until the page has named its view, after the floor is built: 112 x 36 with them)
@@ -243,6 +244,8 @@ export class WorksWorld {
 
   /** ...and where they stood when they were last looked at, for the cast: every two seconds at most, never per frame */
   private words: Box[] = [];
+  /** ...and the foot's two readouts */
+  private readouts: Box[] = [];
   private wordsAt = -Infinity;
 
   /** How deep the page's words reach over the overseer from the window's top and foot, screen px (looked at with the cast's
@@ -269,24 +272,26 @@ export class WorksWorld {
   /** The screen changed under the floor: set by create() once the floor has opened */
   private refit: (() => void) | null = null;
 
-  /** What the cast can tell of the floor (works/life-plan.ts): the pointer, the film that is awake, what is in view. */
-  private senses(): Senses {
+  /** What the cast can tell of the floor (works/life-plan.ts): the pointer, the film that is awake, what is in view. The teddy (`his`) is
+   *  a third of a window tall: he has the whole of it, the header's and the foot's own words apart, not the clear strip between them.
+   *  (On a touch screen the header lies on a veil, and what is under that is dim: there it is closed to him as well.) */
+  private senses(his = false): Senses {
     const s = this.worldC.scale.x || 1;
     const tile = this.hoveredSlug ? this.tiles.get(this.hoveredSlug) : undefined;
     // (what is in view AND clear of the page's chrome: under the header, over the foot's readouts, and off the words
     // between, each where it stands. Until 2026-12-29 the legend and the tabs closed the whole width beside them, and
     // the wall that fills the window leaves the cast the corners there)
     const v = this.viewRect(), top = HEAD / s, foot = FOOT / s, now = performance.now();
-    if (now - this.wordsAt > 2000) { this.wordsAt = now; this.words = this.chrome(true); this.measureReach(); }
+    if (now - this.wordsAt > 2000) { this.wordsAt = now; this.words = this.chrome(true); this.readouts = this.boxesOf('.hud-bl, .hud-br'); this.measureReach(); }
     const x = this.worldC.x, y = this.worldC.y;
     return {
       pointer: this.pointerAt && !this.pan.dragging
         ? { x: (this.pointerAt.x - this.worldC.x) / s, y: (this.pointerAt.y - this.worldC.y) / s } : null,
       awake: tile ? paneBox(tile.x, tile.y, tile.cw, tile.ch, tile.sizeMul) : null,
-      view: { x: v.x, y: v.y + top, w: v.w, h: Math.max(0, v.h - top - foot) },
+      view: his ? v : { x: v.x, y: v.y + top, w: v.w, h: Math.max(0, v.h - top - foot) },
       avoid: [
-        { x: v.x, y: v.y, w: v.w, h: top }, { x: v.x, y: v.y + v.h - foot, w: v.w, h: foot },
-        ...this.words.map((b) => ({ x: (b.x - 10 - x) / s, y: (b.y - 10 - y) / s, w: (b.w + 20) / s, h: (b.h + 20) / s })),
+        ...(his && finePointer() ? [] : [{ x: v.x, y: v.y, w: v.w, h: top }]), ...(his ? [] : [{ x: v.x, y: v.y + v.h - foot, w: v.w, h: foot }]),
+        ...(his ? [...this.words, ...this.readouts] : this.words).map((b) => ({ x: (b.x - 10 - x) / s, y: (b.y - 10 - y) / s, w: (b.w + 20) / s, h: (b.h + 20) / s })),
       ],
     };
   }
@@ -583,7 +588,7 @@ export class WorksWorld {
     w.teddy = mountTeddy(app, w.worldC, {
       panes: ground.panes, films: w.tiles.size, closed: ground.closed, carpet, world: ground.world, life: w.life,
       seed: (Math.random() * 0xffffffff) >>> 0,
-      senses: () => w.senses(),
+      senses: () => w.senses(true),
       hand: () => w.hand(),
       tug: (i, by) => w.tug(i, by),
       lights: (on) => { w.dark = !on; w.lightGround(on ? 0.3 : 0.09); },

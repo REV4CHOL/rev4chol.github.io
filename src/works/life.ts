@@ -53,7 +53,7 @@ export interface FloorLife {
   /** where he is, solid, from now on: none of them walks into him */
   mind(giant: Giant | null): void;
   /** those that stand in front of him (and near) are drawn on this layer with him; null brings them back */
-  ahead(over: Container | null, at: { x: number; y: number }): void;
+  ahead(over: Container | null, at: { x: number; y: number; /** his size */ z: number }): void;
 }
 
 const figures = cast.figures as unknown as Record<string, BakedFigure>;
@@ -79,7 +79,7 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
   let life: Life | null = null;
   let sprites: Sprite[] = [];
   let frames: Map<string, Texture[]>[] = [];
-  let clock = 0, zoomWas = 0, moving = 0, dot = K, giant: Giant | null = null, over: Container | null = null, by = { x: 0, y: 0 };
+  let clock = 0, zoomWas = 0, moving = 0, dot = K, giant: Giant | null = null, over: Container | null = null, by = { x: 0, y: 0, z: 1 };
   // (placed again only when a step was taken, or something they are placed by moved: they step twelve times a second)
   const moved = changes();
   let stepped = true;
@@ -108,7 +108,7 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
   function place(settled: boolean): void {
     if (!life) return;
     const s = worldC.scale.x || 1, res = app.renderer.resolution;
-    if (!moved(settled, s, res, worldC.x, worldC.y, layer.x, layer.y, over, over?.x, over?.y, by.x, by.y) && !stepped) return;
+    if (!moved(settled, s, res, worldC.x, worldC.y, layer.x, layer.y, over, over?.x, over?.y, by.x, by.y, by.z) && !stepped) return;
     stepped = false;
     const size = settled ? whole() / dev() : dot;
     life.actors.forEach((a, i) => {
@@ -117,7 +117,7 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
       const clip = clips.get(clipOf(a)) ?? clips.get(a.state === 'act' ? 'turn' : 'move') ?? clips.get('idle')!;
       sp.texture = clip[a.frame % clip.length];
       sp.scale.set(size);
-      const w = toWorld(a.u, a.v), home = over && w.y > by.y && w.y < by.y + 110 * K && Math.abs(w.x - by.x) < 140 * K ? over : layer;
+      const w = toWorld(a.u, a.v), home = over && w.y > by.y && w.y < by.y + 110 * K * by.z && Math.abs(w.x - by.x) < 140 * K * by.z ? over : layer;
       if (sp.parent !== home) home.addChild(sp);
       // (the layer rides the floor's own flights, so its place counts too)
       const ox = worldC.x + home.x * s, oy = worldC.y + home.y * s;

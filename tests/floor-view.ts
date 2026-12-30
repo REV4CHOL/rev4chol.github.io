@@ -13,10 +13,13 @@ export const chromeOf = (w: number, h: number, fine: boolean): Chrome[] => {
   return fine ? corners : [...corners, { x: (w - 800) / 2, y: 104, w: 800, h: 19 }, { x: (w - 115) / 2, y: 133, w: 115, h: 36 }, { x: (w - 511) / 2, y: h - 83, w: 511, h: 59 }];
 };
 /** A chapter's floor as a window opens it: the scale, the part of the floor the visitor sees clear of the header and the
- *  tabs, and how large a dot of the bear's and of the robots' is there. */
-export function opened(f: ReturnType<typeof chapterFloor>, w = 1920, h = 950, fine = true): { scale: number; view: Rect; avoid: Rect[]; dot: number; toyDot: number; castDot: number } {
+ *  tabs, and how large a dot of the bear's and of the robots' is there. `his`: what the bear is told, the whole window and every
+ *  word in it, the foot's readouts too (works/world.ts `senses`). */
+export function opened(f: ReturnType<typeof chapterFloor>, w = 1920, h = 950, fine = true): { scale: number; view: Rect; avoid: Rect[]; dot: number; toyDot: number; castDot: number; his: { view: Rect; avoid: Rect[] } } {
   const panes = f.panes.map((p) => ({ ...toWorld((p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2), halfW: (ISO.a * (p.u1 - p.u0 + p.v1 - p.v0)) / 2, halfH: (ISO.b * (p.u1 - p.u0 + p.v1 - p.v0)) / 2, card: { w: p.u1 - p.u0, h: p.v1 - p.v0 }, featured: false }));
   const at = openingFor(panes, { w, h }, fine, Math.max(0.16, Math.min(0.5, w / 1920)), chromeOf(w, h, fine))!, s = at.scale;
   const top = 96, foot = 40, x = -w / 2 - at.x, y = -h / 2 - at.y;
-  return { scale: s, view: { x: x / s, y: (y + top) / s, w: w / s, h: (h - top - foot) / s }, avoid: chromeOf(w, h, false).map((b) => ({ x: (x + b.x - 10) / s, y: (y + b.y - 10) / s, w: (b.w + 20) / s, h: (b.h + 20) / s })), dot: dotFor(s), toyDot: Math.max(1, Math.round(castDot(s, fine) * s)) / s, castDot: castDot(s, fine) };
+  const word = (b: Chrome): Rect => ({ x: (x + b.x - 10) / s, y: (y + b.y - 10) / s, w: (b.w + 20) / s, h: (b.h + 20) / s }), avoid = chromeOf(w, h, false).map(word);
+  const his = { view: { x: x / s, y: y / s, w: w / s, h: h / s }, avoid: [...(fine ? [] : [{ x: x / s, y: y / s, w: w / s, h: top / s }]), ...avoid, ...[{ x: 28, y: h - 36, w: 130, h: 14 }, { x: w - 246, y: h - 36, w: 218, h: 14 }].map(word)] };
+  return { scale: s, view: { x: x / s, y: (y + top) / s, w: w / s, h: (h - top - foot) / s }, avoid, his, dot: dotFor(s), toyDot: Math.max(1, Math.round(castDot(s, fine) * s)) / s, castDot: castDot(s, fine) };
 }

@@ -1,44 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import cast from '../src/lib/cast.json';
 import { CHANNELS } from '../src/works/channels';
-import { castFor, spotsFor, USUAL, type BakedFigure } from '../src/works/life-cast';
-import { airTo, createLife, girth, keep, startle, stepLife, stream, toFloor, type Giant, type Life } from '../src/works/life-plan';
-import { radiusOf, slabBox } from '../src/works/slab';
-import { ACTS, chase, createDen, giant, nearestToy, perform, SHELVED, stepBear, type Act, type BearSenses, type Den, type Toy } from '../src/works/teddy/plan';
-import sheet from '../src/works/teddy/sheet.json';
-import { chapterFloor } from './chapter-floor';
-import { opened } from './floor-view';
+import { airTo, girth, keep, startle, stepLife, type Giant, type Life } from '../src/works/life-plan';
+import { ACTS, chase, giant, nearestToy, perform, SHELVED, stepBear, type Act, type BearSenses, type Den, type Toy } from '../src/works/teddy/plan';
+import { EDGE, LIFTED, overFilm } from './teddy-outline';
+import { stage, type Stage } from './teddy-stage';
 
 /** THE TEDDY AND THE ROBOTS, one floor, both plans as the page runs them (owner, 2026-12-29: "make the bear have a hitbox
  *  detection, so he would automatically avoid colliding and phasing through the robots"). Before it he walked into one
  *  of them about 400 to 700 times an hour and stood in one for a quarter of it and more. */
-const clips = sheet.clips as Record<string, number[]>;
-interface Stage { life: Life; bear: Den; step(): void; toys(): Toy[]; senses(): BearSenses }
-function stage(key: (typeof CHANNELS)[number]['key'], w: number, h: number, fine: boolean, seed: number): Stage {
-  const f = chapterFloor(key), c = f.carpet, m = toFloor((c.minX + c.maxX) / 2, (c.minY + c.maxY) / 2), o = opened(f, w, h, fine);
-  const { kinds, counts } = castFor(cast.figures as unknown as Record<string, BakedFigure>, USUAL, o.castDot), closed = [slabBox(c)];
-  const life = createLife(f.panes, f.world, kinds, counts, o.view, seed, spotsFor(c), o.avoid, closed);
-  const toys = (): Toy[] => life.actors.map((a) => { const k = kinds[a.kind]; return { figure: k.figure, u: a.u, v: a.v, walks: k.gait === 'walk', body: k.body }; });
-  const senses = (): BearSenses => ({ pointer: null, awake: null, view: o.view, avoid: o.avoid, toys: toys(), dot: o.dot, toyDot: o.toyDot });
-  const bear = createDen({ panes: f.panes, films: f.films, closed, world: f.world, ring: { ...m, r: (1.58 * radiusOf(c)) / 0.8 }, len: (k) => clips[k].length, rand: stream(seed), senses: senses() })!;
-  return {
-    life, bear, toys, senses,
-    step() { // (the order of a frame: works/world.ts ticks the cast, then him)
-      stepLife(life, { ...senses(), giant: giant(bear) });
-      stepBear(bear, senses());
-      const b = bear.bear;
-      if (b.startle) { startle(life, b.startle, b); b.startle = null; }
-      if (b.fx.hold >= 0) keep(life.actors[b.fx.hold]);
-      bear.toys = toys();
-    },
-  };
-}
-
 describe('he and the robots are solid to each other', () => {
   const seen = new Set<string>();
   const rooms = [...CHANNELS.flatMap(({ key }) => [[key, 1920, 950, true, 1], [key, 1440, 790, true, 2], [key, 1366, 939, false, 3]] as const), ['human', 1024, 1270, false, 5], ['human', 1024, 1270, false, 7]] as const; // (the last two: where the sheep he had hugged stood between him and his way out)
-  it.concurrent.each(rooms)('%s in a window of %i x %i: forty minutes, and neither is ever inside the other', async (key, w, h, fine, seed) => {
+  it.concurrent.each(rooms)('%s in a window of %i x %i: forty minutes, neither is ever inside the other, and he is never over a film', async (key, w, h, fine, seed) => {
     const s = stage(key, w, h, fine, seed), d = s.bear;
     let went = 0, waited = 0, freed = -1, was = -Infinity;
     for (let i = 0; i < 28_800; i++) {
@@ -49,6 +23,8 @@ describe('he and the robots are solid to each other', () => {
       if (d.wait) waited++;
       const hugs = b.act === 'hug' ? b.fx.hold : -1;
       if (hugs >= 0) { freed = hugs; was = -Infinity; } else if (b.act !== 'hug') freed = -1;
+      // (as he is drawn, to the dot: tests/teddy-outline.ts. At a film's far edge he has it in his paws, or its light on him, and it lies over him)
+      if (!EDGE.has(b.act) && !LIFTED.test(b.clip) && overFilm(d, 0)) throw new Error(`step ${i}: ${b.act} ${b.clip} ${b.frame} over a film`);
       if (b.sunk || b.fx.mask) continue; // (behind a film's edge, where no robot goes)
       for (const [k, t] of d.toys.entries()) {
         if (k === hugs || k === b.fx.lent) continue;
@@ -102,13 +78,13 @@ describe('he and the robots are solid to each other', () => {
         if (air > -10) continue;
         met++;
         Object.assign(a, { state: 'idle', goal: null, wait: 50, more: 0, hurry: 0 });
-        for (; steps < 120 && air < -1; steps++) {
+        for (; steps < 150 && air < -1; steps++) {
           stepLife(life, { pointer: null, awake: null, view: life.view, giant: g });
           const now = airTo(g, k, a);
           expect(now, `${key} ${seed} ${k.figure} ${n} step ${steps}`).toBeGreaterThan(air - 12);
           air = now;
         }
-        if (steps < 72) continue;
+        if (steps < 96) continue; // (eight seconds; six until he was three quarters larger: the slow ones have as much further to go)
         // (shut in between him and the films, with no free cell beside it further off, it has to wait for him to go)
         const { grid } = life, c = Math.floor((a.u - grid.u0) / 80), r = Math.floor((a.v - grid.v0) / 80);
         const out = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, y]) => !life.blocked[a.kind][(r + y) * grid.cols + c + x] && airTo(g, k, { u: grid.u0 + (c + x + 0.5) * 80, v: grid.v0 + (r + y + 0.5) * 80 }) > air + 5);

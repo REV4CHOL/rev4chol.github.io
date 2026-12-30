@@ -4,7 +4,7 @@ import { CHANNELS } from '../src/works/channels';
 import { K } from '../src/works/life-cast';
 import { stream, toFloor, toWorld } from '../src/works/life-plan';
 import { radiusOf, slabBox } from '../src/works/slab';
-import { calm, clearOf, createDen, dotFor, homeOf, perform, poke, shown, sideOf, stepBear, touches, type BearSenses, type Den } from '../src/works/teddy/plan';
+import { ACTS, akin, calm, clearOf, createDen, dotFor, homeOf, OPENINGS, perform, poke, reach, sees, sideOf, stepBear, TENDER, touches, shown, type Act, type BearSenses, type Den } from '../src/works/teddy/plan';
 import sheet from '../src/works/teddy/sheet.json';
 // @ts-expect-error (the baker's own reader: plain JavaScript)
 import { readPng } from '../scripts/meadow/png.mjs';
@@ -19,7 +19,7 @@ const floors = CHANNELS.map(({ key }) => ({ key, ...chapterFloor(key) }));
 type Room = { d: Den; s: BearSenses };
 function room(n: number, seed: number, w = 1440, h = 790, fine = true, over: Partial<Parameters<typeof createDen>[0]> = {}): Room {
   const f = floors[n], c = f.carpet, m = toFloor((c.minX + c.maxX) / 2, (c.minY + c.maxY) / 2), o = opened(chapterFloor(f.key), w, h, fine);
-  const s: BearSenses = { pointer: null, hand: null, awake: null, view: o.view, avoid: o.avoid, toys: [], dot: o.dot, toyDot: o.toyDot };
+  const s: BearSenses = { pointer: null, hand: null, awake: null, ...o.his, toys: [], dot: o.dot, toyDot: o.toyDot };
   return { d: createDen({ panes: f.panes, films: f.films, closed: [slabBox(c)], world: f.world, ring: { ...m, r: (1.58 * radiusOf(c)) / 0.8 }, len: (k) => clips[k].length, rand: stream(seed), senses: s, ...over })!, s };
 }
 /** A place on him, dots from his foot. */
@@ -118,13 +118,91 @@ describe('petting him', () => {
   });
 });
 
+/** WHAT HE DOES UNDER A HAND HE DOES BY HIMSELF TOO (owner, 2026-12-30: "I want the animations that play when the bear is pet join the
+ *  random roster of animations too"). */
+describe('the petting moves are in his roster', () => {
+  const LEAD: Record<(typeof TENDER)[number], string[]> = { nuzzle: ['nuzzle'], hold: ['hold'], melt: ['melt', 'doze'], tickle: ['roll', 'tickle', 'roll'], boop: ['boop'], squish: ['squish'] };
+  const dealt = (d: Den): Act[] => d.bear.done.filter((a) => (ACTS as readonly string[]).includes(a)) as Act[];
+  it('all six are dealt with the rest, and he may open with one', () => {
+    expect(TENDER.filter((a) => !ACTS.includes(a))).toEqual([]);
+    expect(new Set(ACTS).size).toBe(ACTS.length);
+    expect(TENDER.filter((a) => OPENINGS.includes(a)).length).toBeGreaterThan(1);
+  });
+  it.each(['nuzzle', 'hold', 'melt', 'tickle', 'boop', 'squish'] as const)('%s, by himself: from sitting, once through, and sitting again', (act) => {
+    let did = 0;
+    for (const n of [0, 1, 2]) for (let seed = 1; seed <= 4; seed++) {
+      const { d, s } = sit(room(n, seed, 1920, 950)); d.cool.box = 9999; d.cool.chase = 9999;
+      if (!perform(d, s, act)) continue;
+      const seen: string[] = [], shownAll = new Map<string, number>(); let last = d.bear.clip;
+      for (let i = 0; i < 2500 && d.bear.act === act; i++) {
+        stepBear(d, s);
+        const { clip, frame, act: now } = d.bear;
+        if (now !== act) break;
+        if (LEAD[act].includes(clip)) { if (last !== clip) { seen.push(clip); if (LEAD[act].length === 1) expect(frame, `${clip} begins at its beginning`).toBe(0); } shownAll.set(clip, Math.max(shownAll.get(clip) ?? 0, frame)); }
+        last = clip;
+      }
+      expect(seen, `${floors[n].key} ${seed}`).toEqual(LEAD[act]);
+      for (const c of LEAD[act]) expect(shownAll.get(c), `${c} to its end`).toBe(clips[c].length - 1);
+      expect([d.bear.pose, d.bear.sunk]).toEqual(['sit', 0]);
+      did++;
+    }
+    expect(did).toBeGreaterThan(6);
+  });
+  it('as often as his other tricks, and never two alike one after the other', () => {
+    const count = new Map<string, number>(); let all = 0;
+    for (const n of [0, 1, 2]) for (const [w, h, fine] of [[1600, 900, true], [1920, 950, true]] as const) {
+      const { d, s } = room(n, 71 + n, w, h, fine); let last = '', act = '';
+      for (let i = 0; i < 43_200; i++) { // (an hour)
+        stepBear(d, s);
+        const b = d.bear;
+        if (b.act === act) continue;
+        act = b.act;
+        if (!(ACTS as readonly string[]).includes(act) || act === 'box') continue;
+        if (last) expect(akin(act, last), `${floors[n].key} ${w} step ${i}: ${act} after ${last}`).toBe(false);
+        last = act;
+      }
+      for (const a of dealt(d)) { count.set(a, (count.get(a) ?? 0) + 1); all++; }
+    }
+    const of = (list: readonly string[]): number[] => list.map((a) => count.get(a) ?? 0), own = of(['wave', 'peek', 'roll', 'look', 'sniff', 'doze']), mean = own.reduce((a, b) => a + b) / own.length;
+    for (const [i, n] of of(TENDER).entries()) { expect(n, `${TENDER[i]}: ${n}, his own ${own}`).toBeGreaterThan(0.6 * mean); expect(n, TENDER[i]).toBeLessThan(1.5 * mean); }
+    expect(all).toBeGreaterThan(600);
+  }, 60_000);
+  it('a hand is answered at once in the middle of any of them, and the press too', () => {
+    for (const act of TENDER) for (const press of [false, true]) {
+      const r = sit(room(1, 5, 1920, 950)), { d, s } = r;
+      expect(perform(d, s, act), act).toBe(true);
+      for (let i = 0; i < 2500 && d.bear.clip !== act; i++) stepBear(d, s);
+      for (let i = 0; i < 6; i++) stepBear(d, s);
+      expect([d.bear.act, d.bear.clip], act).toEqual([act, act]);
+      const p = on(d, 20, act === 'tickle' ? 45 : 140);
+      if (press) { poke(d, p.x, p.y); expect(d.bear.act, act).toBe('poke'); continue; }
+      let n = 0;
+      for (; n < 26 && d.bear.act !== 'pet'; n++) stepBear(d, { ...s, hand: on(d, 20 + (n % 2 ? 8 : -8), act === 'tickle' ? 45 : 140) });
+      expect(n, `${act}: steps until he answers`).toBeLessThan(8);
+    }
+  });
+  it('petted, he goes on with something else than what the hand has just had of him', () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const r = sit(room(seed % 3, seed, 1920, 950)), up = seed % 2 ? 145 : 50;
+      stroke(r, seed % 2 ? 20 : 0, up, 40);
+      expect(r.d.bear.act).toBe('pet');
+      r.d.bear.done.length = 0;
+      for (let i = 0; i < 4000 && !dealt(r.d).length; i++) stepBear(r.d, r.s);
+      expect(akin(dealt(r.d)[0], seed % 2 ? 'nuzzle' : 'tickle'), `${seed}: ${dealt(r.d)[0]}`).toBe(false);
+    }
+  });
+});
+
 describe('his home', () => {
   it('is the wall and a band round it, a little over his own width', () => {
     const { d } = room(0, 1), f = floors[0], h = d.home, z = d.z;
     expect(h).toEqual(homeOf(f.panes, z));
     const wall = { u0: Math.min(...f.panes.map((p) => p.u0)), v1: Math.max(...f.panes.map((p) => p.v1)) };
-    expect(wall.u0 - h.u0).toBeGreaterThan(160 * K * z); expect(wall.u0 - h.u0).toBeLessThan(260 * K * z);
-    expect(h.v1 - wall.v1).toBeLessThan(460 * K * z); // (before the films he stands lower by his height, or he would cover one)
+    expect(wall.u0 - h.u0).toBeGreaterThan(92 * K * z); expect(wall.u0 - h.u0).toBeLessThan(150 * K * z);
+    expect(h.v1 - wall.v1).toBeLessThan(330 * K * z); // (before the films he stands lower by his height, or he would cover one)
+    // (the band beyond his own room is as wide on the page as they picked it, at 1.2 px a dot: 160 dots of him then, 92 now)
+    const page = (h.v1 - wall.v1 - (reach(z).up / 0.8)) * opened(chapterFloor(f.key), 1440, 790).scale;
+    expect(page).toBeGreaterThan(188); expect(page).toBeLessThan(197);
   });
   it('holds him for an hour on every chapter, whatever he does', () => {
     for (const n of [0, 1, 2]) for (const [w, h, fine] of [[1440, 790, true], [1180, 820, false]] as const) {
@@ -161,7 +239,7 @@ describe('the cardboard box', () => {
       const from = { u: d.bear.u, v: d.bear.v };
       for (let i = 0; i < 1200 && d.bear.act === 'box'; i++) { stepBear(d, s); if (/^box\.(poof|none)$/.test(d.bear.clip) && ways.at(-1) !== d.bear.clip) ways.push(d.bear.clip); }
       expect(Math.hypot(d.bear.u - from.u, d.bear.v - from.v)).toBeGreaterThan(600);
-      expect(shown(s, d.bear)).toBeGreaterThan(0.6);
+      expect(sees(d, s, d.bear)).toBeGreaterThan(0.42); // (of as much as this window has room to show of him)
     }
     expect(ways.length).toBeGreaterThan(3);
     ways.forEach((w, i) => { if (i) expect(w).not.toBe(ways[i - 1]); });
@@ -173,7 +251,7 @@ describe('the cardboard box', () => {
       for (let i = 0; i < 900 && d.bear.act === 'box'; i++) {
         stepBear(d, s);
         const { clip, frame } = d.bear, stands = (clip === 'box.on' && frame >= 28) || (clip === 'box.in' && frame >= 7 && frame < 30);
-        if (stands) expect(clearOf(d.panes, { up: 160 * K * d.z, down: 4 * K, half: 70 * K * d.z }, d.bear), `${n} ${seed} ${clip}`).toBe(true);
+        if (stands) expect(clearOf(d.panes, { up: 160 * K * d.z, down: 4 * K * d.z, half: 70 * K * d.z }, d.bear), `${n} ${seed} ${clip}`).toBe(true);
       }
     }
     // (and he is drawn under every film: what it covers of the box, no film gives way to)
@@ -219,5 +297,5 @@ describe('the cardboard box', () => {
     }
     expect(read).toBeGreaterThan(60);
   });
-  it('and it is the size the floor opened at, like him', () => { expect(dotFor(0.355) * 0.355).toBeCloseTo(1.2, 9); });
+  it('and it is the size the floor opened at, like him', () => { expect(dotFor(0.355) * 0.355).toBeCloseTo(2.1, 9); });
 });
