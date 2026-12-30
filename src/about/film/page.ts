@@ -21,9 +21,9 @@ import { setCursorLabel } from '../../shell/cursor';
 import type { FilmStage } from './contract';
 import { beams, cue, facts, hologram, photo, restMarks, signal, trail, type Holograms, type Stand } from './lights';
 import { paintedWords } from './painted';
-import { advance, asked, BOARD, cueAfter, FACE_EDGE, FACE_MOST, faceShift, faceWidth, filmFrame, footRests, hurry, LAST, LONGEST, resting, secsLeft, setOut, signalSize, SOON, still, stopFor, stopIn, turnWheel, WHEEL, within, withStop, wordsAt, type Ask, type Frame, type Way } from './plan';
+import { advance, asked, BOARD, cueAfter, FACE_EDGE, FACE_MOST, faceWidth, filmFrame, footRests, hurry, LAST, leftAt, LONGEST, resting, secsLeft, setOut, shiftOn, signalSize, SOON, still, stopFor, stopIn, turnWheel, WHEEL, within, withStop, wordsAt, type Ask, type Frame, type Way } from './plan';
 import { openSound, warmSound, type FilmSound } from './sound';
-import { legSecs } from './story';
+import { leapSecs, legSecs, shotOn, STORY } from './story';
 import { filmWords } from './words';
 
 const CONTACT = '/contact.html';
@@ -168,9 +168,9 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   }
   function goTo(n: number, fast = false): void {
     if (leaving || (resting(way) && way.to === n)) return;
-    way = cuts() ? still(n) : setOut(way, n);
+    way = cuts() ? still(n) : setOut(way, n, leapSecs(shotOn(way), STORY[n], stage.turned));
     if (fast) way = hurry(way);
-    heard?.go(way.at, way.to, secsLeft(way, legSecs));
+    heard?.go(leftAt(way), way.to, secsLeft(way, legSecs));
     depart();
     settle();
     if (resting(way)) arrive();
@@ -188,14 +188,14 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   function rush(): void {
     if (way.fast || resting(way)) return;
     way = hurry(way);
-    heard?.go(way.at, way.to, secsLeft(way, legSecs));
+    heard?.go(leftAt(way), way.to, secsLeft(way, legSecs));
   }
 
   const step = () => {
     const now = performance.now();
     if (!resting(way)) { way = advance(way, Math.min(LONGEST, (now - last) / 1000), legSecs); if (resting(way)) arrive(); }
     last = now;
-    if (way.at !== sent) stage.go((sent = way.at));
+    if (way.at !== sent) stage.go((sent = way.at), way.leap ? shotOn(way) : undefined);
     if (way.at >= NEAR_END && !near && !calm) { near = true; atIdle(() => void import('./handover').then((m) => m.prepareContact()).catch(() => {})); } // (once: the press asks for it again)
   };
 
@@ -203,7 +203,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
    *  their light is where they are. */
   const stand: Stand & { foot: number; half: number } = { x: 0, y: 0, w: 0, foot: 0, half: 0, bx: 0, by: 0, bw: 0, bh: 0 };
   const place = (m: FilmStage['marks']) => {
-    const u = frame.u, W = de.clientWidth, top = frame.top, low = frame.h - frame.low, f = m.face, g = m.signal, [right, down, end] = faceShift(way.at), edge = FACE_EDGE * u;
+    const u = frame.u, W = de.clientWidth, top = frame.top, low = frame.h - frame.low, f = m.face, g = m.signal, [right, down, end] = shiftOn(way), edge = FACE_EDGE * u;
     const foot = footRests(f.y + down * f.k, low - edge, 40 * u), w = faceWidth(f.k, foot - top, u), half = w / 2 + edge, x = within(f.x + right * f.k + end * half, half, 0, W), box = call.size(signalSize(g.k, u), u);
     stand.x = x; stand.y = foot - w * 0.625; stand.w = w; stand.foot = foot; stand.half = half; stand.bw = box.w; stand.bh = box.h;
     stand.bx = within(Math.max(g.x, f.on > 0 ? x + half + 22 * u + box.w / 2 : 0), box.w / 2, 10 * u, W - 10 * u); stand.by = within(g.y, box.h / 2, top, low);

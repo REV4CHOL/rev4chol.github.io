@@ -4,6 +4,7 @@
  *  -90 towards the middle of the ring. The camera rides with the train: it, the city, him and the hole hold their place, the
  *  rails and the clouds go by under them (owner, 2026-12-30: "I want this train in a loop going forever tho, and the background in a loop too"). */
 import { SPEED } from '../../works/overseer/city-plan';
+import { eased, type Way } from './plan';
 
 export type V3 = readonly [number, number, number];
 /** All there is to say about one picture. Everything in it can be mixed with another's. */
@@ -111,7 +112,7 @@ export const legSecs = (from: number, to: number): number => WAYS[Math.max(0, Ma
 /** Where the hole is seen from the train: along, up, out. */
 export const HOLE: V3 = [0.8467, 0.0698, -0.5275];
 
-const smooth = (t: number): number => t * t * (3 - 2 * t), clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
+const smooth = eased, clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 const mixed = (a: readonly number[], b: readonly number[], t: number): number[] => a.map((v, i) => mix(v, b[i], t));
 /** Between two places the camera goes round the building, never through it: its angle, its distance and its height each on their own. */
@@ -144,6 +145,23 @@ export function shotAt(place: number): Shot {
   if (t === 0 || t === 1) return STORY[i + t];
   const e = smooth(t), by = WAYS[i].by;
   return by ? mixShots(mixShots(STORY[i], by, e), mixShots(by, STORY[i + 1], e), e) : mixShots(STORY[i], STORY[i + 1], e);
+}
+
+/** STRAIGHT TO ANY SCENE from wherever the camera is (plan.ts, Leap): round the building at its own distance and height, never through it and past no
+ *  scene (tests/about-film-leap.test.ts looks at every pair from all round the lap). */
+export const leapShot = (a: Shot, b: Shot, t: number): Shot => mixShots(a, b, eased(t));
+/** the camera's shot on any way */
+export const shotOn = (w: Way): Shot => (w.leap ? leapShot(shotOn(w.leap.from), STORY[w.to], w.leap.t) : shotAt(w.at));
+/** Where a camera stands seen from the train when the train has turned by `lap` degrees under one that keeps its heading in the world. */
+export function heldAt([x, y, z]: V3, lap: number, hold: number): V3 {
+  const l = lap * hold * RAD, c = Math.cos(l), s = Math.sin(l);
+  return [x * c - z * s, y, x * s + z * c];
+}
+/** How long a leap takes, s: two for the shortest, more the farther it goes round the building and away from it. `lap` is how far the train has turned
+ *  from its nearest whole round. */
+export function leapSecs(a: Shot, b: Shot, lap: number): number {
+  const p = heldAt(a.eye, lap, a.hold), q = heldAt(b.eye, lap, b.hold), far = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  return clamp(1.9 + far / 180, 2, 3.4);
 }
 
 /** THE WAY INTO THE HOLE: this long from the press to its ring, s; and this much longer until only its walls are seen. */

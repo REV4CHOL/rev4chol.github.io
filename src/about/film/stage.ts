@@ -320,7 +320,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const pinned = /[?&]film-grade=(\d)/.exec(location.search), asked_ = pinned ?? /[?&]film-open=(\d)/.exec(location.search);
   if (asked_) grade = Math.min(ceiling, +asked_[1]);
   if (pinned) ceiling = grade;
-  let place = 0, flying = -1, clock = 0, skyKey = '';
+  let place = 0, leaping: Shot | null = null, flying = -1, clock = 0, skyKey = '';
   /** px of the picture a CSS px takes at a grade: never more than the screen has */
   const finer = (g: number): number => Math.min(window.devicePixelRatio || 1, GRADES[g].wide / SHAPE / (2 * TALL * focal), 4096 / boxW);
   /** Sets the picture's size; true when it is another than before (the canvas is then empty). */
@@ -361,7 +361,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   let rush = 0, moved = 0, rounds = 0, pressed = 0;
   function hasten(dt: number): void { moved = Math.max(0, moved - dt); rush += ((moved > 0 ? 1 : 0) - rush) * (1 - Math.exp(-dt * 2.6)); }
   function draw(t: number): void {
-    const g = GRADES[grade], u = flying < 0 ? -1 : clamp(flying / FLIGHT), s = over ?? (u < 0 ? shotAt(place) : flightAt(shotAt(place), u, pressed)), fallen = flying < 0 ? 0 : clamp((flying - FLIGHT * 0.86) / FALL), deepIn = fallen >= 1;
+    const g = GRADES[grade], u = flying < 0 ? -1 : clamp(flying / FLIGHT), at = leaping ?? shotAt(place), s = over ?? (u < 0 ? at : flightAt(at, u, pressed)), fallen = flying < 0 ? 0 : clamp((flying - FLIGHT * 0.86) / FALL), deepIn = fallen >= 1;
     if (deepIn) { walls(t, 1); return; }
     const px = focal * cssK, U = px / PAINTED;
     // the lens; at rest it is never quite still, as in a hand
@@ -561,8 +561,8 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const lost = (): void => { stage.run(false); if (!ended) stage.onLost?.(); };
   canvas.addEventListener('webglcontextlost', lost);
   const stage: FilmStage = {
-    canvas, marks, heard: ears, glow: null, place: null, sky: sky_, onFrame: null, onLost: null,
-    go(to) { const at = clamp(to, 0, STORY.length - 1); if (at !== place) moved = 0.15; place = at; if (calm && !going) requestAnimationFrame(() => paintOne()); },
+    canvas, marks, heard: ears, get turned() { const l = calm ? 0 : lapAt(clock); return l - 360 * Math.round(l / 360); }, glow: null, place: null, sky: sky_, onFrame: null, onLost: null,
+    go(to, shot) { const at = clamp(to, 0, STORY.length - 1); if (at !== place) moved = 0.15; place = at; leaping = shot ?? null; if (calm && !going) requestAnimationFrame(() => paintOne()); },
     resize() { if (ended || gl.isContextLost()) return; if (measure() || !going) paintOne(); },
     run(on) { if (on === going || ended) return; going = on && !calm; before = called = 0; times.length = calls.length = 0; if (going) raf = requestAnimationFrame(frame); else { cancelAnimationFrame(raf); if (on) paintOne(); } },
     fly() { flying = 0; stage.resize(); stage.run(true); return new Promise((r) => { landed = r; }); },
