@@ -43,16 +43,17 @@ describe('the story', () => {
   it('the last shot is in deep focus: only outer space is soft there; and the flight out of it goes back to a lens (owner 2026-12-30: "I want DEEP focus on everything! Except for the outer spaces")', () => {
     expect(STORY.map((s) => s.deep)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
     expect(flightAt(STORY[9], 0).deep).toBe(1); expect(flightAt(STORY[9], 0.6).deep).toBe(0);
-    // (what keeps the lens's softness: the building and the city, him, the rails, the clouds; the sky has its own, the more of it in deep focus)
-    expect(shaders.INKF).toContain('uniform vec4 uKeep;'); expect(shaders.INKF).toContain('how == 3 || how == 7 ? uKeep.z');
     const stage = readFileSync('src/about/film/stage.ts', 'utf8');
-    expect(stage).toContain('open = 1 - s.deep, near = open * (1 - held);'); // (owner: "when god is in focus, so do the clouds and tracks too")
-    expect(stage).toContain('uKeep: [open, near, near, near]'); expect(stage).toContain('uSkyR: (1.2 + SPACE_SOFT * s.deep) * U');
+    expect(stage).toContain('uLensK: 1 - s.deep'); expect(stage).toContain('uSkyR: (1.2 + SPACE_SOFT * s.deep) * U');
+  });
+  it('he, the rails and the clouds are never soft, in no scene (owner 2026-12-31: "GOD Must always be in focus, along with the track and clouds in scene 1 and 9 too")', () => {
+    // (his cubes and his eyes are 4 and 6 in stage.ts, the rails 3 and 7; a cloud takes the softness of what it covers away)
+    expect(shaders.INKF).toContain('keep = his || how == 3 || how == 7 ? 0.0 : uLensK;'); expect(shaders.INKF).toContain('his = how == 4 || how == 6;');
+    expect(shaders.INKF).toContain('soft(n / w) * keep'); expect(shaders.INKF).toContain('r * (1.0 - k.a * step(0.2, k.a))');
   });
   it('keeps something sharp in front of the lens all the way', () => { for (const p of places) expect(shotAt(p).sharp).toBeGreaterThanOrEqual(9); });
-  it('shows the photo only outside, the facts and the signal each at its own stop', () => {
+  it('shows the photo only outside, the signal at its own stop', () => {
     expect(STORY.map((s) => s.face)).toEqual([1, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
-    expect(STORY.map((s) => s.facts)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 1, 0]);
     expect(STORY.map((s) => s.signal)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
     expect(shotAt(8.4).signal).toBe(0);
   });

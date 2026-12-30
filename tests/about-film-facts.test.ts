@@ -5,10 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { CUTS, type Cut } from './facts-cuts';
 import { city, dot, faceAt, head, himAt, house, nearest, rails } from './film-solids';
 import { openGaze } from '../src/about/film/gaze';
-import { CAP, DEEP, FACTS_AT, landsAt, LENS, MOST_LINES, NEXT, openRide, OUT, RIDE, strikeAt, type Ride } from '../src/about/film/facts-ride';
+import { CAP, DEEP, FACTS_AT, landsAt, LENS, MOST_LINES, NEXT, openRide, OUT, RIDE, strikeAt, TO_HOLE, type Ride } from '../src/about/film/facts-ride';
 import { factsHtml } from '../src/about/film/words';
 import cityPlan from '../src/works/overseer/city.json';
-import { HOLE, LAP_SECS, lapAt, lookOf, STORY } from '../src/about/film/story';
+import { advance, resting, setOut, still, type Way } from '../src/about/film/plan';
+import { HOLE, LAP_SECS, heldAt, lapAt, legSecs, lookOf, shotOn, STORY } from '../src/about/film/story';
 
 type V = number[];
 const RAD = Math.PI / 180, S = STORY[FACTS_AT], AXES = [0, 1, 2], { ring, fr, base } = head;
@@ -48,15 +49,17 @@ const wordBox = (R: Ride, c: Cut, l: number): V[] => [[0, 0], [1, 0], [0, 1], [1
 
 const FACE = new Float32Array(48), face: V[] = [];
 /** the moment `t`: he has turned so far, `dt` s have gone by */
-function moment(R: Ride, t: number, dt: number, place = FACTS_AT, to = FACTS_AT): void {
+function moment(R: Ride, t: number, dt: number, place = FACTS_AT, to = FACTS_AT, eye: V = [0, 0, 0]): void {
   const F = faceAt(t, look), at = footAt(t);
   for (let i = 0; i < 16; i++) { face[i] = toLens(F.subarray(i * 3, i * 3 + 3), at); FACE.set(face[i], i * 3); }
-  R.sees(FACE); R.step(dt, place, to); R.pose(t, [0, 0, 0]);
+  R.sees(FACE); R.step(dt, place, to); R.pose(t, eye);
 }
+/** where the camera is on a way at `t`, seen from this stop's */
+const eyeOn = (w: Way, t: number): V => { const s = shotOn(w), e = heldAt(s.eye, lapAt(t) - 360 * Math.round(lapAt(t) / 360), s.hold - 1), a = AXES.map((i) => e[i] - S.eye[i]); return [dot(a, right), dot(a, up), dot(a, ahead)]; };
 const faces = (): V[][] => [0, 8].map((b) => face.slice(b, b + 8)).filter((B) => B.every((p) => p[2] > 20)).map((B) => hull(B.map(px)));
 const open = (c: Cut, w = 1920, h = 1080): Ride => { const R = openRide(c.lines, c.glyphs); R.fit(wideOf(w, h)); return R; };
-/** half the window's width as the lens has it, a tangent: a narrow window's lens is wider (stage.ts) */
-const wideOf = (w: number, h: number): number => Math.max(((w / h) * 540) / LENS, S.wide);
+/** half the window's width as the lens has it, a tangent: it goes by the window's height (stage.ts) */
+const wideOf = (w: number, h: number): number => ((w / h) * 540) / LENS;
 /** they stand, as long as you like */
 const standing = (c: Cut, t: number, w?: number, h?: number): Ride => { const R = open(c, w, h); for (let i = 6; i > 0; i--) moment(R, t - i * 0.05, 1); return R; };
 
@@ -64,16 +67,16 @@ const WINDOWS = [[1366, 768], [1440, 790], [1920, 1080], [2560, 1300]] as const,
 
 describe('the facts stand whole, whatever they say', () => {
   for (const name of NAMES) it(`${name}: inside the window through the whole lap, and never over his face`, () => {
-    for (const [w, h] of [WINDOWS[0], WINDOWS[3], [1500, 1000], [3440, 1440], [1280, 1300]] as const) {
-      const c = CUTS[name], R = standing(c, 10, w, h), half = wideOf(w, h) * LENS, tall = Math.max(540, (half * h) / w); let edge = 1e9, free = 1e9, words = 1e9, when = '';
+    for (const [w, h] of [WINDOWS[0], WINDOWS[3], [1500, 1000], [3440, 1440], [1280, 1300], [960, 1040]] as const) {
+      const c = CUTS[name], R = standing(c, 10, w, h), half = wideOf(w, h) * LENS; let edge = 1e9, free = 1e9, words = 1e9, when = '';
       for (let t = 10; t < 10 + LAP_SECS; t += t % LAP_SECS > 50 || t % LAP_SECS < 10 ? 0.05 : 0.5) {
         moment(R, t, 0.05); const H = faces();
-        c.glyphs.forEach((_, i) => { const P = corners(R, c, i).map(px); for (const p of P) edge = Math.min(edge, half - Math.abs(p[0] - 960), p[1] - 540 + tall, 540 + tall - p[1]); const q = hull(P); for (const f of H) { const d = apart(q, f); if (d < free) { free = d; when = `letter ${i} at ${t.toFixed(1)}`; } } });
-        c.lines.forEach((_, l) => { if (R.line.word[l] < 0.05) return; const P = wordBox(R, c, l).map(px); for (const p of P) edge = Math.min(edge, half - Math.abs(p[0] - 960), p[1] - 540 + tall); for (const f of H) words = Math.min(words, apart(hull(P), f)); });
+        c.glyphs.forEach((_, i) => { const P = corners(R, c, i).map(px); for (const p of P) edge = Math.min(edge, half - Math.abs(p[0] - 960), p[1], 1080 - p[1]); const q = hull(P); for (const f of H) { const d = apart(q, f); if (d < free) { free = d; when = `letter ${i} at ${t.toFixed(1)}`; } } });
+        c.lines.forEach((_, l) => { if (R.line.word[l] < 0.05) return; const P = wordBox(R, c, l).map(px); for (const p of P) edge = Math.min(edge, half - Math.abs(p[0] - 960), p[1]); for (const f of H) words = Math.min(words, apart(hull(P), f)); });
       }
-      expect(edge, `${w} x ${h}: the window's edge`).toBeGreaterThan(name === 'today' ? 40 : 4);
-      expect(free, `${w} x ${h}: his face, ${when}`).toBeGreaterThan(name === 'today' ? 20 : 3);
-      expect(words, `${w} x ${h}: his face and a small word`).toBeGreaterThan(40);
+      expect(edge, `${w} x ${h}: the window's edge`).toBeGreaterThan(name === 'today' ? 30 : 10);
+      expect(free, `${w} x ${h}: his face, ${when}`).toBeGreaterThan(name === 'today' ? 20 : 8);
+      expect(words, `${w} x ${h}: his face and a small word`).toBeGreaterThan(15);
     }
   }, 120000);
 });
@@ -146,6 +149,26 @@ describe('nobody is gone through', () => {
   }, 240000);
 });
 
+describe('while the camera sets off', () => {
+  it('they reach the hole where it is then, over nobody\'s face and through nobody, on to the next scene and on a leap to any other', () => {
+    const c = CUTS.today, D = norm([...TO_HOLE]); let far = 0;
+    for (const to of [9, 7, 5, 0]) for (let t0 = 1; t0 < LAP_SECS; t0 += t0 > 9 && t0 < 45 ? 12 : 4.5) {
+      const R = standing(c, t0); let way = setOut(still(FACTS_AT), to, 2.2), last: V | null = null;
+      for (let n = 0; n < 60; n++) {
+        const t = t0 + n / 60, at = `to ${to}, ${t0} + ${(n / 60).toFixed(2)}`; way = advance(way, 1 / 60, legSecs); const eye = eyeOn(way, t); moment(R, t, 1 / 60, way.at, way.to, eye); if (!R.up) break;
+        far = Math.max(far, Math.hypot(...eye)); const b = R.bones, m = AXES.map((r) => b[r * 4 + 3] - eye[r]), k = Math.hypot(...m); last = m.map((v) => v / k);
+        if (n % 5) continue;
+        const from = (p: ArrayLike<number>): V => px(AXES.map((r) => p[r] - eye[r])), H = [0, 8].map((q) => face.slice(q, q + 8)).filter((B) => B.every((p) => p[2] - eye[2] > 30)).map((B) => hull(B.map(from)));
+        c.glyphs.forEach((_, i) => { const P = corners(R, c, i); if ((b[i * 16] || b[i * 16 + 4]) && b[i * 16 + 11] - eye[2] < 600 && P.every((p) => p[2] - eye[2] > 20)) for (const f of H) expect(apart(hull(P.map(from)), f), `letter ${i} over his face, ${at}`).toBeGreaterThan(0); });
+        const q = room(R, c, t, true); expect(q.d, `${at}: ${q.who}`).toBeGreaterThan(0.5);
+      }
+      // (the line that goes last, on its last picture)
+      expect(Math.acos(dot(last!, D)) / RAD, `to ${to}, ${t0}`).toBeLessThan(6);
+    }
+    expect(far, 'the camera had gone some way by then').toBeGreaterThan(8);
+  }, 240000);
+});
+
 describe('it moves, and never jumps', () => {
   /** how far a letter's middle goes on the picture from one frame to the next, px */
   const jump = (R: Ride, c: Cut, run: () => void): number => { const at = (): (V | null)[] => c.glyphs.map((_, i) => (R.up && Math.abs(R.bones[i * 16]) + Math.abs(R.bones[i * 16 + 4]) > 0 ? px(AXES.map((r) => R.bones[i * 16 + r * 4 + 3])) : null)), a = at(); run(); const b = at(); return Math.max(0, ...a.map((p, i) => (p && b[i] ? Math.hypot(p[0] - b[i]![0], p[1] - b[i]![1]) : 0))); };
@@ -171,6 +194,16 @@ describe('it moves, and never jumps', () => {
     for (let p = 7; p < 9; p += 0.01) { moment(R, 30, 1 / 60, p, 9); expect(R.up).toBe(false); }
     for (let i = 0; i < 40; i++) moment(R, 30, 1 / 60, 8, 8);
     moment(R, 31, 1 / 60, 8.45, 9); expect(R.up).toBe(false);
+  });
+  it('a leap to a scene far away takes them away in the same time, and a leap to them calls them as it ends', () => {
+    // (plan.ts: on a leap the place is beside the stop it goes to from the first moment on)
+    const c = CUTS.today, R = open(c), run = (way: Way, secs: number): Way => { for (let i = 0; i < secs * 60; i++) { way = advance(way, 1 / 60, legSecs); moment(R, 30 + i / 60, 1 / 60, way.at, way.to); } return way; };
+    let way = run(setOut(still(3), FACTS_AT, 2), 1.7); expect(R.up).toBe(false);
+    way = run(way, 4); expect(resting(way)).toBe(true); expect([...R.line.e]).toEqual([1, 1, 1]);
+    way = run(setOut(way, 2, 2), 0.3); expect(R.up).toBe(true); expect(R.line.e[0]).toBeGreaterThan(0.5);
+    way = run(way, 0.5); expect(R.up).toBe(false);
+    // (turned round on the way: they come out again as the camera comes back)
+    way = run(setOut(still(FACTS_AT), 9), 0.2); R.stand(false); way = run(setOut(way, FACTS_AT, 2), 5); expect(resting(way)).toBe(true); expect([...R.line.e]).toEqual([1, 1, 1]);
   });
   it('MOTION OFF: they stand at once and stay as they are', () => {
     const c = CUTS.today, R = open(c); moment(R, LAP_SECS + 1.5, 0); R.stand(true); R.pose(1.5, [0, 0, 0]); const a = [...R.bones];

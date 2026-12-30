@@ -4,7 +4,7 @@
  *  sheet, one mesh); a picture costs one small table of where they are, and nothing at all while they are not there. */
 import type { AboutFact } from '../../lib/content';
 import { cutFacts, factFaces, paintLabels } from './facts-cut';
-import { CAP, DEEP, DISC, landsAt as landed, lot, MID, MOST_LINES, openRide, strikeAt, TO_HOLE, type Ride } from './facts-ride';
+import { alongWith, CAP, DEEP, DISC, landsAt as landed, lot, MID, MOST_LINES, openRide, strikeAt, TO_HOLE, type Ride } from './facts-ride';
 import * as S from './facts-shaders';
 
 type Values = Record<string, number | ArrayLike<number> | WebGLTexture>;
@@ -59,10 +59,12 @@ export async function openFacts(kit: Kit, facts: readonly AboutFact[]): Promise<
   const lit: Values = { uVP: P, uL: P, uDepth: sheet, uNF: [1, 2], uSS: 1, uOnHim: 1, uHush: hush, uLines: many, uT: 0, uCell: 2, uSize: box, uBones: bonesT };
   const letterV: Values = { uVP: P, uL: P, uBones: bonesT, uSheet: sheet, uT: 0, uCap: CAP, uFoot: 0.85, uSide: SIDES, uDeep: DEEP };
   const fireV: Values = { ...lit, uMid: at, uE1: e1, uE2: e2, uSpan: span, uArc: arc, uFireK: 1.25 }, ringV: Values = { ...lit, uRing: rings, uRingK: ringK, uRingX: ringX, uRingY: ringY, uFarCut: MID[2] * 0.94, uOnHim: 0.35 };
-  const boltV: Values = { ...lit, uA: boltA, uB: boltB, uC: boltC, uW: boltW, uSeed: 0 }, sparkV: Values = { ...lit, uFrom: [TO_HOLE[0] * 250, TO_HOLE[1] * 250, TO_HOLE[2] * 250], uCap: CAP, uLetters: n, uSpark: [1, 0.22, 8], uOnHim: 0.35 };
+  const boltV: Values = { ...lit, uA: boltA, uB: boltB, uC: boltC, uW: boltW, uSeed: 0 }, sparkV: Values = { ...lit, uFrom: f(3), uCap: CAP, uLetters: n, uSpark: [1, 0.22, 8], uOnHim: 0.35 };
   const labelV: Values = { ...lit, uSheet: wordsT, uTile: tiles, uAt: smallAt, uLx: smallX, uLy: smallY, uLabelK: smallK, uSheetSize: size }, all = [fireV, ringV, boltV, sparkV, labelV];
   const strike = { since: -1, n: -1, line: 0 }, auraV: Values = { uAuraOn: 1, uAuraN: many, uAura: aura, uAuraK: auraK, uAuraT: 0, uAuraU: 1 };
-  let bolts = 0, sparks = 0;
+  /** the disc's own middle now */
+  const mid = f(3);
+  let bolts = 0, sparks = 0, there = 0;
 
   /** a place of the stop's space on the picture, px from its foot */
   function onto(x: number, y: number, z: number, out: number[], w: number, h: number): boolean {
@@ -108,6 +110,8 @@ export async function openFacts(kit: Kit, facts: readonly AboutFact[]): Promise<
       ride.pose(t, eye);
       for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) P[c * 4 + r] = VP[r] * L[c * 4] + VP[4 + r] * L[c * 4 + 1] + VP[8 + r] * L[c * 4 + 2] + VP[12 + r] * L[c * 4 + 3];
       const U = h / 1080, X = xy; sparks = sparks_; box[0] = w; box[1] = h;
+      there = 0; for (let l = 0; l < many; l++) there = Math.max(there, line.e[l]);
+      for (let r = 0; r < 3; r++) { const o = alongWith(1 - there) * eye[r]; mid[r] = MID[r] + o; (sparkV.uFrom as Float32Array)[r] = TO_HOLE[r] * 250 + o; }
       letterV.uVP = VP; letterV.uL = L; letterV.uT = t; auraV.uAuraT = t; auraV.uAuraU = U;
       for (const v of all) { v.uVP = VP; v.uL = L; v.uT = t; v.uCell = Math.max(1.5, 3 * U); }
       /* each line stands on a dark of its own making, and each small word in a stillness of its own */
@@ -128,7 +132,7 @@ export async function openFacts(kit: Kit, facts: readonly AboutFact[]): Promise<
       }
       /* and one that goes out over the disc for as long as they stand */
       const p = (t % 5.2) / 5.2, i = many;
-      for (let r = 0; r < 3; r++) { rings[i * 4 + r] = MID[r]; ringX[i * 3 + r] = DISC.e2[r]; ringY[i * 3 + r] = DISC.e1[r]; }
+      for (let r = 0; r < 3; r++) { rings[i * 4 + r] = mid[r]; ringX[i * 3 + r] = DISC.e2[r]; ringY[i * 3 + r] = DISC.e1[r]; }
       rings[i * 4 + 3] = 60 + 150 * p; ringK[i * 2] = ride.u > landed(many - 1) + 0.6 && ride.q === 0 ? 0.5 * Math.sin(Math.PI * p) : 0; ringK[i * 2 + 1] = 2.6;
       strikes();
       gl.bindTexture(gl.TEXTURE_2D, bonesT); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 4, n, gl.RGBA, gl.FLOAT, ride.bones);
@@ -138,8 +142,7 @@ export async function openFacts(kit: Kit, facts: readonly AboutFact[]): Promise<
       for (const v of all) { v.uDepth = depth; (v.uNF as number[])[0] = near; (v.uNF as number[])[1] = far; v.uSS = ss; }
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(none);
       // (the disc itself, for as long as they are there; then what each line stands on)
-      let there = 0; for (let l = 0; l < many; l++) there = Math.max(there, line.e[l]);
-      at.set(MID); e1.set(DISC.e1); e2.set(DISC.e2); span[0] = 44; span[1] = 186; span[2] = -1.75; span[3] = 1.45; arc[3] = 0; fireV.uFireK = 1.25 * clamp(there * 1.6); fireV.uOnHim = 0.3;
+      at.set(mid); e1.set(DISC.e1); e2.set(DISC.e2); span[0] = 44; span[1] = 186; span[2] = -1.75; span[3] = 1.45; arc[3] = 0; fireV.uFireK = 1.25 * clamp(there * 1.6); fireV.uOnHim = 0.3;
       if (there > 0) { set('fire', fireV); gl.drawArrays(gl.TRIANGLES, 0, 72 * 6); }
       fireV.uFireK = 1; fireV.uOnHim = 1;
       for (let l = 0; l < many; l++) if (line.near[l] > 0) {

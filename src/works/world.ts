@@ -37,12 +37,13 @@ import { mountMeadow, type Meadow } from './meadow/view';
 import { floorLight } from './overseer/light';
 import { grey, restsOf, seatOf, type Seat } from './overseer/plan';
 import { mountOverseer, type Overseer, type Sight } from './overseer/view';
+import { shareOf } from './teddy/plan';
 import { mountTeddy, type FloorTeddy } from './teddy/view';
 import { endFilter, endFilters, GRAIN, joltCamera, misregister, streakBurst, type Burst, type Misreg } from './flipfx';
 import { paneToWake } from './hover';
 import { PanController } from './input';
 import { BlankPane } from './blank';
-import { floorLayout, wallBox, type Berth } from './layout';
+import { floorLayout, wallBox, wallSheets, type Berth } from './layout';
 
 import { mountLife, type FloorLife } from './life';
 import { castDot, castLight, FEW, USUAL } from './life-cast';
@@ -593,14 +594,16 @@ export class WorksWorld {
       tug: (i, by) => w.tug(i, by),
       lights: (on) => { w.dark = !on; w.lightGround(on ? 0.3 : 0.09); },
       opened: () => opensAt || w.worldC.scale.x || 1,
+      share: () => shareOf(app.screen.width, app.screen.height, finePointer()),
     });
     w.worldC.addChildAt(w.teddy.front, 4);
     await breath();
     // THE OVERSEER (works/overseer/; owner 2026-12-29: "an impossible giant ... looking down on the panes and everything
     // we've built"): far beyond the house in a deep of his own, over the furniture and under all who live here; the shade under the page's words
-    // over him alone; a dark plate the size of the wall right under the films.
-    const { u0, u1, v0, v1 } = carpet.wall!, IN = 6; // (a little inside the films' own edge)
-    w.overseer = mountOverseer(app, w.worldC, w.seat.at, [floorToWorld(u0 + IN, v0 + IN), floorToWorld(u1 - IN, v0 + IN), floorToWorld(u1 - IN, v1 - IN), floorToWorld(u0 + IN, v1 - IN)], () => opensAt || w.worldC.scale.x || 1);
+    // over him alone; a dark plate right under the films, as far as there are films.
+    const wall = carpet.wall!, IN = 6; // (a little inside the films' own edge)
+    const sheets = wallSheets(placed).map(({ u0, u1, v0, v1 }) => [floorToWorld(u0 + IN, v0 + IN), floorToWorld(u1 - IN, v0 + IN), floorToWorld(u1 - IN, v1 - IN), floorToWorld(u0 + IN, v1 - IN)]);
+    w.overseer = mountOverseer(app, w.worldC, w.seat.at, floorToWorld((wall.u0 + wall.u1) / 2, (wall.v0 + wall.v1) / 2).x, sheets, () => opensAt || w.worldC.scale.x || 1);
     w.worldC.addChildAt(w.overseer.space, 2);
     w.worldC.addChildAt(w.overseer.shade, 3);
     w.worldC.addChildAt(w.overseer.plate, w.worldC.getChildIndex(w.tilesLayer));

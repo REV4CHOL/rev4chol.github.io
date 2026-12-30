@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { aspectRatio, isBlank, parseFloor, parseJson, type Project } from '../src/lib/content';
 import { CHANNELS, channelProjects, type ChannelKey } from '../src/works/channels';
 import { CARD_H, cardSize } from '../src/works/constants';
-import { AIR, floorLayout, wallBox, wallPlan, type Berth, type WallItem } from '../src/works/layout';
+import { AIR, floorLayout, wallBox, wallPlan, wallSheets, type Berth, type WallItem } from '../src/works/layout';
 import { toWorld } from '../src/works/life-plan';
 import { slabBox } from '../src/works/slab';
 import { chapterFloor } from './chapter-floor';
@@ -136,5 +136,28 @@ describe('films are larger than they were, a 4:3 one by a quarter at the least (
       }
     }
     expect(shares.reduce((t, x) => t + x, 0) / shares.length, 'on the average').toBeGreaterThan(1.2);
+  });
+});
+
+// (owner, 2026-12-31, a picture of the AI wall with a black slab in it: "AI's work section got an error here. FIX")
+describe('the dark plate under the films lies under films, and nowhere else', () => {
+  const item = (slug: string, ratio: number, large = false): WallItem => ({ slug, ratio, large });
+  const walls: [string, Berth[]][] = [
+    ...shipped.map(({ key, wall }): [string, Berth[]] => [key, wall]),
+    ['two tall ones beside two of four rows', wallPlan([...Array.from({ length: 11 }, (_, i) => item(`w${i}`, i % 3 ? 16 / 9 : 2.39, i % 4 === 0)), item('t1', 9 / 16), item('t2', 4 / 5)])],
+    ['one row and a tall one', wallPlan([item('a', 16 / 9), item('t', 9 / 16)])], ['a tall one alone', wallPlan([item('t', 9 / 16)])], ['one film', wallPlan([item('a', 16 / 9)])],
+  ];
+  it.each(walls)('%s', (_, wall) => {
+    const sheets = wallSheets(wall), box = wallBox(wall), N = 60;
+    const held = (u: number, v: number, by: number): boolean => wall.some((b) => Math.abs(u - b.u) <= b.w / 2 + by && Math.abs(v - b.v) <= b.h / 2 + by);
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+      const u = box.u0 + ((box.u1 - box.u0) * i) / N, v = box.v0 + ((box.v1 - box.v0) * j) / N, dark = sheets.some((s) => u >= s.u0 - 1e-6 && u <= s.u1 + 1e-6 && v >= s.v0 - 1e-6 && v <= s.v1 + 1e-6);
+      if (held(u, v, 0)) expect(dark, 'under every film').toBe(true);
+      if (dark) expect(held(u, v, AIR), 'only under films and the air between them').toBe(true);
+    }
+  });
+  it('is the whole wall where every row runs to its end, and stops short in AI, whose wall has a tall film beside two of its three rows', () => {
+    for (const { key, wall } of shipped) { const tall = wall.some((b) => b.tall), sheets = wallSheets(wall); if (tall) expect(sheets.length, key).toBeGreaterThan(1); else { expect(sheets.length, key).toBe(1); const box = wallBox(wall); for (const k of ['u0', 'u1', 'v0', 'v1'] as const) expect(sheets[0][k], `${key} ${k}`).toBeCloseTo(box[k], 6); } }
+    expect(shipped.some(({ key, wall }) => key === 'machine' && wall.some((b) => b.tall))).toBe(true);
   });
 });

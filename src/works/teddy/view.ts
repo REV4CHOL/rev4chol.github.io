@@ -47,6 +47,8 @@ export interface TeddyOptions {
   lights(on: boolean): void;
   /** the scale this window opens the floor at: his size is measured there */
   opened(): number;
+  /** how much of his size he has in this window (plan.ts `shareOf`) */
+  share(): number;
 }
 export interface FloorTeddy {
   /** over the meadow, under the films */
@@ -154,7 +156,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       .catch(() => { /* no sheet: what is on it is left out; without the first there is no teddy, and the floor is whole */ });
   };
   const ready = (clip: string): boolean => { const i = sheetOf(clip); fetchSheet(i); return bases.has(i); };
-  const senses = (): BearSenses => ({ ...o.senses(), hand: o.hand(), toys: o.life.toys(), dot: dotFor(o.opened()), toyDot: o.life.dot() });
+  const senses = (): BearSenses => ({ ...o.senses(), hand: o.hand(), toys: o.life.toys(), dot: dotFor(o.opened(), o.share()), toyDot: o.life.dot() });
   /** A frame of his, cut from its sheet once. */
   function cutOf(i: number): Texture | null {
     const f = frames[i], base = bases.get(f[0]);
@@ -279,7 +281,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       const s = worldC.scale.x || 1;
       if (s !== zoomWas) { zoomWas = s; moving = SETTLE_MS; } else if (moving > 0) moving -= dtMs;
       if (reducedMotion()) {
-        if (sized(den, dotFor(o.opened()))) touch();
+        if (sized(den, dotFor(o.opened(), o.share()))) touch();
         if (den.bear.clip !== 'rest' || den.bear.frame) { calm(den); touch(); }
       } else {
         clock += Math.min(dtMs, 250);

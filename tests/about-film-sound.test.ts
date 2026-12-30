@@ -44,7 +44,9 @@ describe('the mix', () => {
       expect(m.of(own)).toBeGreaterThan(0.95);
       for (const n of rooms) if (n !== own) expect(m.of(n)).toBe(0);
       expect(m.outCut).toBeLessThan(700);
-      expect(m.of('wind')).toBeLessThan(0.1);
+      // (through the walls the strong wind outside is still there)
+      expect(m.of('wind')).toBeGreaterThan(0.12); expect(m.of('wind')).toBeLessThan(0.25);
+      expect(m.of('gusts')).toBeLessThan(0.1);
       expect(m.knock).toBeLessThan(mix(heard(stop, { place: 5 })).knock);
     }
   });
@@ -54,7 +56,7 @@ describe('the mix', () => {
       for (const n of rooms) expect(m.of(n)).toBe(0);
       expect(m.outCut).toBeGreaterThan(17000);
       expect(m.of('space')).toBeGreaterThan(0.8);
-      expect(m.of('wind')).toBeGreaterThan(0.4);
+      expect(m.of('wind')).toBeGreaterThan(0.8); expect(m.of('gusts')).toBeGreaterThan(0.5); // (owner 2026-12-30: "the wind up here is strong wind, since we are high up")
       expect(m.of('house')).toBeLessThan(0.5);
     }
   });
@@ -75,7 +77,7 @@ describe('the mix', () => {
     const h = (near: number) => mix(heard(5, { him: { pan: 0, ahead: 0.9, near } })).of('him');
     expect(h(1)).toBeGreaterThan(1.7 * h(0.1));
   });
-  it('the camera going brings the wind', () => { expect(mix(heard(5, { rush: 1 })).of('wind')).toBeGreaterThan(1.3 * mix(heard(5)).of('wind')); });
+  it('the camera going brings the wind', () => { expect(mix(heard(5, { rush: 1 })).of('gusts')).toBeGreaterThan(1.3 * mix(heard(5)).of('gusts')); });
   it('nothing is ever turned over its own level, wherever the lens stands, and nothing steps from one place to the next', () => {
     let was: number[] | null = null;
     for (let p = 0; p <= LAST + 1e-9; p += 1 / 64) {
@@ -220,7 +222,7 @@ describe('what is fetched and held', () => {
   it('the beds first, then the cues, each once', () => {
     const got = order(0), first = got.findIndex((n) => (CUES as readonly string[]).includes(n));
     expect(new Set(got).size).toBe(got.length);
-    expect(got.slice(0, first)).toEqual(['space', 'hole', 'him', 'train', 'wind', 'city', 'house', 'holo']);
+    expect(got.slice(0, first)).toEqual(['space', 'wind', 'gusts', 'hole', 'him', 'train', 'city', 'house', 'holo']);
     expect(got.slice(first).every((n) => (CUES as readonly string[]).includes(n))).toBe(true);
   });
   it('a room\'s bed from the stop before it to the one after, the signal only at the end, the flight all the way', () => {

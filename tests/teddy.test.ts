@@ -6,7 +6,7 @@ import { K } from '../src/works/life-cast';
 import { createLife, keep, startle, stepLife, stream, toFloor, toWorld, type Kind } from '../src/works/life-plan';
 import { radiusOf, slabBox } from '../src/works/slab';
 import {
-  ACTS, calm, chase, clearOf, createDen, dotFor, FACING, GAITS, nearestToy, NEEDS, OPENINGS, perform, poke, pull, REACH, relight, route, SHELVED, shown, sized, stepBear,
+  ACTS, calm, chase, clearOf, createDen, dotFor, FACING, GAITS, nearestToy, NEEDS, OPENINGS, perform, poke, pull, REACH, relight, route, SHELVED, shareOf, shown, sized, stepBear,
   type Act, type BearSenses, type Den, type Toy,
 } from '../src/works/teddy/plan';
 import sheet from '../src/works/teddy/sheet.json';
@@ -103,9 +103,20 @@ describe('he is always as large (owner 2026-12-28: "I want the bear size to alwa
     expect((157 * 1.8) / (157 * 1.2)).toBeCloseTo(1.5, 9);
     expect(dotFor(0.1)).toBeCloseTo(K * 2.4, 9); // (on the smallest windows no larger to the films than his plan allows for)
   });
+  it('on a tablet he is as much of the window as on the owner\'s PC, one size in every chapter and either way up (owner 2026-12-31: "The bear look too big, bigger than PC sizing")', () => {
+    const part = (w: number, h: number, fine: boolean): number => (157 * 1.8 * shareOf(w, h, fine)) / Math.sqrt(w * h), pc = part(2560, 1300, true);
+    for (const [w, h] of [[1366, 939], [1024, 1281], [1180, 736], [820, 1096], [1133, 660], [1280, 672], [800, 1152]] as const) {
+      expect(part(w, h, false), `${w} x ${h}`).toBeCloseTo(pc, 9);
+      expect(157 * 1.8 * shareOf(w, h, false), `${w} x ${h}: still large enough to pet`).toBeGreaterThan(130);
+    }
+    expect(Math.round(157 * 1.8 * shareOf(1366, 939, false))).toBe(175);
+    expect(shareOf(1366, 939, false) / shareOf(1024, 1281, false)).toBeCloseTo(1, 1);
+    for (const [w, h] of [[1280, 900], [1600, 900], [1920, 1080], [2560, 1300]] as const) expect(shareOf(w, h, true), 'a PC as before').toBe(1);
+    expect(shareOf(2732, 2048, false)).toBe(1);
+  });
   it('nothing of the canvas, its fineness or the tier, has a say in it', () => {
     const view = readFileSync('src/works/teddy/view.ts', 'utf8');
-    expect(view).toMatch(/dot: dotFor\(o\.opened\(\)\)/);
+    expect(view).toMatch(/dot: dotFor\(o\.opened\(\), o\.share\(\)\)/);
     expect(view).toMatch(/dot = den\.z \* K/);
     expect(readFileSync('src/works/world.ts', 'utf8')).toMatch(/opened: \(\) => opensAt/);
   });

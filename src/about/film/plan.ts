@@ -6,6 +6,8 @@ import { STOPS } from './contract';
 
 export const LAST = STOPS - 1;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+/** how a leap sets out and comes to rest: the camera (story.ts) and what stands on the picture go by the same */
+export const eased = (t: number): number => t * t * (3 - 2 * t);
 
 /* ------------------------------------------------------------------------------------------------ the frame -- */
 
@@ -39,50 +41,45 @@ export function filmFrame(w: number, h: number, head: number, k = 1): Frame {
 /* ----------------------------------------------------------------------------------------------- the travel -- */
 
 /** The camera's way (owner, 2026-12-30: "Clicking auto travel the camera to the next point where text appear"). `at` is the
- *  story's place, whole at a stop, `to` the stop it goes to. `v` is how fast it goes and which way, 1 being a leg's own time;
- *  the camera eases itself out of a stop and into the next (story.ts), so the place moves evenly. */
-export interface Way { at: number; to: number; v: number; /** the speed of this way, and whether it was hurried */ pace: number; fast: boolean }
+ *  story's place, whole at a stop, `to` the stop it goes to. `v` is how fast it goes, 1 being the way's own time; the camera
+ *  eases itself out of a stop and into the next (story.ts), so the place moves evenly. */
+export interface Way { at: number; to: number; v: number; fast: boolean; leap: Leap | null }
+/** STRAIGHT THERE (owner, 2026-12-31: "Whenever the user press a button to go back to a specific scene, just bring the camera
+ *  straight to that scene, no need to go through each scene in backward fashion again"). Only the way ON, from a stop to the
+ *  next one, is the film's own; every other is a leap: `t` 0..1 of it in `secs`, past no other scene. The way it was on, `from`,
+ *  runs on underneath and is left bit by bit, so that a leap in mid-way is no jolt. `at` is beside the stop it goes to. */
+export interface Leap { from: Way; t: number; secs: number }
 /** A click under way: about three times as fast, to the same stop. */
 export const HURRY = 3;
-/** Several stops at once: this much faster for each more than one, and never more than that. */
-const EACH = 0.3, MOST = 3.2;
-/** How fast the speed itself changes, 1/s: a hurry is no jolt, and a way back goes through standing still. */
+/** How fast the speed itself changes, 1/s: a hurry is no jolt. */
 const PULL = 6;
 /** The longest a frame may count for, s: after a hold-up the camera goes on from where it was seen last. */
 export const LONGEST = 0.1;
 
-export const still = (n: number): Way => ({ at: clamp(Math.round(n), 0, LAST), to: clamp(Math.round(n), 0, LAST), v: 0, pace: 1, fast: false });
+export const still = (n: number): Way => ({ at: clamp(Math.round(n), 0, LAST), to: clamp(Math.round(n), 0, LAST), v: 0, fast: false, leap: null });
 export const resting = (w: Way): boolean => w.at === w.to;
-const speed = (w: Way): number => (w.fast ? Math.max(HURRY, 1.6 * w.pace) : w.pace);
 
-/** Sets out for stop `n`, or turns to it on the way. The stop it goes to already is a hurry. */
-export function setOut(w: Way, n: number): Way {
+/** Sets out for stop `n`, straight there in `secs` where the film has no way of its own. The stop it goes to already is a hurry. */
+export function setOut(w: Way, n: number, secs = 2.4): Way {
   const to = clamp(Math.round(n), 0, LAST);
-  if (to === w.at) return still(to);
   if (to === w.to) return hurry(w);
-  const far = Math.abs(to - w.at), pace = Math.min(MOST, 1 + EACH * (Math.ceil(far) - 1)), next = { at: w.at, to, v: w.v, pace, fast: false };
-  return resting(w) ? { ...next, v: Math.sign(to - w.at) * pace } : next;
+  if (resting(w) && to === w.at + 1) return { at: w.at, to, v: 1, fast: false, leap: null };
+  return { at: to + (to < w.to ? 1 : -1), to, v: 1, fast: false, leap: { from: w, t: 0, secs } };
 }
+/** where the way began, as the sound counts it */
+export const leftAt = (w: Way): number => (w.leap ? w.leap.from.at : w.at);
 export const hurry = (w: Way): Way => (resting(w) || w.fast ? w : { ...w, fast: true });
 
-/** `dt` seconds on. `secs` says how long the way between two neighbouring stops takes. */
+/** `dt` seconds on. `secs` says how long the film's own way between two neighbouring stops takes. */
 export function advance(w: Way, dt: number, secs: (from: number, to: number) => number): Way {
   if (resting(w)) return w;
-  const goal = Math.sign(w.to - w.at) * speed(w), off = goal - w.v, ramp = Math.min(dt, Math.abs(off) / PULL);
-  const v = ramp < dt ? goal : w.v + Math.sign(off) * PULL * dt;
+  const goal = w.fast ? HURRY : 1, off = goal - w.v, ramp = Math.min(dt, Math.abs(off) / PULL), v = ramp < dt ? goal : w.v + Math.sign(off) * PULL * dt;
   // (the way gone in this time: evenly up to the new speed, then at it)
-  const gone = ((w.v + v) / 2) * ramp + v * (dt - ramp), dir = Math.sign(gone);
-  let at = w.at, left = Math.abs(gone);
-  while (left > 0) {
-    const next = dir > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1;
-    if (next < 0 || next > LAST) return { ...w, v: 0 };
-    const all = secs(next - dir, next), need = Math.abs(next - at) * all;
-    if (left < need) { at += (dir * left) / all; break; }
-    at = next;
-    left -= need;
-    if (at === w.to) return still(at);
-  }
-  return { ...w, at, v };
+  const gone = ((w.v + v) / 2) * ramp + v * (dt - ramp), dir = Math.sign(w.to - w.at), leap = w.leap;
+  const t = leap ? leap.t + gone / leap.secs : 1 - (w.to - w.at) + gone / secs(w.to - 1, w.to);
+  // (a hair short is there: sums of small steps)
+  if (t >= 1 - 1e-9) return still(w.to);
+  return { ...w, v, at: w.to - dir * (1 - t), leap: leap && { ...leap, t, from: advance(leap.from, dt, secs) } };
 }
 
 /** How long it still takes, s: the sound of a move must land as the camera does. */
@@ -112,12 +109,12 @@ export function asked(key: string, shift: boolean): Ask | null {
   return key === 'Home' ? 'first' : key === 'End' ? 'last' : null;
 }
 /** The stop that is asked for. On the way, the way's own direction is its own stop (a hurry: no text is ever skipped), and
- *  the other is the stop it has just left. */
+ *  the other is the stop it has just left, which after a leap may be far. */
 export function stopFor(ask: Ask, w: Way): number {
   if (ask === 'first' || ask === 'last') return ask === 'first' ? 0 : LAST;
   const dir = ask === 'on' ? 1 : -1;
   if (resting(w)) return clamp(w.to + dir, 0, LAST);
-  return Math.sign(w.to - w.at) === dir ? w.to : dir > 0 ? Math.ceil(w.at) : Math.floor(w.at);
+  return Math.sign(w.to - w.at) === dir ? w.to : w.leap ? w.leap.from.to : w.to - 1;
 }
 
 /** ONE TURN OF THE WHEEL IS ONE STOP. Its steps, however small, are one turn until the wheel has stood still for WHEEL_REST ms;
@@ -179,11 +176,25 @@ export function faceWidth(k: number, room: number, u: number): number {
 /** Where the photo hangs from the mark over the roof, dots to the right and down, and what of it stands there: its middle (0), or its
  *  right edge (-1): at the first two stops it ends where the sign's first letter begins, however large it is. (It is dark between
  *  these stops, so it is never seen to go from one to the next.) */
-export const faceShift = (place: number): readonly [number, number, 0 | -1] => (place < 3 ? [-8.8, 7.6, -1] : place < 7 ? [15.4, -2.4, 0] : [-0.8, 0, 0]);
+export const faceShift = (place: number): readonly [number, number, number] => (place < 3 ? [-8.8, 7.6, -1] : place < 7 ? [15.4, -2.4, 0] : [-0.8, 0, 0]);
+/** The same on any way: on a leap from one scene that has the photo to another it glides from its one place to the other. */
+export function shiftOn(w: Way): readonly [number, number, number] {
+  if (!w.leap) return faceShift(w.at);
+  const a = shiftOn(w.leap.from), b = faceShift(w.to), k = eased(w.leap.t);
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+}
 
-/** The words' size, px: as the building's distance has it, within a tenth of its size in the approved still. */
+/** The photo's foot, and the lowest it may be: it comes to rest there softly, over the last `soft` px, so that it still sways a little with its roof. */
+export function footRests(foot: number, low: number, soft: number): number {
+  const near = Math.max(0, 1 - Math.abs(foot - low) / soft);
+  return Math.min(foot, low) - near * near * soft / 4;
+}
+
+/** THE BOARD (INITIATE CONTACT?) against its first size (owner, 2026-12-31: "The initiate contact board must be smaller"): its words, its room (film.css, --b) and its hand. */
+export const BOARD = 0.65;
+/** The words' size, px: as the building's distance has it, within a tenth of that size. */
 export function signalSize(k: number, u: number): number {
-  return clamp(9.2 * k, 84 * u, 100 * u);
+  return BOARD * clamp(9.2 * k, 84 * u, 100 * u);
 }
 
 /** The photo's and the signal's laid-out size, px: the one they have while the wanted one stays near it (the rest is a scale,

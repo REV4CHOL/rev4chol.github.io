@@ -27,6 +27,28 @@ export function wallBox(placed: readonly Berth[]): { u0: number; u1: number; v0:
   return all;
 }
 
+/** WHERE THE WALL HAS FILMS, as whole boxes laid over one another. A vertical film stands beside two rows, so the wall's other rows
+ *  end short of it and the wall's own box has empty floor in it: each box here runs from the rows' left end to where a row ends,
+ *  through every row beside it that goes at least as far. What lies under the films is cut to these, never to `wallBox` (owner,
+ *  2026-12-31, of the AI wall: a black slab stood where no film does). */
+export function wallSheets(placed: readonly Berth[]): { u0: number; u1: number; v0: number; v1: number }[] {
+  const all = wallBox(placed), byRow = new Map<number, Berth[]>();
+  for (const b of placed) if (!b.tall) byRow.set(b.row, [...(byRow.get(b.row) ?? []), b]);
+  if (!byRow.size) return placed.length ? [all] : [];
+  const rows = [...byRow.values()].map((films) => {
+    const { v0, v1 } = wallBox(films), mid = (v0 + v1) / 2;
+    return { v0, v1, u1: wallBox(placed.filter((b) => Math.abs(b.v - mid) < b.h / 2)).u1 };
+  }).sort((a, b) => a.v0 - b.v0);
+  const out = new Map<string, { u0: number; u1: number; v0: number; v1: number }>();
+  rows.forEach((r, i) => {
+    let a = i, b = i;
+    while (a > 0 && rows[a - 1].u1 > r.u1 - 1) a--;
+    while (b < rows.length - 1 && rows[b + 1].u1 > r.u1 - 1) b++;
+    out.set(`${a}-${b}`, { u0: all.u0, u1: r.u1, v0: rows[a].v0, v1: rows[b].v1 });
+  });
+  return [...out.values()];
+}
+
 /** Two rows after film `i` of row `a` went to row `b`, in the place of its film `j` (or beside its films, `j` under 0). */
 function trade(rows: readonly number[][], a: number, i: number, b: number, j: number): number[][] {
   const x = rows[a][i], y = j < 0 ? null : rows[b][j];

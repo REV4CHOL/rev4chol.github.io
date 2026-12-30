@@ -87,10 +87,15 @@ export const lot = (n: number): number => { const s = Math.sin(n * 91.345 + 7.13
 /* ---------------------------------------------------------------- his face, and the room it leaves */
 /** the gap kept to his face, to the window's edge, and how softly they begin to give way, radians */
 const GAP = 2 * RAD, EDGE = 1.6 * RAD, SOFT = 3 * RAD;
+/** the smallest a line ever is (only in a window about as tall as wide, while his face fills it) */
+const LEAST = 0.03;
 /** THE LEAP, by how far his face has come, radians of the lens: a letter's own, from the first to the last of a line, and from line to line */
 const LEAP = 4.4 * RAD, ROW = 2 * RAD, LINES = 2.1 * RAD;
 /** how long before it, and after, a line keeps its way up and down free */
 const SOON = 7 * RAD;
+/** THE HOLE IS ENDLESSLY FAR: a camera that sets off takes its place in the picture along. So whatever is on its way there goes with the camera too, the
+ *  more the nearer it is to the hole: 0..1 */
+export const alongWith = (k: number): number => ease(k * 2);
 /** how much farther than it looks a letter is while he hides it, and the part of the spiral it is so for */
 const BEHIND = 6, HIDDEN = 0.42;
 
@@ -215,7 +220,7 @@ export function openRide(lines: readonly RideLine[], glyphs: readonly RideGlyph[
   /** the two places of a line now: to the left of his face, and to its right */
   function slots(l: number): void {
     const h = home[l], most = Math.atan(wide) - EDGE, across = h.left + h.right, soon = 1 - ease((Math.abs(centre - l * apart) - (LEAP + ROW) / 2) / SOON), from = Math.atan(mix(faceAt[l * 2], overAt[l * 2], soon)) - GAP, to = Math.atan(mix(faceAt[l * 2 + 1], overAt[l * 2 + 1], soon)) + GAP;
-    const kl = less(1, Math.max(0.2, (from + most - SOFT / 4) / across), 0.12), kr = less(1, Math.max(0.2, (most - to - SOFT / 4) / across), 0.12);
+    const kl = less(1, Math.max(LEAST, (from + most - SOFT / 4) / across), 0.12), kr = less(1, Math.max(LEAST, (most - to - SOFT / 4) / across), 0.12);
     slotK[l * 2] = kl; slotAz[l * 2] = less(h.az, from - h.right * kl, SOFT); slotK[l * 2 + 1] = kr; slotAz[l * 2 + 1] = -less(-h.az, -(to + h.left * kr), SOFT);
   }
   /** how far a letter of a line is on its leap: the topmost line goes first, the lowest, which needs the most room, as his face is in the middle; of a
@@ -229,12 +234,13 @@ export function openRide(lines: readonly RideLine[], glyphs: readonly RideGlyph[
     hand = centre < -26 * RAD || centre > 60 * RAD ? way : centre > 0 && !past ? -1 : 1;
   }
   function step(dt: number, place: number, to: number): void {
-    const off = Math.abs(place - FACTS_AT), here = to === FACTS_AT;
+    // (`off`: how much of the way is between them: on a leap from far, `place` is beside the stop it goes to from the first)
+    const here = to === FACTS_AT, off = here ? Math.abs(place - to) : 1 - Math.min(1, Math.abs(place - to));
     if (u < 0) { if (here && off < CALLED) { u = 0; q = 0; past = centre < begins + 6.5 * RAD; choose(-1); } return; }
     if (past && (centre < ends || centre > 26 * RAD)) past = false; // (he is by)
     if (here) { if (q > 0) q = Math.max(0, q - dt / BACK_IN); else u += dt; return; }
     // (back is the way they came, on is on along the disc; those still coming turn on their own way)
-    if (q === 0 && u > landsAt(many - 1) + 0.3) choose(place > FACTS_AT || (off === 0 && to > FACTS_AT) ? 1 : -1);
+    if (q === 0 && u > landsAt(many - 1) + 0.3) choose(to > FACTS_AT ? 1 : -1);
     q = Math.max(q + dt / OUT, (off - 0.04) / 0.4);
     if (q >= 1) { u = -1; q = 0; }
   }
@@ -255,7 +261,7 @@ export function openRide(lines: readonly RideLine[], glyphs: readonly RideGlyph[
   function pose(t: number, eye: ArrayLike<number>): void {
     for (let l = 0; l < many; l++) {
       const h = home[l], g = lines[l], s = clamp((u - FIRST - NEXT * l) / RIDE), gone_ = clamp(q * 1.25 - 0.12 * (many - 1 - l) * (2 / Math.max(2, many - 1))), e = u < 0 ? 0 : (1 - (1 - s) ** 3) * (1 - gone_ * gone_), k = 1 - e, there = ease((u - FIRST - NEXT * l - RIDE * 0.8) / 0.4) * (1 - ease(gone_ * 7));
-      const r = h.r - (h.r - 6) * k, back = hand * 3 * k, sway = 0.004 * Math.sin(t * 0.7 + l), hid = hides && k > HIDDEN, K = hid ? BEHIND : 1 - 0.62 * ease(k * 5), size = 0.03 + 0.97 * e ** 0.7, give = ease(e * 1.15);
+      const r = h.r - (h.r - 6) * k, back = hand * 3 * k, sway = 0.004 * Math.sin(t * 0.7 + l), hid = hides && k > HIDDEN, K = hid ? BEHIND : 1 - 0.62 * ease(k * 5), size = 0.03 + 0.97 * e ** 0.7, give = ease(e * 1.15), off = alongWith(k);
       slots(l);
       let word = there, mid = 0;
       for (let i = g.first, j = 0; j < g.count; i++, j++) {
@@ -272,7 +278,7 @@ export function openRide(lines: readonly RideLine[], glyphs: readonly RideGlyph[
           for (let c = 0; c < 3; c++) {
             const m0 = M[c * 3], m1 = M[c * 3 + 1], m2 = M[c * 3 + 2];
             for (let d = 0; d < 3; d++) bones[o + c * 4 + d] = (m0 * ways[d * 3] + m1 * ways[d * 3 + 1] + m2 * ways[d * 3 + 2]) * size1 * K;
-            bones[o + c * 4 + 3] = eye[c] + (m0 * w[0] + m1 * w[1] + m2 * w[2] - eye[c]) * K;
+            bones[o + c * 4 + 3] = eye[c] + (m0 * w[0] + m1 * w[1] + m2 * w[2] + (off - 1) * eye[c]) * K;
           }
         } else for (let c = 0; c < 12; c++) bones[o + c] = 0;
         bones[o + 12] = e > 0 && e < 1 ? 0.55 * k + 0.25 * Math.min(1, k * 6) : 0.3 * over; bones[o + 13] = e < 0.985 || (p > 0 && p < 1) ? 1 : 0; bones[o + 14] = glyphs[i].w / 2; bones[o + 15] = l;
@@ -284,13 +290,15 @@ export function openRide(lines: readonly RideLine[], glyphs: readonly RideGlyph[
       for (let c = 0; c < 3; c++) {
         const m0 = M[c * 3], m1 = M[c * 3 + 1], m2 = M[c * 3 + 2], o = l * 3 + c; let at = 0, x_ = 0, y_ = 0;
         line.e1[o] = m0 * DISC.e1[0] + m1 * DISC.e1[1] + m2 * DISC.e1[2]; line.e2[o] = m0 * DISC.e2[0] + m1 * DISC.e2[1] + m2 * DISC.e2[2];
-        line.mid[o] = eye[c] + (m0 * mix(h.A[0], MID[0], kk) + m1 * mix(h.A[1], MID[1], kk) + m2 * mix(h.A[2], MID[2], kk) - eye[c]) * K;
+        line.mid[o] = eye[c] + (m0 * mix(h.A[0], MID[0], kk) + m1 * mix(h.A[1], MID[1], kk) + m2 * mix(h.A[2], MID[2], kk) + (off - 1) * eye[c]) * K;
         for (let d = 0; d < 3; d++) { const m = M[c * 3 + d]; x_ += m * ways[d]; y_ += m * DISC.up[d]; at += m * (h.A[d] + DISC.up[d] * h.lift * kk); }
-        small.x[o] = x_ * cap; small.y[o] = y_ * cap; small.at[o] = at - x_ * half;
+        small.x[o] = x_ * cap; small.y[o] = y_ * cap; small.at[o] = at - x_ * half + off * eye[c];
       }
       // (a hair nearer than the letters under it, so that none of them stands in it)
       for (let c = 0; c < 3; c++) small.at[l * 3 + c] *= 0.975;
-      line.e[l] = e; line.word[l] = u < 0 ? 0 : word; line.k[l] = kk * K; line.r[l] = r; line.near[l] = hid ? 0 : ease((e - 0.6) / 0.4) * (1 - Math.min(1, 12 * p * (1 - p)));
+      line.e[l] = e;
+      // (a small word keeps its size, and goes while its line is narrower than it)
+      line.word[l] = u < 0 ? 0 : word * ease((((h.left + h.right) * kk * LENS) / (g.word * SMALL) - 0.9) / 0.15); line.k[l] = kk * K; line.r[l] = r; line.near[l] = hid ? 0 : ease((e - 0.6) / 0.4) * (1 - Math.min(1, 12 * p * (1 - p)));
     }
   }
 
