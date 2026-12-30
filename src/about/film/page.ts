@@ -23,7 +23,8 @@ const CONTACT = '/contact.html';
 /** the engine has this long to come and open, and this long for its first frame, before the other page is put up */
 const OPEN_MS = 15000, FIRST_MS = 6000;
 /** the bars' opening, and the longest the flight is waited for */
-const BARS_MS = 1100, FLY_MS = 9000;
+const BARS_MS = 1100, FLY_MS = 9000, WAY_MS = 5000;
+const SCROLLS = /^( |Arrow(Up|Down)|Page(Up|Down)|Home|End)$/;
 /** from this place on CONTACT is fetched, so that the press waits for nothing */
 const NEAR_END = 7.9;
 
@@ -118,7 +119,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     cam = calm || (!theirs && now - opened < 1500) ? { x: to, v: 0 } : follow(cam, to, (now - last) / 1000);
     last = now;
     if (cam.x !== asked) stage.go((asked = cam.x)); // (MOTION OFF: a frame is drawn for every asking)
-    if (cam.x >= NEAR_END && !near && !calm) { near = true; atIdle(() => void import('./handover').then((m) => m.prepareContact()).catch(() => { near = false; })); }
+    if (cam.x >= NEAR_END && !near && !calm) { near = true; atIdle(() => void import('./handover').then((m) => m.prepareContact()).catch(() => {})); } // (once: the press asks for it again)
     return r;
   };
 
@@ -242,7 +243,8 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     sound.whoosh();
     // the page stands still under the flight; its scroll bar stays, so that nothing moves by its width
     const held = new AbortController();
-    const stop = (e: Event) => { if (!(e as WheelEvent).ctrlKey) e.preventDefault(); };
+    // (the keys that scroll, and no other: a reload, Back and Tab are the browser's)
+    const stop = (e: Event) => { const k = e as KeyboardEvent; if (!k.ctrlKey && !k.altKey && !k.metaKey && (e.type !== 'keydown' || SCROLLS.test(k.key))) e.preventDefault(); };
     for (const ev of ['wheel', 'touchmove', 'keydown']) window.addEventListener(ev, stop, { passive: false, signal: held.signal });
     try {
       const way = import('./handover');
@@ -255,14 +257,14 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
       const flown = stage.fly();
       box.animate([{ clipPath: cut }, { clipPath: 'inset(0px 0 0px 0)' }], { duration: BARS_MS, easing: 'cubic-bezier(0.5, 0, 0.2, 1)' });
       await inTime(flown, FLY_MS, 'the flight');
-      await (await way).handOver(stage, site);
+      await (await inTime(way, WAY_MS, 'the way into CONTACT')).handOver(stage, site);
     } catch (e) {
       console.warn('[revachol] the way into the hole', e);
       if (!gone) leaveTo(CONTACT);
     } finally { held.abort(); }
   }
 
-  onPageEnd(() => { cancelAnimationFrame(due); de.classList.remove('rvl-film'); });
+  onPageEnd(() => { cancelAnimationFrame(due); de.classList.remove('rvl-film'); opening = null; lost = () => {}; });
 }
 
 const atIdle = (run: () => void): void => { if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 1500 }); else setTimeout(run, 200); };

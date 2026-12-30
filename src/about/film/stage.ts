@@ -5,7 +5,7 @@
  *  own frame times choose how fine (`GRADES`), down at once and up slowly. Owner, 2026-12-30: "minimize memory use, and ensure it runs
  *  on weaker devices": the buffers are the size of the picture, no larger than the grade says, and all of it goes when the film ends. */
 import { partAt } from '../../works/overseer/city-plan';
-import { quality } from '../../lib/quality';
+import { quality, startTier } from '../../lib/quality';
 import type { FilmStage, Mark, OpenStage } from './contract';
 import { CLOUDS, cloudAt, comes, type Place } from './clouds';
 import * as G from './shaders';
@@ -22,6 +22,8 @@ export const GRADES = [
   { wide: 2560, ss: 2, taps: 44, rays: 40, fine: true, fps: 60, dust: 170 },
 ] as const;
 const OPENS = [0, 1, 4] as const;
+/** what a grade costs beside another, as measured on the weakest graphics at hand (2026-12-30) */
+const COST = [0.16, 0.22, 0.31, 0.67, 1, 1.7] as const;
 /** The film's shape, and the lens: the tangent of half the height it sees (24 mm on a full frame, cut to that shape). */
 const SHAPE = 1920 / 804, TALL = (18 / 24) / SHAPE;
 /** The painting was made at this many px a unit of the lens: every width given in px is of that picture. */
@@ -55,7 +57,11 @@ type Values = Record<string, number | ArrayLike<number> | WebGLTexture>;
 export const openStage: OpenStage = async (canvas, { calm }) => {
   const made = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   if (!made) throw new Error('no WebGL2');
-  const gl = made;
+  // (a film that cannot open leaves nothing on the card for the page that is put up instead)
+  try { return await build(made, canvas, calm); } catch (e) { made.getExtension('WEBGL_lose_context')?.loseContext(); throw e; }
+};
+
+async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm: boolean): Promise<FilmStage> {
   if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('no float buffers');
   if ((gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) < 8192) throw new Error('its pictures are too large for this card');
   const quick = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
@@ -192,25 +198,31 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
   }
 
   /* ---------------------------------------------------------------- the picture's size, by the grade */
-  let grade: number = OPENS[quality.tier()], ceiling: number = GRADES.length - 1, W = 0, H = 0, focal = 0, cssK = 1, boxW = 1, boxH = 1, B!: Record<'hi' | 'cloud' | 'sky' | 'pic' | 'half' | 'most' | 'blur' | 'out' | 'q0' | 'q1' | 'q2' | 'e0' | 'e1' | 's0' | 's1' | 'k0' | 'k1' | 'r0' | 'r1', Target>;
-  const pinned = /[?&]film-grade=(\d)/.exec(location.search);
-  if (pinned) grade = ceiling = Math.min(ceiling, +pinned[1]);
+  // (graphics that are part of the processor open two steps lower, whatever the rest of the machine is)
+  const named = gl.getExtension('WEBGL_debug_renderer_info'), chip = named ? String(gl.getParameter(named.UNMASKED_RENDERER_WEBGL)) : undefined;
+  let grade: number = OPENS[Math.min(quality.tier(), startTier({ coarse: false, gpu: chip }))], ceiling: number = GRADES.length - 1, W = 0, H = 0, focal = 0, cssK = 1, boxW = 1, boxH = 1, B!: Record<'hi' | 'cloud' | 'sky' | 'pic' | 'half' | 'most' | 'blur' | 'out' | 'q0' | 'q1' | 'q2' | 'e0' | 'e1' | 's0' | 's1' | 'k0' | 'k1' | 'r0' | 'r1', Target>;
+  // (for the checks: `film-grade` holds a grade, `film-open` only opens at it)
+  const pinned = /[?&]film-grade=(\d)/.exec(location.search), asked_ = pinned ?? /[?&]film-open=(\d)/.exec(location.search);
+  if (asked_) grade = Math.min(ceiling, +asked_[1]);
+  if (pinned) ceiling = grade;
   let place = 0, flying = -1, clock = 0, skyKey = '';
   /** px of the picture a CSS px takes at a grade: never more than the screen has */
   const finer = (g: number): number => Math.min(window.devicePixelRatio || 1, GRADES[g].wide / SHAPE / (2 * TALL * focal), 4096 / boxW);
-  function measure(): void {
+  /** Sets the picture's size; true when it is another than before (the canvas is then empty). */
+  function measure(): boolean {
     boxW = Math.max(1, canvas.clientWidth); boxH = Math.max(1, canvas.clientHeight);
     // (on the way into the hole the bars open: the picture grows, what it shows keeps its size)
     if (flying < 0 || !focal) focal = boxH / 2 / TALL;
     const g = GRADES[grade], k = finer(grade);
     const w = Math.max(64, Math.round(boxW * k)), h = Math.max(32, Math.round(boxH * k));
     cssK = w / boxW;
-    if (B && w === W && h === H && B.hi.w === w * g.ss) return;
+    if (B && w === W && h === H && B.hi.w === w * g.ss) return false;
     W = w; H = h; canvas.width = W; canvas.height = H;
     let_go();
     skyKey = '';
     const q = (d: number, f: Format): Target => target(W / d, H / d, f);
     B = { hi: target(W * g.ss, H * g.ss, LIGHT, RGBA, DEPTH), cloud: target(W / 2, H / 2, HALF, DEPTH), sky: q(1, LIGHT), pic: q(1, HALF), half: q(2, HALF), most: target(W / 32 + 1, H / 32 + 1, HALF), blur: q(2, HALF), out: q(1, LIGHT), q0: q(4, LIGHT), q1: q(4, LIGHT), q2: q(4, LIGHT), e0: q(8, LIGHT), e1: q(8, LIGHT), s0: q(16, LIGHT), s1: q(16, LIGHT), k0: target(W / 16, H / 8, LIGHT), k1: target(W / 16, H / 8, LIGHT), r0: q(4, HALF), r1: q(4, HALF) };
+    return true;
   }
   const into = (t: Target | null, clear = false): void => { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.f : null); gl.viewport(0, 0, t ? t.w : W, t ? t.h : H); if (clear) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } };
   const paint = (t: Target | null, p: Program, v: Values): void => { into(t); set(p, v); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); };
@@ -295,32 +307,37 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
   }
 
   /* ---------------------------------------------------------------- the clock, and the machine's own measure */
-  let raf = 0, going = false, before = 0, ended = false, shown = 0, skipped = false;
+  let raf = 0, going = false, before = 0, ended = false, shown = 0;
   const times: number[] = [];
-  let changed = 0, low = 0, query: WebGLQuery | null = null, waiting = false, card = 0;
+  let changed = 0, low = 0, query: WebGLQuery | null = null, waiting = false, card = 0, readings = -1;
   function readCard(): void {
     if (!clockOf || !query || !waiting || !gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) return;
     waiting = false;
-    if (!gl.getParameter(clockOf.GPU_DISJOINT_EXT)) { const ms = (gl.getQueryParameter(query, gl.QUERY_RESULT) as number) / 1e6; card = card ? card * 0.7 + ms * 0.3 : ms; }
+    if (!gl.getParameter(clockOf.GPU_DISJOINT_EXT)) { const ms = (gl.getQueryParameter(query, gl.QUERY_RESULT) as number) / 1e6; if (++readings > 0) card = card ? card * 0.7 + ms * 0.3 : ms; } // (the first of a new size is a start, not a measure)
   }
-  function regrade(to: number, now: number): void { grade = to; changed = now; times.length = 0; card = 0; low = 0; measure(); }
+  function regrade(to: number, now: number): void { grade = to; changed = now; times.length = 0; card = 0; readings = -1; low = 0; measure(); }
+  const costs = (g: number): number => (card * COST[g]) / COST[grade];
   function judge(dt: number, now: number): void {
     if (pinned || dt > 250) { times.length = 0; return; }
+    if (now < changed) return;
     times.push(dt);
-    if (times.length < 45) return;
     const mean = times.reduce((s, v) => s + v, 0) / times.length, due = 1000 / GRADES[grade].fps;
+    // (frames late, and the card's own clock says why: at once to the grade it has time for)
+    if (times.length >= 14 && readings > 2 && card > 12.5 && mean > due * 1.2 && grade > 0) { let to = grade - 1; while (to > 0 && costs(to) > 11) to--; ceiling = grade - 1; regrade(to, now); return; }
+    if (times.length < 45) return;
     times.length = 0;
-    // (down when it cannot hold 45 a second, two looks in a row; up only where the card itself says it has room for twice as much)
-    if (mean > due * 1.34 && now - changed > 1200) { if (++low > 1 && grade > 0) { ceiling = grade - 1; regrade(grade - 1, now); } } else low = 0;
-    if (low === 0 && card > 0 && card < 5.5 && grade < ceiling && (finer(grade + 1) > finer(grade) || GRADES[grade + 1].ss > GRADES[grade].ss) && now - changed > 5000 && flying < 0) regrade(grade + 1, now);
+    // (a browser without that clock: down when it cannot hold 45 a second, two looks in a row, two steps where it is far off; up only where the
+    // card itself says it has the room)
+    if (mean > due * 1.34) { const far = mean > due * 1.9; if ((++low > 1 || far) && grade > 0) { ceiling = grade - 1; regrade(Math.max(0, grade - (far ? 2 : 1)), now); return; } } else low = 0;
+    if (low === 0 && readings > 2 && grade < ceiling && costs(grade + 1) < 8.5 && (finer(grade + 1) > finer(grade) || GRADES[grade + 1].ss > GRADES[grade].ss) && now - changed > 5000 && flying < 0) regrade(grade + 1, now);
   }
   function frame(now: number): void {
     raf = going ? requestAnimationFrame(frame) : 0;
     // (a start is never judged: the page is still opening, the card still making its programs)
-    if (!before) changed = now + 1500;
+    if (!before) changed = now + 500;
     const dt = before ? now - before : 16.7;
-    if (GRADES[grade].fps === 30 && dt < 25 && !skipped && before) { skipped = true; return; }
-    skipped = false; before = now;
+    if (GRADES[grade].fps === 30 && before && dt < 25) return;
+    before = now;
     clock += Math.min(dt, 100) / 1000;
     if (flying >= 0) flying += Math.min(dt, 50) / 1000;
     judge(dt, now); readCard();
@@ -328,7 +345,7 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
   }
   function paintOne(): void {
     if (ended || gl.isContextLost()) return;
-    const time = clockOf && !waiting && shown % 20 === 0;
+    const time = clockOf && !waiting && shown % (readings < 4 ? 3 : 20) === 0;
     if (time) { query ??= gl.createQuery(); gl.beginQuery(clockOf.TIME_ELAPSED_EXT, query!); }
     draw(calm ? 0 : clock);
     if (time) { gl.endQuery(clockOf.TIME_ELAPSED_EXT); waiting = true; }
@@ -342,14 +359,14 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
   const stage: FilmStage = {
     canvas, marks, onFrame: null, onLost: null,
     go(to) { place = clamp(to, 0, STORY.length - 1); if (calm && !going) requestAnimationFrame(() => paintOne()); },
-    resize() { if (ended || gl.isContextLost()) return; measure(); if (!going) paintOne(); },
+    resize() { if (ended || gl.isContextLost()) return; if (measure() || !going) paintOne(); },
     run(on) { if (on === going || ended) return; going = on && !calm; before = 0; times.length = 0; if (going) raf = requestAnimationFrame(frame); else { cancelAnimationFrame(raf); if (on) paintOne(); } },
     fly() { flying = 0; stage.resize(); stage.run(true); return new Promise((r) => { landed = r; }); },
-    destroy() { if (ended) return; stage.run(false); ended = true; canvas.removeEventListener('webglcontextlost', lost); let_go(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+    destroy() { if (ended) return; stage.run(false); ended = true; canvas.removeEventListener('webglcontextlost', lost); let_go(); gl.getExtension('WEBGL_lose_context')?.loseContext(); stage.onFrame = stage.onLost = null; delete (window as unknown as { rvlFilm?: unknown }).rvlFilm; },
   };
   measure();
   gl.getError();
   // (for the checks, as rvlWorld is for the floor)
   (window as unknown as { rvlFilm?: unknown }).rvlFilm = { stage, state: () => ({ grade, w: W, h: H, card: +card.toFixed(2), shown, place, flying, error: gl.getError(), disc: drawnTurn }), at: (t: number, p?: number, f = -1) => { stage.run(false); clock = t; flying = f; if (p !== undefined) place = p; paintOne(); }, still: () => { paintOne(); return canvas.toDataURL('image/png'); } };
   return stage;
-};
+}

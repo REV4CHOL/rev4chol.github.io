@@ -72,6 +72,8 @@ startPage(
       ];
     }),
   ],
+  // (the film keeps its own measure of the machine, as STORY's city does: its frames say nothing of the pages after it)
+  { govern: !film },
 );
 
 const pad2 = (n: number) => String(n).padStart(2, '0');

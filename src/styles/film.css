@@ -49,6 +49,8 @@ html.rvl-film .nav::before { display: none; }
 }
 .film .swipe-cue .swc-kicker { font-weight: 600; font-size: max(11px, calc(12px * var(--f-u))); line-height: 1; letter-spacing: 0.24em; padding-left: 0.24em; margin: 0; opacity: 1; }
 .film .swipe-cue .swc-chevron { display: none; }
+/* (about.css takes the words away in a narrow PC window, where they stood on the bio: here the bar is theirs) */
+html.rvl-narrow .film .swipe-cue[data-state="scroll"] .swc-kicker { display: block; }
 
 /* ---- the facts, in the hole's black ---- */
 .f-facts {

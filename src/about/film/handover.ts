@@ -18,6 +18,8 @@ const CONTACT = '/contact.html';
 const MOSH_MS = 1500;
 /** the longest the hole is flown through while CONTACT's pictures come in under it */
 const READY_MS = 1200;
+/** CONTACT's own things have this long to come once the camera is in the hole; then the visitor goes there by the loading screen */
+const KIT_MS = 5000;
 
 interface Kit { main: HTMLElement; body: string; head: Document; mount: typeof import('../../contact/mount') }
 
@@ -65,7 +67,7 @@ export async function handOver(stage: FilmStage, site: SiteContent): Promise<voi
   if (going) return;
   going = true;
   let k: Kit;
-  try { k = await contactKit(); } catch (e) {
+  try { k = await Promise.race([contactKit(), wait(KIT_MS).then(() => { throw new Error(`${CONTACT}: ${KIT_MS} ms`); })]); } catch (e) {
     console.warn('hand-over', e);
     going = false;
     leaveTo(CONTACT);
