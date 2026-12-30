@@ -1,11 +1,12 @@
 /** THE FOCUS, the part that is drawn (overseer/focus-plan.ts says what two looks have to add up to be Pixi's blur). Where it is too wide for
  *  that, a film awake as a rule, and on a card without WebGL 2, it is Pixi's own; from the one to the other nothing changes. */
 import { BlurFilter, Filter, GlProgram, RendererType, TexturePool, type Application, type FilterSystem, type RenderSurface, type Texture, type WebGLRenderer } from 'pixi.js';
-import { halfOf, lastOf, looksOf, PAIRS, REACH, type Looks } from './focus-plan';
+import { halfOf, lastOf, looksOf, PAIRS, type Looks } from './focus-plan';
 
-/** What is blurred reaches this far past the window, px. Pixi's own hem grows with the blur, and each px of it moved the whole picture:
- *  he shook 3 px to and fro as a film woke (owner 2026-12-29). So it is one of these two and nothing between, whole px of the picture both. */
-const HEM = { near: REACH, far: 64 } as const;
+/** What is blurred reaches this far past the window, px: always the same. Pixi's own hem grows with the blur, and each px of it moved the
+ *  whole picture: he shook 3 px to and fro as a film woke (owner 2026-12-29). A narrower one for a slight blur, 16, put a row of his dots
+ *  one px over (2026-12-31). */
+const HEM = 64;
 
 const vertex = `#version 300 es
 in vec2 aPosition;
@@ -106,12 +107,12 @@ export function focusFor(app: Application, strength: number, resolution: number)
   const can = app.renderer.type === RendererType.WEBGL && (app.renderer as WebGLRenderer).context.webGLVersion === 2;
   if (can && (slight ??= new TwoLooks()).takes(strength * resolution)) {
     slight.resolution = resolution;
-    slight.padding = Number.isInteger(HEM.near * resolution) ? HEM.near : HEM.far;
+    slight.padding = HEM;
     return slight;
   }
   wide ??= new BlurFilter({ strength: 0, quality: 3 });
   wide.resolution = resolution;
   wide.strength = strength;
-  wide.padding = HEM.far; // (after the strength, which sets its own)
+  wide.padding = HEM; // (after the strength, which sets its own)
   return wide;
 }
