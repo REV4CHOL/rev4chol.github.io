@@ -100,7 +100,7 @@ const LOOPS_WAIT = 6000;
 const PAST = 44;
 
 /** What the header takes at the top of the floor, and the readouts at its foot, screen px: no figure idles there. */
-const HEAD = 96, FOOT = 40;
+const HEAD = 96, FOOT = 40, SHADE = 72;
 
 export { dropEngine, readyDesigns }; // (the page asks for the designs with the floor's own module, under the loading screen; the engine's end where its card is gone)
 export { readyPosters } from './poster'; // (...and for the other tabs' posters once its first floor stands)
@@ -273,8 +273,8 @@ export class WorksWorld {
   private refit: (() => void) | null = null;
 
   /** What the cast can tell of the floor (works/life-plan.ts): the pointer, the film that is awake, what is in view. The teddy (`his`) is
-   *  a third of a window tall: he has the whole of it, the header's and the foot's own words apart, not the clear strip between them.
-   *  (On a touch screen the header lies on a veil, and what is under that is dim: there it is closed to him as well.) */
+   *  a third of a window tall: down to the foot he has all of it, the readouts and the tabs apart. (The header lies on a shade: where that
+   *  leaves a third of what is under it and less, `SHADE` px, is closed to him.) */
   private senses(his = false): Senses {
     const s = this.worldC.scale.x || 1;
     const tile = this.hoveredSlug ? this.tiles.get(this.hoveredSlug) : undefined;
@@ -290,7 +290,7 @@ export class WorksWorld {
       awake: tile ? paneBox(tile.x, tile.y, tile.cw, tile.ch, tile.sizeMul) : null,
       view: his ? v : { x: v.x, y: v.y + top, w: v.w, h: Math.max(0, v.h - top - foot) },
       avoid: [
-        ...(his && finePointer() ? [] : [{ x: v.x, y: v.y, w: v.w, h: top }]), ...(his ? [] : [{ x: v.x, y: v.y + v.h - foot, w: v.w, h: foot }]),
+        { x: v.x, y: v.y, w: v.w, h: his ? SHADE / s : top }, ...(his ? [] : [{ x: v.x, y: v.y + v.h - foot, w: v.w, h: foot }]),
         ...(his ? [...this.words, ...this.readouts] : this.words).map((b) => ({ x: (b.x - 10 - x) / s, y: (b.y - 10 - y) / s, w: (b.w + 20) / s, h: (b.h + 20) / s })),
       ],
     };

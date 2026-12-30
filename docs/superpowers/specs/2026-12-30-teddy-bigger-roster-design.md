@@ -22,15 +22,18 @@ the random roster of animations too."
 
 A third of a window tall, he has less room beside the films than before. What gave way is where he goes, never his size.
 
-- He is told the whole window with the page's own words in it (the header's, the tabs, the two readouts in the foot's
-  corners), not the clear strip between header and foot. On a touch screen the header lies on a veil: that strip stays closed.
+- He is told the window down to its foot, with the page's own words in it (the tabs, the list's button, the two readouts in the
+  foot's corners), not the clear strip above the foot. The header lies on a shade: its dark part, 72 px, stays closed to him, so
+  he does not open there with his ears in the dark.
 - He opens, and does his turns, where this window shows the most of him. On COLORIST, where the page opens, the whole of him
   has room from 1600 x 900 up. In smaller windows, and on EDITOR up to 1920 x 950, no place shows all of him: his feet or a
   side are past the window's edge there.
 - The lime ring runs too near the films for him in nearly every window. Where no stretch of it has room he walks his tightrope
   along the films' own line.
 - He takes the sheep up from below it too, where a film is too near behind it, and springs at a robot from its side.
-- The box: he steps to where it has room before he puts it on; lifted over his head it is taller than what lies between him and
+- The box goes round to every side where at least a third of him shows: three or four at 1920 x 1080, two or three in smaller
+  windows, where the other sides have him under the window's foot or behind the header.
+- He steps to where the box has room before he puts it on; lifted over his head it is taller than what lies between him and
   the films in most windows, and goes up behind them, as before.
 
 ## The sheep in his arms

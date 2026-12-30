@@ -745,8 +745,9 @@ function words(s: BearSenses, p: P): number {
 /** Where the box may land: places a way off with no robot by. Of the other sides the visitor sees him on, the one he has been away
  *  from longest, where it hides the fewest words; else further along on this one; else (`any`: after a while, or when nobody sees him here either) anywhere.
  *  (A side counts from `ASIDE` on: since he is a third of a window tall the wall leaves most windows one side where all of him shows,
- *  and on the others he looks up from under the window's foot or stands with his ears at its head. "go around all sides" is their word.) */
-const ASIDE = 0.42;
+ *  and on the others he looks up from under the window's foot or stands with his ears at its head. "go around all sides" is their word:
+ *  a side where a third of him shows still counts.) */
+const ASIDE = 0.34;
 function elsewhere(d: Den, s: BearSenses, any = false): { p: P; side: Side }[] {
   const b = d.bear, from = sideOf(d, b), old = (o: Side): number => d.sides.lastIndexOf(o), lost = shown(s, b) < UNSEEN;
   // (every place is looked at: in a small window the ones he is seen at are few. Out of sight himself, one near by does as well)

@@ -218,9 +218,9 @@ describe('his home', () => {
 
 describe('the cardboard box', () => {
   const small = (d: Den): boolean => { const f = frames[clips[d.bear.clip][d.bear.frame]]; return f[3] <= 1 && f[4] <= 1; };
-  it('takes him to every side of the wall, and he changes place only while nothing of him shows', () => {
+  it('takes him round the wall, to every side where a third of him shows, and he changes place only while nothing of him shows', () => {
     for (const n of [0, 1, 2]) {
-      const { d, s } = room(n, 21 + n, 1920, 950), sides = new Set<string>(); let was = { u: d.bear.u, v: d.bear.v }, gone = 0, hid = false;
+      const { d, s } = room(n, 21 + n, 1920, 1080), sides = new Set<string>(); let was = { u: d.bear.u, v: d.bear.v }, gone = 0, hid = false;
       for (let i = 0; i < 43_200; i++) {
         stepBear(d, s);
         const b = d.bear;
@@ -239,7 +239,7 @@ describe('the cardboard box', () => {
       const from = { u: d.bear.u, v: d.bear.v };
       for (let i = 0; i < 1200 && d.bear.act === 'box'; i++) { stepBear(d, s); if (/^box\.(poof|none)$/.test(d.bear.clip) && ways.at(-1) !== d.bear.clip) ways.push(d.bear.clip); }
       expect(Math.hypot(d.bear.u - from.u, d.bear.v - from.v)).toBeGreaterThan(600);
-      expect(sees(d, s, d.bear)).toBeGreaterThan(0.42); // (of as much as this window has room to show of him)
+      expect(sees(d, s, d.bear)).toBeGreaterThan(0.34); // (of as much as this window has room to show of him)
     }
     expect(ways.length).toBeGreaterThan(3);
     ways.forEach((w, i) => { if (i) expect(w).not.toBe(ways[i - 1]); });
