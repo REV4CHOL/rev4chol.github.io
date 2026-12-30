@@ -8,9 +8,11 @@
  *  THE SHEETS COME AS HE NEEDS THEM: the first (how he gets about) and the opening act's at once, the petting's and the
  *  box's a few seconds on, the others when the plan first asks for one. MOTION OFF: he sits, one picture.
  *
- *  ONE SIZE (`dotFor` in plan.ts), never rounded to the canvas's pixels: at rest a dot of his may be one and a half of
- *  them. Then his picture is drawn first with its dots a whole number of pixels larger (`big`) and that is drawn down to
- *  his size, so every dot keeps its edges and none is wider than its neighbour. A whole dot is drawn as it is. */
+ *  ONE SIZE (`dotFor` in plan.ts), never rounded to the canvas's pixels: at rest a dot of his is two and a tenth of them, or
+ *  three and a bit. Then his picture is drawn first with its dots a whole number of pixels large (`big`), the number next to
+ *  that, and drawn from there to his size, so every dot keeps its edges and none is wider than its neighbour. A whole dot is
+ *  drawn as it is. (Three quarters larger since 2026-12-30, he takes no more memory than before: his sheets are the same,
+ *  that larger picture is as small as it can be, `desk`, and only the part of it with him in it is put on the floor.) */
 import { Container, Graphics, Rectangle, RenderTexture, Sprite, Texture } from 'pixi.js';
 import type { Application, Renderer } from 'pixi.js';
 import { reducedMotion } from '../../lib/env';
@@ -65,20 +67,45 @@ export interface FloorTeddy {
 
 const STEP_MS = 1000 / STEPS;
 const SETTLE_MS = 140;
-/** The room a picture of his takes about his foot, dots: to either side, up, down; one dot of air round it. */
-const ROOM = frames.reduce((r, f) => ({ side: Math.max(r.side, f[5] + 1, f[3] - f[5] + 1), up: Math.max(r.up, f[6] + 1), down: Math.max(r.down, f[4] - f[6] + 1) }), { side: 0, up: 0, down: 0 });
+/** What a picture is laid together from: a frame, and how far its own foot stands over his, dots. The hug is three (scripts/teddy/bake.py):
+ *  himself, the robot, his arms round it. */
+const HUG = ['hug', 'hug.toy', 'hug.arms'];
+interface Layer { i: number; lift: number; toy: boolean }
+const layersOf = (clip: string, frame: number): Layer[] => (clip === 'hug' ? HUG : [clip]).map((c) => { const n = frame % clips[c].length, toy = c === 'hug.toy'; return { i: clips[c][n], lift: toy ? sheet.lift[n] : 0, toy }; });
+/** The room they take about his foot, dots, one dot of air round it. (The robot is held inside his own outline: ARMFUL in plan.ts.) */
+const roomOf = (layers: Layer[]): { left: number; up: number; w: number; h: number } => {
+  let l = 0, u = 0, r = 0, d = 0;
+  for (const { i, toy } of layers) { const f = frames[i]; if (!toy) { l = Math.max(l, f[5]); u = Math.max(u, f[6]); r = Math.max(r, f[3] - f[5]); d = Math.max(d, f[4] - f[6]); } }
+  return { left: l + 1, up: u + 1, w: l + r + 2, h: u + d + 2 };
+};
+/** ...and the widest and the highest of all. */
+const ROOM = Object.keys(clips).filter((c) => c === 'hug' || !HUG.includes(c)).reduce((r, c) => { for (let n = 0; n < clips[c].length; n++) { const { w, h } = roomOf(layersOf(c, n)); r.w = Math.max(r.w, w); r.h = Math.max(r.h, h); } return r; }, { w: 0, h: 0 });
+/** How many pixels a dot of his is drawn with there, for `px` of the canvas's: the whole number next to it, or the one above it. More only
+ *  sharpened the seams between his dots, at four times the memory. */
+const drawnAt = (px: number): number => Math.min(MOST, Math.max(1, Math.ceil(px - 0.3))), MOST = 5;
 /** Which sheet a clip's frames lie on. */
 const sheetOf = (clip: string): number => frames[clips[clip][0]][0];
 const cuts = new Map<number, Texture>();
 
 /** WHERE HIS LARGER PICTURE IS DRAWN, once for each renderer and not once a floor: Pixi keeps the buffers of whatever a
  *  renderer has drawn for as long as that renderer lives, and it outlives the floors. */
-interface Desk { readonly pen: Sprite; large: RenderTexture | null; /** what is drawn there: a frame, and how large its dots */ inked: string; /** the card has given the picture up */ lost: boolean }
+interface Desk {
+  /** himself, the robot in his arms, his arms round it */
+  readonly pens: Container<Sprite>;
+  large: RenderTexture | null;
+  /** the part of it with him in it, two by turns: a sprite looks at a texture anew when it is given another */
+  cuts: Texture[];
+  /** what is drawn there: a picture, and how large its dots */
+  inked: string;
+  /** the card has given the picture up */
+  lost: boolean;
+}
 const desks = new WeakMap<Renderer, Desk>();
 function deskOf(renderer: Renderer): Desk {
   let d = desks.get(renderer);
   if (!d) {
-    const made: Desk = d = { pen: new Sprite(), large: null, inked: '', lost: false };
+    const made: Desk = d = { pens: new Container<Sprite>(), large: null, cuts: [], inked: '', lost: false };
+    for (let i = 0; i < 3; i++) made.pens.addChild(new Sprite());
     desks.set(renderer, made);
     renderer.canvas.addEventListener('webglcontextrestored', () => { made.inked = ''; }); // (a lost graphics context comes back empty)
   }
@@ -89,8 +116,10 @@ function deskOf(renderer: Renderer): Desk {
  *  and he would not be seen). OUT HERE, NOT IN `mountTeddy`: what listens on the desk lives as long as the desk, and a
  *  function made in there keeps the whole floor it was made on (two floors stood in memory where one should). */
 function sheetFor(desk: Desk, w: number, h: number): RenderTexture {
+  for (const c of desk.cuts) c.destroy();
   desk.large?.destroy(true);
   const large = desk.large = RenderTexture.create({ width: w, height: h, resolution: 1, scaleMode: 'linear' });
+  desk.cuts = [0, 1].map(() => new Texture({ source: large.source, frame: new Rectangle(0, 0, w, h) }));
   desk.inked = '';
   desk.lost = false;
   large.source.once('unload', () => { if (desk.large === large) { desk.lost = true; desk.inked = ''; } });
@@ -126,22 +155,41 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
   };
   const ready = (clip: string): boolean => { const i = sheetOf(clip); fetchSheet(i); return bases.has(i); };
   const senses = (): BearSenses => ({ ...o.senses(), hand: o.hand(), toys: o.life.toys(), dot: dotFor(o.opened()), toyDot: o.life.dot() });
-  /** His picture with dots of `n` pixels, his foot always at one place in it. */
+  /** A frame of his, cut from its sheet once. */
+  function cutOf(i: number): Texture | null {
+    const f = frames[i], base = bases.get(f[0]);
+    let t = cuts.get(i);
+    if (!t && base) { t = new Texture({ source: base.source, frame: new Rectangle(f[1], f[2], f[3], f[4]) }); cuts.set(i, t); }
+    return base ? t! : null;
+  }
+  /** His picture with dots of `n` pixels, in the corner of the desk; `toy`: a dot of the robot's in his arms against one of his. */
   const desk = deskOf(app.renderer);
-  function big(i: number, cut: Texture, f: number[], n: number): RenderTexture {
-    const w = 2 * ROOM.side * n, h = (ROOM.up + ROOM.down) * n, { pen } = desk;
+  function big(layers: Layer[], n: number, toy: number): Texture {
+    const w = ROOM.w * n, h = ROOM.h * n, { pens } = desk;
     const large = desk.large && !desk.lost && desk.large.width === w && desk.large.height === h ? desk.large : sheetFor(desk, w, h);
-    if (desk.inked !== `${i} ${n}`) {
-      desk.inked = `${i} ${n}`;
-      pen.texture = cut;
-      pen.scale.set(n);
-      pen.position.set((ROOM.side - f[5]) * n, (ROOM.up - f[6]) * n);
-      app.renderer.render({ container: pen, target: large, clear: true, clearColor: [0, 0, 0, 0] });
+    const ink = `${layers.map((l) => l.i)} ${n} ${layers.length > 1 ? toy : ''}`;
+    if (desk.inked !== ink) {
+      desk.inked = ink;
+      const { left, up, w: wide, h: high } = roomOf(layers);
+      pens.children.forEach((pen, k) => {
+        const l = layers[k];
+        pen.visible = l !== undefined;
+        if (!l) return;
+        const f = frames[l.i], size = l.toy ? n * toy : n;
+        pen.texture = cutOf(l.i)!;
+        pen.scale.set(size);
+        pen.position.set(left * n - f[5] * size, (up - l.lift) * n - f[6] * size);
+      });
+      app.renderer.render({ container: pens, target: large, clear: true, clearColor: [0, 0, 0, 0] });
+      const cut = desk.cuts.pop()!;
+      cut.frame.width = wide * n; cut.frame.height = high * n;
+      cut.updateUvs();
+      desk.cuts.unshift(cut);
     }
-    return large;
+    return desk.cuts[0];
   }
   const n = turn(), opening = OPENINGS[n % OPENINGS.length];
-  front.once('destroyed', () => { desk.pen.texture = Texture.EMPTY; desk.inked = ''; for (const c of [hole, cord]) if (!c.destroyed) c.destroy(); }); // (the desk stays for the next floor; what hangs nowhere at that moment nobody else would end)
+  front.once('destroyed', () => { for (const pen of desk.pens.children) pen.texture = Texture.EMPTY; desk.inked = ''; for (const c of [hole, cord]) if (!c.destroyed) c.destroy(); }); // (the desk stays for the next floor; what hangs nowhere at that moment nobody else would end)
   fetchSheet(0);
   if (!reducedMotion()) fetchSheet(sheetOf(NEEDS[opening] ?? opening));
 
@@ -185,19 +233,18 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
     stepped = false;
     const b = den.bear, home = before(den) || b.clip === 'dark' ? front : o.life.layer;
     if (sprite.parent !== home) home.addChild(sprite);
-    const i = clips[b.clip][b.frame % clips[b.clip].length], f = frames[i], base = bases.get(f[0]);
-    const s = worldC.scale.x || 1, res = app.renderer.resolution, dot = den.z * K, px = dot * s * res, whole = px > 4 || Math.abs(px - Math.round(px)) < 0.02;
+    const layers = layersOf(b.clip, b.frame), f = frames[layers[0].i], t = cutOf(layers[0].i);
+    const s = worldC.scale.x || 1, res = app.renderer.resolution, dot = den.z * K, px = dot * s * res, whole = px > MOST + 0.3 || Math.abs(px - Math.round(px)) < 0.02;
     let n = 1; // (how many times larger than its dots the picture he wears is)
-    if (base) {
-      let t = cuts.get(i);
-      if (!t) { t = new Texture({ source: base.source, frame: new Rectangle(f[1], f[2], f[3], f[4]) }); cuts.set(i, t); }
-      if (whole) {
+    if (t) {
+      if (whole && layers.length === 1) {
         sprite.texture = t;
         sprite.anchor.set(f[5] / f[3], f[6] / f[4]);
-      } else { // (between one and two of its pixels to one of the canvas's: what a linear look takes in whole)
-        n = Math.max(1, Math.floor(2 * px));
-        sprite.texture = big(i, t, f, n);
-        sprite.anchor.set(0.5, ROOM.up / (ROOM.up + ROOM.down));
+      } else {
+        n = drawnAt(px);
+        sprite.texture = big(layers, n, o.life.dot() / dot);
+        const { left, up, w, h } = roomOf(layers);
+        sprite.anchor.set(left / w, up / h);
       }
       sprite.scale.set((b.flip ? -dot : dot) / n, dot / n);
     } else fetchSheet(f[0]); // (he holds his last picture for the moment it takes)
@@ -207,7 +254,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
     sprite.position.set(x, y);
     const depth = w.y - BACK * dot;
     sprite.zIndex = depth;
-    o.life.ahead(home === front && b.clip !== 'dark' ? front : null, { x: w.x, y: depth });
+    o.life.ahead(home === front && b.clip !== 'dark' ? front : null, { x: w.x, y: depth, z: den.z });
     cord.visible = b.fx.cord > 0;
     if (cord.visible) { cord.scale.set(dot); cord.position.set(x + 48 * dot, y - (b.fx.cord === 2 ? 199 : 211) * dot); cord.zIndex = depth - 1; }
     cut(b.fx.mask, home, w);

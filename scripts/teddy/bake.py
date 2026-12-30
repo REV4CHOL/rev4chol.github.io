@@ -5,10 +5,10 @@ from multiprocessing import Pool
 from acts import *
 import pets, box
 from grow import grow
-K=1.5; SIDE=2048
+K=1.5; SIDE=2048; OX,OY=150,235                                             # (where the hug's layers were laid together before the page did it: every half dot falls as it fell)
 # so many sheets that a tablet holds only what he is doing: how he gets about and rests; what he does, in three; petted; the box
 SHEETS=(('waddle','waddle.b','cub','cub.b','bounce','bounce.b','run','run.b','down','up','crouch','plop','trip','creep','wiggle','leap','land','rest','gaze.l','gaze.m','gaze.r'),
-        ('look','wave','peek','sniff','butterfly'),('film','roll','doze'),('tight','tight.b','wobble','pop','tug','hug','reach','dark','giggle','lake'),
+        ('look','wave','peek','sniff','butterfly'),('film','roll','doze'),('tight','tight.b','wobble','pop','tug','hug','hug.toy','hug.arms','reach','dark','giggle','lake'),
         ('nuzzle','hold','squish'),('melt','tickle','boop'),('box.on','box.bang','box.poof','box.none','box.in'))
 def pair(c):
     """where his two open eyes stand in a small picture, uncovered, and whether they are mirrored; None: shut, wide, hidden, or lying down"""
@@ -36,26 +36,26 @@ def big(im,g=None):
     if not b: return Image.new('RGBA',(1,1)),0,0
     c=im.crop((b[0]-3,b[1]-3,b[2]+3,b[3]+3)); o=alike(c.crop((1,1,c.width-1,c.height-1)),grow(c,K)); t=o.getbbox(); return o.crop(t),(X-b[0]+3)*K-t[0],((g or G)-b[1]+3)*K-t[1]
 def one(a):
+    """a frame's picture and his foot in it; of the hug three, laid on one another by the page: himself, the robot as it is (its
+    own dots, however large they are beside his; its top so many dots over his foot: `lift`), and his arms round it"""
     name,n=a; f=CLIPS[name][0](n); has=sorted(q for part in (f if isinstance(f,tuple) else (f,)) if isinstance(part,Pic) for q in part.parts)
     assert has==([] if name=='dark' else ['arm','arm','head','leg','leg']),f'{name} {n}: he has {has}'      # (in the dark only his eyes)
-    if isinstance(f,tuple):
-        U,(im,dx,dy),O=f; W_=Image.new('RGBA',(300,260)); ox,oy=150,235
-        for part in (U.im,None,O.im):
-            if part is None: W_.alpha_composite(im,(ox-im.width//2+dx,round(oy+dy*K)))
-            else: g,ax,ay=big(part); W_.alpha_composite(g,(round(ox-ax),round(oy-ay)))
-        t=W_.getbbox(); g,ax,ay=W_.crop(t),ox-t[0],oy-t[1]
-    else: g,ax,ay=big(f.im,getattr(f,'g',None))
-    return a,g.size,g.tobytes(),round(ax),round(ay)
+    if not isinstance(f,tuple): g,ax,ay=big(f.im,getattr(f,'g',None)); return [((name,n),g.size,g.tobytes(),round(ax),round(ay))]
+    U,(im,dx,dy),O=f; assert dx==0; out=[((name+'.toy',n),im.size,im.tobytes(),im.width//2,0,OY-round(OY+dy*K))]
+    for part,k in ((U,name),(O,name+'.arms')): g,ax,ay=big(part.im); out.append(((k,n),g.size,g.tobytes(),OX-round(OX-ax),OY-round(OY-ay)))
+    return out
 def main():
     out=sys.argv[1] if len(sys.argv)>1 else os.path.join(HERE,'../..'); jobs=[(k,n) for k,(f,N) in CLIPS.items() for n in range(N)]
-    with Pool(min(14,os.cpu_count() or 4)) as po: got={a:(s,b,ax,ay) for a,s,b,ax,ay in po.imap_unordered(one,jobs,8)}
-    where={c:g for g,cs in enumerate(SHEETS) for c in cs}; assert set(where)==set(CLIPS),set(where)^set(CLIPS)
+    with Pool(min(14,os.cpu_count() or 4)) as po: all_=[q for l in po.imap_unordered(one,jobs,8) for q in l]
+    got={q[0]:q[1:5] for q in all_}; lift={q[0]:q[5] for q in all_ if len(q)>5}; N={}
+    for k in CLIPS: N[k]=CLIPS[k][1]; N.update({k+e:N[k] for e in ('.toy','.arms') if (k+e,0) in got})
+    where={c:g for g,cs in enumerate(SHEETS) for c in cs}; assert set(where)==set(N),set(where)^set(N)
     d=os.path.join(out,'public/content/teddy'); os.makedirs(d,exist_ok=True); rows,clips,files,cols=[],{},[],{}
     for g,names in enumerate(SHEETS):
         pics={}                                                            # one picture a look; a frame is a picture and its foot
         for k in names:
-            for n in range(CLIPS[k][1]): pics.setdefault(got[k,n],len(pics))
-            clips[k]=[len(rows)+pics[got[k,n]] for n in range(CLIPS[k][1])]
+            for n in range(N[k]): pics.setdefault(got[k,n],len(pics))
+            clips[k]=[len(rows)+pics[got[k,n]] for n in range(N[k])]
         frames=list(pics); at={}; x=y=row=0
         for i in sorted(range(len(frames)),key=lambda i:(-frames[i][0][1],-frames[i][0][0])):
             w,h=frames[i][0]
@@ -70,6 +70,6 @@ def main():
         print(files[-1],sheet.size,len(frames),'pictures',os.path.getsize(p),'bytes')
     j=os.path.join(out,'src/works/teddy'); os.makedirs(j,exist_ok=True)
     with open(os.path.join(j,'sheet.json'),'w',encoding='utf8',newline='\n') as f:
-        f.write('{"files":%s,\n"frames":%s,\n"clips":{\n%s\n}}\n'%(json.dumps(files),json.dumps(rows,separators=(',',':')),',\n'.join('"%s":%s'%(k,json.dumps(clips[k],separators=(',',':'))) for k in CLIPS)))
+        f.write('{"files":%s,\n"frames":%s,\n"lift":%s,\n"clips":{\n%s\n}}\n'%(json.dumps(files),json.dumps(rows,separators=(',',':')),json.dumps([lift['hug.toy',n] for n in range(N['hug'])],separators=(',',':')),',\n'.join('"%s":%s'%(k,json.dumps(clips[k],separators=(',',':'))) for k in N)))
     print(len(jobs),'frames',len(rows),'pictures')
 if __name__=='__main__': main()
