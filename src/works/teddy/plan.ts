@@ -31,11 +31,16 @@ import { K } from '../life-cast';
 export const GROWN = 1.5;
 /** HIS SIZE, px of the page a dot of his covers where the floor opened: 1.8, so he sits 283 px tall (owner, 2026-12-30: "Make
  *  the bear bigger, about 75% more", then, before that was out: "bear 50% bigger is enough, no more 75%"). He was 188 px, 1.2 a dot, since 2026-12-29, and 157 px, 1 a dot, the day before ("I want
- *  the bear size to always be like photo 1"), and that still holds: he is as large in every chapter, window and quality tier;
+ *  the bear size to always be like photo 1"), and that still holds: he is as large in every chapter, PC window and quality tier (a tablet: `shareOf`);
  *  from there he grows and shrinks with the floor. World px, never past `MOST`.
  *  (Whole pixels of the canvas, the robots' rule, gave him 105 to 314 px: the canvas is finer or coarser by the tier.) */
 const DOT = 1.8, MOST = K * 2.4;
-export const dotFor = (opened: number): number => Math.min(MOST, DOT / opened);
+export const dotFor = (opened: number, share = 1): number => Math.min(MOST, (DOT * share) / opened);
+/** ...and on a touch screen the part of that which makes him as much of the window as he is of the owner's own PC (owner, 2026-12-31:
+ *  "The bear look too big, bigger than PC sizing"): 283 px were three tenths of an iPad's height and twice as large to its films. By
+ *  the window's area: one size on a tablet too, in every chapter and whichever way it is held. */
+const DESK = Math.sqrt(2560 * 1300);
+export const shareOf = (w: number, h: number, fine: boolean): number => (fine ? 1 : Math.min(1, Math.sqrt(w * h) / DESK));
 /** World px from a drawn px of his (before the growing), at the size a dot is K. `z` below is his size against that one. */
 const PX = GROWN * K;
 /** Floor units covered by one drawn px along the floor's grain. */

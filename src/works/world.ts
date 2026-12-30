@@ -37,6 +37,7 @@ import { mountMeadow, type Meadow } from './meadow/view';
 import { floorLight } from './overseer/light';
 import { grey, restsOf, seatOf, type Seat } from './overseer/plan';
 import { mountOverseer, type Overseer, type Sight } from './overseer/view';
+import { shareOf } from './teddy/plan';
 import { mountTeddy, type FloorTeddy } from './teddy/view';
 import { endFilter, endFilters, GRAIN, joltCamera, misregister, streakBurst, type Burst, type Misreg } from './flipfx';
 import { paneToWake } from './hover';
@@ -593,6 +594,7 @@ export class WorksWorld {
       tug: (i, by) => w.tug(i, by),
       lights: (on) => { w.dark = !on; w.lightGround(on ? 0.3 : 0.09); },
       opened: () => opensAt || w.worldC.scale.x || 1,
+      share: () => shareOf(app.screen.width, app.screen.height, finePointer()),
     });
     w.worldC.addChildAt(w.teddy.front, 4);
     await breath();
