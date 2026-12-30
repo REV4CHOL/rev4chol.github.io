@@ -97,8 +97,9 @@ const WAYS: readonly { secs: number; by?: Shot }[] = [
 ];
 /** WHERE HE IS THE ONE IN FOCUS (owner, 2026-12-30, of the shot behind the building: "This shot should have focus on GOD instead"; and before the hole: "This shot too"): how much the lens leaves the
  *  building for him, 0..1, by where his middle stands on the picture (0..1 each way) and how far off he is. The ride takes him out of the picture and back:
- *  the lens lets go of him as his middle passes the edge, and is on the building until he comes again. All of him is sharp then, and the clouds and the rails
- *  with him (owner: "when god is in focus, so do the clouds and tracks too"). */
+ *  the lens lets go of him as his middle passes the edge, and is on the building until he comes again. HE HIMSELF, THE RAILS AND THE CLOUDS ARE SHARP IN
+ *  EVERY SCENE, wherever the lens is (owner, 2026-12-31: "GOD Must always be in focus, along with the track and clouds in scene 1 and 9 too"; shaders.ts,
+ *  INKF): this only says how soft the building and the city are. */
 export function onHim(his: number, x: number, y: number, far: number): number {
   const off = Math.max(Math.abs(x - 0.5), 0.6 * Math.abs(y - 0.5)) * 2;
   return his * smooth(clamp((1.45 - off) / 0.45)) * smooth(clamp((far - 120) / 80));
