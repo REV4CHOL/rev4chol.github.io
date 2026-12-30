@@ -1,0 +1,352 @@
+/** THE FILM'S STAGE: WORK's train, its god, its clouds and its black hole in one space, seen through one old lens, drawn as the visitor scrolls.
+ *
+ *  Each picture: the solid things (the building, the city with its moving parts, him, the rails) into one buffer with their depth; the
+ *  clouds at half its size; the sky with the hole; one pass that inks the edges and puts them together; then the lens. The machine's
+ *  own frame times choose how fine (`GRADES`), down at once and up slowly. Owner, 2026-12-30: "minimize memory use, and ensure it runs
+ *  on weaker devices": the buffers are the size of the picture, no larger than the grade says, and all of it goes when the film ends. */
+import { partAt } from '../../works/overseer/city-plan';
+import { quality } from '../../lib/quality';
+import type { FilmStage, Mark, OpenStage } from './contract';
+import { CLOUDS, cloudAt, comes, type Place } from './clouds';
+import * as G from './shaders';
+import { FALL, FLIGHT, HOLE, SIZE, STORY, UP, PLINTH, flightAt, goneBy, inHouse, lookOf, shotAt, type Shot, type V3 } from './story';
+import { loadWorld, type Picture, type World } from './world';
+
+/** How fine: the picture's width at the film's own shape, samples a px of a solid's edge, taps of the blur and of the beams, the hole's turning, pictures a second, dust. */
+export const GRADES = [
+  { wide: 960, ss: 1, taps: 14, rays: 14, fine: false, fps: 30, dust: 60 },
+  { wide: 1280, ss: 1, taps: 20, rays: 22, fine: false, fps: 60, dust: 100 },
+  { wide: 1600, ss: 1, taps: 26, rays: 30, fine: true, fps: 60, dust: 140 },
+  { wide: 1600, ss: 2, taps: 32, rays: 36, fine: true, fps: 60, dust: 170 },
+  { wide: 1920, ss: 2, taps: 40, rays: 40, fine: true, fps: 60, dust: 170 },
+] as const;
+const OPENS = [0, 1, 4] as const;
+/** The film's shape, and the lens: the tangent of half the height it sees (24 mm on a full frame, cut to that shape). */
+const SHAPE = 1920 / 804, TALL = (18 / 24) / SHAPE;
+/** The painting was made at this many px a unit of the lens: every width given in px is of that picture. */
+const PAINTED = 1280;
+const NEAR = 2, FAR = 6000;
+/** One turn of the hole's disc, s, as on WORK. */
+const TURN = 160;
+/** rows of the bones' table: the rails, him, the city, and two blocks of his held before the lens */
+const B_GOD = 1, B_CITY = 60, B_LENS = 124, B_ROWS = 126;
+
+/* ---- the palettes: the city's nine, the rails' five, their edge, the clouds' two (scripts/overseer) */
+const PAL = `060606 05080f 080d18 0c1422 111c2e 17263c 1e314b 28405d 375374 4d6b8c 7088a4 a4b6c8|060606 040a12 06111d 08192a 0a2338 0d2f49 123d5b 1a4e70 286489 427fa2 6ea3be b0d0de|060606 07090f 0d111a 141a26 1d2534 283244 354156 47546b 5d6b83 78869c 9ca8b8 ccd4dc|060606 0c0f16 171c26 252c39 353e4d 475162 5b6678 727e90 8b97a7 a6b0bd c5ccd4 e8ecef|060606 141c00 233000 3a4d00 4f6800 6c8c00 93c400 a9dc00 c8ff00 d6ff4a efffa6 fbffe6|060606 1e0410 3a081a 5c0c28 8a1238 b01a44 d8285a ff2e63 ff5c85 ff8fa9 ffc6d4 ffeef2|060606 1a1004 3a2408 63400c 8f5f12 bb811a dfa32a f7c145 ffd566 ffe592 fff2c4 fffbe8|060606 1a1004 3a2408 63400c 8f5f12 bb811a dfa32a f7c145 ffd566 ffe592 fff2c4 fffbe8|060606 04070d 060a13 080f1b 0b1524 0e1c30 13253d 1a304c 24405f 335475 4e7294 86a4bd|060606 0a0a14 0f0e2b 17164a 221f6b 352f8f 5147b0 7665d6 9a86f0 bba9fb d9cbff f1ebff|060606 08080f 0a0a14 0c0b1e 0f0e2b 12103a 17164a 201d66 2c2683 3a329a 4f45b4 7665d6|060606 05050f 0a0838 0e0a50 150e7e 1c14b0 2418ff 4a40ff 6f66ff 9a94ff c4c0ff f1ebff|060606 1c1c2a 34344a 565670 6e6e86 84849a 9c9cab b0b0ba c6c6c6 d8d8d2 edede6 ffffff|060606 141c00 233000 3a4d00 4f6800 6c8c00 93c400 a9dc00 c8ff00 d6ff4a efffa6 fbffe6|3b3370 5c4d9e 8a73e6 b79cff e0d5ff fffaff|0f1b56 1e388e 3761c0 6092e2 91bdf5 bfddfe e2f2ff ffffff|1c1a5c 3d3b98 6768d0 929aed b7c3fa d6e0fe edf3ff ffffff`;
+function palette(): Uint8Array {
+  const rows = PAL.split('|'), px = new Uint8Array(12 * rows.length * 4).fill(255);
+  rows.forEach((row, y) => row.split(' ').forEach((c, x) => { for (let i = 0; i < 3; i++) px[(y * 12 + x) * 4 + i] = parseInt(c.slice(i * 2, i * 2 + 2), 16); }));
+  return px;
+}
+const LAMPS = [353, 376, 0.28, 0, 201, 188, 0.19, 0, 283, 476, 0.17, 0, -70, 269, 0.14, 0, 143, 528, 0.12, 0, -24, 466, 0.1, 0];
+
+type Vec = number[];
+const add = (a: ArrayLike<number>, b: ArrayLike<number>, k = 1): Vec => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const dot = (a: ArrayLike<number>, b: ArrayLike<number>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a: Vec): Vec => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v)), ease = (t: number): number => { const q = clamp(t); return q * q * (3 - 2 * q); };
+
+interface Program { p: WebGLProgram; u: Map<string, { at: WebGLUniformLocation; type: number; many: boolean }> }
+interface Target { f: WebGLFramebuffer; t: WebGLTexture[]; w: number; h: number }
+type Values = Record<string, number | ArrayLike<number> | WebGLTexture>;
+
+export const openStage: OpenStage = async (canvas, { calm }) => {
+  const made = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+  if (!made) throw new Error('no WebGL2');
+  const gl = made;
+  if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('no float buffers');
+  gl.getExtension('OES_texture_float_linear');
+  const quick = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+  const clockOf = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
+
+  /* ---------------------------------------------------------------- the programs: all asked for at once, waited for without holding the page */
+  const asked = Object.entries({
+    house: [G.solidV(true), G.HOUSEF], city: [G.solidV(false), G.CITYF], rail: [G.solidV(false), G.RAILF], god: [G.solidV(false), G.GODF], cloud: [G.CLOUDV, G.CLOUDF], mist: [G.QUAD, G.MISTF], sky: [G.QUAD, G.SKYF], ink: [G.QUAD, G.INKF],
+    half: [G.QUAD, G.HALFF], most: [G.QUAD, G.MOSTF], blur: [G.QUAD, G.BLURF], settle: [G.QUAD, G.SETTLEF], bright: [G.QUAD, G.BRIGHTF], gauss: [G.QUAD, G.GAUSSF], free: [G.QUAD, G.FREEF], ray: [G.QUAD, G.RAYF], dust: [G.DUSTV, G.DUSTF], final: [G.QUAD, G.FINALF], walls: [G.QUAD, G.WALLSF],
+  }).map(([name, sources]) => {
+    const p = gl.createProgram()!, made_ = sources.map((s, i) => { const q = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER)!; gl.shaderSource(q, s); gl.compileShader(q); gl.attachShader(p, q); return q; });
+    gl.linkProgram(p);
+    return { name, p, shaders: made_ };
+  });
+  const world: World = await loadWorld(), { head } = world;
+  if (quick) for (let i = 0; i < 600 && !asked.every(({ p }) => gl.isContextLost() || gl.getProgramParameter(p, quick.COMPLETION_STATUS_KHR)); i++) await new Promise((r) => setTimeout(r, 30));
+  const P = {} as Record<string, Program>;
+  for (const { name, p, shaders } of asked) {
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`the film's ${name}: ${shaders.map((s) => gl.getShaderInfoLog(s)).join(' ')} ${gl.getProgramInfoLog(p)}`);
+    shaders.forEach((s) => gl.deleteShader(s));
+    const u: Program['u'] = new Map();
+    for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number; i < n; i++) { const a = gl.getActiveUniform(p, i)!; u.set(a.name.replace('[0]', ''), { at: gl.getUniformLocation(p, a.name)!, type: a.type, many: a.size > 1 }); }
+    P[name] = { p, u };
+  }
+  function set(P_: Program, values: Values): void {
+    gl.useProgram(P_.p);
+    let unit = 0;
+    for (const [k, v] of Object.entries(values)) {
+      const q = P_.u.get(k);
+      if (!q) continue;
+      const n = v as number, list = v as Float32List;
+      switch (q.type) {
+        case gl.SAMPLER_2D: case gl.SAMPLER_CUBE: gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(q.type === gl.SAMPLER_CUBE ? gl.TEXTURE_CUBE_MAP : gl.TEXTURE_2D, v as WebGLTexture); gl.uniform1i(q.at, unit++); break;
+        case gl.FLOAT: if (q.many) gl.uniform1fv(q.at, list); else gl.uniform1f(q.at, n); break;
+        case gl.INT: gl.uniform1i(q.at, n); break;
+        case gl.FLOAT_VEC2: gl.uniform2fv(q.at, list); break;
+        case gl.FLOAT_VEC3: gl.uniform3fv(q.at, list); break;
+        case gl.FLOAT_VEC4: gl.uniform4fv(q.at, list); break;
+        case gl.FLOAT_MAT4: gl.uniformMatrix4fv(q.at, false, list); break;
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------------- pictures and buffers */
+  type Format = [inside: number, format: number, type: number];
+  const RGBA: Format = [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], HALF: Format = [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], LIGHT: Format = [gl.R11F_G11F_B10F, gl.RGB, gl.HALF_FLOAT], FULL: Format = [gl.RGBA32F, gl.RGBA, gl.FLOAT], DEPTH: Format = [gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT];
+  function texture(w: number, h: number, data: ArrayBufferView | ImageBitmap | null, [inside, format, type]: Format = RGBA, smooth = false): WebGLTexture {
+    const t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    if (data instanceof ImageBitmap) gl.texImage2D(gl.TEXTURE_2D, 0, inside, format, type, data); else gl.texImage2D(gl.TEXTURE_2D, 0, inside, w, h, 0, format, type, data);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, smooth ? gl.LINEAR : gl.NEAREST);
+    for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+  const targets: Target[] = [];
+  function target(w: number, h: number, ...formats: Format[]): Target {
+    const f = gl.createFramebuffer()!, t: WebGLTexture[] = [], colours: number[] = [];
+    w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h));
+    for (const m of formats) {
+      const deep = m === DEPTH, at = deep ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0 + colours.length, q = texture(w, h, null, m, m === HALF || m === LIGHT);
+      if (!deep) colours.push(at);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, at, gl.TEXTURE_2D, q, 0); t.push(q);
+    }
+    gl.drawBuffers(colours);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE && !gl.isContextLost()) throw new Error('a buffer of the film is not whole');
+    const made_ = { f, t, w, h };
+    targets.push(made_);
+    return made_;
+  }
+  function let_go(): void { for (const q of targets.splice(0)) { gl.deleteFramebuffer(q.f); q.t.forEach((t) => gl.deleteTexture(t)); } }
+
+  /* ---------------------------------------------------------------- the meshes */
+  const buffer = (data: ArrayBufferView, kind: number = gl.ARRAY_BUFFER, use: number = gl.STATIC_DRAW): WebGLBuffer => { const b = gl.createBuffer()!; gl.bindBuffer(kind, b); gl.bufferData(kind, data, use); return b; };
+  const most = Math.max(...Object.values(head.meshes).map((m) => m.quads)), quads = new Uint16Array(most * 6);
+  for (let i = 0; i < most; i++) quads.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
+  gl.bindVertexArray(null);
+  const quadsAt = buffer(quads, gl.ELEMENT_ARRAY_BUFFER);
+  const meshes = Object.fromEntries(Object.entries(head.meshes).map(([name, m]) => {
+    const a = gl.createVertexArray()!, n = m.vertices;
+    gl.bindVertexArray(a);
+    const part = (i: number, size: number, type: number, at: number | undefined, bytes: number, whole = false, small = false): void => { if (at === undefined) return; buffer(new Uint8Array(world.data, at, n * bytes)); gl.enableVertexAttribArray(i); if (whole) gl.vertexAttribIPointer(i, size, type, 0, 0); else gl.vertexAttribPointer(i, size, type, small, 0, 0); };
+    part(0, 3, gl.FLOAT, m.P, 12); part(1, 4, gl.BYTE, m.N, 4, false, true); part(2, 2, gl.FLOAT, m.T, 8); part(3, 3, gl.FLOAT, m.A, 12); part(4, 2, gl.UNSIGNED_SHORT, m.B, 4, true);
+    if (m.I === undefined) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, quadsAt); else buffer(new Uint8Array(world.data, m.I, m.indices! * 2), gl.ELEMENT_ARRAY_BUFFER);
+    return [name, { a, count: m.indices ?? m.quads * 6, solid: (m.solid ?? m.quads) * 6 }];
+  })) as Record<keyof typeof head.meshes, { a: WebGLVertexArrayObject; count: number; solid: number }>;
+  const empty = gl.createVertexArray()!;
+  const poses = new Int16Array(world.data.slice(head.poses, head.poses + (head.bones.length - head.plates.length) * 64 * 12 * 2));
+  const size = head.vis.size, sheets = Object.fromEntries(Object.entries(world.pictures).map(([n, b]) => { const t = texture(0, 0, b, RGBA, n === 'tower' || n === 'clouds'); b.close(); return [n, t]; })) as Record<Picture, WebGLTexture>;
+  gl.bindTexture(gl.TEXTURE_2D, sheets.clouds); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4); gl.generateMipmap(gl.TEXTURE_2D);
+  const shadow = texture(size[0], size[1], new Uint8Array(world.data, head.vis.at, size[0] * size[1] * 4), RGBA, true), cells = texture(head.cells.size[0], head.cells.size[1], new Uint8Array(world.data, head.cells.at, head.cells.size[0] * head.cells.size[1] * 4)), pal = texture(12, 17, palette());
+  gl.bindTexture(gl.TEXTURE_2D, shadow); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  const bones = new Float32Array(B_ROWS * 12), bonesT = texture(3, B_ROWS, bones, FULL);
+  // the mist of the sky, once
+  const mist = gl.createTexture()!, MIST = 256;
+  gl.bindTexture(gl.TEXTURE_CUBE_MAP, mist); gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 1, gl.RG8, MIST, MIST); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, MIST, MIST); gl.bindVertexArray(empty); for (let i = 0; i < 6; i++) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, mist, 0); set(P.mist, { uSide: i }); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.deleteFramebuffer(f); }
+  // the clouds, one quad drawn many times
+  const EACH = 15, sky = new Float32Array(CLOUDS.length * EACH), order = CLOUDS.map((_, i) => i), where: Place[] = CLOUDS.map(() => [0, 0, 0]), deep = new Float32Array(CLOUDS.length), cloudsA = gl.createVertexArray()!;
+  gl.bindVertexArray(cloudsA);
+  const cloudsB = buffer(sky, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW);
+  [[3, 0], [2, 3], [4, 5], [4, 9], [2, 13]].forEach(([n, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, EACH * 4, at * 4); gl.vertexAttribDivisor(i, 1); });
+  gl.bindVertexArray(null);
+
+  /* ---------------------------------------------------------------- where things are */
+  const { ring, fr, base } = head, T_AT = Math.PI * 96 / 180;
+  void T_AT;
+  /** a place of the train's in the world's dots, and a direction */
+  const way = (d: V3 | Vec): Vec => [0, 1, 2].map((i) => fr.ahead[i] * d[0] + fr.up[i] * d[1] + fr.out[i] * d[2]);
+  const there = (p: V3 | Vec): Vec => add(base, way(p));
+  const holeDir = norm(way(HOLE)), signA = there(inHouse([108, 324, 566])), signB = there(inHouse([108, -36, 566]));
+  /** the photo's foot floats over the roof; what throws it, and what throws the words */
+  const roof = inHouse([10, 244, 518]), FACE = there([roof[0], roof[1] + 72 * Math.SQRT1_2 * SIZE * 1.42, roof[2]]), THROWS_FACE = there(inHouse([10, 262, 596])), THROWS_SIGNAL = there(inHouse([40, 40, 540]));
+  void UP; void PLINTH;
+  const basis = (s: Shot): { fwd: Vec; right: Vec; up: Vec } => { const fwd = norm(way(lookOf(s.yaw, s.pitch))), right = norm(cross(fwd, fr.up)); return { fwd, right, up: cross(right, fwd) }; };
+  /** the ray through a place of the film's own frame, 0..1 */
+  const through = (s: Shot, x: number, y: number): Vec => { const b = basis(s); return norm(add(add(b.fwd, b.right, (x * 2 - 1) * TALL * SHAPE), b.up, (1 - y * 2) * TALL)); };
+  const last = STORY[9], SIGNAL = add(there(last.eye), through(last, 0.565, 0.235), 128), FACTS = through(STORY[8], 0.588, 0.315);
+  function row(at: number, x: ArrayLike<number>, y: ArrayLike<number>, z: ArrayLike<number>, p: ArrayLike<number>): void { for (let r = 0; r < 3; r++) { bones[at * 12 + r * 4] = x[r]; bones[at * 12 + r * 4 + 1] = y[r]; bones[at * 12 + r * 4 + 2] = z[r]; bones[at * 12 + r * 4 + 3] = p[r]; } }
+  const part = new Float32Array(12), X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], plates = head.plates.length;
+  function pose(t: number, turned: number): void {
+    // the rails go round the ring's middle
+    const c = Math.cos(turned), s = Math.sin(turned), u = ring.up, col = (v: Vec): Vec => { const k = dot(u, v) * (1 - c), w = cross(u, v); return [v[0] * c + w[0] * s + u[0] * k, v[1] * c + w[1] * s + u[1] * k, v[2] * c + w[2] * s + u[2] * k]; }, sign = dot(cross(ring.right, ring.out), ring.up) > 0 ? 1 : -1;
+    const turn = (v: Vec): Vec => { if (sign > 0) return col(v); const k = dot(u, v) * (1 - c), w = cross(u, v); return [v[0] * c - w[0] * s + u[0] * k, v[1] * c - w[1] * s + u[1] * k, v[2] * c - w[2] * s + u[2] * k]; };
+    row(0, turn(X), turn(Y), turn(Z), add(ring.c, turn(ring.c), -1));
+    // what floats about him floats
+    head.god.names.forEach((n, i) => { const p = i * 1.7, f = n === 'ring' ? [0, 1.8, 0.45] : n.startsWith('stray') ? [1.6, 3.4, 0.21] : n.startsWith('cube') ? [0.8, 2.2, 0.27] : [0, 0, 0]; row(B_GOD + i, X, Y, Z, [f[0] * Math.sin(t * f[2] * 0.7 + p), f[1] * Math.sin(t * f[2] + p), 0]); });
+    // the city: the plates, then what moves on them
+    head.plates.forEach((q, i) => row(B_CITY + i, q.slice(0, 3), q.slice(3, 6), q.slice(6, 9), q.slice(9)));
+    for (let i = plates; i < head.bones.length; i++) {
+      const q = head.plates[head.bones[i]], k = 1 / 0.4;
+      partAt(poses, i - plates, t, part, 0);
+      const mul = (a: number, b: number, d: number, m: number): Vec => [0, 1, 2].map((r) => (q[r] * a + q[3 + r] * b + q[6 + r] * d) * m);
+      row(B_CITY + i, mul(part[0], part[4], part[8], 1), mul(part[1], part[5], part[9], 1), mul(part[2], part[6], part[10], 1), add(mul(part[3], part[7], part[11], k), q.slice(9)));
+    }
+  }
+
+  /* ---------------------------------------------------------------- the picture's size, by the grade */
+  let grade: number = OPENS[quality.tier()], ceiling: number = GRADES.length - 1, W = 0, H = 0, focal = 0, cssK = 1, boxW = 1, boxH = 1, B!: Record<'hi' | 'cloud' | 'sky' | 'pic' | 'half' | 'most' | 'blur' | 'out' | 'q0' | 'q1' | 'q2' | 'e0' | 'e1' | 's0' | 's1' | 'k0' | 'k1' | 'r0' | 'r1', Target>;
+  const pinned = /[?&]film-grade=(\d)/.exec(location.search);
+  if (pinned) grade = ceiling = Math.min(ceiling, +pinned[1]);
+  let place = 0, flying = -1, clock = 0, skyKey = '';
+  function measure(): void {
+    boxW = Math.max(1, canvas.clientWidth); boxH = Math.max(1, canvas.clientHeight);
+    // (on the way into the hole the bars open: the picture grows, what it shows keeps its size)
+    if (flying < 0 || !focal) focal = boxH / 2 / TALL;
+    const g = GRADES[grade], rows = g.wide / SHAPE, k = Math.min(window.devicePixelRatio || 1, rows / (2 * TALL * focal), 4096 / boxW);
+    const w = Math.max(64, Math.round(boxW * k)), h = Math.max(32, Math.round(boxH * k));
+    cssK = w / boxW;
+    if (B && w === W && h === H && B.hi.w === w * g.ss) return;
+    W = w; H = h; canvas.width = W; canvas.height = H;
+    let_go();
+    skyKey = '';
+    const q = (d: number, f: Format): Target => target(W / d, H / d, f);
+    B = { hi: target(W * g.ss, H * g.ss, LIGHT, RGBA, DEPTH), cloud: q(2, HALF), sky: q(1, LIGHT), pic: q(1, HALF), half: q(2, HALF), most: target(W / 32 + 1, H / 32 + 1, HALF), blur: q(2, HALF), out: q(1, LIGHT), q0: q(4, LIGHT), q1: q(4, LIGHT), q2: q(4, LIGHT), e0: q(8, LIGHT), e1: q(8, LIGHT), s0: q(16, LIGHT), s1: q(16, LIGHT), k0: target(W / 16, H / 8, LIGHT), k1: target(W / 16, H / 8, LIGHT), r0: q(4, HALF), r1: q(4, HALF) };
+  }
+  const into = (t: Target | null, clear = false): void => { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.f : null); gl.viewport(0, 0, t ? t.w : W, t ? t.h : H); if (clear) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } };
+  const paint = (t: Target | null, p: Program, v: Values): void => { into(t); set(p, v); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+
+  /* ---------------------------------------------------------------- one picture */
+  const none: Mark = { x: 0, y: 0, k: 0, on: 0 }, marks: FilmStage['marks'] = { face: { ...none }, signal: { ...none }, facts: { ...none }, roofFace: { ...none }, roofSignal: { ...none } };
+  const VP = new Float32Array(16);
+  let drawnTurn = -1;
+  function draw(t: number): void {
+    const g = GRADES[grade], u = flying < 0 ? -1 : clamp(flying / FLIGHT), s = u < 0 ? shotAt(place) : flightAt(shotAt(place), u), fallen = flying < 0 ? 0 : clamp((flying - FLIGHT * 0.86) / FALL), deepIn = fallen >= 1;
+    if (deepIn) { walls(t, 1); return; }
+    const turned = goneBy(t, ring.r), px = focal * cssK, U = px / PAINTED;
+    // the lens; at rest it is never quite still, as in a hand
+    const alive = calm ? 0 : 1, hand = alive * (u < 0 ? 1 : 1 + 5 * u), far_ = s.sharp * 0.0022 * hand;
+    const eye = add(there(s.eye), way([far_ * Math.sin(t * 0.43), far_ * Math.sin(t * 0.61 + 1), far_ * Math.sin(t * 0.37 + 2)]));
+    const { fwd, right, up } = basis({ ...s, yaw: s.yaw + 0.10 * hand * Math.sin(t * 0.29 + 0.6), pitch: s.pitch + 0.07 * hand * Math.sin(t * 0.41) });
+    const tx = W / 2 / px, ty = H / 2 / px, a = -(FAR + NEAR) / (FAR - NEAR), b = (-2 * FAR * NEAR) / (FAR - NEAR);
+    for (let c = 0; c < 4; c++) { const x = c < 3 ? right[c] : -dot(right, eye), y = c < 3 ? up[c] : -dot(up, eye), z = c < 3 ? -fwd[c] : dot(fwd, eye); VP[c * 4] = x / tx; VP[c * 4 + 1] = y / ty; VP[c * 4 + 2] = a * z + (c === 3 ? b : 0); VP[c * 4 + 3] = -z; }
+    const project = (p: Vec): [number, number, number] => { const d = add(p, eye, -1), z = dot(d, fwd); return [(dot(d, right) / z / tx) * 0.5 + 0.5, 0.5 - (dot(d, up) / z / ty) * 0.5, z]; };
+    const mark = (m: Mark, p: Vec, on: number, k = 0): void => { const [x, y, z] = project(p); m.x = x * boxW; m.y = y * boxH; m.k = k || focal / Math.max(1, z); m.on = z > 4 ? on : 0; };
+    mark(marks.face, FACE, s.face); mark(marks.roofFace, THROWS_FACE, s.face); mark(marks.signal, SIGNAL, s.signal); mark(marks.roofSignal, THROWS_SIGNAL, s.signal); mark(marks.facts, add(eye, FACTS, 1500), s.facts, focal / PAINTED);
+
+    pose(t, turned);
+    // two dark blocks of his, held before the lens at one side
+    const lens = (n: number, at: number, x: number, y: number, z: number, k: number, yaw: number, tilt: number): void => { const c = Math.cos(yaw), q = Math.sin(yaw), e = Math.cos(tilt), f = Math.sin(tilt), o = add(add(add(eye, fwd, z), right, (x * 2 - 1) * tx * z), up, (1 - y * 2) * ty * z), i = add(right.map((v) => v * c), fwd, q), f2 = add(right.map((v) => -v * q), fwd, c), j = add(up.map((v) => v * e), f2, f), l = add(up.map((v) => v * f), f2, -e), m = head.god.mids[head.god.names.indexOf('ring') + n]; const A = [i, j, l].map((v) => v.map((w) => w * k)); row(at, A[0], A[1], A[2], [0, 1, 2].map((r) => o[r] - A[0][r] * m[0] - A[1][r] * m[1] - A[2][r] * m[2])); };
+    if (s.left > 0) lens(3, B_LENS, 0.055 - 0.22 * (1 - s.left), 0.93, 15, 0.085, 0.49, 0.38);
+    if (s.right > 0) lens(5, B_LENS + 1, 0.93 + 0.24 * (1 - s.right), 0.9, 16, 0.11, -0.42, 0.31);
+    gl.bindTexture(gl.TEXTURE_2D, bonesT); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 3, B_ROWS, gl.RGBA, gl.FLOAT, bones);
+
+    const HI = B.hi, common: Values = { uVP: VP, uEye: eye, uFwd: fwd, uRight: right, uUp: up, uHoleDir: holeDir }, coef = s.soft * s.sharp * 0.9 * U, focus = [s.sharp, coef, 0.35 * U];
+    const solid: Values = { ...common, uBones: bonesT, uPal: pal, uDark: s.dark, uWash: 0.75, uFoot: base, uUpW: fr.up, uFront: [s.sharp * 0.45, s.sharp * 0.95], uFrontK: s.front, uCut: s.cut, uGlow: 0.9 };
+    into(HI); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
+    const house: Values = { ...solid, uSheet: sheets.tower, uGlass: 0, uRoom: s.rooms, uSign: s.sign, uEyeK: 0.85, uT: calm ? 0 : t, uS0: signA, uS1: signB, uLamp: [...there(s.lamp.at), Math.max(...s.lamp.c) > 0.002 ? s.lamp.r : 0], uLampC: s.lamp.c };
+    set(P.house, house); gl.bindVertexArray(meshes.tower.a); gl.drawElements(gl.TRIANGLES, meshes.tower.solid, gl.UNSIGNED_SHORT, 0);
+    set(P.house, { ...house, uSheet: sheets.eyes, uGlow: 0.75 }); gl.bindVertexArray(meshes.eyes.a); gl.drawElements(gl.TRIANGLES, meshes.eyes.count, gl.UNSIGNED_SHORT, 0);
+    set(P.city, { ...solid, uSheet: sheets.city, uBone0: B_CITY }); gl.bindVertexArray(meshes.city.a); gl.drawElements(gl.TRIANGLES, meshes.city.count, gl.UNSIGNED_SHORT, 0);
+    set(P.god, { ...solid, uSheet: sheets.god, uBone0: B_GOD, uNearK: 0 }); gl.bindVertexArray(meshes.god.a); gl.drawElements(gl.TRIANGLES, meshes.god.count, gl.UNSIGNED_SHORT, 0);
+    const first = head.god.names.indexOf('ring');
+    for (const [n, at, on] of [[3, B_LENS, s.left], [5, B_LENS + 1, s.right]]) if (on > 0) { set(P.god, { ...solid, uSheet: sheets.god, uBone0: at - first - n, uNearK: 0.3 }); gl.drawElements(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, (head.god.ring + n * 6) * 12); }
+    set(P.rail, { ...solid, uSheet: sheets.track, uBone0: 0, uShadow: shadow, uLamps: LAMPS, uMid: ring.c, uAcross: ring.right, uOut: ring.out }); gl.bindVertexArray(meshes.track.a); gl.drawElements(gl.TRIANGLES, meshes.track.count, gl.UNSIGNED_SHORT, 0);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]);
+    set(P.house, { ...house, uGlass: 1 }); gl.bindVertexArray(meshes.tower.a); gl.drawElements(gl.TRIANGLES, meshes.tower.count - meshes.tower.solid, gl.UNSIGNED_SHORT, meshes.tower.solid * 2);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+
+    // ---- the clouds, the farthest first
+    CLOUDS.forEach((q, i) => { const p = cloudAt(ring, q, turned, where[i]); deep[i] = (p[0] - eye[0]) * fwd[0] + (p[1] - eye[1]) * fwd[1] + (p[2] - eye[2]) * fwd[2]; });
+    order.sort((m, n) => deep[n] - deep[m]);
+    let many = 0;
+    for (const i of order) {
+      const d = deep[i], q = CLOUDS[i], p = where[i], [x, y, w, h] = head.clouds.pics[q.kind];
+      if (d < 26) break;
+      const cx = ((p[0] - eye[0]) * right[0] + (p[1] - eye[1]) * right[1] + (p[2] - eye[2]) * right[2]) / d, reach = (w * q.k * 0.5) / d;
+      if (Math.abs(cx) - reach > tx) continue;
+      const c = 1.05 * comes(p) * 1.25, rt = clamp(0.5 + (300 - p[0]) / 500), cell = Math.min(6, Math.max(1, Math.round((12 * d) / (q.k * PAINTED * (focal * 2 * TALL / boxH))))), o = many++ * EACH;
+      sky.set(p, o); sky[o + 3] = w * q.k; sky[o + 4] = h * q.k; sky[o + 5] = x; sky[o + 6] = y; sky[o + 7] = w; sky[o + 8] = h; sky[o + 9] = q.lit * 0.58 * 0.55; sky[o + 10] = c * rt; sky[o + 11] = c * (1 - rt); sky[o + 12] = 1; sky[o + 13] = cell; sky[o + 14] = ease((d - 26) / 30);
+    }
+    into(B.cloud, true); set(P.cloud, { ...common, uSheet: sheets.clouds, uDepth: HI.t[2], uPal: pal, uNF: [NEAR, FAR], uStep: 2 * g.ss }); gl.bindVertexArray(cloudsA); gl.bindBuffer(gl.ARRAY_BUFFER, cloudsB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, sky, 0, many * EACH); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, many); gl.disable(gl.BLEND);
+
+    // ---- the sky: again only when the lens moved or the disc turned by a dot
+    const hole = add(eye, holeDir, 1500), hr = norm(cross(holeDir, up)), hu = cross(hr, holeDir), across = 2 * s.wide, HX = hr.map((v) => v * across), HY = hu.map((v) => v * across * (980 / 1300)), h2 = project(hole), disc = calm || !g.fine ? 0 : Math.floor((t / TURN) * 1600) / 1600, key = `${fwd.map((v) => v.toFixed(5))} ${s.wide.toFixed(4)} ${s.hole.toFixed(3)} ${disc} ${W}`;
+    if (key !== skyKey) { skyKey = key; drawnTurn = disc; paint(B.sky, P.sky, { ...common, uMist: mist, uHole: sheets.hole, uTurnT: sheets.turn, uCells: cells, uHoleX: HX, uHoleY: HY, uTone: head.tone, uAt: head.at, uLens: [tx, ty], uHoleK: s.hole, uCell: Math.max(0.73, (5 * U * 650) / (across * px)), uTurned: disc % 1, uFine: g.fine ? 1 : 0 }); }
+
+    // ---- all of it in one, inked; then out of focus
+    const spot = [h2[0] * W * g.ss, (1 - h2[1]) * H * g.ss], glass = u < 0 ? 0 : ease(u);
+    paint(B.pic, P.ink, { uC: HI.t[0], uB: HI.t[1], uDepth: HI.t[2], uSky: B.sky.t[0], uCloud: B.cloud.t[0], uNF: [NEAR, FAR], uInk: [Math.max(1, g.ss * s.line * U), s.near, 0.9, s.rim], uFocus: focus, uHoleAt: spot, uMaxR: 26 * U, uSkyR: 1.2 * U, uHisR: Math.max(0, Math.abs(1 / s.sharp - 1 / 120) * coef - 0.35 * U), uSS: g.ss });
+    paint(B.half, P.half, { uA: B.pic.t[0] }); paint(B.most, P.most, { uA: B.half.t[0] }); paint(B.blur, P.blur, { uA: B.half.t[0], uMost: B.most.t[0], uCat: 0.55, uN: g.taps }); paint(B.out, P.settle, { uA: B.pic.t[0], uB: B.blur.t[0] });
+    // ---- the dust
+    const discR = (0.165 * across * px) / H, drift = way([-20 * t, 1.5 * t, 0]);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); set(P.dust, { ...common, uDrift: drift, uFocus: focus, uHoleAt: [h2[0] * 2 - 1, 1 - h2[1] * 2], uPx: px, uW: U, uWarm: s.warm, uDisc: discR * 1.05, uAsp: W / H }); gl.bindVertexArray(empty); gl.drawArrays(gl.POINTS, 0, u < 0 ? g.dust : g.dust * 2); gl.disable(gl.BLEND);
+
+    // ---- the glass: what glows spreads, the hole streams
+    const soften = (from: Target, by: Target, to: Target, r: number): void => { const n = Math.min(10, Math.ceil(r * 1.25 + 0.5)); paint(by, P.gauss, { uA: from.t[0], uDir: [1 / from.w, 0], uR: r, uN: n }); paint(to, P.gauss, { uA: by.t[0], uDir: [0, 1 / by.h], uR: r, uN: n }); };
+    paint(B.q0, P.bright, { uA: B.out.t[0], uT: 0.62 }); soften(B.q0, B.q1, B.q2, 1.5 * U); paint(B.e0, P.gauss, { uA: B.q0.t[0], uDir: [1 / B.q0.w, 0], uR: 1.2, uN: 1 }); soften(B.e0, B.e1, B.e0, 3.6 * U); paint(B.s0, P.gauss, { uA: B.e0.t[0], uDir: [1 / B.e0.w, 0], uR: 1.2, uN: 1 }); soften(B.s0, B.s1, B.s0, 5.2 * U);
+    paint(B.k0, P.gauss, { uA: B.q0.t[0], uDir: [1 / B.k0.w, 0], uR: 17 * U, uN: Math.ceil(19 * U) }); paint(B.k1, P.gauss, { uA: B.k0.t[0], uDir: [0, 1 / B.k0.h], uR: 1.3, uN: 1 });
+    paint(B.r0, P.free, { uSky: B.sky.t[0], uCloud: B.cloud.t[0], uDepth: HI.t[2], uNF: [NEAR, FAR] }); paint(B.r1, P.ray, { uA: B.r0.t[0], uAt: [h2[0], 1 - h2[1]], uAsp: W / H, uDisc: discR, uT: calm ? 0 : t, uN: g.rays }); soften(B.r1, B.r0, B.r1, 1.6);
+    paint(null, P.final, { uA: B.out.t[0], uB1: B.q2.t[0], uB2: B.e0.t[0], uB3: B.s0.t[0], uStreak: B.k1.t[0], uRays: B.r1.t[0], uGlass: [0.01 + 0.03 * glass, 0.01 + 0.03 * glass], uGrade: [0.42, 0.18, 1.12, 1.04], uShade: s.shade, uLight: s.light, uAsp: H / W, uVeil: s.veil, uRayK: 0.7 + 0.5 * glass, uDark: 1 - fallen });
+    if (fallen > 0) walls(t, fallen);
+  }
+  function walls(t: number, k: number): void {
+    if (k < 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); }
+    paint(null, P.walls, { uT: t, uCell: Math.max(2, Math.round((5 * H) / 1080)), uK: ease(k), uSpin: t * 0.012, uSize: [W, H] }); gl.disable(gl.BLEND);
+  }
+
+  /* ---------------------------------------------------------------- the clock, and the machine's own measure */
+  let raf = 0, going = false, before = 0, ended = false, shown = 0, skipped = false;
+  const times: number[] = [];
+  let changed = 0, low = 0, query: WebGLQuery | null = null, waiting = false, card = 0;
+  function readCard(): void {
+    if (!clockOf || !query || !waiting || !gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) return;
+    waiting = false;
+    if (!gl.getParameter(clockOf.GPU_DISJOINT_EXT)) { const ms = (gl.getQueryParameter(query, gl.QUERY_RESULT) as number) / 1e6; card = card ? card * 0.7 + ms * 0.3 : ms; }
+  }
+  function regrade(to: number, now: number): void { grade = to; changed = now; times.length = 0; card = 0; low = 0; measure(); }
+  function judge(dt: number, now: number): void {
+    if (pinned || dt > 250) { times.length = 0; return; }
+    times.push(dt);
+    if (times.length < 45) return;
+    const mean = times.reduce((s, v) => s + v, 0) / times.length, due = 1000 / GRADES[grade].fps;
+    times.length = 0;
+    // (down when it cannot hold 45 a second, two looks in a row; up only where the card itself says it has room for twice as much)
+    if (mean > due * 1.34 && now - changed > 1200) { if (++low > 1 && grade > 0) { ceiling = grade - 1; regrade(grade - 1, now); } } else low = 0;
+    if (low === 0 && card > 0 && card < 5.5 && grade < ceiling && now - changed > 5000 && flying < 0) regrade(grade + 1, now);
+  }
+  function frame(now: number): void {
+    raf = going ? requestAnimationFrame(frame) : 0;
+    const dt = before ? now - before : 16.7;
+    if (GRADES[grade].fps === 30 && dt < 25 && !skipped && before) { skipped = true; return; }
+    skipped = false; before = now;
+    clock += Math.min(dt, 100) / 1000;
+    if (flying >= 0) flying += Math.min(dt, 50) / 1000;
+    judge(dt, now); readCard();
+    paintOne();
+  }
+  function paintOne(): void {
+    if (ended || gl.isContextLost()) return;
+    const time = clockOf && !waiting && shown % 20 === 0;
+    if (time) { query ??= gl.createQuery(); gl.beginQuery(clockOf.TIME_ELAPSED_EXT, query!); }
+    draw(calm ? 0 : clock);
+    if (time) { gl.endQuery(clockOf.TIME_ELAPSED_EXT); waiting = true; }
+    shown++;
+    if (landed && flying > FLIGHT + FALL) { landed(); landed = null; }
+    stage.onFrame?.();
+  }
+  let landed: (() => void) | null = null;
+  const lost = (): void => { stage.run(false); if (!ended) stage.onLost?.(); };
+  canvas.addEventListener('webglcontextlost', lost);
+  const stage: FilmStage = {
+    canvas, marks, onFrame: null, onLost: null,
+    go(to) { place = clamp(to, 0, STORY.length - 1); if (calm && !going) requestAnimationFrame(() => paintOne()); },
+    resize() { if (ended || gl.isContextLost()) return; measure(); if (!going) paintOne(); },
+    run(on) { if (on === going || ended) return; going = on && !calm; before = 0; times.length = 0; if (going) raf = requestAnimationFrame(frame); else { cancelAnimationFrame(raf); if (on) paintOne(); } },
+    fly() { flying = 0; stage.resize(); stage.run(true); return new Promise((r) => { landed = r; }); },
+    destroy() { if (ended) return; stage.run(false); ended = true; canvas.removeEventListener('webglcontextlost', lost); let_go(); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+  };
+  measure();
+  gl.getError();
+  // (for the checks, as rvlWorld is for the floor)
+  (window as unknown as { rvlFilm?: unknown }).rvlFilm = { stage, state: () => ({ grade, w: W, h: H, card: +card.toFixed(2), shown, place, flying, error: gl.getError(), disc: drawnTurn }), at: (t: number, p?: number, f = -1) => { stage.run(false); clock = t; flying = f; if (p !== undefined) place = p; paintOne(); }, still: () => { paintOne(); return canvas.toDataURL('image/png'); } };
+  return stage;
+};
