@@ -50,14 +50,14 @@ type Device = Parameters<typeof dataSaver>[0];
  *  loading screen. openSound does it at an idle moment where nobody has. */
 export function warmSound(): void { if (mayLoad({ sfx: sound.enabled, hidden: false, saves: saves() })) sound.warm(); }
 
-export function openSound(heard: () => Heard, { calm }: { calm: boolean }): FilmSound {
+export function openSound(heard: () => Heard, { calm, light = false }: { calm: boolean; /** a tablet: unpacked as on a weak machine */ light?: boolean }): FilmSound {
   now?.destroy();
   let read: (() => Heard) | null = heard, desk: Desk | null = null, ended = false, hushed = false, away = false, left = 0, tail = 0, goes = 0;
   let timer = 0, pace = 0, idle = 0, unplugs = 0, frees = 0, goneBy = 0, to = heard().place;
   /** a move or the press that came before the sound was awake: heard from where it is by then */
   let sent: { from: number; to: number; at: number; secs: number } | null = null, pressed = 0;
   let awoke = false;
-  const weak = quality.tier() === 0;
+  const weak = light || quality.tier() === 0;
   const life = new AbortController(), bytes = new Map<string, ArrayBuffer>(), buffers = new Map<Loop | Cue, AudioBuffer>(), failed = new Set<string>();
   const secs = (): number => performance.now() / 1000;
   const asks = () => ({ sfx: sound.enabled, hidden: hushed || away || document.hidden || secs() < goes, saves: saves() });

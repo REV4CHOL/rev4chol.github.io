@@ -7,7 +7,7 @@
 import { partAt } from '../../works/overseer/city-plan';
 import { roadsOf, seenOf } from './traffic';
 import type { AboutFact } from '../../lib/content';
-import { quality, startTier } from '../../lib/quality';
+import { hardwareCeiling, quality, startTier, type Device } from '../../lib/quality';
 import type { FilmStage, Mark, OpenStage, Sky } from './contract';
 import { paintBacks } from './backs';
 import { lightPrograms, openLight } from './holo-light';
@@ -18,6 +18,8 @@ import { facesFor, paintWords, type PaintedWords } from './painted';
 import { CLOUDS, cloudAt, comes, type Place } from './clouds';
 import { factPrograms, openFacts } from './facts';
 import { FACTS_AT } from './facts-ride';
+import { openFraming, swung, type Fit, type Lens } from './framing';
+import { crawled, CRAWLS, opensAt } from './tablet';
 import { EYES, openGaze } from './gaze';
 import { blocksOf, carrierOf, faceBoxes, middles, openRig, pulses, swell } from './rig';
 import * as G from './shaders';
@@ -74,17 +76,17 @@ interface Program { p: WebGLProgram; u: Told[] }
 interface Target { f: WebGLFramebuffer; t: WebGLTexture[]; w: number; h: number }
 type Values = Record<string, number | ArrayLike<number> | WebGLTexture>;
 
-export const openStage: OpenStage = async (canvas, { calm, words, facts }) => {
+export const openStage: OpenStage = async (canvas, { calm, words, facts, tablet = false }) => {
   const made = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   if (!made) throw new Error('no WebGL2');
   // (a film that cannot open leaves nothing on the card for the page that is put up instead)
-  try { return await build(made, canvas, calm, words, facts); } catch (e) { made.getExtension('WEBGL_lose_context')?.loseContext(); throw e; }
+  try { return await build(made, canvas, calm, words, facts, tablet); } catch (e) { made.getExtension('WEBGL_lose_context')?.loseContext(); throw e; }
 };
 
 /** IT IS MADE IN STEPS, with a moment for the loading screen between them: in one go the page stood still for up to a tenth of a second, half a second on a slow laptop. */
 const breath = (): Promise<void> => new Promise((r) => setTimeout(r));
 
-async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm: boolean, words?: PaintedWords, facts?: readonly AboutFact[]): Promise<FilmStage> {
+async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm: boolean, words?: PaintedWords, facts?: readonly AboutFact[], tablet = false): Promise<FilmStage> {
   if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('no float buffers');
   if ((gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) < 8192) throw new Error('its pictures are too large for this card');
   const quick = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
@@ -333,19 +335,24 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   /* ---------------------------------------------------------------- the picture's size, by the grade */
   // (graphics that are part of the processor open two steps lower, whatever the rest of the machine is)
   const named = gl.getExtension('WEBGL_debug_renderer_info'), chip = named ? String(gl.getParameter(named.UNMASKED_RENDERER_WEBGL)) : undefined;
-  let grade: number = OPENS[Math.min(quality.tier(), startTier({ coarse: false, gpu: chip }))], ceiling: number = GRADES.length - 1, W = 0, H = 0, focal = 0, cssK = 1, boxW = 1, boxH = 1, B!: Record<'hi' | 'cloud' | 'sky' | 'pic' | 'half' | 'most' | 'blur' | 'out' | 'q0' | 'q1' | 'q2' | 'e0' | 'e1' | 's0' | 's1' | 'k0' | 'k1' | 'r0' | 'r1', Target>;
+  let grade: number = OPENS[Math.min(quality.tier(), startTier({ coarse: false, gpu: chip }))], ceiling: number = GRADES.length - 1, W = 0, H = 0, focal = 0, composed = 0, cssK = 1, boxW = 1, boxH = 1, B!: Record<'hi' | 'cloud' | 'sky' | 'pic' | 'half' | 'most' | 'blur' | 'out' | 'q0' | 'q1' | 'q2' | 'e0' | 'e1' | 's0' | 's1' | 'k0' | 'k1' | 'r0' | 'r1', Target>;
+  if (tablet) ({ grade, ceiling } = opensAt(quality.tier(), hardwareCeiling(navigator as unknown as Device) < 2, chip));
+  /** the lens as a tablet's window has it (framing.ts); a PC's is as composed */
+  const framing = openFraming(calm);
+  let fit: Lens | null = null;
   // (for the checks: `film-grade` holds a grade, `film-open` only opens at it)
   const pinned = /[?&]film-grade=(\d)/.exec(location.search), asked_ = pinned ?? /[?&]film-open=(\d)/.exec(location.search);
   if (asked_) grade = Math.min(ceiling, +asked_[1]);
   if (pinned) ceiling = grade;
-  let place = 0, bound = 0, leaping: Shot | null = null, flying = -1, clock = 0, skyKey = '';
-  /** px of the picture a CSS px takes at a grade: never more than the screen has */
-  const finer = (g: number): number => Math.min(window.devicePixelRatio || 1, GRADES[g].wide / SHAPE / (2 * TALL * focal), 4096 / boxW);
+  let place = 0, bound = 0, leaping: Shot | null = null, leapt: Fit | null = null, flying = -1, clock = 0, skyKey = '';
+  /** px of the picture a CSS px takes at a grade: never more than the screen has. (A tablet's grade is the px of its window's short side: as many of them
+   *  upright as on its side, so that a turn changes nothing of the load) */
+  const finer = (g: number): number => Math.min(window.devicePixelRatio || 1, GRADES[g].wide / SHAPE / (tablet ? Math.min(boxW, boxH) : 2 * TALL * composed), 4096 / boxW);
   /** Sets the picture's size; true when it is another than before (the canvas is then empty). */
   function measure(): boolean {
     boxW = Math.max(1, canvas.clientWidth); boxH = Math.max(1, canvas.clientHeight);
     // (on the way into the hole the bars open: the picture grows, what it shows keeps its size)
-    if (flying < 0 || !focal) focal = boxH / 2 / TALL;
+    if (flying < 0 || !composed) composed = boxH / 2 / TALL;
     const g = GRADES[grade], k = finer(grade);
     const w = Math.max(64, Math.round(boxW * k)), h = Math.max(32, Math.round(boxH * k));
     cssK = w / boxW;
@@ -381,6 +388,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const factsL = new Float32Array(16), factsEye = new Float32Array(3), box = faceBoxes(head.god.names, body.blocks, his), faceNow = new Float32Array(48), factsOrigin = factsL.subarray(12, 15);
   factsWays.forEach((v, i) => factsL.set(v, i * 4)); factsL[15] = 1;
   let wide = 0, was = 0;
+  /** (`tx`: half the window's width in the lens this stop has at rest, for which they are laid out) */
   function standFacts(t: number, eye: Vec, tx: number): void {
     const { ride } = fx!, ways = factsWays, at = factsOrigin;
     if (tx !== wide && flying < 0) ride.fit((wide = tx));
@@ -399,8 +407,11 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   let rush = 0, moved = 0, rounds = 0, pressed = 0;
   function hasten(dt: number): void { moved = Math.max(0, moved - dt); rush += ((moved > 0 ? 1 : 0) - rush) * (1 - Math.exp(-dt * 2.6)); }
   function draw(t: number): void {
-    const g = GRADES[grade], u = flying < 0 ? -1 : clamp(flying / FLIGHT), at = leaping ?? shotAt(place), s = over ?? (u < 0 ? at : flightAt(at, u, pressed)), fallen = flying < 0 ? 0 : clamp((flying - FLIGHT * 0.86) / FALL), deepIn = fallen >= 1;
+    const g = GRADES[grade], u = flying < 0 ? -1 : clamp(flying / FLIGHT);
+    fit = over ? null : framing.at(place, composed, u, clock, leapt);
+    const at = leaping ?? shotAt(place), as = over ?? (u < 0 ? at : flightAt(at, u, pressed)), s = fit ? swung(as, fit.yaw, fit.pitch) : as, fallen = flying < 0 ? 0 : clamp((flying - FLIGHT * 0.86) / FALL), deepIn = fallen >= 1;
     if (deepIn) { walls(t, 1); return; }
+    focal = fit?.focal ?? composed;
     const px = focal * cssK, U = px / PAINTED;
     // the lens; at rest it is never quite still, as in a hand
     const h = handheld(t, calm ? 0 : u < 0 ? 1 + 0.9 * rush : 1 + 2.2 * u, s.sharp);
@@ -426,7 +437,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
 
     pose(t);
     // (only while they are called, or there: else nothing of them is worked out)
-    if (fx && (fx.ride.up || Math.abs(place - FACTS_AT) < 0.2)) standFacts(t, eye, tx); else was = t;
+    if (fx && (fx.ride.up || Math.abs(place - FACTS_AT) < 0.2)) standFacts(t, eye, fit ? ((boxW / 2) * framing.wide(FACTS_AT)) / composed : tx); else was = t;
     ears.pulse = calm ? 0 : pulses(t); ears.turning = rig.turning;
     gl.bindTexture(gl.TEXTURE_2D, bonesT); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 3, B_ROWS, gl.RGBA, gl.FLOAT, bones);
 
@@ -488,7 +499,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     into(B.cloud, true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); set(P.cloud, { ...common, uSheet: sheets.clouds, uDepth: HI.t[2], uPal: pal, uNF: [NEAR, FAR], uStep: 2 * g.ss }); gl.bindVertexArray(cloudsA); gl.bindBuffer(gl.ARRAY_BUFFER, cloudsB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, sky, 0, many * EACH); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, many); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
 
     // ---- the sky: again only when the lens moved or the disc turned by a dot
-    const hr = norm(cross(holeDir, up)), hu = cross(hr, holeDir), across = 2 * s.wide, HX = hr.map((v) => v * across), HY = hu.map((v) => v * across * (980 / 1300)), h2 = sideOf(dot(holeDir, right), dot(holeDir, up), dot(holeDir, fwd), tx, ty), beams = beamsAt(dot(holeDir, fwd)), disc = calm || !g.fine ? 0 : Math.floor((t / TURN) * 1600) / 1600, key = `${fwd.map((v) => v.toFixed(5))} ${s.wide.toFixed(4)} ${s.hole.toFixed(3)} ${disc} ${W}`;
+    const hr = norm(cross(holeDir, up)), hu = cross(hr, holeDir), across = 2 * s.wide, HX = hr.map((v) => v * across), HY = hu.map((v) => v * across * (980 / 1300)), h2 = sideOf(dot(holeDir, right), dot(holeDir, up), dot(holeDir, fwd), tx, ty), beams = beamsAt(dot(holeDir, fwd)), disc = calm || !g.fine ? 0 : Math.floor((t / TURN) * 1600) / 1600, key = `${fwd.map((v) => v.toFixed(5))} ${s.wide.toFixed(4)} ${s.hole.toFixed(3)} ${disc} ${W} ${px.toFixed(2)}`;
     if (key !== skyKey) {
       skyKey = key; drawnTurn = disc;
       const cell = Math.max(0.73, (5 * U * 650) / (across * px));
@@ -559,7 +570,24 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   }
   function regrade(to: number, now: number): void { if (GRADES[to].fps !== GRADES[grade].fps) every = GRADES[to].fps < 60 ? every * 2 : Math.max(1, every >> 1); grade = to; changed = now; times.length = 0; card = 0; readings = -1; low = 0; measure(); }
   const costs = (g: number): number => (card * COST[g]) / COST[grade];
+  /** A TABLET'S OWN MEASURE: one that crawls goes to the lowest grade whatever a frame of it takes, and one that crawls there is told of (page.ts puts up the
+   *  page as it was). Without a clock for the card (Safari has none) it tries the next grade where it has stood at rest and on time for a while, and
+   *  leaves it at the first late look, for good. */
+  let crawls = 0, tries = false, steady = 0;
+  function tiring(dt: number, now: number): boolean {
+    crawls = crawled(crawls, dt);
+    if (crawls < CRAWLS) return false;
+    crawls = 0;
+    if (grade > 0) { ceiling = Math.max(0, grade - 1); regrade(0, now); } else stage.onTired?.();
+    return true;
+  }
+  function tryNext(mean: number, due: number, now: number): void {
+    if (tries && mean > due * 1.15) { tries = false; ceiling = grade - 1; steady = 0; regrade(grade - 1, now); return; }
+    steady = mean < due * 1.06 && !leaping && place === Math.round(place) && flying < 0 ? steady + 1 : 0;
+    if (steady > 5) { steady = 0; tries = grade < ceiling; if (tries) regrade(grade + 1, now); }
+  }
   function judge(dt: number, now: number): void {
+    if (tablet && !pinned && now >= changed && tiring(dt, now)) return;
     if (pinned || dt > 250) { times.length = 0; return; }
     if (now < changed) return;
     times.push(dt);
@@ -570,6 +598,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     times.length = 0;
     // (a browser without that clock: down when it cannot hold 45 a second, two looks in a row, two steps where it is far off; up only where the
     // card itself says it has the room)
+    if (tablet && !clockOf) { const was = grade; tryNext(mean, due, now); if (grade !== was) return; }
     if (mean > due * 1.34) { const far = mean > due * 1.9; if ((++low > 1 || far) && grade > 0) { ceiling = grade - 1; regrade(Math.max(0, grade - (far ? 2 : 1)), now); return; } } else low = 0;
     if (low === 0 && readings > 2 && grade < ceiling && costs(grade + 1) < 8.5 && (finer(grade + 1) > finer(grade) || GRADES[grade + 1].ss > GRADES[grade].ss) && now - changed > 5000 && flying < 0) regrade(grade + 1, now);
   }
@@ -605,16 +634,17 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const lost = (): void => { stage.run(false); if (!ended) stage.onLost?.(); };
   canvas.addEventListener('webglcontextlost', lost);
   const stage: FilmStage = {
-    canvas, marks, heard: ears, told: !!fx, get turned() { const l = calm ? 0 : lapAt(clock); return l - 360 * Math.round(l / 360); }, glow: null, place: null, sky: sky_, onFrame: null, onLost: null,
-    go(to, stop = Math.round(to), shot) { const at = clamp(to, 0, STORY.length - 1); if (at !== place) moved = 0.15; place = at; bound = stop; leaping = shot ?? null; if (calm && !going) requestAnimationFrame(() => paintOne()); },
+    canvas, marks, heard: ears, told: !!fx, get turned() { const l = calm ? 0 : lapAt(clock); return l - 360 * Math.round(l / 360); }, glow: null, place: null, sky: sky_, onFrame: null, onLost: null, onTired: null,
+    frame(fits) { framing.set(fits, clock); },
+    go(to, stop = Math.round(to), shot, lens) { const at = clamp(to, 0, STORY.length - 1); if (at !== place) moved = 0.15; place = at; bound = stop; leaping = shot ?? null; leapt = lens ?? null; if (calm && !going) requestAnimationFrame(() => paintOne()); },
     resize() { if (ended || gl.isContextLost()) return; if (measure() || !going) paintOne(); },
     run(on) { if (on === going || ended) return; going = on && !calm; before = called = 0; times.length = calls.length = 0; if (going) raf = requestAnimationFrame(frame); else { cancelAnimationFrame(raf); if (on) paintOne(); } },
     fly() { flying = 0; stage.resize(); stage.run(true); return new Promise((r) => { landed = r; }); },
-    destroy() { if (ended) return; stage.run(false); ended = true; canvas.removeEventListener('webglcontextlost', lost); let_go(); gl.getExtension('WEBGL_lose_context')?.loseContext(); stage.onFrame = stage.onLost = stage.place = stage.glow = null; delete (window as unknown as { rvlFilm?: unknown }).rvlFilm; },
+    destroy() { if (ended) return; stage.run(false); ended = true; canvas.removeEventListener('webglcontextlost', lost); let_go(); gl.getExtension('WEBGL_lose_context')?.loseContext(); stage.onFrame = stage.onLost = stage.onTired = stage.place = stage.glow = null; delete (window as unknown as { rvlFilm?: unknown }).rvlFilm; },
   };
   measure();
   gl.getError();
   // (for the checks, as rvlWorld is for the floor)
-  (window as unknown as { rvlFilm?: unknown }).rvlFilm = { stage, state: () => ({ grade, w: W, h: H, facts: fx ? fx.ride.u : null, card: +card.toFixed(2), shown, place, flying, error: gl.getError(), disc: drawnTurn }), at: (t: number, p?: number, f = -1, as: Shot | null = null) => { stage.run(false); over = as; still = !!as; rush = 0; clock = t; flying = f; if (p !== undefined) { place = p; bound = Math.round(p); } paintOne(); }, still: () => { paintOne(); return canvas.toDataURL('image/png'); } };
+  (window as unknown as { rvlFilm?: unknown }).rvlFilm = { stage, state: () => ({ grade, w: W, h: H, facts: fx ? fx.ride.u : null, card: +card.toFixed(2), shown, place, flying, error: gl.getError(), disc: drawnTurn, lens: fit }), at: (t: number, p?: number, f = -1, as: Shot | null = null) => { stage.run(false); framing.settle(); over = as; still = !!as; rush = 0; clock = t; flying = f; if (p !== undefined) { place = p; bound = Math.round(p); } paintOne(); }, still: () => { paintOne(); return canvas.toDataURL('image/png'); } };
   return stage;
 }

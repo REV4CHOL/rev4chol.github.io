@@ -25,7 +25,10 @@ describe('who gets the film', () => {
     expect(filmFor('', true, () => ({ webgl: true, caveat: true }))).toBe(false);
     expect(filmFor('', true, () => ({ webgl: true, caveat: false, renderer: 'Google SwiftShader' }))).toBe(false);
   });
-  it('a touch screen keeps the page as it was, and no context is made to find out', () => {
+  it('a tablet has it too (owner, 2026-12-31), if it can draw it; a phone keeps the page as it was, and no context is made to find out', () => {
+    expect(filmFor('', false, card, true)).toBe(true);
+    expect(filmFor('', false, () => ({ webgl: true, caveat: true }), true)).toBe(false);
+    expect(filmFor('?film=off', false, card, true)).toBe(false);
     expect(filmFor('', false, () => { throw new Error('asked'); })).toBe(false);
   });
   it('the checks can pin it either way', () => {
@@ -382,7 +385,7 @@ describe('one ABOUT is shown', () => {
     const at = entry.indexOf('if (film) {'), block = entry.slice(at, entry.indexOf('armPosterLock(', at));
     expect(block).toMatch(/try \{[\s\S]*mountFilm\(site, about\);\s*return;\s*\} catch \(e\) \{[\s\S]*classList\.remove\('rvl-film'\)/);
   });
-  it('one pointer-gated block, for a tablet: the finger\'s width of the row\'s buttons', () => expect(css.match(/\(pointer:[^)]*\)/g)).toEqual(['(pointer: coarse)']));
+  it("two pointer-gated blocks, a tablet's: the finger's width of the row's buttons, and its hands (about-film-framing.test.ts)", () => expect(css.match(/\(pointer:[^)]*\)/g)).toEqual(['(pointer: coarse)', '(pointer: coarse)']));
 });
 
 describe('the two holograms are laid out seldom', () => {

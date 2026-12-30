@@ -251,6 +251,18 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 3.5
 @keyframes f-jolt { 0% { translate: calc(10px * var(--f-b)); } 0.5% { translate: calc(-7px * var(--f-b)); opacity: 0.6; } 1% { translate: 0; opacity: 1; } 57% { translate: calc(-6px * var(--f-b)); } 57.5% { translate: 0; } }
 .f-signal.is-on .f-hand { animation: f-lit 0.5s steps(1) 0.95s 1 backwards, f-tap 1.56s steps(12, jump-none) 0.95s infinite; }
 
+/* ---- A TABLET'S HANDS (owner, 2026-12-31; src/about/film/tablet.ts, framing.ts). Nothing scrolls, bounces or grows under a finger; the row of the
+   stops, 44 px a button (above), stands over the home bar; the words that ask for a tap stand over the row, the sign alone at its other end; nothing
+   of what is read goes under a screen's own rim ---- */
+/* narrow: touch */
+@media (pointer: coarse) {
+  html.rvl-film { touch-action: none; overscroll-behavior: none; }
+  .film { touch-action: none; -webkit-touch-callout: none; }
+  .f-trail { --l: max(22px, env(safe-area-inset-left)); --b: max(22px, env(safe-area-inset-bottom)); }
+  .f-cue.is-said { left: 50%; bottom: var(--f-foot); }
+  .f-cue:not(.is-said) { left: auto; right: max(22px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); translate: none; }
+}
+
 /* ---- MOTION OFF: everything stands, whole ---- */
 .rvl-calm :is(.f-box, .f-sub, .f-sub.is-up, .f-cue, .f-cue.is-up) { transition: none; }
 .rvl-calm :is(.f-face, .f-sheen::before, .f-slip, .f-beams g, .f-signal .f-sheet, .f-signal .f-corners, .f-signal .f-word, .f-hand) { animation: none !important; }

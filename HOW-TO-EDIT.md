@@ -200,9 +200,9 @@ placeholders — replace them with your real photos.**
     no `skills` are set
   - `film` — the words only the film has (next section)
 
-### The film on a computer: where every word is
+### The film on a computer and a tablet: where every word is
 
-On a computer the About page is a film; phones and tablets show the page
+On a computer and on a tablet the About page is a film; phones show the page
 above. Both read the same files, so one edit changes both. Edit, save,
 refresh: the words on the building are painted anew each time the film
 opens, in the site's own faces, Vietnamese letters too.
@@ -215,7 +215,7 @@ opens, in the site's own faces, Vietnamese letters too.
 | The name of each room | `skills` → `creative`, `technical` | made smaller past 19 letters |
 | The subtitles | `bio`, or `film` → `lines` | a line: at most 170 letters |
 | BASE, BORN and the others, the letters that ride out of the black hole | `facts` | any length: a long line is made smaller. The first row stands in front, so put the longest there; one to three rows look best, up to six stand as letters, more are shown as plain text |
-| The cue at the foot of the screen | `film` → `cue` | at most 32 letters |
+| The cue at the foot of the screen | `film` → `cue` for a mouse, `tap` for a finger | at most 32 letters |
 | NEXT ▸ on the cursor | `film` → `next` (the arrow is the site's own) | at most 14 letters |
 | ◂ BACK in the row at the foot | `film` → `back` (the arrow is the site's own) | at most 14 letters |
 | The signal, INITIATE CONTACT? | `film` → `signal`, one or two words, each on its own line | each at most 12 letters |

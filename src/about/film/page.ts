@@ -9,7 +9,7 @@
  *    the film is put up instead (src/pages/about.ts). Graphics lost later leave the last picture, the words and the link. */
 import '../../styles/film.css';
 import { loadAbout, loadLoopManifest, loadSite, type AboutContent, type SiteContent } from '../../lib/content';
-import { reducedMotion } from '../../lib/env';
+import { finePointer, reducedMotion } from '../../lib/env';
 import { onPageEnd, pageSignal } from '../../lib/page-end';
 import { pageZoomed } from '../../lib/page-zoom';
 import { armPosterLock, NARROW_EVENT, posterZoom } from '../../lib/poster-lock';
@@ -19,11 +19,13 @@ import { leaveTo } from '../../lib/transitions';
 import { FILM_AT_KEY } from '../../shell/address';
 import { setCursorLabel } from '../../shell/cursor';
 import type { FilmStage } from './contract';
+import { fitOn, fitsFor, hangsOn, tabletFrame, type Fit } from './framing';
 import { beams, cue, hologram, photo, restMarks, signal, type Holograms, type Stand } from './lights';
 import { paintedWords } from './painted';
 import { advance, asked, BOARD, cueAfter, FACE_EDGE, FACE_MOST, faceWidth, filmFrame, footRests, hurry, LAST, leftAt, LONGEST, resting, secsLeft, setOut, shiftOn, signalSize, SOON, still, stopFor, stopIn, turnWheel, WHEEL, within, withStop, wordsAt, type Ask, type Frame, type Way } from './plan';
 import { openSound, warmSound, type FilmSound } from './sound';
 import { leapSecs, legSecs, shotOn, STORY } from './story';
+import { openHands, tire } from './tablet';
 import { trail } from './trail';
 import { filmWords } from './words';
 
@@ -51,12 +53,18 @@ function inTime<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
 
 let frame: Frame = filmFrame(1920, 1080, 100);
 let size = '';
+/** a tablet: its frame, its lens and its hands (framing.ts, tablet.ts). Asked once: a mouse joined to it later changes nothing */
+const tablet = !finePointer();
+/** the stops' lenses for the window as `layout` last read it (a tablet's; page and stage have the same) */
+let fits: readonly Fit[] = [];
+const reframe = (stage: FilmStage): void => { if (tablet) stage.frame((fits = fitsFor(de.clientWidth, frame.h, frame))); };
 
 /** Reads the window, writes the frame. True when the canvas's box is another than before. */
 function layout(): boolean {
   const film = id('film'), w = de.clientWidth, h = window.innerHeight, k = posterZoom(), d = devicePixelRatio;
   const row = document.querySelector('.hud-tr')?.getBoundingClientRect();
-  frame = filmFrame(w, h, row && row.height > 0 ? row.bottom + 8 * k : 100 * k, k);
+  const head = row && row.height > 0 ? row.bottom + 8 * k : 100 * k;
+  frame = tablet ? tabletFrame(w, h, head) : filmFrame(w, h, head, k);
   const u = frame.u;
   const vars: Record<string, string> = {
     '--f-w': `${w}px`, '--f-h': `${h}px`, '--f-head': `${frame.head.toFixed(2)}px`, '--f-foot': `${frame.foot}px`, '--f-u': u.toFixed(4), '--f-k': k.toFixed(4), '--f-b': (BOARD * u).toFixed(4),
@@ -88,7 +96,7 @@ export function warmFilm(): Promise<FilmStage> {
     let late = false;
     void loadLoopManifest().then(() => { if (!late && !gone) holo ??= hologram(() => relit()); }, () => {}); // (it names the photo)
     const came = Promise.all([import('./stage'), loadSite(), loadAbout()])
-      .then(([m, site, about]) => m.openStage(id<HTMLCanvasElement>('f-canvas'), { calm: reducedMotion(), words: paintedWords(site.name, about), facts: about.facts }));
+      .then(([m, site, about]) => m.openStage(id<HTMLCanvasElement>('f-canvas'), { calm: reducedMotion(), words: paintedWords(site.name, about), facts: about.facts, tablet }));
     void came.then((s) => { if (late) s.destroy(); }, () => {});
     try {
       const stage = await inTime(came, OPEN_MS, 'the film');
@@ -118,8 +126,10 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   const stage = await warmFilm();
   plainFacts(!stage.told);
   armPosterLock({ narrow: true, exempt: '#film' });
-  if (layout()) stage.resize();
-  const face = photo(site), call = signal(words.signal), lights = beams(), sign = cue(words.cue), life = pageSignal();
+  const turned = layout();
+  reframe(stage);
+  if (turned) stage.resize();
+  const face = photo(site), call = signal(words.signal), lights = beams(), sign = cue(tablet ? words.tap : words.cue), life = pageSignal();
   /** the film heard, once it stands; the page's own click is for as long as it is not */
   let heard: FilmSound | null = null;
   const click = () => { if (!heard?.awake) sound.click(); };
@@ -199,7 +209,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     const now = performance.now();
     if (!resting(way)) { way = advance(way, Math.min(LONGEST, (now - last) / 1000), legSecs); if (resting(way)) arrive(); }
     last = now;
-    if (way.at !== sent || way.to !== bound) stage.go((sent = way.at), (bound = way.to), way.leap ? shotOn(way) : undefined);
+    if (way.at !== sent || way.to !== bound) stage.go((sent = way.at), (bound = way.to), way.leap ? shotOn(way) : undefined, tablet && way.leap ? fitOn(fits, way) : undefined);
     if (way.at >= NEAR_END && !near && !calm) { near = true; atIdle(() => void import('./handover').then((m) => m.prepareContact()).catch(() => {})); } // (once: the press asks for it again)
   };
 
@@ -207,7 +217,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
    *  their light is where they are. */
   const stand: Stand & { foot: number; half: number } = { x: 0, y: 0, w: 0, foot: 0, half: 0, bx: 0, by: 0, bw: 0, bh: 0 };
   const place = (m: FilmStage['marks']) => {
-    const u = frame.u, W = de.clientWidth, top = frame.top, low = frame.h - frame.low, f = m.face, g = m.signal, [right, down, end] = shiftOn(way), edge = FACE_EDGE * u;
+    const u = frame.u, W = de.clientWidth, top = frame.top, low = frame.h - frame.low, f = m.face, g = m.signal, [right, down, end] = tablet ? hangsOn(way, W < frame.h) : shiftOn(way), edge = FACE_EDGE * u;
     const foot = footRests(f.y + down * f.k, low - edge, 40 * u), w = faceWidth(f.k, foot - top, u), half = w / 2 + edge, x = within(f.x + right * f.k + end * half, half, 0, W), box = call.size(signalSize(g.k, u), u);
     stand.x = x; stand.y = foot - w * 0.625; stand.w = w; stand.foot = foot; stand.half = half; stand.bw = box.w; stand.bh = box.h;
     stand.bx = within(Math.max(g.x, f.on > 0 ? x + half + 22 * u + box.w / 2 : 0), box.w / 2, 10 * u, W - 10 * u); stand.by = within(g.y, box.h / 2, top, low);
@@ -283,13 +293,13 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   film.classList.add('is-live');
   settle();
   arrive();
-  heard = openSound(() => stage.heard, { calm });
+  heard = openSound(() => stage.heard, { calm, light: tablet });
   // (what CONTACT's patterns need of the browser is made now, where a held frame is seen by nobody, not in the flight)
   if (!calm) void import('./warm').then((m) => m.warmPatterns()).catch(() => {});
 
   /* ---- the window, the tab, the visitor's hands ---- */
   let due = 0;
-  const relay = () => { due ||= requestAnimationFrame(() => { due = 0; const other = layout(); if (gone) dress(); else if (other) stage.resize(); else if (calm) dress(); }); };
+  const relay = () => { due ||= requestAnimationFrame(() => { due = 0; const other = layout(); if (other) reframe(stage); if (gone) dress(); else if (other) stage.resize(); else if (calm) dress(); }); };
   window.addEventListener('resize', relay, { signal: life });
   window.addEventListener(NARROW_EVENT, relay, { signal: life });
   void document.fonts?.ready?.then(() => { call.again(); relay(); });
@@ -304,6 +314,13 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     if (resting(way)) press('on');
     else { click(); rush(); }
   }, { signal: life });
+
+  // A FINGER: a tap is the click above; a swipe is the way the picture is pushed. One that began on the signal or a mark is a swipe too
+  if (tablet) {
+    openHands(film, life, (dir) => press(dir > 0 ? 'on' : 'back'));
+    // (it crawls at the least it can draw: this visit has the page as it was, which comes up in its place)
+    stage.onTired = () => { if (!leaving && !document.hidden && tire()) location.reload(); };
+  }
 
   // THE KEYS go from stop to stop. A field keeps its own, Enter and Space are a button's where one has the focus (a link's:
   // Enter), and a key held with Ctrl, Alt or Cmd is the browser's
