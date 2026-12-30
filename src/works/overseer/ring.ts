@@ -22,7 +22,7 @@ import { cityOf, type City } from './city';
 import { platesAt, RUNS, stepAt } from './city-plan';
 import { cut } from './cut';
 import deep from './deep.json';
-import { bobOf, cloudAt, cloudsOf, DRAWN, FOOT, LAMPS, LAYS, onRing, PUFF, puffAt, puffsOf, PX, ROWS, SIDES, SPOTLIGHT, type Lay } from './ring-plan';
+import { bobOf, cloudAt, cloudsOf, DRAWN, feetAt, FOOT, LAMPS, LAYS, onRing, PUFF, puffAt, puffsOf, PX, ROWS, SIDES, SPOTLIGHT, THINS, type Lay } from './ring-plan';
 import { CLOUDLIGHT as L, comes, SUN } from './light';
 
 /** Tint takes light away and gives none, so everything is painted this much darker and the shader gives it back. */
@@ -35,10 +35,10 @@ const lightOf = (light: number, x: number, y: number, near: number, haze = 1): n
 
 const vertex = `#version 300 es
 in vec2 aPosition;
-in float aLeft; // where the layer begins, dots from his middle
+in vec2 aFrom; // where the layer begins, dots from his middle
 out vec2 vPx;
 out vec4 vTint;
-flat out float vLeft;
+flat out vec2 vFrom;
 uniform mat3 uProjectionMatrix;
 uniform mat3 uWorldTransformMatrix;
 uniform vec4 uWorldColorAlpha;
@@ -47,7 +47,7 @@ uniform vec4 uColor;
 void main() {
   gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
   vPx = aPosition;
-  vLeft = aLeft;
+  vFrom = aFrom;
   vTint = uColor * uWorldColorAlpha;
 }`;
 /** The clouds' tones, from their shade to their light: moonlight, and by the black hole's light nearer to its violet. */
@@ -58,7 +58,7 @@ const rgb = (h: number): string => `vec3(${[h >> 16, (h >> 8) & 255, h & 255].ma
 const fragment = `#version 300 es
 in vec2 vPx;
 in vec4 vTint;
-flat in float vLeft;
+flat in vec2 vFrom;
 out vec4 finalColor;
 uniform sampler2D uPicture;
 const vec3 NIGHT[${NIGHT.length}] = vec3[](${NIGHT.map(rgb).join(', ')});
@@ -69,13 +69,14 @@ void main() {
   ivec2 at = ivec2(floor(vPx / ${PX}.0));
   vec4 c = texelFetch(uPicture, at, 0);
   float dot = (DOTS[(at.y & 3) * 4 + (at.x & 3)] + 0.5) / 16.0;
-  float cover = floor(c.a * 4.0 + 0.5 + (dot - 0.5) * 0.4) / 4.0;
+  float thins = smoothstep(${THINS[0].toFixed(1)}, ${THINS[1].toFixed(1)}, vFrom.y + (float(at.y) + 0.5) * ${PX}.0);
+  float cover = floor(c.a * (1.0 - 0.8 * thins) * 4.0 + 0.5 + (dot - 0.5) * mix(0.4, 1.0, min(1.0, 4.0 * thins))) / 4.0;
   vec3 three = c.rgb / max(c.a, 0.004) * ${HEAD}.0; // (the night's own, the hole's from the right of it, and from its left)
   float all = three.r + three.g + three.b, light = clamp(all * 1.12 / (1.0 + 0.36 * all), 0.0, 1.0); // (it never burns out)
   int i = int(floor(light * ${MOON.length - 1}.0 + 0.5 + (dot - 0.5) * 0.8));
   float hole = floor(clamp((three.g + three.b) / max(three.r + three.g + three.b, 0.01) * 1.25, 0.0, 1.0) * 6.0 + dot) / 6.0;
   // (a px of a cloud has one colour, and the next one a hair lighter: many small steps, their edges lost in the dots)
-  float day = smoothstep(${SPOTLIGHT.night.toFixed(1)}, ${SPOTLIGHT.day.toFixed(1)}, vLeft + (float(at.x) + 0.5) * ${PX}.0);
+  float day = smoothstep(${SPOTLIGHT.night.toFixed(1)}, ${SPOTLIGHT.day.toFixed(1)}, vFrom.x + (float(at.x) + 0.5) * ${PX}.0);
   day = floor(day * 24.0 + dot) / 24.0;
   finalColor = vec4(mix(NIGHT[i], mix(MOON[i], HOLE[i], hole), day) * cover, cover) * vTint;
 }`;
@@ -84,8 +85,8 @@ export interface Ring {
   /** what passes behind him, and before him; dots from his middle */
   readonly back: Container;
   readonly front: Container;
-  /** `t`: the time of what is round him, s; `still`: nothing moves */
-  tick(dtMs: number, t: number, still: boolean): void;
+  /** `t`: the time of what is round him, s; `still`: nothing moves; `low`: how far under his middle the window ends, dots */
+  tick(dtMs: number, t: number, still: boolean, low?: number): void;
   /** the city's solids and their sheet have come: it is on the line from the next picture on (however late they are; once) */
   ride(bytes: ArrayBuffer, sheet: Texture): void;
   /** its pictures' time, s (-1: not painted), how many layers of cloud have been painted, how often the city has been drawn and at which step of its way, s (the proofs' probe) */
@@ -144,8 +145,8 @@ function build(app: Application, soft: Texture, dots: Texture, sheet: Texture): 
     };
   }
 
-  let at = -1, rode = 0, painted = 0, ran = 0, next = 0, clouds = 0;
-  const paint = (t: number): number => { const i = next; layers[i].paint(t); next = (next + 1) % layers.length; painted++; return LAYS[i].before ? 1 : 0; };
+  let at = -1, rode = 0, painted = 0, ran = 0, next = 0, clouds = 0, feet = 0;
+  const paint = (t: number): number => { const i = next; layers[i].paint(t, feet); next = (next + 1) % layers.length; painted++; return LAYS[i].before ? 1 : 0; };
   const all = (t: number): void => { layers.forEach(() => paint(t)); rode = stepAt(t, RUNS[quality.tier()]); for (const q of sides) q.draw(t, true); at = t; };
   /** is it time for the next of `rate` a second? */
   const due = (waited: number, rate: number): boolean => rate > 0 && waited >= 1000 / rate - 1;
@@ -168,8 +169,10 @@ function build(app: Application, soft: Texture, dots: Texture, sheet: Texture): 
       riders = cityOf(app, bytes, sheet);
       again();
     },
-    tick(dtMs, t, still) {
-      const tier = quality.tier(); // (at LITE the clouds stand, the city rides)
+    tick(dtMs, t, still, low = 0) {
+      const tier = quality.tier(), stood = feetAt(low); // (at LITE the clouds stand, the city rides)
+      // (the haze at their feet comes with the window, whatever holds still, and no cloud goes on for it)
+      if (stood !== feet) { feet = stood; if (at >= 0) { for (const l of layers) l.hazed(feet); sides[1].draw(at); } }
       if (at < 0) all(t);
       if (still) return;
       const changed = [false, false], each = DRAWN[tier] * Math.max(1, layers.length), step = stepAt(t, RUNS[tier]);
@@ -187,7 +190,14 @@ function pictureOf(w: number, h: number): RenderTexture {
   return picture;
 }
 
-interface Painted { before: boolean; quad: Container; paint(t: number): void; end(): void }
+interface Painted {
+  before: boolean; quad: Container;
+  /** `feet`: how much of the haze at the clouds' feet there is, 0..1 */
+  paint(t: number, feet: number): void;
+  /** the same picture again with this much of that haze, if it has any */
+  hazed(feet: number): void;
+  end(): void;
+}
 /** One of the four layers of cloud: what is painted as light into its picture, and the quad that shows it in tones. */
 function layerOf(app: Application, lay: Lay, program: GlProgram, soft: Texture, sheet: Texture): Painted {
   const [x, y, w, h] = lay.box, root = new Container();
@@ -202,8 +212,9 @@ function layerOf(app: Application, lay: Lay, program: GlProgram, soft: Texture, 
     if (typeof p !== 'number') {
       const puffs = puffsOf(p), list = many(puffs.length);
       list.forEach((s, i) => { s.texture = cut(soft, deep.soft, `puff${puffs[i].kind}`); s.anchor.set(0.5); s.scale.set(PUFF / PX); });
-      return (t: number): void => list.forEach((s, i) => {
+      return (t: number, feet: number): void => list.forEach((s, i) => {
         const q = puffAt(puffs[i], p, lay.before, t);
+        if (p.foot) q.strong *= feet;
         s.visible = q.strong > 0;
         if (!s.visible) return;
         s.position.set(Math.round(q.x / PX), Math.round(q.y / PX));
@@ -229,13 +240,16 @@ function layerOf(app: Application, lay: Lay, program: GlProgram, soft: Texture, 
   });
 
   const picture = pictureOf(w / PX, h / PX), shader = new Shader({ glProgram: program, resources: { uPicture: picture.source } });
-  const geometry = new Geometry({ attributes: { aPosition: new Float32Array([0, 0, w, 0, w, h, 0, h]), aLeft: { buffer: new Float32Array([x, x, x, x]), format: 'float32' } }, indexBuffer: new Uint32Array([0, 1, 2, 0, 2, 3]) });
+  const geometry = new Geometry({ attributes: { aPosition: new Float32Array([0, 0, w, 0, w, h, 0, h]), aFrom: { buffer: new Float32Array([x, y, x, y, x, y, x, y]), format: 'float32x2' } }, indexBuffer: new Uint32Array([0, 1, 2, 0, 2, 3]) });
   const quad = new Mesh({ geometry, shader });
   quad.position.set(x, y);
+  let last = 0;
   return {
     before: lay.before, quad,
-    paint(t) {
-      for (const coat of coats) coat(t);
+    hazed(feet) { if (lay.paint.some((p) => typeof p !== 'number' && p.foot)) this.paint(last, feet); },
+    paint(t, feet) {
+      last = t;
+      for (const coat of coats) coat(t, feet);
       app.renderer.render({ container: root, target: picture, clear: true, clearColor: [0, 0, 0, 0] });
     },
     end() { root.destroy({ children: true }); geometry.destroy(); shader.destroy(); picture.destroy(true); },

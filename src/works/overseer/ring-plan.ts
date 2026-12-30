@@ -73,8 +73,16 @@ export function cloudAt(c: Cloud, row: number, t: number): Seen {
 export const SPOTLIGHT = { night: -500, day: 0 } as const;
 
 /** HAZE between two rows: puffs that ride the ring a little faster than the clouds, `tone` away from the hole and by it. */
-export interface Haze { out: number; up: number; n: number; strong: number; tone: readonly [number, number]; seed: number }
+export interface Haze { out: number; up: number; n: number; strong: number; tone: readonly [number, number]; seed: number; foot?: true }
 const haze = (seed: number, out: number, up: number, n: number, strong: number, away: number, by: number): Haze => ({ seed, out, up, n, strong, tone: [away, by] });
+/** THE CLOUDS' FEET ARE FLAT, and the nearest row's stand at one height: a ruled line over the open, with him bare under it, wherever a
+ *  window reaches so far down (an upright tablet; a PC's wall dragged up). There they stand in haze of their own (`foot`), which
+ *  thins out below. A wide window ends over it as it opens (52 dots under his middle at most on a PC, 109 on a tablet): from
+ *  `none` on it comes, px by px, and at `whole` it is there. `low`: how far under his middle the window ends, dots. */
+export const FEET = { none: 110, whole: 200, steps: 8 } as const;
+export const feetAt = (low: number): number => Math.round(FEET.steps * soft(low, FEET.none, FEET.whole)) / FEET.steps;
+/** ...and from here down, where no wide window looks as it opens, the last of the haze thins out dot by dot, and ends along no outline. */
+export const THINS = [109, 144] as const;
 export interface Puff { kind: number; a: number }
 export function puffsOf(h: Haze): Puff[] {
   const r = dice(701 + 53 * h.seed);
@@ -92,7 +100,7 @@ export const LAYS: readonly Lay[] = [
   { before: false, box: [-825, -378, 1452, 393], paint: [haze(1, 70, -24, 24, 0.71, 0.44, 0.68), 0, haze(2, 40, -46, 24, 0.78, 0.51, 0.73), 1] },
   { before: false, box: [-678, -336, 1176, 309], paint: [2, haze(8, -70, -86, 22, 0.78, 0.51, 0.7), 3] },
   { before: true, box: [-699, -282, 1215, 300], paint: [3, haze(4, -50, -56, 22, 0.51, 0.53, 0.75), 2] },
-  { before: true, box: [-852, -321, 1545, 471], paint: [haze(5, 16, -60, 24, 0.31, 0.55, 0.77), 1, haze(6, 60, -104, 24, 0.48, 0.48, 0.66), 0, haze(7, 118, -158, 26, 1, 0.46, 0.57)] },
+  { before: true, box: [-852, -321, 1545, 471], paint: [haze(5, 16, -60, 24, 0.31, 0.55, 0.77), 1, haze(6, 60, -104, 24, 0.48, 0.48, 0.66), 0, { ...haze(9, 82, -112, 34, 1, 0.42, 0.6), foot: true }, haze(7, 118, -158, 26, 1, 0.46, 0.57)] },
 ];
 /** The two pictures the page shows, behind him and before him: the wider layer of each holds the other and the track. */
 const [, , , fore] = LAYS, [aft] = LAYS;

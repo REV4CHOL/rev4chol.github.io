@@ -76,7 +76,7 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
   sky.visible = back.visible = front.visible = false;
   const stars: { s: Sprite; q: Star; lit: number }[] = [], things: { s: Sprite; l: Layer }[] = [], ships: Sprite[] = [];
   const area = new Rectangle(), looked = changes(), went = changes();
-  let ring: Ring | null = null, turning: { disc: Disc; hole: Sprite } | null = null, comet: Sprite | null = null, gone = false, stands = false, there = 0, pulled = 0, blur = 0, twinkled = -1;
+  let ring: Ring | null = null, turning: { disc: Disc; hole: Sprite } | null = null, comet: Sprite | null = null, gone = false, stands = false, there = 0, pulled = 0, blur = 0, twinkled = -1, low = 0;
   let fineness = 0, idle = 0;
 
   /** The stars a quality shows are made when it first shows them, under the comet. */
@@ -207,8 +207,9 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
         const p = placeOf(seat, view, scale, at, [0, 0], FOLLOWS);
         c.position.set(p.x, p.y);
         c.scale.set(dot);
+        low = (view.y + view.h - p.y) / dot;
       }
-      ring!.tick(dt, STILL + round, calm || film);
+      ring!.tick(dt, STILL + round, calm || film, low);
       turning!.disc.tick(dt, turning!.hole, view, calm, film || there < 1);
       if (moved || drifts) ships.forEach((s, i) => {
         const p = shipAt(i, calm ? 0 : round), q = placeOf(seat, view, scale, at, [p.x, p.y], 0.56);
