@@ -47,7 +47,10 @@ describe('the story', () => {
     expect(stage).toContain('uLensK: 1 - s.deep'); expect(stage).toContain('uSkyR: (1.2 + SPACE_SOFT * s.deep) * U');
   });
   it('he, the rails and the clouds are never soft, in no scene (owner 2026-12-31: "GOD Must always be in focus, along with the track and clouds in scene 1 and 9 too")', () => {
-    // (his cubes and his eyes are 4 and 6 in stage.ts, the rails 3 and 7; a cloud takes the softness of what it covers away)
+    // (his cubes say 4 and 6, the rails 3 and 7; a cloud takes the softness of what it covers away. His nineteen eyes are painted by the building's painter, which has to be told
+    // that they are his: they stood soft in a sharp face until it was)
+    expect(shaders.GODF).toContain('glow ? 6 : 4'); expect(shaders.HOUSEF).toContain('uHis > 0.5 ? 6 : 1');
+    const stage = readFileSync('src/about/film/stage.ts', 'utf8'); expect(stage).toMatch(/uSheet: eyesT,[^}]*uHis: 1/); expect(stage).toMatch(/const house: Values = \{[^\n]*uHis: 0/);
     expect(shaders.INKF).toContain('keep = his || how == 3 || how == 7 ? 0.0 : uLensK;'); expect(shaders.INKF).toContain('his = how == 4 || how == 6;');
     expect(shaders.INKF).toContain('soft(n / w) * keep'); expect(shaders.INKF).toContain('r * (1.0 - k.a * step(0.2, k.a))');
   });

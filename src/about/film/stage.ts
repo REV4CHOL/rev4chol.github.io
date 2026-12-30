@@ -403,7 +403,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
       set(P.railFar, { ...solid, uBone0: 0 }); gl.bindVertexArray(meshes.track.a); gl.drawElements(gl.TRIANGLES, meshes.track.count, gl.UNSIGNED_SHORT, 0);
     }
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true);
-    const house: Values = { ...solid, uSheet: sheets.tower, uGlass: 0, uFrom: g.ss > 1 ? 0.7 : 0.22, uRoom: s.rooms, uSign: s.sign, uEyeK: 0.85, uT: calm ? 0 : t, uS0: there(SIGN_A), uS1: there(SIGN_B), uRide: rideM, uLamp: [...there(s.lamp.at), Math.max(...s.lamp.c) > 0.002 ? s.lamp.r : 0], uLampC: s.lamp.c };
+    const house: Values = { ...solid, uSheet: sheets.tower, uGlass: 0, uFrom: g.ss > 1 ? 0.7 : 0.22, uRoom: s.rooms, uSign: s.sign, uEyeK: 0.85, uHis: 0, uT: calm ? 0 : t, uS0: there(SIGN_A), uS1: there(SIGN_B), uRide: rideM, uLamp: [...there(s.lamp.at), Math.max(...s.lamp.c) > 0.002 ? s.lamp.r : 0], uLampC: s.lamp.c };
     set(P.house, house); gl.bindVertexArray(meshes.tower.a); gl.drawElements(gl.TRIANGLES, meshes.tower.solid, gl.UNSIGNED_SHORT, 0);
     const news = life.tick(t, s.rooms, calm);
     if (news > 0) living.write(news);
@@ -416,7 +416,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     // (seen from behind, the name on the roof is the one that is turned: it never reads the wrong way round)
     const turned = dot(add(eye, base, -1), way([0, 0, 1])) < SIGN_OUT;
     if (sign) { set(P.house, { ...house, uSheet: sign.sheet }); gl.bindVertexArray(sign.a); gl.drawElements(gl.TRIANGLES, sign.solid, gl.UNSIGNED_SHORT, turned ? sign.behind * 2 : 0); }
-    set(P.house, { ...house, uSheet: eyesT, uGlow: 0.75, uRide: STILL }); gl.bindVertexArray(eyed.a); gl.drawElements(gl.TRIANGLES, gaze.pieces.quads * 6, gl.UNSIGNED_SHORT, 0);
+    set(P.house, { ...house, uSheet: eyesT, uGlow: 0.75, uHis: 1, uRide: STILL }); gl.bindVertexArray(eyed.a); gl.drawElements(gl.TRIANGLES, gaze.pieces.quads * 6, gl.UNSIGNED_SHORT, 0);
     set(P.city, { ...solid, uSheet: sheets.city, uBone0: B_CITY }); gl.bindVertexArray(meshes.city.a); gl.drawElements(gl.TRIANGLES, meshes.city.count, gl.UNSIGNED_SHORT, 0);
     set(P.god, { ...solid, uSheet: sheets.god, uBone0: B_GOD, uFronts: rig.fronts, uT: t }); gl.bindVertexArray(meshes.god.a); gl.drawElements(gl.TRIANGLES, meshes.god.count, gl.UNSIGNED_SHORT, 0);
     set(P.rail, { ...solid, uSheet: sheets.track, uBone0: 0, uShadow: shadow, uLamps: LAMPS, uMid: ring.c, uAcross: ring.right, uOut: ring.out }); gl.bindVertexArray(meshes.track.a); gl.drawElements(gl.TRIANGLES, meshes.track.count, gl.UNSIGNED_SHORT, 0);
