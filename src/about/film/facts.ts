@@ -140,7 +140,7 @@ export async function openFacts(kit: Kit, facts: readonly AboutFact[], way: Way,
         const Y = norm(add(tilt.up, out, -0.06)), P = add(rim(r, a), Y, (CAP / 2) * cell + rise);
         put(i, X, Y, times(out, -1), P, s <= 0 ? 0 : cell); heat[i] = s < 1 ? 0.55 * k + 0.25 * (1 - s) : 0; fly[i] = s < 0.8 ? 1 : 0; wake[i] = 0;
       }
-      const fl = c.a * RAD * LOOKS, X = add(times(tilt.e2, Math.cos(fl)), tilt.e1, -Math.sin(fl)), lift = add(front, tilt.up, (CAP + (l === 2 ? 15 : 12)) * cell), wide = (small.at[l][2] - 2 * small.pad) * ((16.5 * front[2]) / LENS / small.cap);
+      const fl = c.a * RAD * LOOKS, X = add(times(tilt.e2, Math.cos(fl)), tilt.e1, -Math.sin(fl)), lift = add(front, tilt.up, (CAP + (l ? 15 : 12)) * cell), wide = (small.at[l][2] - 2 * small.pad) * ((16.5 * front[2]) / LENS / small.cap);
       label(l, add(add(lift, X, -wide / 2), H, -2.5), X, tilt.up, (16.5 * front[2]) / LENS, there);
       if (after > 0) blast(l, add(rim(c.r * 0.98, c.a * RAD), tilt.up, 0.4), tilt.e2, tilt.e1, 12 + 95 * (1 - Math.exp(-after * 1.7)), 1.1 * Math.exp(-after * 1.1), 2.2 + after * 1.4); else blast(l, front, tilt.e2, tilt.e1, 1, 0, 1);
       arc.set([r, (reach[l][1] - reach[l][0]) / 2, (reach[l][0] + reach[l][1]) / 2 + back, s <= 0 ? 0 : 0.55 + 0.45 * e], l * 4);
