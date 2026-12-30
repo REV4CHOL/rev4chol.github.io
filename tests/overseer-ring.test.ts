@@ -72,7 +72,10 @@ describe('its clouds', () => {
     expect(2 * (px(SIDES[0]) + px(SIDES[1]))).toBeLessThan(9 * 1024 * 1024);
   });
   it('have a sheet of light alone: no colour in the map but the page\'s own tones', () => {
-    expect(draws).toMatch(/const TONES = \[0x07060f, (0x[0-9a-f]{6}(, )?){12}\];/);
+    const tones = [...draws.match(/const TONES = \[([^\]]+)\]/)![1].matchAll(/0x([0-9a-f]{6})/g)].map((m) => [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)));
+    expect(tones).toHaveLength(13);
+    // (owner, 2026-12-30: "turn the clouds to dark grey black": no colour in them, and nothing near white)
+    for (const [r, g, b] of tones) { expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(14); expect(b).toBeLessThan(170); }
     expect(draws).toContain('texelFetch(uPicture, at, 0)'); // (a px a dot, never between two)
   });
 });

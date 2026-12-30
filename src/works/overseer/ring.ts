@@ -2,7 +2,7 @@
  *
  *  TWO SMALL PICTURES, what passes behind him and what passes before him, a px a dot of his. Each is put together in three
  *  steps: the clouds and the haze under the track and those over it are painted as LIGHT alone, how bright and how thick; one
- *  shader turns that into his thirteen tones and their dots; the track lies between the two. So a cloud in the shade is a
+ *  shader turns that into thirteen tones of black and grey and their dots; the track lies between the two. So a cloud in the shade is a
  *  darker cloud and no greyer one, and haze over a cloud is one air with it.
  *
  *  ALL OF IT IS DONE IN HIS DOTS, never in the screen's px (an eighth of them), one side at a time, and only as often as the
@@ -38,7 +38,8 @@ void main() {
   vPx = aPosition;
   vTint = uColor * uWorldColorAlpha;
 }`;
-const TONES = [0x07060f, 0x0b0a20, 0x110f33, 0x18154a, 0x211d66, 0x2c2683, 0x3b32a2, 0x5044bf, 0x6b5cd8, 0x8b7aea, 0xad9af7, 0xcfc0ff, 0xefe8ff];
+/** The storm's own colours, from its night to its light: black and dark grey (owner, 2026-12-30: "turn the clouds to dark grey black"; they were his violets). */
+const TONES = [0x050506, 0x08080a, 0x0c0c0f, 0x111114, 0x17171b, 0x1e1e23, 0x26262c, 0x303037, 0x3c3c44, 0x4b4b54, 0x5e5e68, 0x767681, 0x93939e];
 const rgb = (h: number): string => `vec3(${[h >> 16, (h >> 8) & 255, h & 255].map((v) => (v / 255).toFixed(5)).join(', ')})`;
 const fragment = `#version 300 es
 in vec2 vPx;
