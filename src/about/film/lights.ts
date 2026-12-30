@@ -1,6 +1,6 @@
 /** WHAT STANDS ON THE FILM'S PICTURE: the photo and the signal, both light from the building's roof (owner, 2026-12-30; as a
  *  projection in the film's own light since 2026-12-31: holo.ts, and where that cannot be drawn the plain photo), their beams, each put where page.ts says it is, frame by frame, writing only what has changed; and what stands
- *  still at the picture's foot: the sign that a click goes on, and the row of the stops. */
+ *  still at the picture's foot: the sign that a click goes on (the row of the stops is trail.ts). */
 import { aboutPortrait, type SiteContent } from '../../lib/content';
 import { reducedMotion } from '../../lib/env';
 import type { FilmStage, Glow, Mark, Sky } from './contract';
@@ -133,40 +133,6 @@ export function cue(words: string): { show(said: boolean): void; hide(): void } 
   el.append(text, deco('f-hand'));
   id('film').append(el);
   return { show(said) { el.classList.toggle('is-said', said); el.classList.add('is-up'); }, hide() { el.classList.remove('is-up'); } };
-}
-
-/** THE ROW OF THE STOPS, a mark each, and a stop back from the second on. */
-export function trail(go: (n: number) => void, back: () => void, word: string): { at(n: number): void } {
-  const row = document.createElement('nav');
-  row.className = 'f-trail';
-  row.setAttribute('aria-label', 'The film');
-  row.dataset.cursor = ''; // (the film's own tag is not theirs: src/shell/cursor.ts)
-  const button = (cls: string, label: string, does: () => void): HTMLButtonElement => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = cls;
-    b.setAttribute('aria-label', label);
-    // (a press of the mouse leaves no focus on it: Space and Enter go on with the film)
-    b.addEventListener('click', (e) => { if (e.detail > 0) b.blur(); does(); });
-    row.append(b);
-    return b;
-  };
-  const marks = Array.from({ length: LAST + 1 }, (_, n) => button('f-mark', `Go to ${n + 1} of ${LAST + 1}`, () => go(n)));
-  const less = button('f-back', 'Back one stop', back);
-  less.textContent = `◂ ${word}`;
-  // (before the signal: Tab comes to the row first, and to the signal, which takes the film to its last stop, after it)
-  id('f-signal').before(row);
-  let was = -1;
-  return {
-    at(n) {
-      if (n === was) return;
-      marks[was]?.removeAttribute('aria-current');
-      marks[(was = n)].setAttribute('aria-current', 'step');
-      // (a focus it holds is not left on something that is gone)
-      if (n === 0 && document.activeElement === less) marks[0].focus();
-      less.classList.toggle('is-there', n > 0);
-    },
-  };
 }
 
 /** THE BEAMS, 0 the photo's and 1 the signal's: from the projector on the roof to the edges of what it shows. */

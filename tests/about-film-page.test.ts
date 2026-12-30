@@ -11,7 +11,7 @@ import type { AboutContent } from '../src/lib/content';
 // stands on a picture that is the whole window, how a click, a key or the wheel becomes the camera's travel, and that every
 // word is the content files' and said once.
 const read = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
-const html = read('about.html'), css = read('src/styles/film.css'), about = read('src/styles/about.css'), entry = read('src/pages/about.ts'), page = read('src/about/film/page.ts'), lights = read('src/about/film/lights.ts');
+const html = read('about.html'), css = read('src/styles/film.css'), about = read('src/styles/about.css'), entry = read('src/pages/about.ts'), page = read('src/about/film/page.ts'), lights = read('src/about/film/lights.ts'), trail = read('src/about/film/trail.ts');
 const film = html.slice(html.indexOf('<section class="film"'), html.indexOf('</section>', html.indexOf('<section class="film"')));
 const content = JSON.parse(read('public/content/about/about.json')) as AboutContent;
 const words = filmWords('Revachol', content);
@@ -234,13 +234,13 @@ describe("the visitor's hands", () => {
   });
   it('a click counts anywhere but on a link, a button and the header; the row and the signal keep the film\'s tag off the cursor', () => {
     expect(page).toContain("closest('a, button, .f-trail, .f-head')");
-    expect(lights).toContain('`Go to ${n + 1} of ${LAST + 1}`');
-    expect(lights).toContain("row.dataset.cursor = '';");
+    expect(trail).toContain('`Go to ${n + 1} of ${LAST + 1}`');
+    expect(trail).toContain("row.dataset.cursor = '';");
     expect(film).toContain('data-cursor=""');
     expect(css).toMatch(/\.f-box canvas \{[^}]*pointer-events: none/); // (over a canvas the cursor leaves the tag to the canvas: src/shell/cursor.ts)
-    expect(css).toMatch(/\.f-trail button \{[^}]*min-width: calc\(32px \* var\(--f-k\)\); height: calc\(32px \* var\(--f-k\)\)/);
+    expect(css).toMatch(/\.f-trail button \{[^}]*min-width: calc\(32px \* var\(--f-k\)\); height: max\(calc\(27 \* var\(--d\)\), var\(--f-press\)\)/); // (27 of its own dots, and never less than a finger's 44 px)
     expect(css).toContain('.f-trail button:focus-visible {');
-    expect(lights).toContain("id('f-signal').before(row);"); // (Tab meets the row first: the signal's focus takes the film to its end)
+    expect(trail).toContain("id('f-signal').before(row);"); // (Tab meets the row first: the signal's focus takes the film to its end)
   });
 });
 
@@ -382,7 +382,7 @@ describe('one ABOUT is shown', () => {
     const at = entry.indexOf('if (film) {'), block = entry.slice(at, entry.indexOf('armPosterLock(', at));
     expect(block).toMatch(/try \{[\s\S]*mountFilm\(site, about\);\s*return;\s*\} catch \(e\) \{[\s\S]*classList\.remove\('rvl-film'\)/);
   });
-  it('no pointer-gated block: the sheet is only read where a mouse is', () => expect(css).not.toMatch(/\(pointer:/));
+  it('one pointer-gated block, for a tablet: the finger\'s width of the row\'s buttons', () => expect(css.match(/\(pointer:[^)]*\)/g)).toEqual(['(pointer: coarse)']));
 });
 
 describe('the two holograms are laid out seldom', () => {

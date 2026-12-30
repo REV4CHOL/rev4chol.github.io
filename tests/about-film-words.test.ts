@@ -66,7 +66,7 @@ describe('what the page writes', () => {
     const mine = filmWords('X', film({ next: 'Tiếp', back: 'Lùi' })());
     expect([mine.next, mine.back]).toEqual(['TIẾP', 'LÙI']);
     expect(read('src/about/film/page.ts')).toContain('`${words.next} ▸`');
-    expect(read('src/about/film/lights.ts')).toContain('`◂ ${word}`');
+    expect(read('src/about/film/trail.ts')).toContain('`◂ ${word}`');
   });
   it("cuts the bio by itself, or takes the owner's own lines; an empty one is a stop without words", () => {
     expect([...words.bio.matchAll(/data-at="(\d)"/g)].map((m) => +m[1])).toEqual([0, 1, 2, 3].map((i) => BIO_AT + i));
