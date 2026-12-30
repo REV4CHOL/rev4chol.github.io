@@ -26,7 +26,7 @@ export const factsHtml = (facts: readonly AboutFact[]): string => facts.map((f) 
 export interface FilmWords {
   name: string; statement: string; bio: string; creative: string; technical: string; facts: string;
   /** plain text, not HTML: the names of the two banks, the way on word by word, what the cue asks for */
-  banks: { creative: string; technical: string }; signal: string[]; cue: string; next: string; back: string;
+  banks: { creative: string; technical: string }; signal: string[]; cue: string; /** what it asks of a finger */ tap: string; next: string; back: string;
 }
 export const filmWords = (name: string, about: AboutContent): FilmWords => ({
   name: name.toUpperCase(),
@@ -38,6 +38,7 @@ export const filmWords = (name: string, about: AboutContent): FilmWords => ({
   banks: { creative: about.film.banks.creative.toUpperCase(), technical: about.film.banks.technical.toUpperCase() },
   signal: about.film.signal.map((w) => w.toUpperCase()),
   cue: about.film.cue.toUpperCase(),
+  tap: about.film.tap.toUpperCase(),
   next: about.film.next.toUpperCase(),
   back: about.film.back.toUpperCase(),
 });

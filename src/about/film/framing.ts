@@ -1,0 +1,146 @@
+/** THE FILM FRAMED FOR A TABLET (owner, 2026-12-31: "start adapting About page + transformation to Contact onto Tablet"; spec:
+ *  docs/superpowers/specs/2026-12-31-about-film-tablet-design.md). The stops keep their places, their words and their order: the camera's eye is never
+ *  moved, so all that is proven of its way (it goes through nothing) holds here too. Only the lens is told what must be in the picture: each stop names a
+ *  box, and where the window is too narrow for it the lens takes in more, and swings a little, until the box is whole.
+ *  A window on its side is wide enough for every one of them and sees what a PC's sees. A PC (a fine pointer) has nothing to do with any of this.
+ *  Pure; no DOM. */
+import { eased as smooth, filmFrame, shiftOn, SUB_LINE, type Frame, type Way } from './plan';
+import { lookOf, STORY, type Shot, type V3 } from './story';
+
+/** The tangent of half the height the film's lens sees (stage.ts, TALL). */
+export const HALF = 0.421875;
+/** What a stop's lens does here: how many times as much it takes in, and how far it swings, degrees to the right and up. */
+export interface Fit { wide: number; yaw: number; pitch: number }
+export const PLAIN: Fit = { wide: 1, yaw: 0, pitch: 0 };
+
+/** Left, right, foot, top, in the stop's own lens: tangents from the middle of the picture as it was composed (a 16:9 one ends at 0.75 and 0.42). */
+type Box = readonly [l: number, r: number, b: number, t: number];
+/** `edge`: the air kept to the window's sides, px, the hand's sway among it; `words`: a line of the bio stands under it; `cue`: the invitation to travel
+ *  does; `ahead`: the lens looks where it looked, for what is laid out about its middle (the facts); `roof`: as high as the window shows under its header,
+ *  where a wider lens would come to see something cut (the back of the sign on the roof). */
+interface Kept { box: Box; edge: number; words?: true; cue?: true; ahead?: true; roof?: number }
+/** WHAT IS WHOLE AT EACH STOP. Measured from the building, him and the hole themselves; tests/about-film-framing.test.ts looks that the things named are in
+ *  their boxes, and the boxes in every window, all the way round the lap. */
+export const KEPT: readonly Kept[] = [
+  /* the building, its sign, the photo, his great eye over them as the film opens */ { box: [-0.361, 0.181, -0.417, 0.39], edge: 40, cue: true },
+  /* his face as the ride opens on it, the photo, the sign */ { box: [-0.41, 0.3, -0.4, 0.143], edge: 36 },
+  /* the dark room, from the long picture to the wall's end */ { box: [-0.42, 0.335, -0.154, 0.29], edge: 20, words: true, roof: 0.335 },
+  /* the cutting room */ { box: [-0.373, 0.39, -0.188, 0.197], edge: 20, words: true },
+  /* the hall of the eye, and the board under it */ { box: [-0.373, 0.385, -0.229, 0.136], edge: 20, words: true },
+  /* his face, the photo, the sign */ { box: [-0.246, 0.486, -0.375, 0.1], edge: 40, words: true },
+  /* CREATIVE and its four rooms */ { box: [-0.379, 0.372, -0.27, 0.32], edge: 36 },
+  /* TECHNICAL and its four rooms */ { box: [-0.334, 0.314, -0.274, 0.286], edge: 36 },
+  /* the hole's black and the ring round it, the facts on its disc before it (they are laid out for the lens it has here: facts-ride.ts) */ { box: [-0.2, 0.462, -0.28, 0.33], edge: 8, ahead: true },
+  /* the hole, the photo wherever the roof turns it, the house down to its last floor */ { box: [-0.362, 0.29, -0.5, 0.41], edge: 40 },
+];
+/** The lens never takes in more than this: a sliver of a window beside another app shows the middle of the box. */
+export const MOST_WIDE = 2.6;
+
+const RAD = Math.PI / 180, clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v)), mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+const dot = (a: ArrayLike<number>, b: ArrayLike<number>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** a look's own three ways: ahead, right, up */
+function ways(yaw: number, pitch: number): [V3, V3, V3] {
+  const f = lookOf(yaw, pitch), l = Math.hypot(f[0], f[2]), r: V3 = [-f[2] / l, 0, f[0] / l];
+  return [f, r, [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]]];
+}
+/** A box as it stands when the lens has swung: the corners go through the lens again, for a swing is no slide. */
+export function seenAs(s: Pick<Shot, 'yaw' | 'pitch'>, [l, r, b, t]: Box, yaw: number, pitch: number): [number, number, number, number] {
+  const [f, R, U] = ways(s.yaw, s.pitch), [F2, R2, U2] = ways(s.yaw + yaw, s.pitch + pitch), out: [number, number, number, number] = [9, -9, 9, -9];
+  for (const [x, y] of [[l, b], [l, t], [r, b], [r, t], [(l + r) / 2, b], [(l + r) / 2, t]]) {
+    const d = [0, 1, 2].map((i) => f[i] + R[i] * x + U[i] * y), z = dot(d, F2), X = dot(d, R2) / z, Y = dot(d, U2) / z;
+    out[0] = Math.min(out[0], X); out[1] = Math.max(out[1], X); out[2] = Math.min(out[2], Y); out[3] = Math.max(out[3], Y);
+  }
+  return out;
+}
+
+/** The part of the window a stop's box may have, tangents from its middle, for a lens as wide as composed: an upright window keeps it from under the
+ *  header and over what is read; one on its side has only its sides to keep, as on a PC. */
+function room(q: Kept, w: number, h: number, f: Frame): Box {
+  const px = (2 * HALF) / h, side = (w / 2 - q.edge) * px;
+  if (w >= h) return [-side, side, -9, 9];
+  return [-side, side, -(h / 2 - (q.words ? f.low : q.cue ? f.foot + 5 * f.sub : f.foot)) * px, (h / 2 - f.head) * px];
+}
+/** The lens for stop `n` in a window of w x h: as little wider as will do, then as small a swing. */
+export function fitFor(n: number, w: number, h: number, f: Frame): Fit {
+  const q = KEPT[n], s = STORY[n], [L, R, B, T] = room(q, w, h, f), span = (v: number, all: number): number => (all > 0 ? v / all : MOST_WIDE);
+  if (q.ahead) return { wide: clamp(Math.max(span(-q.box[0], -L), span(q.box[1], R)), 1, MOST_WIDE), yaw: 0, pitch: 0 };
+  let wide = 1, yaw = 0, pitch = 0;
+  for (let i = 0; i < 12; i++) {
+    const [l, r, b, t] = seenAs(s, q.box, yaw, pitch), off = (lo: number, hi: number, a: number, z: number): number => (hi - lo > z - a ? (lo + hi - a - z) / 2 : Math.max(0, hi - z) + Math.min(0, lo - a));
+    wide = clamp(Math.max(span(r - l, R - L), span(t - b, T - B)), 1, MOST_WIDE);
+    yaw += Math.atan(off(l, r, L * wide, R * wide)) / RAD; pitch += Math.atan(off(b, t, B * wide, T * wide)) / RAD;
+    if (w < h && q.roof) pitch = Math.min(pitch, (Math.atan(q.roof) - Math.atan(T * wide)) / RAD);
+  }
+  return { wide, yaw, pitch };
+}
+export const fitsFor = (w: number, h: number, f: Frame): Fit[] => KEPT.map((_, n) => fitFor(n, w, h, f));
+
+const between = (a: Fit, b: Fit, t: number): Fit => ({ wide: Math.exp(mix(Math.log(a.wide), Math.log(b.wide), t)), yaw: mix(a.yaw, b.yaw, t), pitch: mix(a.pitch, b.pitch, t) });
+/** Between two stops it goes over as the camera does (story.ts, shotAt). */
+export function fitAt(fits: readonly Fit[], place: number): Fit {
+  const p = clamp(place, 0, fits.length - 1), i = Math.min(fits.length - 2, Math.floor(p));
+  return between(fits[i], fits[i + 1], smooth(p - i));
+}
+/** The same on any way: on a leap straight from what it was to the stop's own, as the camera goes (story.ts, shotOn). */
+export const fitOn = (fits: readonly Fit[], w: Way): Fit => (w.leap ? between(fitOn(fits, w.leap.from), fits[w.to], smooth(w.leap.t)) : fitAt(fits, w.at));
+/** A shot with its lens swung: as sharp on its own thing as before, however far that is ahead of it now. */
+export function swung(s: Shot, yaw: number, pitch: number): Shot {
+  if (!yaw && !pitch) return s;
+  const d = [0, 1, 2].map((i) => s.aim[i] - s.eye[i]), away = (y: number, p: number): number => Math.max(9, dot(lookOf(y, p), d));
+  return { ...s, yaw: s.yaw + yaw, pitch: s.pitch + pitch, sharp: (s.sharp * away(s.yaw + yaw, s.pitch + pitch)) / away(s.yaw, s.pitch) };
+}
+
+/** WHERE THE PHOTO HANGS (plan.ts, shiftOn) in an upright window: at the second stop the ride opens on his great eye, and the photo hangs lower, beside the
+ *  building instead of before the eye; it comes down on the way from the first. */
+const LOWER = 14.5;
+const lowered = (w: Way): number => (w.leap ? mix(lowered(w.leap.from), lowered({ ...w, at: w.to, leap: null }), smooth(w.leap.t)) : w.at < 3 ? smooth(clamp(w.at)) : 0);
+export function hangsOn(w: Way, upright: boolean): readonly [number, number, number] {
+  const [right, down, end] = shiftOn(w);
+  return [right, upright ? down + LOWER * lowered(w) : down, end];
+}
+
+/* ------------------------------------------------------------------------------------ the lens as it is now -- */
+
+/** A turn of the screen takes this long to glide to the other framing, s (at once with MOTION OFF). */
+export const GLIDE = 0.6;
+export interface Lens { /** px of the window a unit of its tangent */ focal: number; yaw: number; pitch: number }
+export interface Framing {
+  /** The stops' lenses for the window as it is now; null: as composed (a PC). What stood until now glides over from `clock`, s. */
+  set(fits: readonly Fit[] | null, clock: number): void;
+  /** The lens at `place`, or on a leap at `leapt` (fitOn), `whole` being the composed one's `focal`; `gone`, 0..1, is how far it is on its way into the
+   *  hole, which it goes to as composed. */
+  at(place: number, whole: number, gone: number, clock: number, leapt?: Fit | null): Lens | null;
+  /** How much more than composed stop `n` takes in. */
+  wide(n: number): number;
+  /** No glide: what is asked for is there (the checks' own pictures). */
+  settle(): void;
+}
+export function openFraming(calm: boolean): Framing {
+  let fits: readonly Fit[] | null = null, from: Lens | null = null, began = 0, last: Lens | null = null;
+  return {
+    set(list, clock) { from = list && last && !calm ? last : null; began = clock; fits = list; if (!list) last = null; },
+    at(place, whole, gone, clock, leapt) {
+      if (!fits) return null;
+      const out = smooth(clamp(gone * 2)), f = between(leapt ?? fitAt(fits, place), PLAIN, out);
+      let { yaw, pitch } = f, focal = whole / f.wide;
+      const t = (clock - began) / GLIDE;
+      if (from && (t < 0 || t >= 1)) from = null;
+      if (from) { const e = smooth(t); focal = Math.exp(mix(Math.log(from.focal), Math.log(focal), e)); yaw = mix(from.yaw, yaw, e); pitch = mix(from.pitch, pitch, e); }
+      return (last = { focal, yaw, pitch });
+    },
+    wide: (n) => fits?.[n].wide ?? 1,
+    settle() { from = null; },
+  };
+}
+
+/* ----------------------------------------------------------------------------------------- the page's frame -- */
+
+/** What a finger presses is this large, px; the row of the stops, its cars and the 2 dots one of them stands up, is this high; and it stands this far over
+ *  the window's foot, where a tablet draws its home bar (film.css says the same). */
+export const PRESS = 44, ROW = 58, HOME = 22;
+/** The frame's sizes in a tablet's window (plan.ts, filmFrame): the words end over the row of the stops, which is a finger's here; an upright window's words
+ *  are of the picture's own scale, for by its width alone they would be the least there is. */
+export function tabletFrame(w: number, h: number, head: number): Frame {
+  const f = filmFrame(w, h, head), sub = w < h ? clamp(30 * f.u, 20, 42) : f.sub, foot = Math.max(f.foot, HOME + ROW + 4);
+  return { ...f, sub, subW: Math.min(w * 0.9, sub * 42), foot, low: foot + 2 * SUB_LINE * sub };
+}

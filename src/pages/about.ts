@@ -18,7 +18,7 @@ import { hudYields } from '../shell/hud-yield';
 import { startPage } from '../shell/page';
 import '../styles/about.css';
 
-// ABOUT AS A FILM on a computer that can draw it (owner, 2026-12-30: src/about/film/), this page everywhere else. Asked once,
+// ABOUT AS A FILM on a computer or a tablet that can draw it (owner, 2026-12-30: src/about/film/), this page everywhere else. Asked once,
 // before anything is painted; a film that cannot open gives way to this page.
 const film = filmWanted();
 const root = document.documentElement;

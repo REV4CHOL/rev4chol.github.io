@@ -667,8 +667,9 @@ export interface AboutFilm {
   banks: { creative: string; technical: string };
   /** the way on into CONTACT, a word to a line */
   signal: string[];
-  /** what the cue at the foot of the screen asks for */
+  /** what the cue at the foot of the screen asks for: of a mouse, and of a finger */
   cue: string;
+  tap: string;
   /** on the cursor over the film, and on the button a stop back; the arrows are the code's */
   next: string;
   back: string;
@@ -684,7 +685,7 @@ export const ABOUT_FALLBACK: AboutContent = {
   facts: [],
   capabilities: [],
   skills: { creative: [], technical: [] },
-  film: { banks: { creative: 'CREATIVE', technical: 'TECHNICAL' }, signal: ['INITIATE', 'CONTACT?'], cue: 'CLICK TO TRAVEL', next: 'NEXT', back: 'BACK' },
+  film: { banks: { creative: 'CREATIVE', technical: 'TECHNICAL' }, signal: ['INITIATE', 'CONTACT?'], cue: 'CLICK TO TRAVEL', tap: 'TAP TO TRAVEL', next: 'NEXT', back: 'BACK' },
 };
 
 /** `film` in about.json: every field may be left out; one that is there must fit its place, and says so by name. */
@@ -715,6 +716,7 @@ function parseAboutFilm(raw: unknown, file: string): AboutFilm {
     },
     signal,
     cue: word(r.cue, 'film.cue', FILM_MOST.cue, had.cue),
+    tap: word(r.tap, 'film.tap', FILM_MOST.cue, had.tap),
     next: word(r.next, 'film.next', FILM_MOST.mark, had.next),
     back: word(r.back, 'film.back', FILM_MOST.mark, had.back),
     ...(lines ? { lines } : {}),

@@ -1,0 +1,61 @@
+/** WHAT IS A TABLET'S OWN IN THE FILM (spec: docs/superpowers/specs/2026-12-31-about-film-tablet-design.md): who gets it there, what a finger asks for, and how
+ *  finely it opens. How it is framed is framing.ts's. The rules are pure; `openHands` puts them to the page. */
+
+/* ---------------------------------------------------------------------------------------------- who gets it -- */
+
+/** The short side of the smallest iPad, CSS px (an 11-inch Android tablet has 753 or 800), and the narrowest window the film opens in: half of a large
+ *  tablet beside another app, never the sliver of one. */
+export const SHORT = 744, COLUMN = 640;
+/** Is it a tablet's screen? Its SCREEN's short side: a phone on its side is wide, and a tablet's window is lower than its screen. */
+export const tabletFor = (screenW: number, screenH: number, windowW: number): boolean => Math.min(screenW, screenH) >= SHORT && windowW >= COLUMN;
+
+/** This tablet could not hold the film's lowest grade: for this visit it has the page (page.ts leaves the note, wanted.ts reads it). */
+const TIRED = 'rvl-film-tired';
+export function tired(): boolean { try { return sessionStorage.getItem(TIRED) !== null; } catch { return false; } }
+export function tire(): boolean { try { sessionStorage.setItem(TIRED, '1'); return true; } catch { return false; } }
+
+/* ------------------------------------------------------------------------------------------ how finely it opens -- */
+
+/** The finest it is ever drawn (stage.ts, GRADES): the film's 1080 rows, on the window's short side; and a small one (4 GB) for the memory they take: 900,
+ *  each px looked at once. */
+export const FINEST = 4, SMALL_FINEST = 2;
+/** The grade a tablet opens at, and the finest it may come to. Apple tells no more of its graphics than its name, and its browsers have no clock for the
+ *  card, but every iPad that runs WebGL 2 is far over the least; any other is as the site has it (`tier`, lib/quality.ts), and `small` (4 GB, or 4
+ *  threads: Safari's word for threads says nothing) begins at the lowest. */
+export function opensAt(tier: number, small: boolean, gpu: string | undefined): { grade: number; ceiling: number } {
+  if (/\bapple\b/i.test(gpu ?? '')) return { grade: tier > 0 ? 2 : 1, ceiling: FINEST };
+  return { grade: tier > 0 && !small ? 1 : 0, ceiling: small ? SMALL_FINEST : FINEST };
+}
+/** CRAWLING at the lowest grade: pictures farther apart than this, ms, for so long, ms. A good stretch pays it back twice as fast. */
+export const CRAWL = 66, CRAWLS = 4000;
+export const crawled = (so: number, dt: number): number => (dt > CRAWL ? so + Math.min(dt, 1000) : Math.max(0, so - 2 * dt));
+
+/* ------------------------------------------------------------------------------------------- the visitor's hands -- */
+
+/** A SWIPE: so far, px, rather across than up or down, in so long, ms. To the left the film goes on (1), to the right a stop back (-1). */
+const FAR = 48, ACROSS = 1.4, LONG = 900;
+export const swipeOf = (dx: number, dy: number, ms: number): -1 | 0 | 1 => (ms > LONG || Math.abs(dx) < FAR || Math.abs(dx) < ACROSS * Math.abs(dy) ? 0 : dx < 0 ? 1 : -1);
+/** a finger that comes in from the window's very edge is the browser's own (back, the app switcher), px */
+export const RIM = 24;
+
+/** The fingers on the film: a swipe is told, nothing scrolls, bounces or grows, and no press comes of a swipe. A tap is a click, as on a PC (page.ts). */
+export function openHands(film: HTMLElement, life: AbortSignal, swipe: (way: -1 | 1) => void): void {
+  let from: { x: number; y: number; at: number } | null = null, spent = -Infinity;
+  film.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    // (a second finger is a pinch: it asks for nothing, and neither does what is left of it)
+    from = e.touches.length === 1 && t.clientX > RIM && t.clientX < window.innerWidth - RIM ? { x: t.clientX, y: t.clientY, at: performance.now() } : null;
+  }, { passive: true, signal: life });
+  film.addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0], was = from;
+    from = null;
+    const way = was && t ? swipeOf(t.clientX - was.x, t.clientY - was.y, performance.now() - was.at) : 0;
+    if (way) { spent = performance.now(); swipe(way); }
+  }, { passive: true, signal: life });
+  film.addEventListener('touchcancel', () => { from = null; }, { passive: true, signal: life });
+  film.addEventListener('click', (e) => { if (performance.now() - spent < 350) { e.preventDefault(); e.stopPropagation(); } }, { capture: true, signal: life });
+  // (film.css says so too, by touch-action; Safari's own pinch, and its bounce at a page's ends, ask here)
+  const held = (e: Event): void => { if (e.cancelable) e.preventDefault(); };
+  document.addEventListener('touchmove', held, { passive: false, signal: life });
+  document.addEventListener('gesturestart', held, { passive: false, signal: life });
+}

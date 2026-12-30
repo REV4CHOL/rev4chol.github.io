@@ -14,7 +14,7 @@ const film = (f: unknown) => () => parseAbout({ ...raw(), film: f });
 
 describe("about.json's film", () => {
   it('holds the words only the film has, as they stand today', () => {
-    expect(about.film).toEqual({ banks: { creative: 'CREATIVE', technical: 'TECHNICAL' }, signal: ['INITIATE', 'CONTACT?'], cue: 'CLICK TO TRAVEL', next: 'NEXT', back: 'BACK' });
+    expect(about.film).toEqual({ banks: { creative: 'CREATIVE', technical: 'TECHNICAL' }, signal: ['INITIATE', 'CONTACT?'], cue: 'CLICK TO TRAVEL', tap: 'TAP TO TRAVEL', next: 'NEXT', back: 'BACK' });
   });
   it('may be left out, whole or field by field: the words are then the same', () => {
     expect(parseAbout({}).film).toEqual(about.film);

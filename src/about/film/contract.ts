@@ -1,5 +1,6 @@
 /** THE CONTRACT between the film's engine (stage.ts), its page (page.ts) and its way out (handover.ts). */
 import type { AboutFact } from '../../lib/content';
+import type { Fit } from './framing';
 import type { Heard } from './heard';
 import type { PaintedWords } from './painted';
 import type { Shot } from './story';
@@ -33,8 +34,12 @@ export interface FilmStage {
   onFrame: (() => void) | null;
   /** the graphics are gone for good */
   onLost: (() => void) | null;
-  /** the story's place, 0 (the opening) to 9 (the signal), the stop the camera is on its way to (without it: the nearest), and its shot where the way is a leap */
-  go(place: number, to?: number, shot?: Shot): void;
+  /** a tablet that cannot hold the film's lowest grade */
+  onTired: (() => void) | null;
+  /** The stops' lenses for the window as it is now (framing.ts), said before `resize`; never said on a PC, whose picture is as composed. */
+  frame(fits: readonly Fit[]): void;
+  /** the story's place, 0 (the opening) to 9 (the signal), the stop the camera is on its way to (without it: the nearest), and where the way is a leap its shot, and a tablet's lens there */
+  go(place: number, to?: number, shot?: Shot, lens?: Fit): void;
   /** how far the train has turned from its nearest whole round, degrees */
   readonly turned: number;
   /** the canvas's CSS box changed */
@@ -44,5 +49,5 @@ export interface FilmStage {
   fly(): Promise<void>;
   destroy(): void;
 }
-export type OpenStage = (canvas: HTMLCanvasElement, opts: { calm: boolean; /** what is written on the building (paintedWords() of painted.ts); nothing without it */ words?: PaintedWords; /** the facts that come out of the hole (about.json) */ facts?: readonly AboutFact[] }) => Promise<FilmStage>;
+export type OpenStage = (canvas: HTMLCanvasElement, opts: { calm: boolean; /** what is written on the building (paintedWords() of painted.ts); nothing without it */ words?: PaintedWords; /** the facts that come out of the hole (about.json) */ facts?: readonly AboutFact[]; /** opened, measured and drawn as a tablet's (tablet.ts) */ tablet?: boolean }) => Promise<FilmStage>;
 export const STOPS = 10;

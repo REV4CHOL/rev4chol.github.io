@@ -1,0 +1,243 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { fitAt, fitOn, fitsFor, GLIDE, HALF, hangsOn, HOME, KEPT, MOST_WIDE, openFraming, PLAIN, PRESS, ROW, seenAs, swung, tabletFrame, type Fit } from '../src/about/film/framing';
+import { advance, BOARD, FACE_EDGE, faceShift, faceWidth, filmFrame, footRests, LAST, setOut, signalSize, still, type Way } from '../src/about/film/plan';
+import { handheld, HOLE, inHouse, LAP_SECS, lapAt, leapSecs, legSecs, lookOf, shotOn, SIZE, STORY, type V3 } from '../src/about/film/story';
+import { FACTS_AT } from '../src/about/film/facts-ride';
+import { COLUMN, crawled, CRAWLS, FINEST, opensAt, swipeOf, tabletFor } from '../src/about/film/tablet';
+import { blocks, fromTrain, head, himAt, house } from './film-solids';
+
+// THE FILM ON A TABLET (owner, 2026-12-31: "start adapting About page + transformation to Contact onto Tablet"; spec:
+// docs/superpowers/specs/2026-12-31-about-film-tablet-design.md): who gets it, that what each stop is about stands whole in the window at every shape and
+// every moment of the ride, the hand's sway with it, what a turn of the screen does, and what a finger asks for.
+const read = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+const css = read('src/styles/film.css'), page = read('src/about/film/page.ts'), stage = read('src/about/film/stage.ts');
+
+type V = readonly number[];
+const RAD = Math.PI / 180, dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a: V, b: V): number[] => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = (a: V) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
+/** THE ENGINE'S OWN LENS (stage.ts, draw), in the train's dots: stop `n` as `fit` has it, `t` s into the ride, held in a hand that shakes `k` */
+interface Lens { see(p: V, far?: boolean): [x: number, y: number, ahead: number] }
+function lens(n: number, fit: Fit, t: number, k = 1, lap = lapAt(t)): Lens {
+  const s = swung(STORY[n], fit.yaw, fit.pitch), h = handheld(t, k, s.sharp), a = -lap * s.hold * RAD, c = Math.cos(a), q = Math.sin(a);
+  // (a held camera keeps its heading while the train turns under it: seen from there, it is the train's own things that turn)
+  const turned = (p: V): number[] => [p[0] * c - p[2] * q, p[1], p[0] * q + p[2] * c];
+  const f = lookOf(s.yaw + h.yaw, s.pitch + h.pitch), r0 = norm(cross(f, [0, 1, 0])), u0 = cross(r0, f), cr = Math.cos(h.roll), sr = Math.sin(h.roll), r = r0.map((v, i) => v * cr + u0[i] * sr), u = u0.map((v, i) => v * cr - r0[i] * sr), eye = s.eye.map((v, i) => v + h.move[i]);
+  return { see(p, far = false) { const d = far ? [...p] : turned(p).map((v, i) => v - eye[i]), z = dot(d, f); return [dot(d, r) / z, dot(d, u) / z, z]; } };
+}
+type Rect = [l: number, r: number, b: number, t: number];
+const box = (at: Lens, pts: readonly V[]): Rect => pts.reduce<Rect>((b, p) => { const [x, y, z] = at.see(p); return z < 2 ? b : [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], y), Math.max(b[3], y)]; }, [9, -9, 9, -9]);
+const cube = (x: V, y: V, z: V): V3[] => x.flatMap((a) => y.flatMap((b) => z.map((c) => inHouse([a, b, c]))));
+const inside = (a: V, b: V, by = 0): boolean => a[0] >= b[0] - by && a[1] <= b[1] + by && a[2] >= b[2] - by && a[3] <= b[3] + by;
+
+/** the name on the roof (painted.ts, SIGN), the two boards, the rooms' fronts, all of the building */
+const SIGN = cube([91, 100], [-46, 334], [540, 590]), CREATIVE = cube([2, 102], [268], [203, 229]), TECHNICAL = cube([268], [2, 116], [203, 229]);
+/** (a corner of every 2 dots of it is enough) */
+const ALL: V3[] = [...new Map(Array.from({ length: house.T.length / 3 }, (_, i): [string, V3] => { const p: V3 = [house.T[i * 3], house.T[i * 3 + 1], house.T[i * 3 + 2]]; return [p.map((v) => Math.round(v / 2)).join(), p]; })).values()].filter(([x, y, z]) => x < -18 || x > 15 || z < -10 || z > 10 || y < 6);
+const room = (side: boolean, z: V): V3[] => (side ? cube([264], [2, 210], z) : cube([2, 210], [264], z));
+/** the photo's foot over the roof (stage.ts, FACE) */
+const roof = inHouse([10, 244, 518]), FACE: V3 = [roof[0], roof[1] + 72 * Math.SQRT1_2 * SIZE * 1.42, roof[2]];
+/** The photo in the window, px: left, right, foot, top with its corners, as page.ts puts it before it is kept inside the window. (`low`: where the words' room begins) */
+function photo(at: Lens, w: number, h: number, focal: number, u: number, shift: V, top = 150, low = 1e9): Rect {
+  const [x, y, z] = at.see(FACE), k = focal / z, foot = footRests(h / 2 - y * focal + shift[1] * k, low - FACE_EDGE * u, 40 * u), wide = faceWidth(k, foot - top, u), half = wide / 2 + FACE_EDGE * u, mid = w / 2 + x * focal + shift[0] * k + shift[2] * half;
+  return [mid - half, mid + half, foot + FACE_EDGE * u, foot - wide * 1.25 - FACE_EDGE * u];
+}
+
+const SIZES = [[1366, 939], [1024, 1281], [1180, 735], [820, 1096], [1280, 672], [800, 1152], [744, 1040], [678, 939], [1133, 660]] as const, HEAD = 100;
+const upright = SIZES.filter(([w, h]) => w < h), wide = SIZES.filter(([w, h]) => w >= h);
+/** moments spread over a lap, no two at the same beat of the hand */
+const TIMES = Array.from({ length: 24 }, (_, i) => (i * LAP_SECS) / 24 + ((i * 7) % 5) * 0.31);
+
+describe('who gets the film on a touch screen', () => {
+  it('a screen whose short side is an iPad mini\'s or more, whichever way it is held', () => {
+    for (const [w, h, win] of [[1024, 1366, 1366], [820, 1180, 1180], [820, 1180, 820], [744, 1133, 744], [1280, 800, 1280], [800, 1280, 800], [753, 1205, 1205]]) expect(tabletFor(w, h, win), `${w} x ${h}`).toBe(true);
+  });
+  it('no phone, no small tablet, no unfolded phone, and no sliver of a window beside another app', () => {
+    for (const [w, h, win] of [[390, 844, 390], [430, 932, 932], [412, 915, 412], [600, 960, 960], [690, 829, 829], [1024, 1366, 375], [820, 1180, 320]]) expect(tabletFor(w, h, win), `${w} x ${h}`).toBe(false);
+  });
+  it('opens at what its graphics can hold: an iPad finer than the rest, 4 GB at the lowest; never finer than 1080 rows', () => {
+    const at = (...a: Parameters<typeof opensAt>) => { const { grade, ceiling } = opensAt(...a); return [grade, ceiling]; };
+    expect([at(1, false, 'Apple GPU'), at(1, true, 'Apple GPU'), at(0, false, 'Apple GPU')]).toEqual([[2, FINEST], [2, FINEST], [1, FINEST]]);
+    expect([at(1, false, 'ANGLE (Qualcomm, Adreno (TM) 740)'), at(1, true, 'Mali-G57'), at(0, false, undefined)]).toEqual([[1, FINEST], [0, 2], [0, FINEST]]);
+    const rows = [.../\{ wide: (\d+), ss/g[Symbol.matchAll](stage)].map((m) => (Number(m[1]) * 9) / 16);
+    expect(rows[FINEST]).toBe(1080);
+  });
+  it('one that crawls at the lowest grade has the page as it was, a slow moment or a hidden one does not', () => {
+    const ride = (dt: number, n: number, from = 0) => { let c = from; for (let i = 0; i < n; i++) c = crawled(c, dt); return c; };
+    expect(ride(110, 36)).toBeLessThan(CRAWLS); expect(ride(110, 38)).toBeGreaterThanOrEqual(CRAWLS);
+    expect(ride(33, 60, ride(200, 10))).toBe(0);
+    expect(crawled(0, 60000)).toBeLessThan(CRAWLS / 2);
+    expect(page).toContain('stage.onTired = () => { if (!leaving && !document.hidden && tire()) location.reload(); };');
+  });
+});
+
+describe('what is whole at each stop', () => {
+  it('one box a stop, in the picture as it was composed', () => {
+    expect(KEPT).toHaveLength(STORY.length);
+    for (const { box: [l, r, b, t] } of KEPT) { expect(l).toBeLessThan(r); expect(b).toBeLessThan(t); expect(Math.max(-l, r)).toBeLessThan(0.75); }
+  });
+  it('holds what it says: the sign, the building, the photo, the rooms, the boards, the hole', () => {
+    const near = 0.012, at = (n: number) => lens(n, PLAIN, 0, 0), pic = (n: number): Rect => { const [l, r, b, t] = photo(at(n), 0, 0, 1280, 1, faceShift(n), -1e4); return [l / 1280, r / 1280, -b / 1280, -t / 1280]; };
+    for (const [n, what, pts] of [[0, 'sign', SIGN], [1, 'sign', SIGN], [5, 'sign', SIGN], [0, 'building', ALL], [3, 'cutting room', room(true, [306, 400])], [4, 'hall', room(true, [204, 298])], [4, 'TECHNICAL', TECHNICAL], [6, 'rooms', room(false, [0, 192])], [6, 'CREATIVE', CREATIVE], [7, 'rooms', room(true, [0, 192])], [7, 'TECHNICAL', TECHNICAL]] as const)
+      expect(inside(box(at(n), pts), KEPT[n].box, near), `stop ${n}, ${what}: ${box(at(n), pts).map((v) => v.toFixed(3))}`).toBe(true);
+    for (const n of [0, 1, 5]) expect(inside(pic(n), KEPT[n].box, near), `stop ${n}, photo: ${pic(n).map((v) => v.toFixed(3))}`).toBe(true);
+    for (const n of [8, 9]) { const [x, y] = at(n).see(HOLE, true), r = 0.165 * 2 * STORY[n].wide; expect(inside([x - r, x + r, y - r, y + r], KEPT[n].box, near), `stop ${n}, hole`).toBe(true); }
+  });
+  for (const [w, h] of wide) it(`${w} x ${h}: on its side the window shows what a PC's does`, () => {
+    for (const f of fitsFor(w, h, tabletFrame(w, h, HEAD))) expect(f).toEqual(PLAIN);
+  });
+  for (const [w, h] of SIZES) it(`${w} x ${h}: the sign, the boards and the photo are whole all the way round the lap, in a hand that shakes`, () => {
+    const f = tabletFrame(w, h, HEAD), fits = fitsFor(w, h, f);
+    for (const t of TIMES) for (const k of [1, 1.9]) for (const [n, what, pts] of [[0, 'sign', SIGN], [0, 'building', ALL], [1, 'sign', SIGN], [5, 'sign', SIGN], [4, 'TECHNICAL', TECHNICAL], [6, 'CREATIVE', CREATIVE], [7, 'TECHNICAL', TECHNICAL]] as const) {
+      if (what === 'building' && w >= h) continue; // (as on a PC: its foot is at the window's)
+      const focal = h / 2 / HALF / fits[n].wide, [l, r, b, q] = box(lens(n, fits[n], t, k), pts), at = `stop ${n}, ${what}, ${t.toFixed(1)} s`;
+      expect(w / 2 + l * focal, `${at}, left`).toBeGreaterThan(8); expect(w / 2 + r * focal, `${at}, right`).toBeLessThan(w - 8);
+      expect(h / 2 - q * focal, `${at}, top`).toBeGreaterThan(w < h ? 60 : 0);
+      if (what !== 'building') expect(h / 2 - b * focal, `${at}, foot`).toBeLessThan(h - (w < h ? f.foot : 0)); else expect(h / 2 - b * focal, `${at}, foot`).toBeLessThan(h - f.foot - f.sub * 2);
+    }
+    for (const n of [0, 1, 5, 9]) for (let i = 0; i < (n === 9 ? 180 : 24); i++) {
+      const t = n === 9 ? (i * LAP_SECS) / 180 : TIMES[i], [l, r, b, q] = photo(lens(n, fits[n], t, 1), w, h, h / 2 / HALF / fits[n].wide, f.u, hangsOn(still(n), w < h), 150, h - f.low), at = `stop ${n}, photo, ${t.toFixed(1)} s`;
+      expect(l, `${at}, left`).toBeGreaterThanOrEqual(24); expect(r, `${at}, right`).toBeLessThanOrEqual(w - 24); expect(q, `${at}, top`).toBeGreaterThan(HEAD);
+      if (w < h) expect(b, `${at}, foot`).toBeLessThan(h - f.foot);
+    }
+  });
+  for (const [w, h] of upright) it(`${w} x ${h}: the hole is whole at its two stops, and every room has its floor and ceiling between the header and the words`, () => {
+    const f = tabletFrame(w, h, HEAD), fits = fitsFor(w, h, f);
+    for (const t of TIMES) {
+      for (const n of [8, 9]) { const focal = h / 2 / HALF / fits[n].wide, [x, y] = lens(n, fits[n], t).see(HOLE, true), r = 0.165 * 2 * STORY[n].wide; expect(w / 2 + (x + r) * focal, `stop ${n}, right`).toBeLessThan(w); expect(w / 2 + (x - r) * focal, `stop ${n}, left`).toBeGreaterThan(0); expect(h / 2 - (y + r) * focal, `stop ${n}, top`).toBeGreaterThan(HEAD - 30); }
+      for (const [n, side, z] of [[2, false, [410, 506]], [3, true, [310, 398]], [4, true, [204, 298]]] as const) {
+        const focal = h / 2 / HALF / fits[n].wide, [l, r, b, q] = box(lens(n, fits[n], t), room(side, z));
+        expect(h / 2 - q * focal, `stop ${n}, ceiling`).toBeGreaterThan(HEAD - 40); expect(h / 2 - b * focal, `stop ${n}, floor`).toBeLessThan(h - f.low);
+        // (it fills the width: no more than an eighth of the window is anything else, to either side)
+        expect(w / 2 + l * focal, `stop ${n}, left`).toBeLessThan(0.125 * w); expect(w / 2 + r * focal, `stop ${n}, right`).toBeGreaterThan(0.9 * w);
+      }
+    }
+  });
+  it('his face is whole as the ride opens on it, and nothing hangs before his great eye there in an upright window', () => {
+    const names = head.god.names, heads = ['nighthead', 'machinehead'].map((q) => blocks.map((b, i) => ({ b, i })).filter(({ b }) => names[b.bone] === q).reduce((a, b) => (b.b.half > a.b.half ? b : a)).i);
+    const bodies = [0, 0.7, 1.5].map((t) => ({ t, him: himAt(t, () => [-0.2, 0.3, 0.3]) }));
+    for (const [w, h] of upright) {
+      const f = tabletFrame(w, h, HEAD), fits = fitsFor(w, h, f);
+      for (const n of [1, 5]) for (const { t, him } of bodies) {
+        const lap = lapAt(t), focal = h / 2 / HALF / fits[n].wide, eye = lens(n, fits[n], t);
+        const pts = heads.map((b) => Array.from({ length: 108 }, (_, i) => fromTrain([him.T[b * 108 + i * 3], him.T[b * 108 + i * 3 + 1], him.T[b * 108 + i * 3 + 2]].map(Number), lap)).slice(0, 36)), [l] = box(eye, pts.flat()), r = box(eye, pts[1])[1];
+        expect(w / 2 + l * focal, `stop ${n}, ${t} s, ${w}: his face, left`).toBeGreaterThan(-2); expect(w / 2 + r * focal, `stop ${n}, ${t} s, ${w}: his face, right`).toBeLessThan(w);
+      }
+    }
+  });
+  it('a sliver of a window keeps the lens within reason, and its boxes in its middle', () => {
+    const [w, h] = [375, 939], f = tabletFrame(w, h, HEAD);
+    fitsFor(w, h, f).forEach((q, n) => {
+      expect(q.wide).toBeLessThanOrEqual(MOST_WIDE); expect(q.wide).toBeGreaterThan(1.4); expect(Math.abs(q.yaw)).toBeLessThan(10);
+      if (!KEPT[n].ahead) { const [l, r] = seenAs(STORY[n], KEPT[n].box, q.yaw, q.pitch); expect(Math.abs(l + r)).toBeLessThan(0.05); }
+    });
+  });
+  it('the facts\' stop looks where it looked: they are laid out about the middle of its lens', () => {
+    for (const [w, h] of SIZES) { const q = fitsFor(w, h, tabletFrame(w, h, HEAD))[FACTS_AT]; expect([q.yaw, q.pitch]).toEqual([0, 0]); }
+    // (and for the lens that stop has at rest: laid out once, not at every picture of a way on which the lens widens; on a PC for the window's own)
+    expect(openFraming(false).wide(FACTS_AT)).toBe(1);
+    expect(stage).toContain('fit ? ((boxW / 2) * framing.wide(FACTS_AT)) / composed : tx');
+  });
+});
+
+describe('the lens on its way', () => {
+  const fits = fitsFor(1024, 1281, tabletFrame(1024, 1281, HEAD)), on = fitsFor(1366, 939, tabletFrame(1366, 939, HEAD)), tall = 1281 / 2 / HALF, flat = 939 / 2 / HALF;
+  it('is as composed on a PC: nothing is ever said to it there', () => {
+    expect(openFraming(false).at(3, 1280, -1, 5)).toBeNull();
+    expect(stage).toContain('focal = fit?.focal ?? composed;');
+    expect(page.match(/stage\.frame\(/g)).toHaveLength(1);
+    expect(page).toContain('if (tablet) stage.frame('); expect(page).toContain('tablet ? hangsOn(way, W < frame.h) : shiftOn(way)');
+  });
+  it('goes from stop to stop without a jump, and stands exactly at each', () => {
+    for (let n = 0; n <= LAST; n++) expect(fitAt(fits, n).wide).toBeCloseTo(fits[n].wide, 12);
+    let was = fitAt(fits, 0);
+    for (let p = 0.01; p <= LAST; p += 0.01) { const f = fitAt(fits, p); expect(Math.abs(Math.log(f.wide / was.wide))).toBeLessThan(0.01); expect(Math.abs(f.yaw - was.yaw) + Math.abs(f.pitch - was.pitch)).toBeLessThan(0.2); was = f; }
+  });
+  // (owner, 2026-12-31: "just bring the camera straight to that scene": a way of its own, on which `at` is only beside the stop it goes to)
+  it('on a leap between any two stops, and on one changed in mid-way, neither the lens nor the photo jumps from one picture to the next', () => {
+    const dt = 1 / 60, most = { wide: 0, turn: 0, photo: 0 };
+    const at = (w: Way) => { const s = shotOn(w), f = fitOn(fits, w); return { wide: Math.log(f.wide), yaw: s.yaw + f.yaw, pitch: s.pitch + f.pitch, own: [f.yaw, f.pitch], hang: hangsOn(w, true) }; };
+    const ride = (w0: Way, n: number, secs: number): Way => {
+      let w = setOut(w0, n, leapSecs(shotOn(w0), STORY[n], 0)), was = at(w0), first = true;
+      for (let t = 0; t < secs && (first || w.v); t += dt) {
+        const now = at(w);
+        // (as it sets out nothing at all has moved; after that no more in a picture than an eased way of 2 s has in its middle)
+        const by = first ? 1e-9 : 1;
+        expect(Math.abs(now.wide - was.wide)).toBeLessThanOrEqual(0.012 * by); expect(Math.hypot(now.own[0] - was.own[0], now.own[1] - was.own[1])).toBeLessThanOrEqual(0.25 * by);
+        expect(Math.hypot(now.hang[0] - was.hang[0], now.hang[1] - was.hang[1])).toBeLessThanOrEqual(0.8 * by);
+        most.wide = Math.max(most.wide, Math.abs(now.wide - was.wide)); most.turn = Math.max(most.turn, Math.hypot(now.own[0] - was.own[0], now.own[1] - was.own[1])); most.photo = Math.max(most.photo, Math.hypot(now.hang[0] - was.hang[0], now.hang[1] - was.hang[1]));
+        was = now; first = false; w = advance(w, dt, legSecs);
+      }
+      return w;
+    };
+    for (let a = 0; a <= LAST; a++) for (let b = 0; b <= LAST; b++) {
+      if (a === b) continue;
+      const there = ride(still(a), b, 99);
+      expect(there.at).toBe(b); expect(fitOn(fits, there)).toEqual(fits[b]);
+      // (changed in mid-way, twice)
+      const c = (b + 3) % 10, d = (a + 5) % 10, mid = ride(still(a), b, 0.9), again = c === mid.to ? mid : ride(mid, c, 0.7);
+      expect((d === again.to ? again : ride(again, d, 99)).to).toBe(d);
+    }
+    expect(most.photo).toBeGreaterThan(0.1);
+    // (the stage is told the leap's lens with its shot, and has none left at rest)
+    expect(page).toContain('way.leap ? shotOn(way) : undefined, tablet && way.leap ? fitOn(fits, way) : undefined);');
+    expect(stage).toContain('leaping = shot ?? null; leapt = lens ?? null;');
+  });
+  it('a turn of the screen keeps the place and glides to the other framing in about 0.6 s; with MOTION OFF at once', () => {
+    const lensOf = (calm: boolean) => { const g = openFraming(calm); g.set(fits, 0); g.at(5, tall, -1, 40); g.set(on, 40.01); return g; };
+    const g = lensOf(false), before = tall / fits[5].wide;
+    expect(g.at(5, flat, -1, 40.011)!.focal / before).toBeCloseTo(1, 2);
+    let last = g.at(5, flat, -1, 40.02)!;
+    for (let t = 40.03; t < 40 + GLIDE; t += 0.016) { const q = g.at(5, flat, -1, t)!; expect(q.focal).toBeLessThanOrEqual(last.focal); expect(q.yaw).toBeLessThanOrEqual(last.yaw); last = q; }
+    expect(g.at(5, flat, -1, 40.02 + GLIDE)).toEqual({ focal: flat, yaw: 0, pitch: 0 });
+    expect(lensOf(true).at(5, flat, -1, 40.011)).toEqual({ focal: flat, yaw: 0, pitch: 0 });
+  });
+  it('flies into the hole as composed: neither wider nor to its side by then', () => {
+    const g = openFraming(false);
+    g.set(fits, 0);
+    expect(g.at(LAST, tall, 0, 5)!.focal).toBeCloseTo(tall / fits[LAST].wide, 9);
+    for (const u of [0.5, 0.8, 1]) { const q = g.at(LAST, tall, u, 5)!; expect(q.focal).toBeCloseTo(tall, 9); expect(q.yaw).toBeCloseTo(0, 12); }
+  });
+  it('is sharp on the same thing after it has swung', () => {
+    const s = STORY[5], q = swung(s, 6, 0), d = s.aim.map((v, i) => v - s.eye[i]);
+    expect(q.sharp).toBeCloseTo(dot(lookOf(q.yaw, q.pitch), d), 6); expect(q.eye).toBe(s.eye); expect(swung(s, 0, 0)).toBe(s);
+  });
+  it('the photo comes down beside the building on the way to the second stop of an upright window, and nowhere else', () => {
+    const hangs = (at: number, upright: boolean) => hangsOn({ ...still(at), at }, upright);
+    for (let p = 0; p <= LAST; p += 0.1) expect(hangs(p, false)).toEqual(faceShift(p));
+    expect(hangs(0, true)).toEqual(faceShift(0)); for (const p of [3, 5, 9]) expect(hangs(p, true)).toEqual(faceShift(p));
+    let was = hangs(0, true)[1];
+    for (let p = 0.02; p <= 1; p += 0.02) { const v = hangs(p, true)[1]; expect(v).toBeGreaterThanOrEqual(was); expect(v - was).toBeLessThan(0.6); was = v; }
+    expect(was - faceShift(1)[1]).toBeGreaterThan(12);
+  });
+});
+
+describe('a finger', () => {
+  it('a swipe to the left goes on, to the right goes back; a tap, a slow drag and a swipe up or down are none', () => {
+    expect([swipeOf(-120, 10, 200), swipeOf(120, -30, 300), swipeOf(-60, 0, 120)]).toEqual([1, -1, 1]);
+    for (const [dx, dy, ms] of [[0, 0, 60], [-20, 3, 90], [-200, 0, 1500], [10, -300, 200], [-90, 120, 200], [60, 60, 200]]) expect(swipeOf(dx, dy, ms), `${dx} ${dy}`).toBe(0);
+  });
+  it('has press areas of 44 px (about-film-trail.test.ts: their look), over the home bar and under the words', () => {
+    expect([PRESS, HOME]).toEqual([44, 22]);
+    expect(css).toContain('@media (pointer: coarse) {\n  .film { --f-press: 44px; }\n}');
+    const at = css.indexOf("A TABLET'S HANDS"), block = css.slice(at, css.indexOf('\n}\n', at));
+    expect(at).toBeGreaterThan(css.indexOf('.f-cue { left: max(')); // (it has the last word)
+    expect(block).toContain('.f-trail { --l: max(22px, env(safe-area-inset-left)); --b: max(22px, env(safe-area-inset-bottom)); }');
+    expect(block).toContain('.f-cue.is-said { left: 50%; bottom: var(--f-foot); }');
+    expect(block).toContain('html.rvl-film { touch-action: none; overscroll-behavior: none; }');
+    // (ten cars and the house on the row, and the sign alone beside its end, in the narrowest window that has the film)
+    expect(HOME + 10 * PRESS + 92 + 8 + 38 + 22).toBeLessThan(COLUMN);
+    for (const [w, h] of SIZES) {
+      const f = tabletFrame(w, h, HEAD), pc = filmFrame(w, h, HEAD);
+      for (const d of [1, 1.5, 2, 3]) expect((Math.round(2.2 * Math.max(f.u, 0.8) * d) / d) * 29, `${w} x ${h} at ${d}`).toBeLessThanOrEqual(ROW + 0.01);
+      expect(f.foot).toBeGreaterThanOrEqual(HOME + ROW); expect(f.low - f.foot).toBeCloseTo(2.8 * f.sub, 9); expect(f.sub).toBeGreaterThanOrEqual(pc.sub); expect(f.subW).toBeLessThanOrEqual(0.9 * w); expect(f.u).toBe(pc.u);
+    }
+  });
+  it('INITIATE CONTACT is at least 64 px of press area, its hand with it', () => {
+    // (film.css, .f-signal: two lines of words, the sheet round them, and under it 34 of the hand's dots)
+    expect(css).toMatch(/\.f-signal::after \{[^}]*top: 100%; height: calc\(var\(--dot, 4px\) \* 34\);/);
+    for (const [w, h] of SIZES) {
+      const f = tabletFrame(w, h, HEAD), k = (h / 2 / HALF / fitsFor(w, h, f)[LAST].wide) / 190, sheet = signalSize(k, f.u) * 2 * 0.86 + 44 * BOARD * f.u, hand = (Math.max(2, Math.round(4 * BOARD * f.u * 2)) / 2) * 34;
+      expect(sheet + hand, `${w} x ${h}`).toBeGreaterThan(64);
+    }
+  });
+});
