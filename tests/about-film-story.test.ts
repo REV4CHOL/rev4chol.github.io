@@ -40,6 +40,15 @@ describe('the story', () => {
     for (let x = 0.5; x < 1.5; x += 0.01) { const now = onHim(1, x, 0.5, 500); expect(Math.abs(now - was)).toBeLessThan(0.08); was = now; }
     expect(onHim(0, 0.5, 0.5, 500)).toBe(0);
   });
+  it('the last shot is in deep focus: only outer space is soft there; and the flight out of it goes back to a lens (owner 2026-12-30: "I want DEEP focus on everything! Except for the outer spaces")', () => {
+    expect(STORY.map((s) => s.deep)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    expect(flightAt(STORY[9], 0).deep).toBe(1); expect(flightAt(STORY[9], 0.6).deep).toBe(0);
+    // (what keeps the lens's softness: the building and the city, him, the rails, the clouds; the sky has its own, the more of it in deep focus)
+    expect(shaders.INKF).toContain('uniform vec4 uKeep;'); expect(shaders.INKF).toContain('how == 3 || how == 7 ? uKeep.z');
+    const stage = readFileSync('src/about/film/stage.ts', 'utf8');
+    expect(stage).toContain('open = 1 - s.deep, near = open * (1 - held);'); // (owner: "when god is in focus, so do the clouds and tracks too")
+    expect(stage).toContain('uKeep: [open, near, near, near]'); expect(stage).toContain('uSkyR: (1.2 + SPACE_SOFT * s.deep) * U');
+  });
   it('keeps something sharp in front of the lens all the way', () => { for (const p of places) expect(shotAt(p).sharp).toBeGreaterThanOrEqual(9); });
   it('shows the photo only outside, the facts and the signal each at its own stop', () => {
     expect(STORY.map((s) => s.face)).toEqual([1, 1, 0, 0, 0, 1, 0, 0, 0, 1]);

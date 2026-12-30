@@ -13,6 +13,8 @@ export interface Shot {
   aim: V3; sharp: number; soft: number;
   /** 1: wherever he is before the lens, it is sharp on HIM, not on `aim` (stage.ts knows where he stands: the train takes us round him) */
   his: number;
+  /** 1: DEEP FOCUS, everything there is sharp from the nearest to the farthest; only outer space stays soft */
+  deep: number;
   rooms: readonly number[]; dark: readonly [god: number, city: number, tower: number, windows: number];
   sign: number; front: number; cut: number;
   lamp: { at: V3; r: number; c: V3 };
@@ -53,7 +55,7 @@ export function stop({ eye, look, focus, ...more }: Stop): Shot {
   const d = [look[0] - eye[0], look[1] - eye[1], look[2] - eye[2]], l = Math.hypot(...d), to = d.map((v) => v / l);
   const aim = typeof focus === 'number' ? (eye.map((v, i) => v + to[i] * focus) as unknown as V3) : inHouse(focus);
   return {
-    eye, yaw: Math.atan2(d[2], d[0]) / RAD, pitch: Math.asin(d[1] / l) / RAD, aim, sharp: awayFrom(eye, to, aim), soft: 10, his: 0, rooms: all(1), dark: [0.88, 0.62, 1.45, 0.85], sign: 1, front: 0.1, cut: 0,
+    eye, yaw: Math.atan2(d[2], d[0]) / RAD, pitch: Math.asin(d[1] / l) / RAD, aim, sharp: awayFrom(eye, to, aim), soft: 10, his: 0, deep: 0, rooms: all(1), dark: [0.88, 0.62, 1.45, 0.85], sign: 1, front: 0.1, cut: 0,
     lamp: NO_LAMP, rim: 1.5, line: 1.2, near: 5, veil: 0.8, light: [1.02, 1, 1], shade: [0.8, 0.82, 1.18], warm: 0.25, wide: Math.tan(35 * RAD), hole: 0.85, face: 0, facts: 0, signal: 0, lap: 0, hold: 0, ...more,
   };
 }
@@ -82,7 +84,7 @@ export const STORY: readonly Shot[] = [
   /* CREATIVE */ stop({ ...skills, lap: 238, eye: [-48, 32, 4], look: [-15.3, 14.6, -2.4], focus: [110, 250, 106], rooms: lit(['cinema', 'coding', 'color', 'directing'], 0.22), light: [1.08, 0.99, 0.92] }),
   /* TECHNICAL */ stop({ ...skills, lap: 280, eye: [-8, 31, 52], look: [2.6, 14.8, 15.3], focus: [250, 110, 106], rooms: lit(['effects', 'layers', 'claude', 'resolve'], 0.22) }),
   /* the facts, in the hole's dark */ stop({ lap: 352, hold: 1, eye: OPEN, look: [-16, 112, 50], focus: 90, soft: 8, his: 1, hole: 0.55, facts: 1 }),
-  /* the long ride */ stop({ lap: 360, hold: 1, eye: TRACKING, look: away(TRACKING, -34, -5), focus: [130, 130, 420], soft: 8, rooms: all(1.35), line: 1.4, hole: 0.6, face: 1, signal: 1 }),
+  /* the long ride */ stop({ lap: 360, hold: 1, eye: TRACKING, look: away(TRACKING, -34, -5), focus: [130, 130, 420], soft: 8, deep: 1, rooms: all(1.35), line: 1.4, hole: 0.6, face: 1, signal: 1 }),
 ];
 /** What a way is bent towards, and how long it takes, s. Between two rooms the camera draws back a little; from the eye it goes out and up as his back
  *  comes by; from the last room it stands far off while he passes before the hole. */
@@ -95,12 +97,13 @@ const WAYS: readonly { secs: number; by?: Shot }[] = [
 ];
 /** WHERE HE IS THE ONE IN FOCUS (owner, 2026-12-30, of the shot behind the building: "This shot should have focus on GOD instead"; and before the hole: "This shot too"): how much the lens leaves the
  *  building for him, 0..1, by where his middle stands on the picture (0..1 each way) and how far off he is. The ride takes him out of the picture and back:
- *  the lens lets go of him as his middle passes the edge, and is on the building until he comes again. */
+ *  the lens lets go of him as his middle passes the edge, and is on the building until he comes again. All of him is sharp then, and the clouds and the rails
+ *  with him (owner: "when god is in focus, so do the clouds and tracks too"). */
 export function onHim(his: number, x: number, y: number, far: number): number {
   const off = Math.max(Math.abs(x - 0.5), 0.6 * Math.abs(y - 0.5)) * 2;
   return his * smooth(clamp((1.45 - off) / 0.45)) * smooth(clamp((far - 120) / 80));
 }
-/** how fast it goes soft from him: he is as deep as he is wide, and all of him is sharp */
+/** how fast what is not to be sharp goes soft while he is the one in focus: the building and the city before him */
 export const SOFT_ON_HIM = 3;
 /** how long the camera takes between two neighbouring stops, s */
 export const legSecs = (from: number, to: number): number => WAYS[Math.max(0, Math.min(WAYS.length - 1, Math.min(from, to)))].secs;
@@ -128,7 +131,7 @@ export function mixShots(a: Shot, b: Shot, t: number): Shot {
   // (it stays sharp on what it leaves, then on what it comes to, and never on the air between them)
   const eye = between(a.eye, b.eye, t), yaw = a.yaw + turn * t, pitch = n('pitch'), aim = mixed(a.aim, b.aim, t) as unknown as V3;
   return {
-    eye, yaw, pitch, aim, sharp: awayFrom(eye, lookOf(yaw, pitch), aim), soft: n('soft'), his: n('his'),
+    eye, yaw, pitch, aim, sharp: awayFrom(eye, lookOf(yaw, pitch), aim), soft: n('soft'), his: n('his'), deep: n('deep'),
     rooms: mixed(a.rooms, b.rooms, t), dark: mixed(a.dark, b.dark, t) as unknown as Shot['dark'], sign: n('sign'), front: n('front'), cut: n('cut'),
     lamp: { at: lamp.at, r: lamp.r, c: lamp.c.map((v) => v * glow) as unknown as V3 }, rim: n('rim'), line: n('line'), near: n('near'), veil: n('veil'),
     light: mixed(a.light, b.light, t) as unknown as V3, shade: mixed(a.shade, b.shade, t) as unknown as V3, warm: n('warm'), wide: n('wide'), hole: n('hole'), lap: n('lap'), hold: n('hold'),
@@ -155,7 +158,7 @@ export function flightAt(from: Shot, u: number, lap = 0): Shot {
   const over = between(from.eye, [-10, 118, 20], off), to = [Math.atan2(d[2], d[0]) / RAD, Math.asin(d[1]) / RAD], turn = smooth(clamp(t / 0.5));
   return {
     ...from, eye: [over[0] + d[0] * 520 * on, over[1] + d[1] * 520 * on + overHim(lap) * smooth(clamp(t / 0.85)), over[2] + d[2] * 520 * on], yaw: mix(from.yaw, to[0], turn), pitch: mix(from.pitch, to[1], turn),
-    sharp: Math.exp(mix(Math.log(from.sharp), Math.log(500), smooth(clamp(t * 1.6)))), front: mix(from.front, 1, off),
+    sharp: Math.exp(mix(Math.log(from.sharp), Math.log(500), smooth(clamp(t * 1.6)))), front: mix(from.front, 1, off), deep: from.deep * (1 - smooth(clamp(t * 2))),
     wide: from.wide * Math.exp(3.4 * Math.pow(t, 2.6)), hole: mix(from.hole, 1, t), face: from.face * (1 - smooth(clamp(t * 5))), signal: from.signal * (1 - smooth(clamp(t * 5))), facts: 0,
   };
 }
