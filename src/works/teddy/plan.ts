@@ -724,8 +724,10 @@ function behind(d: Den, p: P): number {
   for (const x of [-50, 0, 50]) for (const up of [150, 200, 250, 290]) { const f = toFloor(w.x + x * dot, w.y - up * dot); if (d.panes.some((q) => within(q, f))) n++; }
   return n / 12;
 }
-/** What a place is worth to him for the box: where he is seen, the box hides few of the page's words, and no film hides much of it. */
-const worth = (d: Den, s: BearSenses, p: P): number => sees(d, s, p) - 2 * words(s, p) - 0.6 * behind(d, p);
+/** How much of the box, broader than he is, the window's sides would cut off there. */
+const cutOff = (s: BearSenses, p: P): number => { const { x } = toWorld(p.u, p.v), half = 72 * (s.dot ?? K); return Math.max(0, s.view.x - x + half, x + half - s.view.x - s.view.w) / (2 * half); };
+/** What a place is worth to him for the box: where he is seen, the box hides few of the page's words, and no film hides much of it, nor the window's side. */
+const worth = (d: Den, s: BearSenses, p: P): number => sees(d, s, p) - 2 * words(s, p) - 0.6 * behind(d, p) - 1.5 * cutOff(s, p);
 /** The way to a place near by where the box has room, none when he stands well; null when there is no such place. */
 function roomForBox(d: Den, s: BearSenses): P[] | undefined | null {
   const b = d.bear, own = free(d, b) && airy(d, 'box', b) ? worth(d, s, b) : -9;
@@ -746,15 +748,14 @@ function words(s: BearSenses, p: P): number {
  *  and on the others he looks up from under the window's foot or stands with his ears at its head. "go around all sides" is their word.) */
 const ASIDE = 0.42;
 function elsewhere(d: Den, s: BearSenses, any = false): { p: P; side: Side }[] {
-  const b = d.bear, from = sideOf(d, b), out: { p: P; side: Side; w: number }[] = [], old = (o: Side): number => d.sides.lastIndexOf(o);
-  for (let t = 0; t < 400 && out.length < 160; t++) {
-    const p = mid(d.grid, d.ground[Math.floor(d.rand() * d.ground.length)]);
-    if (Math.hypot(p.u - b.u, p.v - b.v) > cells(d, 8) && airy(d, 'box', p) && nearestToy(d, [broad(d, p, WIDE.box!)]).air > 0) out.push({ p, side: sideOf(d, p), w: sees(d, s, p) });
-  }
-  const seen = out.filter((o) => o.w > ASIDE), side = [...new Set(seen.map((o) => o.side))].filter((o) => o !== from).sort((x, y) => old(x) - old(y))[0] ?? from;
+  const b = d.bear, from = sideOf(d, b), old = (o: Side): number => d.sides.lastIndexOf(o), lost = shown(s, b) < UNSEEN;
+  // (every place is looked at: in a small window the ones he is seen at are few. Out of sight himself, one near by does as well)
+  const all = d.ground.map((i) => mid(d.grid, i)).filter((p) => (lost || Math.hypot(p.u - b.u, p.v - b.v) > cells(d, 8)) && airy(d, 'box', p)).map((p) => ({ p, side: sideOf(d, p), w: sees(d, s, p) }));
+  const bare = (list: typeof all): typeof all => list.filter((o) => nearestToy(d, [broad(d, o.p, WIDE.box!)]).air > 0);
+  const seen = bare(all.filter((o) => o.w > ASIDE)), side = [...new Set(seen.map((o) => o.side))].filter((o) => o !== from).sort((x, y) => old(x) - old(y))[0] ?? from;
   const there = seen.filter((o) => o.side === side).map((o) => ({ ...o, w: worth(d, s, o.p) })), best = Math.max(...there.map((o) => o.w));
   if (there.length) return there.filter((o) => o.w > best - 0.08);
-  return any || shown(s, b) < UNSEEN ? out : [];
+  return any || lost ? bare(all) : [];
 }
 /** How far the film has given at step n of the tug: the numbers of scripts/teddy/acts.py `pull`. */
 export function pull(n: number): number {

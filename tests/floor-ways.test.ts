@@ -139,8 +139,8 @@ describe('a chapter tab says how many films stand behind it', () => {
     const world = readFileSync('src/works/world.ts', 'utf8');
     // (the cast keeps off the tabs through the words' own boxes, the tabs among them, not a band over the whole foot)
     expect(world).toContain('this.words = this.chrome(true);');
-    expect(world).toMatch(/querySelectorAll<HTMLElement>\(all \? '[^']*#ch-switch'/);
-    expect(world).toContain('...this.words.map((b) => ({');
+    expect(world).toMatch(/boxesOf\(all \? '[^']*#ch-switch'/);
+    expect(world).toContain('...(his ? [...this.words, ...this.readouts] : this.words).map((b) => ({');
     expect(world).toContain('previewBox(sw, sh, coarse, this.measureTabs());'); // (the preview)
     expect(world).toContain('(coarse ? 104 : 96) - this.over / z };'); // (the caption, in plate px)
   });
