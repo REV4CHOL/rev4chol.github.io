@@ -226,7 +226,7 @@ describe('one ABOUT is shown', () => {
     expect(css).toContain('html.rvl-film #film { display: block; }');
     // every rule of the film's sheet is on the film's own names, or on a page that is the film
     for (const m of css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '').matchAll(/([^{};]+)\{[^{}]*\}/g))
-      for (const sel of m[1].trim().split(/,(?![^(]*\))/)) expect(sel.trim()).toMatch(/^(html\.rvl-film |\.film\b|\.f-|\.rvl-(calm|lite) )/);
+      for (const sel of m[1].trim().split(/,(?![^(]*\))/)) expect(sel.trim()).toMatch(/^(html\.rvl-film |html\.rvl-narrow \.film |\.film\b|\.f-|\.rvl-(calm|lite) )/);
   });
   it('a film that does not open gives way to it', () => {
     const at = entry.indexOf('if (film) {'), block = entry.slice(at, entry.indexOf('armPosterLock(', at));
