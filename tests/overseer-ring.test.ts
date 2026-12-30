@@ -2,8 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error (the baker's own reader: plain JavaScript)
 import { readPng } from '../scripts/meadow/png.mjs';
+import { CHANNELS } from '../src/works/channels';
 import deep from '../src/works/overseer/deep.json';
-import { bobOf, cloudAt, cloudsOf, DRAWN, FOOT, KINDS, LAMPS, LAYS, onRing, PUFF, puffAt, puffsOf, RIDES, PX, ROWS, SIDES, SPOTLIGHT } from '../src/works/overseer/ring-plan';
+import { DOT, seatOf, standAt } from '../src/works/overseer/plan';
+import { bobOf, cloudAt, cloudsOf, DRAWN, FEET, feetAt, FOOT, KINDS, LAMPS, LAYS, onRing, PUFF, puffAt, puffsOf, RIDES, PX, ROWS, SIDES, SPOTLIGHT, THINS, type Haze } from '../src/works/overseer/ring-plan';
+import { chapterFloor } from './chapter-floor';
+import { opened } from './floor-view';
 
 /** THE CLOUDS ROUND THE OVERSEER AND THE RAILWAY IN THEM (owner, 2026-12-30: "I want the ring of cloud denser with more volume and
  *  haze. Make it look really cinematic too. / Then in between and on top of the cloud's surface, lay train tracks encompassing
@@ -73,6 +77,32 @@ describe('its clouds', () => {
     const px = (l: readonly number[]): number => l[2] * l[3] * 4, all = SIDES.reduce((s, b) => s + px(b), 0) + LAYS.reduce((s, l) => s + px(l.box) / PX ** 2, 0); // (what they cost the card: the two that are shown, the four of light, a ninth each)
     expect(all).toBeLessThan(6.5 * 1024 * 1024);
   });
+  it('stand on no ruled line: where a window reaches under their flat feet these are in haze, and that thins out; a wide window opens as it was', () => {
+    /** how far under his middle a window ends as it opens, dots */
+    const low = (key: (typeof CHANNELS)[number]['key'], w: number, h: number, fine: boolean): number => { const f = chapterFloor(key), s = seatOf(f.carpet), v = opened(f, w, h, fine).his.view; return (v.y + v.h - standAt(s, v).y) / (DOT * s.k); };
+    for (const { key } of CHANNELS) {
+      for (const [w, h, fine] of [[1366, 768, true], [1440, 790, true], [1512, 860, true], [1600, 900, true], [1920, 950, true], [1920, 1080, true], [2560, 1300, true], [1366, 939, false], [1180, 735, false], [1280, 672, false]] as const) {
+        const q = low(key, w, h, fine); expect(feetAt(q), `${key} ${w}`).toBe(0); expect(q, `${key} ${w}`).toBeLessThanOrEqual(THINS[0]);
+      }
+      for (const [w, h] of [[1024, 1281], [820, 1096], [800, 1152]] as const) expect(feetAt(low(key, w, h, false)), `${key} ${w}`).toBe(1);
+    }
+    let was = 0; // (it comes in small steps as a wall is dragged, never at once)
+    for (let q = FEET.none - 10; q <= FEET.whole + 10; q++) { const now = feetAt(q); expect(now - was).toBeGreaterThanOrEqual(0); expect(now - was).toBeLessThanOrEqual(1 / FEET.steps); was = now; }
+    expect(was).toBe(1);
+    // the nearest row's feet, all along each, wherever it is before him
+    const [, , , near] = LAYS, veil = near.paint.find((p): p is Haze => typeof p !== 'number' && p.foot === true)!, puffs = puffsOf(veil), nearest = near.paint.filter((p) => typeof p === 'number').at(-1) as number;
+    expect(near.paint.indexOf(veil)).toBeGreaterThan(near.paint.indexOf(nearest));
+    for (const t of times.filter((_, i) => i % 7 === 0)) {
+      const veils = puffs.map((p) => puffAt(p, veil, true, t));
+      for (const c of cloudsOf(nearest)) {
+        const q = cloudAt(c, nearest, t); if (q.near < 250) continue;
+        for (const x of [-50, 0, 50]) expect(veils.some((v) => v.strong > 0.9 && Math.abs(v.x - q.x - x) < 26 * PUFF && Math.abs(v.y - q.y) < 10.5 * PUFF), `${Math.round(q.x + x)} ${Math.round(q.y)} at ${t}`).toBe(true);
+      }
+    }
+    // ...and all of it is gone before the picture is
+    expect(THINS[1]).toBeLessThanOrEqual(near.box[1] + near.box[3] - 2 * PX); expect(draws).toContain('c.a * (1.0 - 0.8 * thins)');
+    expect(draws).toMatch(/if \(stood !== feet\)[^\n]+l\.hazed\(feet\)[^\n]+sides\[1\]\.draw\(at\)/);
+  });
   it('are pixels three times his: baked so, painted so, never between two (owner: "I need it to be more pixelated")', () => {
     expect(PX).toBe(3); expect(readFileSync('scripts/overseer/clouds.py', 'utf8')).toMatch(/^PX = 3\r?$/m);
     for (const l of LAYS) for (const v of l.box) expect(Math.abs(v % PX)).toBe(0); // (a layer begins and ends on a whole one)
@@ -104,7 +134,7 @@ describe('what it costs', () => {
     expect(DRAWN[0]).toBe(0); expect(DRAWN[1]).toBeLessThan(DRAWN[2]); expect(DRAWN[2]).toBeLessThanOrEqual(12);
     expect(draws).toMatch(/if \(at < 0\) all\(t\);\s+if \(still\) return;/); expect(draws).toContain('rate > 0 && waited'); expect(draws).toContain('changed[paint(t)] = true;');
     expect(draws).toContain('sides.forEach((q, i) => { if (changed[i]) { q.draw(t); at = t; } });'); // (a side nothing has changed in is not made again)
-    expect(deepTs).toContain('ring!.tick(dt, STILL + round, calm || film);');
+    expect(deepTs).toContain('ring!.tick(dt, STILL + round, calm || film, low);');
     expect(deepTs.indexOf('if (out) { pull(dt, view, scale, true); return; }')).toBeLessThan(deepTs.indexOf('ring!.tick('));
     expect(deepTs).toContain('ring.tick(0, STILL + round, reducedMotion());'); // (the first under the loading screen)
   });
