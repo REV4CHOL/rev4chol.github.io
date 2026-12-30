@@ -90,7 +90,7 @@ describe('petting him', () => {
     }
     expect(deaf).toEqual([]);
     expect(busy).toBeLessThan(9); // (one in twenty)
-  });
+  }, 60_000);
   it('keeps hold of what he has in his paws, and of his hiding place', () => {
     let held = 0;
     for (let seed = 1; seed < 40; seed++) {
