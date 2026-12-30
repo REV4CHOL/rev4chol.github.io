@@ -316,6 +316,8 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
   }
   function frame(now: number): void {
     raf = going ? requestAnimationFrame(frame) : 0;
+    // (a start is never judged: the page is still opening, the card still making its programs)
+    if (!before) changed = now + 1500;
     const dt = before ? now - before : 16.7;
     if (GRADES[grade].fps === 30 && dt < 25 && !skipped && before) { skipped = true; return; }
     skipped = false; before = now;
