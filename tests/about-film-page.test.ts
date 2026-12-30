@@ -1,13 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { HAND, HAND_FRAMES, HAND_H, HAND_W, ringDots, ringsAt, TAP } from '../src/about/film/hand';
-import { beamEnds, bioLines, FACE_EDGE, faceShift, faceWidth, filmFrame, follow, keyStop, LAST, placeOf, REST, scrollOf, signalSize, stopsAt, SUB_LINE, within, wordsAt } from '../src/about/film/plan';
+import { advance, asked, beamEnds, bioLines, cueAfter, FACE_EDGE, faceLaid, faceShift, faceWidth, signalLaid, filmFrame, HURRY, hurry, LAST, onPicture, resting, secsLeft, setOut, signalSize, SOON, still, stopFor, stopIn, SUB_LINE, turnWheel, VEIL, WHEEL, WHEEL_REST, within, withStop, wordsAt, type Way, type Wheel } from '../src/about/film/plan';
+import { legSecs } from '../src/about/film/story';
 import { filmFor } from '../src/about/film/wanted';
 import { aToZ, BIO_AT, filmWords } from '../src/about/film/words';
 import type { AboutContent } from '../src/lib/content';
 
-// ABOUT AS A FILM, THE PAGE (owner, 2026-12-30; docs/superpowers/specs/2026-12-30-about-film-design.md): who gets it, where
-// the picture stands, how the scroll becomes the camera's place, and that every word is the content files' and said once.
+// ABOUT AS A FILM, THE PAGE (owner, 2026-12-30; docs/superpowers/specs/2026-12-30-about-film-design.md): who gets it, what
+// stands on a picture that is the whole window, how a click, a key or the wheel becomes the camera's travel, and that every
+// word is the content files' and said once.
 const read = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 const html = read('about.html'), css = read('src/styles/film.css'), about = read('src/styles/about.css'), entry = read('src/pages/about.ts'), page = read('src/about/film/page.ts'), lights = read('src/about/film/lights.ts');
 const film = html.slice(html.indexOf('<section class="film"'), html.indexOf('</section>', html.indexOf('<section class="film"')));
@@ -35,95 +37,229 @@ describe('who gets the film', () => {
 
 describe('the frame', () => {
   const HEAD = 100;
-  const sizes = [[1366, 768], [1440, 900], [1536, 864], [1920, 1080], [2560, 1300], [3440, 1440], [1280, 1300], [960, 1040]] as const;
+  const sizes = [[1366, 768], [1440, 900], [1536, 864], [1920, 1080], [2560, 1080], [2560, 1300], [3440, 1440], [1280, 1300], [960, 1040]] as const;
   for (const [w, h] of sizes) {
-    it(`${w} x ${h}: the header over the picture, two lines of subtitle under it, nothing on it`, () => {
-      const head = Math.min(HEAD, HEAD * Math.max(w, 1366) / 1440), f = filmFrame(w, h, head), low = h - f.y - f.h;
-      expect(f.y).toBeGreaterThanOrEqual(Math.floor(head) - 1);
-      expect(low).toBeGreaterThanOrEqual(2 * SUB_LINE * f.sub + 0.9 * f.sub);
-      expect(Number.isInteger(f.y) && Number.isInteger(f.h)).toBe(true);
-      expect(f.sub).toBeGreaterThanOrEqual(17);
-      expect(f.sub).toBeLessThanOrEqual(36);
-      expect(f.subW).toBeLessThan(w);
+    it(`${w} x ${h}: the picture is the whole window; what is read stands under the header and over the foot`, () => {
+      const f = filmFrame(w, h, HEAD);
+      expect(f.h).toBe(h);
+      expect(f.sub).toBeGreaterThanOrEqual(19);
+      expect(f.sub).toBeLessThanOrEqual(42);
+      expect(f.subW).toBeLessThanOrEqual(w * 0.9);
+      // (the hand's sign and the row of the stops are under the words, never behind them)
+      expect(f.foot).toBeGreaterThanOrEqual(74 - 1);
+      expect(f.low).toBeCloseTo(f.foot + 2 * SUB_LINE * f.sub, 6);
+      expect(f.top).toBeGreaterThanOrEqual(Math.max(f.head, VEIL));
+      expect(h - f.low - f.top).toBeGreaterThan(0.55 * h);
     });
   }
-  it('is 2.39 to 1 where the window has room for it, with even bars', () => {
-    for (const [w, h] of [[1440, 900], [1536, 864], [1920, 1080]] as const) {
-      const f = filmFrame(w, h, 98);
-      expect(w / f.h).toBeCloseTo(2.39, 1);
-      expect(Math.abs(f.y - (h - f.y - f.h))).toBeLessThanOrEqual(1);
-    }
-    expect(filmFrame(1920, 1080, 100)).toMatchObject({ y: 139, h: 803, sub: 27 });
-  });
-  it('a tall window keeps 46 % of its height for the picture, a very wide and short one gives the bars their words first', () => {
-    for (const [w, h] of [[1280, 1300], [960, 1040]] as const) expect(filmFrame(w, h, 100).h).toBeGreaterThanOrEqual(Math.floor(0.46 * h));
-    const wide = filmFrame(3440, 1440, 100);
-    expect(3440 / wide.h).toBeGreaterThan(2.39);
-    expect(wide.y).toBeGreaterThanOrEqual(100);
+  it("is 1 at 1920 x 1080 and goes with the height, as the stage's picture does; a narrow window's width holds it back", () => {
+    expect(filmFrame(1920, 1080, 100)).toMatchObject({ u: 1, sub: 30, foot: 88, facts: 1, back: 0 });
+    expect(filmFrame(2560, 1080, 100).u).toBe(1);
+    expect(filmFrame(2560, 1440, 100).u).toBeCloseTo(4 / 3, 9);
+    expect(filmFrame(960, 1040, 100).u).toBeLessThan(0.75);
   });
   it("browser zoom changes nothing: half the window's px at half the lock's zoom is the same frame, halved", () => {
     const a = filmFrame(1920, 1080, 100), b = filmFrame(960, 540, 50, 0.5);
-    for (const k of ['y', 'h', 'sub', 'subW'] as const) expect(Math.abs(b[k] * 2 - a[k])).toBeLessThanOrEqual(1);
+    for (const k of ['h', 'head', 'u', 'sub', 'subW', 'foot', 'low'] as const) expect(Math.abs(b[k] * 2 - a[k]), k).toBeLessThanOrEqual(1);
+  });
+  it('no bars: the canvas has the whole window, and no rule or number of the old shape is left', () => {
+    expect(css).toMatch(/\.f-box \{ position: fixed; left: 0; top: 0; width: 100%; height: var\(--f-h, 100svh\);/);
+    for (const old of ['--f-by', '--f-bh', '--f-low', '--f-y', '--f-span', 'swipe-cue']) { expect(css, old).not.toContain(old); expect(page, old).not.toContain(old); }
+    expect(page).not.toMatch(/scrollTo|scrollY|BARS|clipPath/);
+  });
+  it('a place of the picture keeps to its middle: a wide window shows more of the sides, a tall one less', () => {
+    expect(onPicture(0.5, 0.25, 1920, 1080)).toEqual([960, 270]);
+    expect(onPicture(0, 0, 1920, 1080)[0]).toBeCloseTo(0, 9);
+    expect(onPicture(0, 0, 2560, 1080)[0]).toBeCloseTo(320, 9);
   });
 });
 
-describe('the scroll and the camera', () => {
-  it('is whole at every stop and round it: 40 % of each span is rest', () => {
-    for (let n = 0; n <= LAST; n++) for (const d of [-0.19, 0, 0.19]) expect(placeOf(n + d)).toBe(Math.min(LAST, Math.max(0, n)));
-    let rest = 0;
-    for (let i = 0; i < 1000; i++) if (Number.isInteger(placeOf(3 + i / 1000))) rest++;
-    expect(rest / 1000).toBeCloseTo(REST, 2);
+describe('the travel', () => {
+  const secs = () => 3;
+  /** rides `w` until it rests, `dt` a frame, `each` told of every place */
+  const ride = (w: Way, dt = 1 / 60, leg: (a: number, b: number) => number = secs, each: (w: Way) => void = () => {}): number => {
+    let t = 0;
+    for (; !resting(w) && t < 200; t += dt) { w = advance(w, dt, leg); each(w); }
+    return t;
+  };
+  it('a click is the way to the next stop, evenly, in the time the way takes', () => {
+    const places: number[] = [], t = ride(setOut(still(2), 3), 1 / 60, secs, (w) => places.push(w.at));
+    expect(t).toBeCloseTo(3, 1);
+    expect(places.at(-1)).toBe(3);
+    places.reduce((a, b) => { expect(b).toBeGreaterThan(a); expect(b - a).toBeLessThanOrEqual(1 / 180 + 1e-9); return b; }, 2);
   });
-  it('never goes back, and leaves no gap', () => {
-    let was = -1;
-    for (let r = 0; r <= LAST; r += 0.001) { const p = placeOf(r); expect(p).toBeGreaterThanOrEqual(was); expect(p - Math.max(0, was)).toBeLessThan(0.01); was = p; }
-    expect([placeOf(-3), placeOf(99)]).toEqual([0, LAST]);
+  it('the time is the leg\'s own, there and back (story.ts)', () => {
+    for (let n = 0; n < LAST; n++) {
+      expect(legSecs(n, n + 1)).toBeGreaterThan(1);
+      expect(ride(setOut(still(n), n + 1), 1 / 60, legSecs)).toBeCloseTo(legSecs(n, n + 1), 1);
+      expect(ride(setOut(still(n + 1), n), 1 / 60, legSecs)).toBeCloseTo(legSecs(n + 1, n), 1);
+    }
   });
-  it('a stop has a place on the page and the page a stop, at any height; a page that cannot scroll is at its start', () => {
-    for (const max of [5000, 6804.5]) for (let n = 0; n <= LAST; n++) expect(stopsAt(scrollOf(n, max), max)).toBeCloseTo(n, 9);
-    expect(stopsAt(50, 0)).toBe(0);
+  it('is the same way at any frame rate, and exactly at the stop when it ends', () => {
+    for (const dt of [1 / 144, 1 / 60, 1 / 24, 1 / 10]) expect(ride(setOut(still(4), 5), dt)).toBeCloseTo(3, 0);
+    let w = setOut(still(4), 5);
+    for (let i = 0; i < 40; i++) w = advance(w, 0.1, secs);
+    expect(w).toEqual(still(5));
+    const one = advance(setOut(still(1), 2), 0.5, secs), two = advance(advance(setOut(still(1), 2), 0.25, secs), 0.25, secs);
+    expect(two.at).toBeCloseTo(one.at, 9);
   });
-  it("a notch of the wheel never skips a stop: the way between two is over five of them, a stop's rest over two", () => {
-    const span = 0.7 * 768; // (the shortest usual window; film.css --f-span)
-    expect(css).toContain('--f-span: max(70svh, 520px)');
-    expect(span / 100).toBeGreaterThan(5);
-    expect((REST * span) / 100).toBeGreaterThan(2);
+  it('a click under way hurries it, about three times as fast, to that same stop and never past its words', () => {
+    let w = advance(setOut(still(2), 3), 1, secs);
+    w = hurry(hurry(w));
+    expect(w.to).toBe(3);
+    const t = ride(w);
+    expect(t).toBeGreaterThan(2 / HURRY - 0.02);
+    expect(t).toBeLessThan(2 / HURRY + 0.3);
+    expect(hurry(still(3))).toEqual(still(3));
+    expect(setOut(w, 3)).toEqual(w); // (asked for the same stop once more)
+    expect(setOut(advance(setOut(still(2), 3), 1, secs), 3).fast).toBe(true);
   });
-  it('the spring walks the same path whatever the frames: two halves are one whole', () => {
-    const m = { x: 2, v: 1.3 }, one = follow(m, 3, 0.04), two = follow(follow(m, 3, 0.02), 3, 0.02);
-    expect(two.x).toBeCloseTo(one.x, 12);
-    expect(two.v).toBeCloseTo(one.v, 12);
+  it('turned back in mid-way it goes through standing still, with no jump, and to the stop it left', () => {
+    let w = advance(setOut(still(2), 3), 1.5, secs), was = w.at, v = w.v;
+    w = setOut(w, stopFor('back', w));
+    expect(w.to).toBe(2);
+    let turned = false;
+    ride(w, 1 / 60, secs, (x) => { expect(Math.abs(x.at - was)).toBeLessThan(1 / 100); if (!resting(x)) expect(Math.abs(x.v - v)).toBeLessThan(0.11); if (x.at < was) turned = true; was = x.at; v = x.v; });
+    expect([turned, was]).toEqual([true, 2]);
   });
-  it('it arrives without going past, stands exactly there, and a long pause is no jump beyond it', () => {
-    let m = { x: 0, v: 0 }, t = 0;
-    for (; t < 4 && m.v + m.x !== 1; t += 1 / 60) { m = follow(m, 1, 1 / 60); expect(m.x).toBeLessThanOrEqual(1); }
-    expect(m).toEqual({ x: 1, v: 0 });
-    expect(t).toBeLessThan(3);
-    expect(follow({ x: 0, v: 0 }, 5, 90)).toEqual({ x: 5, v: 0 });
+  it('several stops at once are ridden straight through, faster but no blur, and a hurry is faster still', () => {
+    const all = ride(setOut(still(0), LAST)), two = ride(setOut(still(0), 2));
+    expect(two).toBeLessThan(6);
+    expect(two).toBeGreaterThan(4);
+    expect(all).toBeLessThan(27 / 2.5);
+    expect(ride(hurry(setOut(still(0), LAST)))).toBeLessThan(all * 0.75);
+    const seen = new Set<number>();
+    ride(setOut(still(7), 0), 1 / 60, secs, (w) => { if (w.at > 0) expect(w.v).not.toBe(0); seen.add(Math.round(w.at)); });
+    expect(seen.size).toBe(8);
   });
-  it('the keys go stop to stop, from between two to the one that lies their way', () => {
-    for (const k of ['ArrowDown', 'ArrowRight', 'PageDown', ' ']) expect([keyStop(k, false, 3), keyStop(k, false, 3.4), keyStop(k, false, 2.7), keyStop(k, false, LAST)]).toEqual([4, 4, 3, LAST]);
-    for (const k of ['ArrowUp', 'ArrowLeft', 'PageUp']) expect([keyStop(k, false, 3), keyStop(k, false, 3.4), keyStop(k, false, 2.6), keyStop(k, false, 0)]).toEqual([2, 3, 2, 0]);
-    expect([keyStop(' ', true, 3), keyStop('Home', false, 6.2), keyStop('End', false, 0.1)]).toEqual([2, 0, LAST]);
-    for (const k of ['a', 'Enter', 'Tab', 'Escape']) expect(keyStop(k, false, 3)).toBeNull();
-    expect(keyStop('ArrowDown', true, 3)).toBeNull(); // (a selection being drawn)
+  it('never leaves the story: past neither end, and no way round from the last stop to the first', () => {
+    expect([still(-4).at, still(99).at, setOut(still(0), 40).to]).toEqual([0, LAST, LAST]);
+    let w = setOut(advance(setOut(still(1), 0), 2.9, secs), 1);
+    for (let i = 0; i < 600; i++) { w = advance(w, 1 / 60, secs); expect(w.at).toBeGreaterThanOrEqual(0); }
+    expect(w).toEqual(still(1));
+    expect(stopFor('on', still(LAST))).toBe(LAST);
+    expect(stopFor('back', still(0))).toBe(0);
   });
-  it('one line is up at a time, only at a stop the camera has come to, and gone before the camera leaves', () => {
-    expect(wordsAt(3, 3)).toBe(3);
-    expect(wordsAt(4, 3.2)).toBe(-1); // (still on its way)
-    expect([wordsAt(3.4, 3.02), wordsAt(3.4, 3.04), wordsAt(2.6, 2.96)]).toEqual([3, -1, -1]); // (it sets out)
-    expect([wordsAt(3, 2.9), wordsAt(3, 2.93), wordsAt(3, 3.07)]).toEqual([-1, 3, 3]); // (it comes to rest, from either side)
-    for (let r = 0; r <= LAST; r += 0.01) { const n = wordsAt(r, placeOf(r)); expect(n === -1 || Math.abs(n - r) < 0.3).toBe(true); }
+  it('one line is up at a time: as the camera comes to rest at its stop, and gone the moment it is sent on', () => {
+    expect(wordsAt(still(3))).toBe(3);
+    expect(wordsAt(setOut(still(3), 4))).toBe(-1);
+    const up: number[] = [];
+    ride(setOut(still(2), 5), 1 / 60, secs, (w) => { const n = wordsAt(w); if (up.at(-1) !== n) up.push(n); });
+    expect(up).toEqual([-1, 5]); // (none of those it passes)
+    let from = -1;
+    ride(setOut(still(2), 3), 1 / 60, secs, (w) => { if (from < 0 && wordsAt(w) === 3) from = w.at; });
+    expect(from).toBeGreaterThan(2.9);
+  });
+});
+
+describe('the sound of a move', () => {
+  it('is told when the camera stands, hurried or not', () => {
+    const secs = () => 4;
+    const ride = (w: Way) => { let t = 0; for (; !resting(w); t += 1 / 60) w = advance(w, 1 / 60, secs); return t; };
+    for (const w of [setOut(still(0), 1), hurry(setOut(still(0), 1)), setOut(still(1), 9), setOut(still(5), 4), advance(setOut(still(2), 3), 1.3, secs)])
+      expect(Math.abs(secsLeft(w, secs) - ride(w))).toBeLessThan(0.05);
+    expect(secsLeft(still(3), secs)).toBe(0);
+  });
+});
+
+describe("the visitor's hands", () => {
+  it('the keys ask for the next stop, the one before, and the two ends', () => {
+    for (const k of [' ', 'Enter', 'ArrowDown', 'ArrowRight', 'PageDown']) expect(asked(k, false), k).toBe('on');
+    for (const k of ['ArrowUp', 'ArrowLeft', 'PageUp']) expect(asked(k, false), k).toBe('back');
+    expect([asked(' ', true), asked('Home', false), asked('End', false)]).toEqual(['back', 'first', 'last']);
+    for (const k of ['a', 'Tab', 'Escape', 'F5']) expect(asked(k, false)).toBeNull();
+    expect([asked('ArrowDown', true), asked('Enter', true)]).toEqual([null, null]);
+  });
+  it('from between two stops each way is one of them; the ends are the ends', () => {
+    const there: Way = { at: 3.4, to: 4, v: 1, pace: 1, fast: false }, home: Way = { ...there, to: 3, v: -1 };
+    expect([stopFor('on', there), stopFor('back', there), stopFor('on', home), stopFor('back', home)]).toEqual([4, 3, 4, 3]);
+    expect([stopFor('first', there), stopFor('last', home), stopFor('on', still(3)), stopFor('back', still(3))]).toEqual([0, LAST, 4, 2]);
+  });
+  /** a wheel's steps as [ms after the one before, how far]; which stops it asked for */
+  const spin = (steps: readonly (readonly [number, number])[], travelling: (t: number) => boolean = () => false): number[] => {
+    let w: Wheel = WHEEL, t = 1000;
+    const out: number[] = [];
+    for (const [ms, by] of steps) { t += ms; const r = turnWheel(w, t, by, travelling(t)); w = r.wheel; if (r.go) out.push(r.go); }
+    return out;
+  };
+  it('one notch of the wheel is one stop, its way', () => {
+    expect(spin([[0, 100]])).toEqual([1]);
+    expect(spin([[0, -100]])).toEqual([-1]);
+    expect(spin([[0, 66]])).toEqual([1]); // (a notch on a screen whose px are larger)
+  });
+  it('a long turn, and a finger flung over a trackpad, are one stop too; small steps are gathered', () => {
+    expect(spin(Array.from({ length: 12 }, () => [60, 100] as const))).toEqual([1]);
+    expect(spin(Array.from({ length: 90 }, (_, i) => [16, 40 * Math.exp(-i / 20)] as const))).toEqual([1]);
+    expect(spin(Array.from({ length: 8 }, () => [30, 12] as const))).toEqual([1]);
+    expect(spin([[0, 6], [16, 9], [16, 4]])).toEqual([]); // (a hand laid on it)
+  });
+  it('nothing while the camera travels, nor from a turn that began then; the next turn counts again', () => {
+    expect(spin([[0, 100], [500, 100], [500, 100]], (t) => t > 1000 && t < 4000)).toEqual([1]);
+    expect(spin([[0, 100], [100, 100], [100, 100]], (t) => t < 1150)).toEqual([]);
+    expect(spin([[0, 100], [WHEEL_REST + 1, 100]])).toEqual([1, 1]);
+  });
+  it('a turn the other way is not added to the one before it', () => {
+    expect(spin([[0, 30], [16, -30], [16, -30]])).toEqual([-1]);
+  });
+  it('the cue: in words soon after the start, the sign alone for one who has stood a while, nothing beside the signal', () => {
+    expect(cueAfter(0, false)).toEqual({ ms: 1200, words: true });
+    expect(cueAfter(0, true)).toEqual({ ms: 5000, words: false });
+    for (let n = 1; n < LAST; n++) for (const been of [false, true]) expect(cueAfter(n, been)).toEqual({ ms: 5000, words: false });
+    expect(cueAfter(LAST, true)).toBeNull();
+  });
+  it("a reload finds the stop in the entry's own state, beside what else it holds; anything odd there is the start", () => {
+    const s = withStop({ rvlPlace: { y: 12 } }, 6);
+    expect(s).toEqual({ rvlPlace: { y: 12 }, rvlStop: 6 });
+    expect(stopIn(s)).toBe(6);
+    expect(stopIn(withStop(null, 0))).toBe(0);
+    for (const odd of [null, undefined, 'x', {}, { rvlStop: '3' }, { rvlStop: 2.5 }, { rvlStop: -1 }, { rvlStop: 10 }, { rvlStop: NaN }]) expect(stopIn(odd)).toBeNull();
+  });
+  it('a row of clicks that hurries the camera skips no text and presses no signal: the last of it may land after the camera has', () => {
+    expect(SOON).toBeGreaterThanOrEqual(300); // (a double click is up to half a second; the words are up after 0.4)
+    expect(SOON).toBeLessThanOrEqual(600);
+    expect(page).toContain('performance.now() - restedAt < SOON');
+    expect(page).toContain('if (e.detail > 0 && under()) { rush(); return; }');
+  });
+  it('a click counts anywhere but on a link, a button and the header; the row and the signal keep the film\'s tag off the cursor', () => {
+    expect(page).toContain("closest('a, button, .f-trail, .f-head')");
+    expect(lights).toContain('`Go to ${n + 1} of ${LAST + 1}`');
+    expect(lights).toContain("row.dataset.cursor = '';");
+    expect(film).toContain('data-cursor=""');
+    expect(css).toMatch(/\.f-box canvas \{[^}]*pointer-events: none/); // (over a canvas the cursor leaves the tag to the canvas: src/shell/cursor.ts)
+    expect(css).toMatch(/\.f-trail button \{[^}]*min-width: calc\(32px \* var\(--f-k\)\); height: calc\(32px \* var\(--f-k\)\)/);
+    expect(css).toContain('.f-trail button:focus-visible {');
+    expect(lights).toContain("id('f-signal').before(row);"); // (Tab meets the row first: the signal's focus takes the film to its end)
+  });
+});
+
+describe('what is read, over any picture', () => {
+  // (the train never waits: a white cloud or the burning disc may stand under any word, so the shade alone must be enough)
+  const lum = (v: number) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const over = (ink: number, shade: number) => { const back = 255 * (1 - shade) + 6 * shade, word = 237 * ink + back * (1 - ink), [a, b] = [lum(word), lum(back)]; return (a + 0.05) / (b + 0.05); };
+  it('no shade lies over a word: the row\'s ends under the subtitle, the header\'s over what stands on the picture', () => {
+    expect(/\.f-trail::before \{[^}]*\}/.exec(css)![0]).toContain('height: var(--f-foot, 88px);');
+    expect(page).toContain('top = frame.top, low = frame.h - frame.low;');
+  });
+  it('the shades behind the words are dark enough over plain white', () => {
+    const shade = (re: RegExp) => Number(re.exec(css)![1]);
+    expect(over(1, shade(/rgba\(var\(--f-ink\), ([\d.]+)\) 3\.4em/)), 'subtitle').toBeGreaterThanOrEqual(4.5);
+    expect(over(1, shade(/\.f-cue b::before \{[^}]*background: rgba\(var\(--f-ink\), ([\d.]+)\)/)), 'cue').toBeGreaterThanOrEqual(4.5);
+    expect(over(1, shade(/rgba\(var\(--f-ink\), ([\d.]+)\) 62%/)), 'row').toBeGreaterThanOrEqual(4.5);
+    expect(over(0.88, shade(/\.f-facts::before \{[^}]*background: rgba\(6, 6, 12, ([\d.]+)\)/)), 'facts').toBeGreaterThanOrEqual(4.5);
+    // (the header's switches end 92 px down; OFF is the dimmest word in it)
+    expect(css).toContain(`height: ${VEIL}px; transition: none;`);
+    expect((VEIL * 0.62)).toBeGreaterThan(92);
+    expect(over(0.82, shade(/rgba\(6, 6, 6, ([\d.]+)\) 62%/)), 'header').toBeGreaterThanOrEqual(4.5);
   });
 });
 
 describe('the photo and the signal', () => {
   it('the photo is at least 1.5 times the old board at the opening, the wide shot and the end, about 250 px in the last', () => {
-    // the board and the distance (px a dot) as measured in the approved stills, 1920 wide; the foot as the shift hangs it
+    // the board and the distance (px a dot) as measured in the approved stills, 1920 wide; the room as the shift hangs its foot
     for (const [place, board, k, foot] of [[0, 149, 10.2, 223], [5, 87, 5.77, 480], [9, 125, 8.36, 536]] as const) expect(faceWidth(k, foot + faceShift(place)[1] * k, 1) / board, String(place)).toBeGreaterThanOrEqual(1.5);
     expect(faceWidth(8.36, 536, 1)).toBe(250);
   });
-  it('it never leaves the picture by its top', () => {
+  it('it never reaches into the header', () => {
     for (const foot of [60, 200, 312, 500]) expect(foot - faceWidth(12, foot, 1) * 1.25).toBeGreaterThanOrEqual(Math.min(foot, FACE_EDGE));
     expect(faceWidth(12, 5, 1)).toBe(0);
   });
@@ -192,16 +328,15 @@ describe('the words', () => {
     expect(plain(words.facts)).toBe(content.facts.map((f) => `${f.k} ${f.v}`).join(' '));
     expect(words.facts).toContain('class="rvl-x"');
   });
-  it('the markup itself says only the two banks and the way on', () => {
-    expect(plain(film.replace(/<!--[\s\S]*?-->/g, ''))).toBe('CREATIVE TECHNICAL INITIATE CONTACT?');
+  it('the markup itself says nothing: every word is in the content files', () => {
+    expect(plain(film.replace(/<!--[\s\S]*?-->/g, ''))).toBe('');
   });
   it('nothing is said twice', () => {
-    const all = [words.name, words.statement, words.bio, words.creative, words.technical, words.facts, film].map(plain).join(' ');
-    for (const s of [content.statement, ...bioLines(content.bio), ...content.skills.creative, ...content.skills.technical, ...content.facts.map((f) => f.k), 'INITIATE', 'CONTACT?']) expect(all.split(new RegExp(`(?<![\\w-])${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`)).length - 1, s).toBe(1);
+    const all = [words.name, words.statement, words.bio, words.banks.creative, words.creative, words.banks.technical, words.technical, words.facts, ...words.signal, film].map(plain).join(' ');
+    for (const s of [content.statement, ...bioLines(content.bio), ...content.skills.creative, ...content.skills.technical, ...content.facts.map((f) => f.k), ...Object.values(words.banks), ...words.signal]) expect(all.split(new RegExp(`(?<![\\w-])${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`)).length - 1, s).toBe(1);
   });
-  it('what stands on the building is hidden from the eye, not from a reader, and lies at its own stop of the scroll', () => {
-    for (const at of [0, 6, 7]) expect(film).toContain(`class="visually-hidden f-at" style="--at:${at}"`);
-    expect(css).toContain('.f-at { top: calc(var(--at) * var(--f-span) + 50svh);');
+  it('what stands on the building is hidden from the eye, not from a reader', () => {
+    for (const at of ['f-name', 'f-statement', 'f-creative-name', 'f-creative', 'f-technical-name', 'f-technical']) expect(film).toMatch(new RegExp(`class="visually-hidden f-at">(?:(?!</div>).)*id="${at}"`));
     expect(film).toMatch(/id="f-box" aria-hidden="true"/);
   });
   it('the way on is one real link', () => {
@@ -226,11 +361,38 @@ describe('one ABOUT is shown', () => {
     expect(css).toContain('html.rvl-film #film { display: block; }');
     // every rule of the film's sheet is on the film's own names, or on a page that is the film
     for (const m of css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '').matchAll(/([^{};]+)\{[^{}]*\}/g))
-      for (const sel of m[1].trim().split(/,(?![^(]*\))/)) expect(sel.trim()).toMatch(/^(html\.rvl-film |html\.rvl-narrow \.film |\.film\b|\.f-|\.rvl-(calm|lite) )/);
+      for (const sel of m[1].trim().split(/,(?![^(]*\))/)) expect(sel.trim()).toMatch(/^(html\.rvl-film( |$)|\.film\b|\.f-|\.rvl-(calm|lite) )/);
   });
   it('a film that does not open gives way to it', () => {
     const at = entry.indexOf('if (film) {'), block = entry.slice(at, entry.indexOf('armPosterLock(', at));
     expect(block).toMatch(/try \{[\s\S]*mountFilm\(site, about\);\s*return;\s*\} catch \(e\) \{[\s\S]*classList\.remove\('rvl-film'\)/);
   });
   it('no pointer-gated block: the sheet is only read where a mouse is', () => expect(css).not.toMatch(/\(pointer:/));
+});
+
+describe('the two holograms are laid out seldom', () => {
+  it('the signal keeps its letters while the sway flips the wanted size about a whole px', () => {
+    let laid = signalLaid(0, 91.4);
+    expect(laid).toBe(91);
+    for (const s of [91.6, 91.4, 92.4, 89.6]) expect((laid = signalLaid(laid, s))).toBe(91);
+    expect(signalLaid(laid, 92.6)).toBe(93);
+  });
+  it('the photo is laid out larger than wanted, and a lap of the train lays it out a few times once, then never', () => {
+    expect(faceLaid(0, 210)).toBe(Math.ceil(210 * 1.1));
+    for (const start of [210, 230, 250]) {
+      let laid = faceLaid(0, start), times = 0, settled = 0;
+      for (let i = 0; i <= 3000; i++) {
+        const w = 230 + 20 * Math.sin(Math.asin((start - 230) / 20) - i / 160), next = faceLaid(laid, w);
+        if (next !== laid) { times++; if (i > 1000) settled++; }
+        laid = next;
+        expect(w / laid).toBeLessThan(1.13);
+        expect(w / laid).toBeGreaterThan(0.87);
+      }
+      expect(times).toBeLessThanOrEqual(5);
+      expect(settled).toBe(0);
+    }
+  });
+  it('the way into CONTACT that is stopped does not leave the film held', () => {
+    expect(page).toMatch(/if \(!gone\) leaveTo\(CONTACT\);[\s\S]{0,360}setTimeout\(\(\) => location\.reload\(\), 45000\)/);
+  });
 });

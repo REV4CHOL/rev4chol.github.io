@@ -1,0 +1,230 @@
+/** THE FILM HEARD (owner, 2026-12-30: "this entire about section to have cinematic SFX Hollywood sound design, environmental too").
+ *  The page says what happens (it sets off, it stands, a line of words comes, the hand presses), the stage says where everything
+ *  is (heard.ts); how it is mixed is sound-mix.ts's and what plays it sound-desk.ts's. Here: when it is fetched, when it may sound, and that all of
+ *  it is let go.
+ *  - Nothing is fetched before the film stands and the page is idle, nothing for a visitor who saves data, nothing with SFX off.
+ *  - It leaves through the site's own bus (lib/sound.ts), which wakes at the visitor's first click or key; the film comes up out of nothing over
+ *    1.5 s then. SFX off is a fade, and a hidden tab costs nothing.
+ *  - CONTACT comes in the same document: `mosh` is the film's last sound; it rings out over CONTACT and then everything is freed. */
+import { onPageEnd } from '../../lib/page-end';
+import { dataSaver, quality } from '../../lib/quality';
+import { sound } from '../../lib/sound';
+import type { Heard } from './heard';
+import { Desk } from './sound-desk';
+import { SET, SOUNDS } from './sound-map';
+import { FLIGHT, heldAt, mayLoad, nextFor, rateFor, SHORTEST, type Cue, type Loop } from './sound-mix';
+
+export interface FilmSound {
+  /** whether the film is heard now: the page's own clicks are not needed then */
+  readonly awake: boolean;
+  /** The camera sets off, is hurried or turned back: where it is, where it goes, and in how many s it stands there. */
+  go(from: number, to: number, secs: number): void;
+  /** It stands at `stop`. */
+  arrive(stop: number): void;
+  /** A line of words comes. */
+  words(): void;
+  /** The hand presses, and the flight begins. */
+  press(): void;
+  /** The picture breaks up into CONTACT: the last sound. After it everything is let go by itself. */
+  mosh(): void;
+  /** Silent for as long as it is on (the graphics are gone). A hidden tab is seen to here. */
+  quiet(on: boolean): void;
+  destroy(): void;
+}
+
+const FROM = '/content/film/sound/';
+/** how often the mix follows the picture, ms; and how often it only looks whether SFX is on again */
+const TICK = 66, LOOK = 300;
+/** hidden, or switched off, this long it lets the unpacked sound go, ms */
+const LONG_OFF = 90000;
+/** the way into CONTACT has this long after ABOUT's end to say `mosh`, s */
+const WAITS = 8;
+
+let now: FilmSound | null = null;
+/** The film's sound while it is open: for the way into CONTACT, which the page does not see (handover.ts). */
+export const filmSound = (): FilmSound | null => now;
+
+const saves = (): boolean => dataSaver({ connection: (navigator as Partial<Pick<Device, 'connection'>>).connection } as Device);
+type Device = Parameters<typeof dataSaver>[0];
+/** Makes the site's sound context, asleep, if this visitor will want one: a long task (about 200 ms on a slowed machine), best had under the
+ *  loading screen. openSound does it at an idle moment where nobody has. */
+export function warmSound(): void { if (mayLoad({ sfx: sound.enabled, hidden: false, saves: saves() })) sound.warm(); }
+
+export function openSound(heard: () => Heard, { calm }: { calm: boolean }): FilmSound {
+  now?.destroy();
+  let read: (() => Heard) | null = heard, desk: Desk | null = null, ended = false, hushed = false, away = false, left = 0, tail = 0, goes = 0;
+  let timer = 0, pace = 0, idle = 0, unplugs = 0, frees = 0, goneBy = 0, to = heard().place;
+  /** a move or the press that came before the sound was awake: heard from where it is by then */
+  let sent: { from: number; to: number; at: number; secs: number } | null = null, pressed = 0;
+  let awoke = false;
+  const weak = quality.tier() === 0;
+  const life = new AbortController(), bytes = new Map<string, ArrayBuffer>(), buffers = new Map<Loop | Cue, AudioBuffer>(), failed = new Set<string>();
+  const secs = (): number => performance.now() / 1000;
+  const asks = () => ({ sfx: sound.enabled, hidden: hushed || away || document.hidden || secs() < goes, saves: saves() });
+
+  /* ---------------------------------------------------------------- the files */
+  /** THE PICTURE COMES FIRST: one file at a time, none unpacked while the camera travels, and each in a moment the page has free. */
+  const spare = (run: () => void): void => { if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 800 }); else setTimeout(run, 60); };
+  const travels = (): boolean => secs() < goneBy;
+  /** what is on its way: let go as the page is left, for a page with a file still coming is not kept for Back */
+  let net = new AbortController();
+  const hangUp = (): void => { net.abort(); net = new AbortController(); };
+  const benches = new Map<number, OfflineAudioContext>();
+  let loading = false;
+  function load(): void {
+    if (loading || ended || !mayLoad(asks()) || !wanted()) return;
+    loading = true;
+    void (async () => {
+      for (let next = wanted(); next && !ended && mayLoad(asks()); next = wanted()) {
+        try {
+          let raw = bytes.get(next);
+          if (!raw) {
+            const r = await fetch(`${FROM}${next}.m4a?v=${SET}`, { signal: net.signal, priority: 'low' } as RequestInit);
+            if (!r.ok) throw new Error(`${next}: ${r.status}`);
+            raw = await r.arrayBuffer();
+            if (ended || away) return;
+            bytes.set(next, raw);
+          }
+          await new Promise<void>(spare);
+          if (travels() && !FLIGHT.includes(next)) return; // (arrive() goes on with it; the flight's own cannot wait: they are asked for first on the way to the signal)
+          if (ended || away) return;
+          // (unpacked at the rate its content needs, without a loudspeaker: it is ready before the first click. It eats what it is given)
+          const rate = rateFor(SOUNDS[next]!.rate, weak);
+          let bench = benches.get(rate);
+          if (!bench) benches.set(rate, (bench = new OfflineAudioContext(2, 1, rate)));
+          const buffer = await bench.decodeAudioData(raw.slice(0));
+          if (ended || away) return;
+          buffers.set(next, buffer);
+          desk?.give(next, buffer);
+        } catch (e) {
+          if (ended || away || (e as Error).name === 'AbortError') return;
+          failed.add(next); // (one sound less, never a film less)
+          console.warn('[revachol] the film\'s sound', e);
+        }
+      }
+    })().finally(() => { loading = false; });
+  }
+  const settled = (n: Loop | Cue): boolean => !SOUNDS[n] || failed.has(n) || buffers.has(n);
+  const wanted = (): Loop | Cue | null => nextFor(read?.().place ?? to, to, weak, settled);
+  /** What cannot be heard from here is let go: a room two stops away. */
+  function tidy(at: number): void {
+    for (const n of buffers.keys()) if (!heldAt(n, at, to) && (!desk || desk.take(n))) buffers.delete(n);
+  }
+
+  /* ---------------------------------------------------------------- the clock */
+  function beat(ms: number): void {
+    if (ms === pace) return;
+    clearInterval(timer);
+    pace = ms;
+    timer = ms ? window.setInterval(tick, ms) : 0;
+  }
+  function tick(): void {
+    if (tail || left) {
+      if (!sound.enabled && desk) { desk.stop(0.3); tail = Math.min(tail || Infinity, secs() + 0.5); }
+      if (tail ? secs() > tail : secs() - left > WAITS) { letGo(); return; }
+      if (tail || !read) return;
+    }
+    if (!sound.enabled) { if (pace !== LOOK) { rest(0.35); beat(LOOK); frees = window.setTimeout(drop, LONG_OFF); } return; }
+    if (pace === LOOK) { clearTimeout(frees); load(); }
+    if (secs() < goes) return;
+    const bus = sound.bus();
+    if (!bus) { rest(0.1); beat(TICK); if (++ticks % 15 === 0) load(); return; } // (asleep: the first click or key wakes the site's sound)
+    beat(TICK);
+    const h = read!();
+    if (!desk) {
+      desk = new Desk(bus.ctx, bus.out, SOUNDS, calm);
+      for (const [n, b] of buffers) desk.give(n, b);
+    }
+    if (!self.awake) {
+      clearTimeout(unplugs);
+      desk.start(awoke ? 0.6 : 1.5);
+      awake = awoke = true;
+      if (h.flying >= 0 && pressed) desk.press(Math.max(0, secs() - pressed));
+      else if (sent && sent.at + sent.secs - secs() > SHORTEST) desk.go(h.place, sent.to, sent.at + sent.secs - secs());
+      sent = null;
+    }
+    desk.tick(h);
+    if (++ticks % 15 === 0) { tidy(h.place); load(); }
+  }
+  let ticks = 0, awake = false;
+  /** Fades out and stops every source. */
+  function rest(fade: number): void {
+    if (!awake || !desk) return;
+    awake = false;
+    desk.stop(fade);
+    const was = desk;
+    clearTimeout(unplugs);
+    unplugs = window.setTimeout(() => was.unplug(), fade * 1300 + 200);
+  }
+
+  /* ---------------------------------------------------------------- seen, not seen, gone */
+  function drop(): void {
+    awake = false;
+    clearTimeout(unplugs);
+    desk?.free(); desk = null;
+    buffers.clear(); benches.clear();
+  }
+  function letGo(): void {
+    if (ended) return;
+    ended = true;
+    life.abort(); hangUp();
+    beat(0);
+    clearTimeout(idle); clearTimeout(frees);
+    drop(); bytes.clear();
+    read = null; sent = null;
+    if (now === self) now = null;
+  }
+  function look(): void {
+    if (ended) return;
+    clearTimeout(frees);
+    if (hushed || away || document.hidden) {
+      if (tail) return; // (the last sound rings out by itself)
+      rest(0.12);
+      beat(0);
+      frees = window.setTimeout(drop, LONG_OFF);
+    } else { beat(TICK); load(); }
+  }
+  const listen = (on: EventTarget, name: string, run: (e: Event) => void) => on.addEventListener(name, run, { signal: life.signal });
+  listen(document, 'visibilitychange', look);
+  // (a page kept for Back keeps nothing of it: 30 MB nobody hears; the files come again out of the browser's own store)
+  listen(window, 'pagehide', () => { away = true; hangUp(); beat(0); clearTimeout(frees); drop(); bytes.clear(); });
+  // (by a link it fades under the wipe; a navigation that never lands has it back after 4 s)
+  const paths = (window as Window & { navigation?: EventTarget }).navigation;
+  if (paths) listen(paths, 'navigate', (e) => {
+    const { destination, downloadRequest } = e as Event & { destination?: { url?: string; sameDocument?: boolean }; downloadRequest?: string | null };
+    if (!destination || destination.sameDocument || typeof downloadRequest === 'string' || !/^https?:/.test(destination.url ?? '') || tail) return;
+    goes = secs() + 4;
+    hangUp();
+    rest(0.3);
+  });
+  listen(window, 'pageshow', (e) => { if ((e as PageTransitionEvent).persisted) { away = false; goes = 0; look(); } });
+
+  const self: FilmSound = {
+    get awake() { return awake && !tail; },
+    go(from, stop, s) { if (ended || tail) return; to = stop; goneBy = s > 0 ? secs() + s + 0.5 : 0; if (awake) desk!.go(from, stop, s); else sent = { from, to: stop, at: secs(), secs: s }; load(); },
+    arrive() { goneBy = 0; if (awake && !tail) desk!.arrive(); sent = null; load(); },
+    words() { if (awake && !tail) desk!.words(); },
+    press() { if (ended || tail) return; pressed = secs(); goneBy = 0; if (awake && !desk!.press()) sound.whoosh(); load(); },
+    mosh() {
+      if (ended || tail) return;
+      read = null; // (what it heard goes with the film)
+      if (!awake) { letGo(); return; }
+      tail = secs() + desk!.mosh();
+      beat(TICK);
+    },
+    quiet(on) { hushed = on; look(); },
+    destroy() {
+      if (ended || tail) return;
+      // (in the flight the last sound is still to come)
+      if (pressed && awake) { left ||= secs(); return; }
+      if (awake) { read = null; desk!.stop(0.12); tail = secs() + 0.4; beat(TICK); } else letGo();
+    },
+  };
+  // ABOUT ends while the picture still falls: the last sound is yet to come. If it never does, all of it goes a little later
+  onPageEnd(() => { if (!ended && !tail) { left = secs(); beat(TICK); } });
+
+  // (the site's context first, in a moment of its own: made in the first click it would hold the picture)
+  const begin = () => { if (ended) return; warmSound(); spare(look); };
+  if (Object.keys(SOUNDS).length) idle = window.setTimeout(() => spare(begin), 300);
+  return (now = self);
+}

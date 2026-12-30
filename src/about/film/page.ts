@@ -1,38 +1,41 @@
 /** ABOUT AS A FILM: the page round the picture (spec: docs/superpowers/specs/2026-12-30-about-film-design.md). It owns the
- *  scroll, the words, the photo, the building's signal and the press on it; the picture is the stage's (stage.ts, by the
+ *  travel, the words, the photo, the building's signal and the press on it; the picture is the stage's (stage.ts, by the
  *  contract in contract.ts), and the way into CONTACT is the hand-over's (handover.ts).
- *  - The scroll gives the story's place and a spring takes the camera there; after every frame drawn, what stands on the
+ *  - A CLICK TRAVELS (owner, 2026-12-30: "Clicking auto travel the camera to the next point where text appear"). The page is one
+ *    window and nothing in it scrolls: a click, a key, a turn of the wheel or a mark at the foot sets the camera out for a stop
+ *    (plan.ts). The train rides on by its own clock whatever the camera does. After every frame drawn, what stands on the
  *    picture is put where the stage says it is, so the words and the building never part.
  *  - The film counts as open once a frame has been drawn. Until then any failure is thrown and the page as it was before
  *    the film is put up instead (src/pages/about.ts). Graphics lost later leave the last picture, the words and the link. */
 import '../../styles/film.css';
-import type { AboutContent, SiteContent } from '../../lib/content';
+import { loadAbout, loadSite, type AboutContent, type SiteContent } from '../../lib/content';
 import { reducedMotion } from '../../lib/env';
 import { onPageEnd, pageSignal } from '../../lib/page-end';
+import { pageZoomed } from '../../lib/page-zoom';
 import { armPosterLock, NARROW_EVENT, posterZoom } from '../../lib/poster-lock';
 import { sound } from '../../lib/sound';
-import { armGlideNav, armScrollCue, navNeighbors } from '../../lib/swipe-nav';
+import { wheelIsZoom } from '../../lib/swipe-nav';
 import { leaveTo } from '../../lib/transitions';
 import { FILM_AT_KEY } from '../../shell/address';
+import { setCursorLabel } from '../../shell/cursor';
 import type { FilmStage } from './contract';
-import { beams, facts, photo, restMarks, signal } from './lights';
-import { FACE_EDGE, faceShift, faceWidth, filmFrame, follow, keyStop, LAST, placeOf, scrollOf, signalSize, stopsAt, within, wordsAt, type Frame, type Motion } from './plan';
+import { beams, cue, facts, photo, restMarks, signal, trail } from './lights';
+import { paintedWords } from './painted';
+import { advance, asked, cueAfter, FACE_EDGE, faceShift, faceWidth, filmFrame, hurry, LAST, LONGEST, resting, secsLeft, setOut, signalSize, SOON, still, stopFor, stopIn, turnWheel, WHEEL, within, withStop, wordsAt, type Ask, type Frame, type Way } from './plan';
+import { openSound, warmSound, type FilmSound } from './sound';
+import { legSecs } from './story';
 import { filmWords } from './words';
 
 const CONTACT = '/contact.html';
 /** the engine has this long to come and open, and this long for its first frame, before the other page is put up */
 const OPEN_MS = 15000, FIRST_MS = 6000;
-/** the bars' opening, and the longest the flight is waited for */
-const BARS_MS = 1100, FLY_MS = 9000, WAY_MS = 5000;
-const SCROLLS = /^( |Arrow(Up|Down)|Page(Up|Down)|Home|End)$/;
-/** from this place on CONTACT is fetched, so that the press waits for nothing */
-const NEAR_END = 7.9;
+/** the longest the flight and the way into CONTACT are waited for */
+const FLY_MS = 9000, WAY_MS = 5000;
+/** from this place on CONTACT is fetched, so that the press waits for nothing; and from this one on the press is a flight */
+const NEAR_END = 7.9, IN_SIGHT = LAST - 0.35;
 
 const id = <T extends HTMLElement = HTMLElement>(name: string): T => document.getElementById(name) as T;
 const de = document.documentElement;
-const scroller = () => document.scrollingElement ?? de;
-const farthest = () => Math.max(1, scroller().scrollHeight - window.innerHeight);
-const scrolled = () => stopsAt(window.scrollY, farthest());
 
 /** Rejects if `p` takes longer than `ms`, a hidden tab's time not counted (nothing is drawn in one). */
 function inTime<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
@@ -47,23 +50,21 @@ function inTime<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
 
 let frame: Frame = filmFrame(1920, 1080, 100);
 let size = '';
-/** the picture has the whole window (the flight) */
-let wide = false;
 
 /** Reads the window, writes the frame. True when the canvas's box is another than before. */
 function layout(): boolean {
-  const film = id('film'), w = de.clientWidth, h = window.innerHeight, k = posterZoom();
-  const row = document.querySelector('.hud-tr')?.getBoundingClientRect(), head = row && row.height > 0 ? row.bottom + 8 * k : 100 * k;
-  frame = filmFrame(w, h, head, k);
-  const box = wide ? { y: 0, h } : frame, u = frame.u;
+  const film = id('film'), w = de.clientWidth, h = window.innerHeight, k = posterZoom(), d = devicePixelRatio;
+  const row = document.querySelector('.hud-tr')?.getBoundingClientRect();
+  frame = filmFrame(w, h, row && row.height > 0 ? row.bottom + 8 * k : 100 * k, k);
+  const u = frame.u;
   const vars: Record<string, string> = {
-    '--f-y': `${frame.y}px`, '--f-h': `${frame.h}px`, '--f-low': `${h - frame.y - frame.h}px`, '--f-by': `${box.y}px`, '--f-bh': `${box.h}px`, '--f-u': u.toFixed(4), '--f-t': frame.facts.toFixed(4), '--f-k': k.toFixed(4),
+    '--f-w': `${w}px`, '--f-h': `${h}px`, '--f-head': `${frame.head.toFixed(2)}px`, '--f-foot': `${frame.foot}px`, '--f-u': u.toFixed(4), '--f-t': frame.facts.toFixed(4), '--f-k': k.toFixed(4),
     '--f-subs': `${frame.sub.toFixed(2)}px`, '--f-subw': `${Math.floor(frame.subW)}px`,
-    // (the hand's dots are whole px of the screen, so that they are all of one size)
-    '--dot': `${Math.max(2, Math.round(4 * u * devicePixelRatio)) / devicePixelRatio}px`,
+    // (the hands' dots are whole px of the screen, so that they are all of one size)
+    '--dot': `${Math.max(2, Math.round(4 * u * d)) / d}px`, '--dot-s': `${Math.max(1, Math.round(2.2 * Math.max(u, 0.8 * k) * d)) / d}px`,
   };
   for (const [n, v] of Object.entries(vars)) if (film.style.getPropertyValue(n) !== v) film.style.setProperty(n, v);
-  const now = `${w} ${box.h} ${devicePixelRatio}`, changed = now !== size;
+  const now = `${w} ${h} ${d}`, changed = now !== size;
   size = now;
   return changed;
 }
@@ -78,7 +79,10 @@ let lost: () => void = () => { gone = true; };
 export function warmFilm(): Promise<FilmStage> {
   return (opening ??= (async () => {
     layout();
-    const came = import('./stage').then((m) => m.openStage(id<HTMLCanvasElement>('f-canvas'), { calm: reducedMotion() }));
+    // (making the sound's machine takes a slow PC a moment: under the loading screen, not as the picture stands)
+    warmSound();
+    const came = Promise.all([import('./stage'), loadSite(), loadAbout()])
+      .then(([m, site, about]) => m.openStage(id<HTMLCanvasElement>('f-canvas'), { calm: reducedMotion(), words: paintedWords(site.name, about) }));
     let late = false;
     void came.then((s) => { if (late) s.destroy(); }, () => {});
     try {
@@ -93,63 +97,131 @@ export function warmFilm(): Promise<FilmStage> {
 
 export async function mountFilm(site: SiteContent, about: AboutContent): Promise<void> {
   const calm = reducedMotion(), film = id('film'), words = filmWords(site.name, about);
+  /** the site's cursor over the film says that a click goes on (src/shell/cursor.ts) */
+  const TAG = `${words.next} ▸`;
   id('f-name').textContent = words.name;
   id('f-statement').textContent = words.statement;
   id('f-bio').innerHTML = words.bio;
+  id('f-creative-name').textContent = words.banks.creative;
   id('f-creative').innerHTML = words.creative;
+  id('f-technical-name').textContent = words.banks.technical;
   id('f-technical').innerHTML = words.technical;
   id('f-facts').innerHTML = words.facts;
 
   const stage = await warmFilm();
   armPosterLock({ narrow: true, exempt: '#film' });
   if (layout()) stage.resize();
-  const face = photo(site), call = signal(), lights = beams(), told = facts(), life = pageSignal();
+  const face = photo(site), call = signal(words.signal), lights = beams(), told = facts(), sign = cue(words.cue), life = pageSignal();
+  /** the film heard, once it stands; the page's own click is for as long as it is not */
+  let heard: FilmSound | null = null;
+  const click = () => { if (!heard?.awake) sound.click(); };
+  const row = trail((n) => { click(); goTo(n); }, () => press('back'), words.back);
   const subs = [...film.querySelectorAll<HTMLElement>('.f-sub')];
+  // (what lies under the header is the header's: a press there that misses a link is no press on the film)
+  const head = document.createElement('i');
+  head.className = 'f-head';
+  head.dataset.cursor = '';
+  head.setAttribute('aria-hidden', 'true');
+  film.append(head);
 
-  let cam: Motion = { x: 0, v: 0 }, asked = NaN, at = -1, last = performance.now(), leaving = false, near = false;
-  // until the visitor moves the page themselves the camera is where the scroll is: a place put back is no journey
-  let theirs = false;
-  const opened = last;
+  let way: Way = still(openAt()), sent = NaN, up = -2, last = performance.now(), restedAt = last, travelled = false, leaving = false, near = false;
+  /** no camera to travel: MOTION OFF, or the graphics are gone */
+  const cuts = () => calm || gone;
+  /** on its way, or only just come: a press now is a hurry, and leads nowhere else */
+  const under = () => !resting(way) || (travelled && !cuts() && performance.now() - restedAt < SOON);
 
-  /** Goes to a stop; the spring makes it a camera's move. */
-  const goTo = (n: number) => { theirs = true; window.scrollTo({ top: scrollOf(n, farthest()), behavior: 'instant' }); };
+  /* ---- the travel */
+  let waits = 0;
+  /** The camera has come to rest: the cue is due, and at the last stop a click goes nowhere. */
+  const arrive = () => {
+    restedAt = performance.now();
+    heard?.arrive(way.to);
+    delete film.dataset.moving;
+    tag(way.to === LAST ? null : TAG);
+    const c = cueAfter(way.to, travelled);
+    clearTimeout(waits);
+    if (c) waits = window.setTimeout(() => sign.show(c.words), c.ms);
+  };
+  const depart = () => {
+    travelled = true;
+    clearTimeout(waits);
+    sign.hide();
+    film.dataset.moving = '';
+    tag(TAG);
+    if (way.to !== LAST && document.activeElement === call.link) call.link.blur();
+  };
+  /** The stop the film is at, or goes to: the row's mark, and the history entry's own memory of it (a reload opens the film there). */
+  const settle = () => {
+    film.dataset.stop = String(way.to);
+    row.at(way.to);
+    try { if (stopIn(history.state) !== way.to) history.replaceState(withStop(history.state, way.to), ''); } catch { /* a reload starts at the start */ }
+  };
+  /** The film's tag on the cursor, also under a pointer that does not move. */
+  function tag(says: string | null): void {
+    if (film.dataset.cursor === (says ?? '')) return;
+    film.dataset.cursor = says ?? '';
+    if (film.matches(':hover') && !film.querySelector(':is(a, .f-trail, .f-head):hover')) setCursorLabel(says);
+  }
+  function goTo(n: number, fast = false): void {
+    if (leaving || (resting(way) && way.to === n)) return;
+    way = cuts() ? still(n) : setOut(way, n);
+    if (fast) way = hurry(way);
+    heard?.go(way.at, way.to, secsLeft(way, legSecs));
+    depart();
+    settle();
+    if (resting(way)) arrive();
+    // (no frames are drawn by themselves: one is asked for, or the words change over the picture that is left)
+    if (gone) dress(); else if (calm) stage.go((sent = way.at));
+  }
+  /** What the visitor asks for by a click, a key or the wheel; on the way to that very stop it is a hurry. */
+  function press(ask: Ask): void {
+    const n = stopFor(ask, way);
+    if (leaving || (resting(way) && (n === way.to || (ask === 'on' && under())))) return;
+    click();
+    goTo(n);
+  }
+  /** A click on the way: there sooner, and heard so. */
+  function rush(): void {
+    if (way.fast || resting(way)) return;
+    way = hurry(way);
+    heard?.go(way.at, way.to, secsLeft(way, legSecs));
+  }
 
   const step = () => {
-    const now = performance.now(), r = scrolled(), to = calm ? Math.round(r) : placeOf(r);
-    cam = calm || (!theirs && now - opened < 1500) ? { x: to, v: 0 } : follow(cam, to, (now - last) / 1000);
+    const now = performance.now();
+    if (!resting(way)) { way = advance(way, Math.min(LONGEST, (now - last) / 1000), legSecs); if (resting(way)) arrive(); }
     last = now;
-    if (cam.x !== asked) stage.go((asked = cam.x)); // (MOTION OFF: a frame is drawn for every asking)
-    if (cam.x >= NEAR_END && !near && !calm) { near = true; atIdle(() => void import('./handover').then((m) => m.prepareContact()).catch(() => {})); } // (once: the press asks for it again)
-    return r;
+    if (way.at !== sent) stage.go((sent = way.at));
+    if (way.at >= NEAR_END && !near && !calm) { near = true; atIdle(() => void import('./handover').then((m) => m.prepareContact()).catch(() => {})); } // (once: the press asks for it again)
   };
 
-  /** Everything that stands on the picture, where the building has it now. */
+  /** Everything that stands on the picture, where the building has it now: under the header and over the words' foot. */
   const dress = () => {
-    const r = scrolled(), up = leaving ? -1 : wordsAt(calm ? Math.round(r) : r, cam.x), u = frame.u, W = de.clientWidth, m = gone ? restMarks(cam.x, W, frame) : stage.marks;
-    if (up !== at) { at = up; for (const s of subs) s.classList.toggle('is-up', Number(s.dataset.at) === up); }
+    const now = leaving ? -1 : wordsAt(way), u = frame.u, W = de.clientWidth, m = gone ? restMarks(way.at, W, frame) : stage.marks, top = frame.top, low = frame.h - frame.low;
+    if (now !== up) { up = now; for (const s of subs) s.classList.toggle('is-up', Number(s.dataset.at) === up); if (up >= 0) heard?.words(); }
 
-    const f = m.face, [right, down] = faceShift(cam.x), foot = Math.min(f.y + down * f.k, frame.h - (FACE_EDGE + 6) * u), w = faceWidth(f.k, foot, u), edge = FACE_EDGE * u, half = w / 2 + edge;
-    const fx = within(f.x + right * f.k, half, 0, W);
-    face.put(fx, foot, w, f.on, Math.abs(cam.v) < 0.002);
+    const f = m.face, [right, down, end] = faceShift(way.at), foot = Math.min(f.y + down * f.k, low - FACE_EDGE * u), w = faceWidth(f.k, foot - top, u), edge = FACE_EDGE * u, half = w / 2 + edge;
+    const fx = within(f.x + right * f.k + end * half, half, 0, W);
+    face.put(fx, foot, w, f.on, resting(way));
     lights.put(0, m.roofFace, { l: fx - half, r: fx + half, t: foot - w * 1.25 - edge, b: foot + edge }, Math.min(f.on, m.roofFace.on));
 
-    const g = m.signal, s = signalSize(g.k, u), box = call.size(s, u), y = Math.max(g.y, box.h / 2 + 10 * u);
+    const g = m.signal, s = signalSize(g.k, u), box = call.size(s, u), y = within(g.y, box.h / 2, top, low);
     // (beside the photo, never on it)
     const x = within(Math.max(g.x, f.on > 0 ? fx + half + 22 * u + box.w / 2 : 0), box.w / 2, 10 * u, W - 10 * u);
     call.put(x, y, g.on);
     lights.put(1, m.roofSignal, { l: x - box.w / 2, r: x + box.w / 2, t: y - box.h / 2, b: y + box.h / 2 }, Math.min(g.on, m.roofSignal.on));
 
-    told.put(m.facts.x - frame.back, m.facts.y, m.facts.on);
+    const t = told.box;
+    told.put(within(m.facts.x - frame.back + t.w / 2, t.w / 2, 28 * u, W - 28 * u) - t.w / 2, within(m.facts.y + t.h / 2, t.h / 2, top, low) - t.h / 2, m.facts.on);
   };
 
   /* ---- the last picture kept, for graphics lost with the film running: once a stop, as the camera comes to rest */
   const kept = document.createElement('canvas');
   kept.className = 'f-still';
-  let keptAt = -1, restedAt = 0;
+  let keptAt = -1;
   const keep = () => {
-    if (cam.v !== 0 || cam.x === keptAt || !Number.isInteger(cam.x)) { restedAt = last; return; }
-    if (last - restedAt < 300) return;
-    keptAt = cam.x;
+    if (!resting(way) || way.at === keptAt || (!calm && last - restedAt < 300)) return;
+    keptAt = way.at;
     kept.width = 960;
     kept.height = Math.max(1, Math.round((960 * frame.h) / Math.max(1, de.clientWidth)));
     // (in the machine's own memory: the graphics card's goes with the graphics)
@@ -162,18 +234,17 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     await inTime(new Promise<void>((ok, no) => {
       lost = () => { gone = true; no(new Error('the graphics are gone')); };
       stage.onFrame = ok;
-      openAt();
       step();
       stage.run(true);
     }), FIRST_MS, 'the first frame');
   } catch (e) { stage.onFrame = null; stage.destroy(); throw e; }
 
-  // Back from CONTACT opens the film where it was left: at its last stop (shell/address.ts leaves the note)
-  function openAt(): void {
+  /** Back from CONTACT opens the film where it was left: at its last stop (shell/address.ts leaves the note). A reload, and Back
+   *  from any other page, at the stop its own entry of the history holds; a new visit at the start. */
+  function openAt(): number {
     let note: string | null = null;
     try { note = sessionStorage.getItem(FILM_AT_KEY); sessionStorage.removeItem(FILM_AT_KEY); } catch { /* from the start */ }
-    const n = note === null ? NaN : Number(note);
-    if (Number.isInteger(n) && n > 0 && n <= LAST) window.scrollTo({ top: scrollOf(n, farthest()), behavior: 'instant' });
+    return (note === null ? null : stopIn(withStop(null, Number(note)))) ?? stopIn(history.state) ?? 0;
   }
 
   stage.onFrame = () => { if (leaving) return; dress(); keep(); step(); };
@@ -183,88 +254,99 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     stage.run(false);
     id('f-box').append(kept);
     film.classList.add('is-lost');
-    // (no frame calls any more: the words follow the scroll itself)
-    const follows = () => { if (leaving) return; cam = { x: Math.round(scrolled()), v: 0 }; dress(); };
-    window.addEventListener('scroll', follows, { passive: true, signal: life });
-    window.addEventListener('resize', follows, { signal: life });
-    follows();
+    heard?.quiet(true);
+    // (no frame calls any more: the film stands at the stop it was going to, and goes on by cuts)
+    way = still(way.to);
+    arrive();
+    dress();
   };
   dress();
   film.classList.add('is-live');
+  settle();
+  arrive();
+  heard = openSound(() => stage.heard, { calm });
   // (what CONTACT's patterns need of the browser is made now, where a held frame is seen by nobody, not in the flight)
   if (!calm) void import('./warm').then((m) => m.warmPatterns()).catch(() => {});
 
   /* ---- the window, the tab, the visitor's hands ---- */
   let due = 0;
-  const relay = () => { due ||= requestAnimationFrame(() => { due = 0; if (layout() && !gone) stage.resize(); if (calm && !gone) step(); }); };
+  const relay = () => { due ||= requestAnimationFrame(() => { due = 0; const other = layout(); told.again(); if (gone) dress(); else if (other) stage.resize(); else if (calm) dress(); }); };
   window.addEventListener('resize', relay, { signal: life });
   window.addEventListener(NARROW_EVENT, relay, { signal: life });
   void document.fonts?.ready?.then(() => { call.again(); relay(); });
   const seen = () => { if (!gone) { last = performance.now(); stage.run(!document.hidden); } };
   document.addEventListener('visibilitychange', seen, { signal: life });
   window.addEventListener('pageshow', (e) => { if (!e.persisted) return; if (leaving) location.reload(); else seen(); }, { signal: life });
-  for (const ev of ['wheel', 'pointerdown', 'touchstart', 'keydown']) window.addEventListener(ev, () => { theirs = true; }, { passive: true, signal: life });
-  // (MOTION OFF: a stop is a cut, and no frame is drawn until another stop is asked for)
-  if (calm) window.addEventListener('scroll', () => { if (!leaving && !gone) step(); }, { passive: true, signal: life });
 
-  // THE KEYS go from stop to stop. A button keeps its own, and a key held with Ctrl, Alt or Cmd is the browser's
-  window.addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || leaving) return;
-    if ((e.target as Element | null)?.closest?.('button, input, textarea, select, [contenteditable]')) return;
-    const n = keyStop(e.key, e.shiftKey, scrolled());
-    if (n === null) return;
-    e.preventDefault();
-    if (e.repeat && Math.abs(placeOf(scrolled()) - cam.x) > 0.5) return; // (held down: a stop, then the next)
-    goTo(n);
+  // THE CLICK: anywhere but on a link, a button and the header. On the way it is a hurry to that same stop, so no text is skipped
+  film.addEventListener('click', (e) => {
+    if (leaving || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if ((e.target as Element).closest('a, button, .f-trail, .f-head')) return;
+    if (resting(way)) press('on');
+    else { click(); rush(); }
   }, { signal: life });
 
-  // the last page before this one is a scroll up from its top; the end leads nowhere by itself: the signal is the way on
-  armGlideNav({ next: null, prev: navNeighbors(site.nav, location.pathname).prev, allow: (dir) => dir < 0 && window.scrollY <= 6, enabled: () => !leaving });
-  const cue = armScrollCue();
-  film.append(cue);
-  cue.addEventListener('click', (e) => { e.preventDefault(); e.stopImmediatePropagation(); goTo(1); }, { capture: true });
+  // THE KEYS go from stop to stop. A field keeps its own, Enter and Space are a button's where one has the focus (a link's:
+  // Enter), and a key held with Ctrl, Alt or Cmd is the browser's
+  window.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || leaving) return;
+    const on = (e.target as Element | null)?.closest?.('a, button, input, textarea, select, [contenteditable]');
+    if (on && (!on.matches('a, button') || e.key === 'Enter' || (e.key === ' ' && on.matches('button')))) return;
+    const ask = asked(e.key, e.shiftKey);
+    if (!ask) return;
+    e.preventDefault();
+    if (!e.repeat) press(ask); // (held down it is one press: the next stop's words are read first)
+  }, { signal: life });
+
+  // THE WHEEL: one turn of it, one stop
+  let wheel = WHEEL;
+  window.addEventListener('wheel', (e) => {
+    if (leaving || !e.deltaY || wheelIsZoom(e) || pageZoomed()) return;
+    // (three lines are a notch; in the poster's own px, so that browser zoom makes no step smaller)
+    const t = turnWheel(wheel, performance.now(), (e.deltaY * (e.deltaMode ? 33 : 1)) / posterZoom(), !resting(way));
+    wheel = t.wheel;
+    if (t.go) press(t.go > 0 ? 'on' : 'back');
+  }, { passive: true, signal: life });
+
+  // (a turn of the wheel up at the first stop leads nowhere: owner, 2026-12-30, "Abolish the scroll up to revert back to WORK")
 
   /* ---- the press ---- */
   const link = call.link;
   // (Tab reaches the link from anywhere in the story: the story goes to it)
-  link.addEventListener('focus', () => { if (!leaving && Math.round(scrolled()) !== LAST) goTo(LAST); });
+  link.addEventListener('focus', () => { if (way.to !== LAST) goTo(LAST, true); });
   link.addEventListener('click', (e) => {
     if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; // (a new tab, a new window: the browser's)
     e.preventDefault();
     if (leaving) return;
-    if (calm || gone) { sound.click(); leaveTo(CONTACT); return; }
+    // (one of a row of clicks that hurried here, and the signal has come up under the pointer: it is not pressed yet)
+    if (e.detail > 0 && under()) { rush(); return; }
+    // (pressed by a key before it is in sight, it is a link like any other)
+    if (cuts() || way.at < IN_SIGHT) { click(); leaveTo(CONTACT); return; }
     void leave();
   });
 
   async function leave(): Promise<void> {
     leaving = true;
+    clearTimeout(waits);
+    tag(null);
     dress();
     film.classList.add('is-leaving');
-    sound.whoosh();
-    // the page stands still under the flight; its scroll bar stays, so that nothing moves by its width
-    const held = new AbortController();
-    // (the keys that scroll, and no other: a reload, Back and Tab are the browser's)
-    const stop = (e: Event) => { const k = e as KeyboardEvent; if (!k.ctrlKey && !k.altKey && !k.metaKey && (e.type !== 'keydown' || SCROLLS.test(k.key))) e.preventDefault(); };
-    for (const ev of ['wheel', 'touchmove', 'keydown']) window.addEventListener(ev, stop, { passive: false, signal: held.signal });
+    if (heard?.awake) heard.press(); else { heard?.press(); sound.whoosh(); }
     try {
-      const way = import('./handover');
-      way.catch(() => {});
-      // THE BARS OPEN: the canvas has the whole window at once (one new size for the engine, which keeps the building's size
-      // on it: `fly`), and what was black is cut from it and let go
-      const box = id('f-box'), low = window.innerHeight - frame.y - frame.h, cut = `inset(${frame.y}px 0 ${low}px 0)`;
-      wide = true;
-      layout();
-      const flown = stage.fly();
-      box.animate([{ clipPath: cut }, { clipPath: 'inset(0px 0 0px 0)' }], { duration: BARS_MS, easing: 'cubic-bezier(0.5, 0, 0.2, 1)' });
-      await inTime(flown, FLY_MS, 'the flight');
-      await (await inTime(way, WAY_MS, 'the way into CONTACT')).handOver(stage, site);
+      const over = import('./handover');
+      over.catch(() => {});
+      await inTime(stage.fly(), FLY_MS, 'the flight');
+      await (await inTime(over, WAY_MS, 'the way into CONTACT')).handOver(stage, site);
     } catch (e) {
       console.warn('[revachol] the way into the hole', e);
       if (!gone) leaveTo(CONTACT);
-    } finally { held.abort(); }
+      // (a navigation that is stopped would leave the film held for ever; one that succeeds ends the page before this, on a very slow line too: a
+      // reload ends a navigation still under way, so it waits long. The header's links work all the while)
+      setTimeout(() => location.reload(), 45000);
+    }
   }
 
-  onPageEnd(() => { cancelAnimationFrame(due); de.classList.remove('rvl-film'); opening = null; lost = () => {}; });
+  onPageEnd(() => { cancelAnimationFrame(due); clearTimeout(waits); de.classList.remove('rvl-film'); opening = null; lost = () => {}; });
 }
 
 const atIdle = (run: () => void): void => { if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 1500 }); else setTimeout(run, 200); };

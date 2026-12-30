@@ -1,10 +1,11 @@
 /** WHAT STANDS ON THE FILM'S PICTURE: the photo and the signal, both light from the building's roof (owner, 2026-12-30), their
- *  beams, and the facts. Each is put where page.ts says it is, frame by frame, and writes only what has changed. */
+ *  beams, and the facts, each put where page.ts says it is, frame by frame, writing only what has changed; and what stands
+ *  still at the picture's foot: the sign that a click goes on, and the row of the stops. */
 import { aboutPortrait, type SiteContent } from '../../lib/content';
 import { reducedMotion } from '../../lib/env';
 import type { FilmStage, Mark } from './contract';
 import { handStrip } from './hand';
-import { beamEnds, LAST, type Frame, type Rect } from './plan';
+import { beamEnds, faceLaid, LAST, onPicture, signalLaid, type Frame, type Rect } from './plan';
 
 const LIME = '#C8FF00';
 const id = <T extends HTMLElement = HTMLElement>(name: string): T => document.getElementById(name) as T;
@@ -26,7 +27,8 @@ function lit(el: Element, on: number): void {
   else if (is && on < 0.15) el.classList.remove('is-on');
 }
 
-/** THE PHOTO: the file itself, laid out at its real size on the screen whenever the camera rests, never stretched. */
+/** THE PHOTO: the file itself, laid out a little larger than it is seen and scaled down to it, so that it stays sharp and the
+ *  train's turning lays nothing out again (plan.ts faceLaid). */
 export function photo(site: SiteContent): { put(x: number, foot: number, w: number, on: number, rest: boolean): void } {
   const fig = id('f-face'), url = aboutPortrait();
   if (!url) return { put: () => {} };
@@ -43,45 +45,103 @@ export function photo(site: SiteContent): { put(x: number, foot: number, w: numb
     put(x, foot, w, on, rest) {
       style(fig, 'opacity', shade(on));
       lit(fig, on);
-      if (on <= 0 || w < 2) return;
-      if (!set || (rest && Math.abs(w - set) > 0.6)) { set = Math.round(w); style(fig, '--w', `${set}px`); }
+      if (on <= 0 || w < 2) { set = 0; return; } // (it comes up anew: laid out anew)
+      const laid = faceLaid(set, w);
+      if (laid !== set) { set = laid; style(fig, '--w', `${set}px`); }
       // (it floats by whole px, and rests on whole px of the screen: as sharp afloat as standing)
       const d = devicePixelRatio, px = (v: number) => (rest ? Math.round(v * d) / d : v), float = calm ? 0 : Math.round(1.6 * Math.sin(performance.now() / 1100));
-      const s = rest ? '' : ` scale(${(w / set).toFixed(4)})`;
-      style(fig, 'transform', `translate(${px(x - set / 2)}px, ${px(foot - set * 1.25 + float)}px)${s}`);
+      // (scaled about the middle of its foot, film.css: what is seen is `w` wide and stands there)
+      style(fig, 'transform', `translate(${px(x - set / 2)}px, ${px(foot - set * 1.25 + float)}px) scale(${(w / set).toFixed(4)})`);
     },
   };
 }
 
-/** THE SIGNAL: the link. `size` gives its box for a size of its words (measured when that changes), `put` its middle. */
-export function signal(): { link: HTMLAnchorElement; size(s: number, u: number): { w: number; h: number }; again(): void; put(x: number, y: number, on: number): void } {
+/** THE SIGNAL: the link, its words a line each. `size` gives its box as seen for a size of its words (laid out and measured only
+ *  when that leaves the laid-out one: plan.ts signalLaid), `put` its middle. */
+export function signal(words: readonly string[]): { link: HTMLAnchorElement; size(s: number, u: number): { w: number; h: number }; again(): void; put(x: number, y: number, on: number): void } {
   const link = id<HTMLAnchorElement>('f-signal');
-  link.prepend(deco('f-sheet'), deco('f-corners'));
-  link.append(deco('f-hand'));
-  link.style.setProperty('--hand', `url("${handStrip(LIME)}")`);
-  let box = { w: 0, h: 0 }, of = '';
+  const lines = words.flatMap((w, i) => { const s = document.createElement('span'); s.className = 'f-word'; s.textContent = w; return i ? [' ', s] : [s]; });
+  link.replaceChildren(deco('f-sheet'), deco('f-corners'), ...lines, deco('f-hand'));
+  id('film').style.setProperty('--hand', `url("${handStrip(LIME)}")`);
+  let laid = 0, by = 0, k = 1, box = { w: 0, h: 0 };
+  const seen = { w: 0, h: 0 };
   return {
     link,
     size(s, u) {
-      const px = Math.round(s), want = `${px} ${u}`;
-      if (want !== of) { of = want; style(link, '--s', `${px}px`); const b = link.getBoundingClientRect(); box = { w: b.width, h: b.height }; }
-      return box;
+      const px = signalLaid(u === by ? laid : 0, s);
+      if (px !== laid || u !== by) {
+        laid = px; by = u;
+        style(link, '--s', `${px}px`);
+        style(link, 'transform', 'none'); // (measured without the scale it wears)
+        const b = link.getBoundingClientRect();
+        box = { w: b.width, h: b.height };
+      }
+      k = s / laid;
+      seen.w = box.w * k; seen.h = box.h * k;
+      return seen;
     },
-    again() { of = ''; }, // (a face has come in: its letters are other)
+    again() { laid = 0; }, // (a face has come in: its letters are other)
     put(x, y, on) {
       style(link, 'opacity', shade(Math.min(1, on * 1.8)));
       lit(link, on);
-      style(link, 'transform', `translate(${Math.round(x - box.w / 2)}px, ${Math.round(y - box.h / 2)}px)`);
+      style(link, 'transform', `translate(${Math.round(x - box.w / 2)}px, ${Math.round(y - box.h / 2)}px) scale(${k.toFixed(4)})`); // (about its middle)
     },
   };
 }
 
-export function facts(): { put(x: number, y: number, on: number): void } {
-  const el = id('f-facts');
+export function facts(): { readonly box: { w: number; h: number }; again(): void; put(x: number, y: number, on: number): void } {
+  const el = id('f-facts'), box = { w: 0, h: 0 };
+  const again = () => { box.w = el.offsetWidth; box.h = el.offsetHeight; };
+  again();
   return {
+    box, again,
     put(x, y, on) {
       style(el, 'opacity', shade(on));
       if (on > 0) style(el, 'transform', `translate(${Math.round(x)}px, ${Math.round(y)}px)`);
+    },
+  };
+}
+
+/** THE CUE: a click goes on (owner, 2026-12-30: "I prefer clicking instead"). The words with the hand's sign, or the sign
+ *  alone. For the eye: a reader has the page's text whole, and the row of the stops. */
+export function cue(words: string): { show(said: boolean): void; hide(): void } {
+  const el = deco('f-cue'), text = document.createElement('b');
+  text.textContent = words;
+  el.append(text, deco('f-hand'));
+  id('film').append(el);
+  return { show(said) { el.classList.toggle('is-said', said); el.classList.add('is-up'); }, hide() { el.classList.remove('is-up'); } };
+}
+
+/** THE ROW OF THE STOPS, a mark each, and a stop back from the second on. */
+export function trail(go: (n: number) => void, back: () => void, word: string): { at(n: number): void } {
+  const row = document.createElement('nav');
+  row.className = 'f-trail';
+  row.setAttribute('aria-label', 'The film');
+  row.dataset.cursor = ''; // (the film's own tag is not theirs: src/shell/cursor.ts)
+  const button = (cls: string, label: string, does: () => void): HTMLButtonElement => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.setAttribute('aria-label', label);
+    // (a press of the mouse leaves no focus on it: Space and Enter go on with the film)
+    b.addEventListener('click', (e) => { if (e.detail > 0) b.blur(); does(); });
+    row.append(b);
+    return b;
+  };
+  const marks = Array.from({ length: LAST + 1 }, (_, n) => button('f-mark', `Go to ${n + 1} of ${LAST + 1}`, () => go(n)));
+  const less = button('f-back', 'Back one stop', back);
+  less.textContent = `◂ ${word}`;
+  // (before the signal: Tab comes to the row first, and to the signal, which takes the film to its last stop, after it)
+  id('f-signal').before(row);
+  let was = -1;
+  return {
+    at(n) {
+      if (n === was) return;
+      marks[was]?.removeAttribute('aria-current');
+      marks[(was = n)].setAttribute('aria-current', 'step');
+      // (a focus it holds is not left on something that is gone)
+      if (n === 0 && document.activeElement === less) marks[0].focus();
+      less.classList.toggle('is-there', n > 0);
     },
   };
 }
@@ -114,9 +174,9 @@ export function beams(): { put(i: 0 | 1, from: Mark, q: Rect, on: number): void 
   };
 }
 
-/** Where things stand on the last picture kept, when no engine says so any more: the facts and the signal by the approved
- *  stills' measures; the photo and the beams are not put on a picture they may not belong to. */
+/** Where things stand on the last picture kept, when no engine says so any more: the facts and the signal by the picture's
+ *  own measures; the photo and the beams are not put on a picture they may not belong to. */
 export function restMarks(place: number, w: number, f: Frame): FilmStage['marks'] {
-  const at = (x: number, y: number, on: boolean): Mark => ({ x: x * w, y: y * f.h, k: 7.4 * f.u, on: on ? 1 : 0 });
+  const at = (x: number, y: number, on: boolean): Mark => { const [X, Y] = onPicture(x, y, w, f.h); return { x: X, y: Y, k: 7.4 * f.u, on: on ? 1 : 0 }; };
   return { face: at(0, 0, false), roofFace: at(0, 0, false), roofSignal: at(0, 0, false), facts: at(0.588, 0.315, place === LAST - 1), signal: at(0.575, 0.24, place === LAST) };
 }

@@ -190,6 +190,46 @@ placeholders — replace them with your real photos.**
   - `capabilities` — list of words for the CLASS callout (defaults to your
     `site.json` tagline split on commas); also the CAP fallback chips when
     no `skills` are set
+  - `film` — the words only the film has (next section)
+
+### The film on a computer: where every word is
+
+On a computer the About page is a film; phones and tablets show the page
+above. Both read the same files, so one edit changes both. Edit, save,
+refresh: the words on the building are painted anew each time the film
+opens, in the site's own faces, Vietnamese letters too.
+
+| On the screen | File and field | How long |
+|---|---|---|
+| The sign on the roof | `site.json` → `name` (always in capitals; it is the name on every other page too) | made smaller past 8 letters or so; reads well up to 12 |
+| The line under the sign | `about.json` → `statement` | made smaller past about 45 letters; keep it under 60 |
+| The two boards, CREATIVE and TECHNICAL | `film` → `banks` → `creative`, `technical` | at most 14 letters |
+| The name of each room | `skills` → `creative`, `technical` | made smaller past 19 letters |
+| The subtitles | `bio`, or `film` → `lines` | a line: at most 170 letters |
+| BASE, BORN and the others in the black hole | `facts` | keep them short |
+| The cue at the foot of the screen | `film` → `cue` | at most 32 letters |
+| NEXT ▸ on the cursor | `film` → `next` (the arrow is the site's own) | at most 14 letters |
+| ◂ BACK in the row at the foot | `film` → `back` (the arrow is the site's own) | at most 14 letters |
+| The signal, INITIATE CONTACT? | `film` → `signal`, one or two words, each on its own line | each at most 12 letters |
+
+- **Too long** is never drawn over an edge: a word of the building is made
+  smaller until it fits. A `film` word past its limit (or empty) is refused:
+  the About page still opens, the film says all its own words of today (those
+  under `film`) instead of yours, and the browser's console names the field.
+  The checks before publishing refuse the file, so look at the film once after
+  an edit.
+- **Rooms.** The building has four rooms a bank. Cinematography, Coding,
+  Colorist and Directing, and Adobe After Effects, Adobe Photoshop, Claude
+  and DaVinci Resolve each have their own; any other name goes on the room
+  that is left over. The picture inside a room does not change with its
+  name. With more than four names in a bank the first four in the file have
+  rooms; with fewer, a room stands without a name.
+- **Subtitles.** Your `bio` is cut into four lines, one to a stop. To cut
+  them yourself add `"lines": ["first", "second", "third", "fourth"]` to
+  `film` (four at most; `""` is a stop without words). The film then shows
+  these, and phones go on showing `bio`.
+- **`film` can be left out**, whole or in part: what is missing keeps the
+  words of today.
 
 ## The site runs itself
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { CLOUDS, cloudAt } from '../src/about/film/clouds';
 import { STOPS } from '../src/about/film/contract';
 import * as shaders from '../src/about/film/shaders';
-import { FLIGHT, HOLE, STORY, between, flightAt, goneBy, inHouse, lookOf, shotAt } from '../src/about/film/story';
+import { FLIGHT, HOLE, STORY, beamsAt, between, flightAt, goneBy, inHouse, lookOf, shotAt, sideOf } from '../src/about/film/story';
 import { read } from '../src/about/film/world';
 import { LAP, SPEED } from '../src/works/overseer/city-plan';
 
@@ -58,7 +58,29 @@ describe('the way into the hole', () => {
   });
 });
 
+describe('the hole on the glass', () => {
+  it('never flies off to no end, never comes back mirrored, and its beams are gone before it goes by', () => {
+    let was = sideOf(0, 0.1, 1, 0.7, 0.4), lit = beamsAt(1);
+    for (let a = 0; a <= 180; a += 0.25) {
+      const s = Math.sin((a * Math.PI) / 180), z = Math.cos((a * Math.PI) / 180), p = sideOf(s, 0.1, z, 0.7, 0.4), k = beamsAt(z);
+      expect(p[0]).toBeGreaterThanOrEqual(0.5); expect(Math.abs(p[0])).toBeLessThan(40);
+      // (a place far out may move fast only where no beam is drawn from it)
+      if (k > 0) expect(Math.abs(p[0] - was[0])).toBeLessThan(0.6);
+      expect(Math.abs(k - lit)).toBeLessThan(0.05); was = p; lit = k;
+      if (a > 86) expect(k).toBe(0);
+    }
+  });
+});
+
 describe('the treadmill', () => {
+  it('blows the clouds along without a break: no picture of an hour has them all thrown back', () => {
+    // (the wind is put on the time. On the angle, which starts again at every round, it moved every cloud by a sixteenth of the ring at once, about every 66 s)
+    const stage = readFileSync(new URL('../src/about/film/stage.ts', import.meta.url), 'utf8'), wind = Number(stage.match(/const WIND = ([\d.]+);/)?.[1]);
+    expect(stage).toContain('goneBy(t * WIND, ring.r)'); expect(stage).not.toMatch(/goneBy\([^)]*\) \*/);
+    const ring = { c: [0, 0, 0], r: 530, right: [1, 0, 0], up: [0, 1, 0], out: [0, 0, 1] }, at = (t: number) => cloudAt(ring, CLOUDS[7], goneBy(t * wind, ring.r));
+    let was = at(0); for (let t = 0.25; t < 3600; t += 0.25) { const now = at(t); expect(far(was, now)).toBeLessThan(2); was = now; }
+  });
+
   it('goes by at the train\'s own speed on WORK, once round in its own lap, and nothing jumps at the seam', () => {
     expect(goneBy(1, 530)).toBeCloseTo(SPEED / 530, 9);
     expect(goneBy(LAP * (530 / 530), 530) % (2 * Math.PI)).toBeCloseTo(0, 1);
@@ -81,7 +103,7 @@ describe('the baked world', () => {
     expect(head.poses + (head.bones.length - 7) * 64 * 24).toBeLessThanOrEqual(data.byteLength);
   });
   it('comes light: 1.3 MB for all of it', () => {
-    const files = ['world.bin', ...['tower', 'eyes', 'god', 'track', 'city', 'hole', 'turn', 'clouds'].map((n) => `${n}.webp`)];
+    const files = ['world.bin', ...['tower', 'god', 'track', 'city', 'hole', 'turn', 'clouds'].map((n) => `${n}.webp`)];
     files.forEach((f) => expect(existsSync(at(f)), f).toBe(true));
     expect(files.reduce((s, f) => s + statSync(at(f)).size, 0)).toBeLessThan(1.3 * 1024 * 1024);
   });

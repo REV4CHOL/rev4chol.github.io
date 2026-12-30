@@ -18,8 +18,11 @@ export interface Shot {
   light: V3; shade: V3; warm: number;
   /** the hole: how wide it is seen (the tangent of half of it), how bright */
   wide: number; hole: number;
-  /** the dark blocks by the lens, there or not, one at each side */
-  left: number; right: number;
+  /** how far round him the train has ridden with MOTION OFF, degrees (with motion it rides by the clock: `lapAt`) */
+  lap: number;
+  /** 0: the camera rides on the train and the world goes by; 1: it goes along beside the train and keeps its heading in the world, so that the hole
+   *  stays before it and the train turns under it */
+  hold: number;
   /** the photo, the facts, the signal */
   face: number; facts: number; signal: number;
 }
@@ -30,7 +33,7 @@ export const SIZE = 0.118;
 const UP = Math.sqrt(2 / 3), PLINTH = 40;
 export const inHouse = ([x, y, z]: V3): V3 => [-(y - 130) * SIZE, (z + PLINTH) * UP * SIZE, (x - 130) * SIZE];
 
-const ROOMS = ['grade', 'tank', 'vault', 'cut', 'engine', 'hall', 'cinema', 'coding', 'color', 'video', 'layers', 'dream', 'lamp', 'resolve'] as const;
+const ROOMS = ['grade', 'tank', 'vault', 'cut', 'engine', 'hall', 'cinema', 'coding', 'color', 'directing', 'effects', 'layers', 'claude', 'resolve'] as const;
 type Room = (typeof ROOMS)[number];
 const lit = (on: readonly Room[], off: number): number[] => ROOMS.map((n) => (on.includes(n) ? 1.15 : off));
 const all = (v: number): number[] => ROOMS.map(() => v);
@@ -44,33 +47,52 @@ interface Stop extends Omit<Partial<Shot>, 'eye' | 'yaw' | 'pitch' | 'sharp' | '
 const NO_LAMP = { at: [0, 40, 0] as V3, r: 8, c: [0, 0, 0] as V3 };
 const lampAt = (at: V3, r: number, c: V3) => ({ at: inHouse(at), r: r * SIZE, c });
 const awayFrom = (eye: V3, to: readonly number[], aim: V3): number => Math.max(9, to.reduce((s, v, i) => s + v * (aim[i] - eye[i]), 0));
-function stop({ eye, look, focus, ...more }: Stop): Shot {
+export function stop({ eye, look, focus, ...more }: Stop): Shot {
   const d = [look[0] - eye[0], look[1] - eye[1], look[2] - eye[2]], l = Math.hypot(...d), to = d.map((v) => v / l);
   const aim = typeof focus === 'number' ? (eye.map((v, i) => v + to[i] * focus) as unknown as V3) : inHouse(focus);
   return {
-    eye, yaw: Math.atan2(d[2], d[0]) / RAD, pitch: Math.asin(d[1] / l) / RAD, aim, sharp: awayFrom(eye, to, aim), soft: 10, rooms: all(1), dark: [0.58, 0.62, 1.45, 0.85], sign: 1, front: 0.1, cut: 0,
-    lamp: NO_LAMP, rim: 1.5, line: 1.2, near: 5, veil: 0.8, light: [1.02, 1, 1], shade: [0.8, 0.82, 1.18], warm: 0.25, wide: Math.tan(35 * RAD), hole: 0.85, left: 0, right: 0, face: 0, facts: 0, signal: 0, ...more,
+    eye, yaw: Math.atan2(d[2], d[0]) / RAD, pitch: Math.asin(d[1] / l) / RAD, aim, sharp: awayFrom(eye, to, aim), soft: 10, rooms: all(1), dark: [0.88, 0.62, 1.45, 0.85], sign: 1, front: 0.1, cut: 0,
+    lamp: NO_LAMP, rim: 1.5, line: 1.2, near: 5, veil: 0.8, light: [1.02, 1, 1], shade: [0.8, 0.82, 1.18], warm: 0.25, wide: Math.tan(35 * RAD), hole: 0.85, face: 0, facts: 0, signal: 0, lap: 0, hold: 0, ...more,
   };
 }
 /** in front of a room: its own lamp, its edges burning, the rest of the house asleep */
-const inside = { rim: 2.3, line: 1.8, veil: 0.5, near: 9, sign: 0.3, soft: 7, dark: [0.58, 0.62, 0.6, 0.7] as const, warm: 0.8 };
-const skills = { ...inside, sign: 0.75, soft: 8, dark: [0.58, 0.62, 0.6, 0.75] as const, warm: 0.6 };
-const OPEN: V3 = [-66, 104, 96], TRACKING: V3 = [-118, 92, 104];
+const inside = { rim: 2.3, line: 1.8, veil: 0.5, near: 9, sign: 0.3, soft: 7, dark: [0.88, 0.62, 0.6, 0.7] as const, warm: 0.8 };
+const skills = { ...inside, sign: 0.75, soft: 8, dark: [0.88, 0.62, 0.6, 0.75] as const, warm: 0.6 };
+const OPEN: V3 = [-86, 102, 118], TRACKING: V3 = [-122, 94, 108];
 const away = (from: V3, yaw: number, pitch: number): V3 => { const d = lookOf(yaw, pitch); return [from[0] + 100 * d[0], from[1] + 100 * d[1], from[2] + 100 * d[2]]; };
 
-/** THE TEN STOPS, as the owner approved them in the stills of 2026-12-30. */
+/** THE TRAIN RUNS BY ITSELF (owner, 2026-12-30: "I want our cutscene stops to just keep playing, while the train just keep running on its own, never
+ *  waiting for any cutscenes"): WORK's own speed, for ever, whatever stop the visitor is at. A lap takes 66 s: up to his face, along his side, behind his
+ *  back, through the eclipse (he stands before the hole at about 325 degrees), and again. The film opens a little before he and the hole stand best. */
+const ROUND = 527, BEGINS = -16;
+export const LAP_SECS = (2 * Math.PI * ROUND) / SPEED;
+export const lapAt = (t: number): number => BEGINS + (360 * t) / LAP_SECS;
+
+/** THE TEN STOPS: ten cameras that go with it (owner, 2026-12-30: "I want us to ACTUALLY go behind the GOD, like bruh go circle loop around the GOD and
+ *  the entire universe surrounding us"). */
 export const STORY: readonly Shot[] = [
-  /* the whole building */ stop({ eye: OPEN, look: [10, 37, -12], focus: [150, 150, 380], soft: 12, rooms: all(1.35), line: 1.4, left: 1, face: 1 }),
-  /* up to him */ stop({ eye: OPEN, look: [10, 90, -12], focus: [130, 130, 520], soft: 11, face: 1 }),
-  /* the dark room */ stop({ ...inside, eye: inHouse([196, 462, 462]), look: inHouse([134, 216, 438]), focus: [110, 236, 455], rooms: lit(['grade'], 0.22), lamp: lampAt([96, 226, 462], 70, [2.6, 0.95, 0.42]), light: [1.12, 0.98, 0.86], shade: [0.95, 0.85, 1.1] }),
-  /* the cutting room */ stop({ ...inside, eye: inHouse([486, 250, 376]), look: inHouse([230, 118, 350]), focus: [250, 110, 350], rooms: lit(['cut'], 0.2), lamp: lampAt([236, 104, 356], 80, [0.95, 0.5, 0.22]), light: [1.08, 0.99, 0.9], shade: [0.9, 0.88, 1.1] }),
-  /* the eye */ stop({ ...inside, eye: inHouse([500, 236, 290]), look: inHouse([230, 112, 262]), focus: [250, 110, 262], rooms: lit(['hall'], 0.22), lamp: lampAt([236, 104, 266], 70, [0.28, 0.95, 1.35]), light: [0.92, 1.03, 1.08], shade: [0.75, 0.95, 1.12], warm: 0.25 }),
-  /* the train and him */ stop({ eye: [-138, 84, 172], look: [58, 73, -58], focus: [130, 130, 300], soft: 8, rooms: all(1.3), line: 1.3, front: 0.5, right: 1, face: 1 }),
-  /* CREATIVE */ stop({ ...skills, cut: 46, eye: inHouse([262, 552, 180]), look: inHouse([128, 250, 104]), focus: [110, 250, 106], rooms: lit(['cinema', 'coding', 'color', 'video'], 0.22), light: [1.08, 0.99, 0.92] }),
-  /* TECHNICAL */ stop({ ...skills, cut: 24, eye: inHouse([552, 262, 180]), look: inHouse([250, 128, 106]), focus: [250, 110, 106], rooms: lit(['layers', 'dream', 'lamp', 'resolve'], 0.22) }),
-  /* the facts, in the hole's dark */ stop({ eye: OPEN, look: [-20.5, 111.6, 55], focus: 90, soft: 10, hole: 0.55, facts: 1 }),
-  /* the long ride */ stop({ eye: TRACKING, look: away(TRACKING, -34, -5), focus: [130, 130, 420], soft: 9, rooms: all(1.35), line: 1.4, hole: 0.6, face: 1, signal: 1 }),
+  /* the whole building */ stop({ lap: 0, eye: OPEN, look: [14, 48, -30], focus: [150, 150, 380], soft: 9, rooms: all(1.35), line: 1.4, face: 1 }),
+  /* up to him */ stop({ lap: 9, eye: [-98, 78, 104], look: [-6, 98, -46], focus: [130, 130, 520], soft: 8, rooms: all(1.35), face: 1 }),
+  /* the dark room */ stop({ ...inside, lap: 44, eye: inHouse([196, 462, 462]), look: inHouse([134, 216, 438]), focus: [110, 236, 455], rooms: lit(['grade'], 0.22), lamp: lampAt([96, 226, 462], 70, [2.6, 0.95, 0.42]), light: [1.12, 0.98, 0.86], shade: [0.95, 0.85, 1.1] }),
+  /* the cutting room */ stop({ ...inside, lap: 82, eye: inHouse([486, 250, 376]), look: inHouse([230, 118, 350]), focus: [250, 110, 350], rooms: lit(['cut'], 0.2), lamp: lampAt([236, 104, 356], 80, [0.95, 0.5, 0.22]), light: [1.08, 0.99, 0.9], shade: [0.9, 0.88, 1.1] }),
+  /* the eye */ stop({ ...inside, lap: 112, eye: inHouse([500, 236, 290]), look: inHouse([230, 112, 262]), focus: [250, 110, 262], rooms: lit(['hall'], 0.22), lamp: lampAt([236, 104, 266], 70, [0.28, 0.95, 1.35]), light: [0.92, 1.03, 1.08], shade: [0.75, 0.95, 1.12], warm: 0.25 }),
+  /* behind him */ stop({ lap: 196, eye: [-128, 70, 128], look: [-22, 112, -120], focus: [130, 130, 300], soft: 7, rooms: all(1.3), line: 1.3, front: 0.5, face: 1 }),
+  /* CREATIVE */ stop({ ...skills, lap: 238, eye: [-48, 32, 4], look: [-15.3, 14.6, -2.4], focus: [110, 250, 106], rooms: lit(['cinema', 'coding', 'color', 'directing'], 0.22), light: [1.08, 0.99, 0.92] }),
+  /* TECHNICAL */ stop({ ...skills, lap: 280, eye: [-8, 31, 52], look: [2.6, 14.8, 15.3], focus: [250, 110, 106], rooms: lit(['effects', 'layers', 'claude', 'resolve'], 0.22) }),
+  /* the facts, in the hole's dark */ stop({ lap: 352, hold: 1, eye: OPEN, look: [-16, 112, 50], focus: 90, soft: 8, hole: 0.55, facts: 1 }),
+  /* the long ride */ stop({ lap: 360, hold: 1, eye: TRACKING, look: away(TRACKING, -34, -5), focus: [130, 130, 420], soft: 8, rooms: all(1.35), line: 1.4, hole: 0.6, face: 1, signal: 1 }),
 ];
+/** What a way is bent towards, and how long it takes, s. Between two rooms the camera draws back a little; from the eye it goes out and up as his back
+ *  comes by; from the last room it stands far off while he passes before the hole. */
+const WAYS: readonly { secs: number; by?: Shot }[] = [
+  { secs: 3.4 }, { secs: 4.6 }, { secs: 3.6 }, { secs: 3 },
+  { secs: 7, by: stop({ lap: 150, eye: [-60, 96, 210], look: [10, 60, -40], focus: [130, 130, 300], soft: 7, rooms: all(1.1), line: 1.4, front: 0.5 }) },
+  { secs: 5.4 }, { secs: 4.4 },
+  { secs: 8, by: stop({ lap: 322, hold: 0.5, eye: [-190, 104, 230], look: [40, 104, -120], focus: [130, 130, 300], soft: 6, rooms: all(1.3), line: 1.4, front: 0.5, hole: 0.75 }) },
+  { secs: 4.4 },
+];
+/** how long the camera takes between two neighbouring stops, s */
+export const legSecs = (from: number, to: number): number => WAYS[Math.max(0, Math.min(WAYS.length - 1, Math.min(from, to)))].secs;
 /** Where the hole is seen from the train: along, up, out. */
 export const HOLE: V3 = [0.8467, 0.0698, -0.5275];
 
@@ -98,27 +120,66 @@ export function mixShots(a: Shot, b: Shot, t: number): Shot {
     eye, yaw, pitch, aim, sharp: awayFrom(eye, lookOf(yaw, pitch), aim), soft: n('soft'),
     rooms: mixed(a.rooms, b.rooms, t), dark: mixed(a.dark, b.dark, t) as unknown as Shot['dark'], sign: n('sign'), front: n('front'), cut: n('cut'),
     lamp: { at: lamp.at, r: lamp.r, c: lamp.c.map((v) => v * glow) as unknown as V3 }, rim: n('rim'), line: n('line'), near: n('near'), veil: n('veil'),
-    light: mixed(a.light, b.light, t) as unknown as V3, shade: mixed(a.shade, b.shade, t) as unknown as V3, warm: n('warm'), wide: n('wide'), hole: n('hole'),
-    left: both(a.left, b.left), right: both(a.right, b.right), face: both(a.face, b.face), facts: own(a.facts, b.facts), signal: own(a.signal, b.signal),
+    light: mixed(a.light, b.light, t) as unknown as V3, shade: mixed(a.shade, b.shade, t) as unknown as V3, warm: n('warm'), wide: n('wide'), hole: n('hole'), lap: n('lap'), hold: n('hold'),
+    face: both(a.face, b.face), facts: own(a.facts, b.facts), signal: own(a.signal, b.signal),
   };
 }
 export function shotAt(place: number): Shot {
   const p = clamp(place, 0, STORY.length - 1), i = Math.min(STORY.length - 2, Math.floor(p)), t = p - i;
-  return t === 0 ? STORY[i] : t === 1 ? STORY[i + 1] : mixShots(STORY[i], STORY[i + 1], smooth(t));
+  if (t === 0 || t === 1) return STORY[i + t];
+  const e = smooth(t), by = WAYS[i].by;
+  return by ? mixShots(mixShots(STORY[i], by, e), mixShots(by, STORY[i + 1], e), e) : mixShots(STORY[i], STORY[i + 1], e);
 }
 
 /** THE WAY INTO THE HOLE: this long from the press to its ring, s; and this much longer until only its walls are seen. */
 export const FLIGHT = 2.7, FALL = 0.9;
+/** How much higher the way is, dots, by where the train is: he may stand before the hole, and the camera then goes up over his shoulder and his head. */
+export function overHim(lap: number): number {
+  const l = ((lap % 360) + 360) % 360, up = (a: number, b: number): number => smooth(clamp((l - a) / (b - a)));
+  return 325 * up(245, 256) - 135 * up(299, 312) - 190 * up(350, 359);
+}
 /** `u` 0..1 from the press to the ring. First off the train and over its roofs, then straight on; the hole opens faster and faster. */
-export function flightAt(from: Shot, u: number): Shot {
+export function flightAt(from: Shot, u: number, lap = 0): Shot {
   const t = clamp(u), off = smooth(clamp(t / 0.62)), on = t * t * t, d = HOLE;
   const over = between(from.eye, [-10, 118, 20], off), to = [Math.atan2(d[2], d[0]) / RAD, Math.asin(d[1]) / RAD], turn = smooth(clamp(t / 0.5));
   return {
-    ...from, eye: [over[0] + d[0] * 520 * on, over[1] + d[1] * 520 * on, over[2] + d[2] * 520 * on], yaw: mix(from.yaw, to[0], turn), pitch: mix(from.pitch, to[1], turn),
-    sharp: Math.exp(mix(Math.log(from.sharp), Math.log(500), smooth(clamp(t * 1.6)))), front: mix(from.front, 1, off), left: 0, right: 0,
+    ...from, eye: [over[0] + d[0] * 520 * on, over[1] + d[1] * 520 * on + overHim(lap) * smooth(clamp(t / 0.85)), over[2] + d[2] * 520 * on], yaw: mix(from.yaw, to[0], turn), pitch: mix(from.pitch, to[1], turn),
+    sharp: Math.exp(mix(Math.log(from.sharp), Math.log(500), smooth(clamp(t * 1.6)))), front: mix(from.front, 1, off),
     wide: from.wide * Math.exp(3.4 * Math.pow(t, 2.6)), hole: mix(from.hole, 1, t), face: from.face * (1 - smooth(clamp(t * 5))), signal: from.signal * (1 - smooth(clamp(t * 5))), facts: 0,
+  };
+}
+
+/** THE HAND AND THE TRAIN (owner, 2026-12-30: "rumble, camera swaying handheld effect to simulate the weight of the train and the entire atmosphere
+ *  around us"): somebody stands on a roof with the camera. Slow sway and a tilt of the horizon, a little unrest, the floor's rumble, and the two
+ *  beats of the wheels over each joint of the rails. `k` is how much of it (0 with MOTION OFF), `far` how far away the picture is sharp. */
+export interface Hand { move: V3; yaw: number; pitch: number; /** radians */ roll: number }
+/** the joints of the rails stand this far apart, dots; the second pair of wheels comes this much later, s */
+const JOINT = 31, AXLE = 0.13;
+const TRAIN = JOINT / SPEED;
+export const HAND_MOST = 1.1;
+export function handheld(t: number, k: number, far: number): Hand {
+  const w = (f: number, p: number): number => Math.sin(t * f * 2 * Math.PI + p);
+  // (never in step with itself: no two of its ways have a common beat)
+  // (what is heavy moves slowly: the floor rolls and the springs give after each joint, 3 to 5 times a second. At 9 it was a tremor, and the fine drawing of the
+  // houses glittered with it: owner, 2026-12-30, "these buildings, like they keep flickering")
+  const sway = (a: number): number => 0.55 * w(0.137, a) + 0.30 * w(0.311, a * 1.7 + 1) + 0.15 * w(0.743, a * 2.3 + 2), nerve = (a: number): number => 0.6 * w(1.61, a) + 0.4 * w(2.93, a * 1.9);
+  const beat = (u: number): number => { const q = ((u % TRAIN) + TRAIN) % TRAIN; return Math.exp(-q * 5.5) * Math.sin(q * 2 * Math.PI * 2.7); }, knock = beat(t) + 0.65 * beat(t - AXLE), rumble = (a: number): number => (0.6 * w(3.1, a) + 0.4 * w(4.7, a * 1.3)) * (0.65 + 0.35 * w(0.23, a));
+  const near = Math.min(1, far / 90), size = Math.min(HAND_MOST, 0.010 * far) * k;
+  return {
+    move: [size * 0.8 * sway(0.4), size * (0.7 * sway(2.1) + 0.10 * rumble(1) * near + 0.30 * knock * near), size * 0.8 * sway(4.2)],
+    yaw: k * (0.42 * sway(1.1) + 0.05 * nerve(0.5) + 0.018 * rumble(2)), pitch: k * (0.32 * sway(3.3) + 0.05 * nerve(2.2) + 0.030 * rumble(4) + 0.105 * knock), roll: (k * (0.55 * sway(5.1) + 0.06 * knock) * Math.PI) / 180,
   };
 }
 
 /** How far round, radians, the rails and the clouds have gone by after `t` seconds: the train's own way on WORK, 50 dots a second. */
 export const goneBy = (t: number, radius: number): number => ((SPEED * t) / radius) % (2 * Math.PI);
+
+/** WHERE THE HOLE STANDS ON THE GLASS (0..1 across, 0..1 down), from how far it is to the right, up and ahead of the lens. Beside the lens or behind it has no
+ *  place there: it is put far out on the side it is on. (Divided by nothing, the place flew off to no end as the hole went by at a right angle, and came back
+ *  mirrored; the beams, stronger the farther they reach, lit the whole sky for one picture.) */
+export function sideOf(right: number, up: number, ahead: number, tx: number, ty: number): readonly [number, number] {
+  const z = Math.max(ahead, 0.02);
+  return [(right / z / tx) * 0.5 + 0.5, 0.5 - (up / z / ty) * 0.5];
+}
+/** How much of its beams is seen: all while it is before the lens, none well before it goes by. */
+export const beamsAt = (ahead: number): number => { const k = Math.min(1, Math.max(0, (ahead - 0.08) / 0.3)); return k * k * (3 - 2 * k); };

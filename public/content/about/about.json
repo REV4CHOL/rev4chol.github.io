@@ -35,13 +35,26 @@
       "Cinematography",
       "Coding",
       "Colorist",
-      "Video Editing"
+      "Directing"
     ],
     "technical": [
+      "Adobe After Effects",
       "Adobe Photoshop",
-      "AI Creative Suite",
       "Claude",
       "DaVinci Resolve"
     ]
+  },
+  "film": {
+    "banks": {
+      "creative": "CREATIVE",
+      "technical": "TECHNICAL"
+    },
+    "signal": [
+      "INITIATE",
+      "CONTACT?"
+    ],
+    "cue": "CLICK TO TRAVEL",
+    "next": "NEXT",
+    "back": "BACK"
   }
 }

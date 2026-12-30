@@ -20,8 +20,8 @@ describe('ABOUT', () => {
     expect(about.facts.at(-1)!.v).toBe('Active');
   });
   it("the skills: the owner's own words, A to Z from the top, in the file and on the page", () => {
-    expect(about.skills.creative).toEqual(['Cinematography', 'Coding', 'Colorist', 'Video Editing']);
-    expect(about.skills.technical).toEqual(['Adobe Photoshop', 'AI Creative Suite', 'Claude', 'DaVinci Resolve']);
+    expect(about.skills.creative).toEqual(['Cinematography', 'Coding', 'Colorist', 'Directing']);
+    expect(about.skills.technical).toEqual(['Adobe After Effects', 'Adobe Photoshop', 'Claude', 'DaVinci Resolve']);
     expect(page).toContain('[...items].sort(A_TO_Z.compare)');
   });
 });

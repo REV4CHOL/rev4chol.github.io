@@ -659,7 +659,24 @@ export interface AboutContent {
   capabilities: string[];
   /** the CAP skill board's two banks; both empty = legacy chip fallback */
   skills: { creative: string[]; technical: string[] };
+  film: AboutFilm;
 }
+/** The words only the film has (src/about/film/); the rest of its words are the fields above and site.json's name. */
+export interface AboutFilm {
+  /** the two boards on the building, over the rooms of the two banks */
+  banks: { creative: string; technical: string };
+  /** the way on into CONTACT, a word to a line */
+  signal: string[];
+  /** what the cue at the foot of the screen asks for */
+  cue: string;
+  /** on the cursor over the film, and on the button a stop back; the arrows are the code's */
+  next: string;
+  back: string;
+  /** the subtitles stop by stop, where the owner cuts them; without it `bio` is cut (src/about/film/plan.ts) */
+  lines?: string[];
+}
+/** The most that stands in each of its places, in letters: the boards and the signal have a fixed size, a subtitle has two lines. */
+export const FILM_MOST = { bank: 14, signal: 12, signalWords: 2, cue: 32, mark: 14, line: 170, lines: 4 } as const;
 
 export const ABOUT_FALLBACK: AboutContent = {
   statement: 'THE EYE BEHIND THE MACHINE',
@@ -667,9 +684,46 @@ export const ABOUT_FALLBACK: AboutContent = {
   facts: [],
   capabilities: [],
   skills: { creative: [], technical: [] },
+  film: { banks: { creative: 'CREATIVE', technical: 'TECHNICAL' }, signal: ['INITIATE', 'CONTACT?'], cue: 'CLICK TO TRAVEL', next: 'NEXT', back: 'BACK' },
 };
 
-export function parseAbout(raw: unknown): AboutContent {
+/** `film` in about.json: every field may be left out; one that is there must fit its place, and says so by name. */
+function parseAboutFilm(raw: unknown, file: string): AboutFilm {
+  const had = ABOUT_FALLBACK.film;
+  if (raw === undefined) return had;
+  const r = obj(raw, file, '"film"');
+  const word = (v: unknown, name: string, most: number, fallback?: string): string => {
+    const s = str(v, file, name, fallback).normalize('NFC').trim();
+    if (!s) fail(file, `"${name}" must not be empty`);
+    if ([...s].length > most) fail(file, `"${name}" is too long for its place: ${[...s].length} letters, at most ${most}`);
+    return s;
+  };
+  const list = (v: unknown, name: string, most: number): unknown[] => {
+    if (!Array.isArray(v)) fail(file, `"${name}" must be an array of strings`);
+    if (v.length > most) fail(file, `"${name}" has ${v.length} entries, at most ${most}`);
+    return v;
+  };
+  const banks = r.banks === undefined ? {} : obj(r.banks, file, '"film.banks"');
+  const signal = r.signal === undefined ? had.signal : list(r.signal, 'film.signal', FILM_MOST.signalWords).map((v, i) => word(v, `film.signal[${i}]`, FILM_MOST.signal));
+  if (!signal.length) fail(file, '"film.signal" must have at least one word');
+  // (an empty line is a stop without a subtitle)
+  const lines = r.lines === undefined ? undefined : list(r.lines, 'film.lines', FILM_MOST.lines).map((v, i) => (v === '' ? '' : word(v, `film.lines[${i}]`, FILM_MOST.line)));
+  return {
+    banks: {
+      creative: word(banks.creative, 'film.banks.creative', FILM_MOST.bank, had.banks.creative),
+      technical: word(banks.technical, 'film.banks.technical', FILM_MOST.bank, had.banks.technical),
+    },
+    signal,
+    cue: word(r.cue, 'film.cue', FILM_MOST.cue, had.cue),
+    next: word(r.next, 'film.next', FILM_MOST.mark, had.next),
+    back: word(r.back, 'film.back', FILM_MOST.mark, had.back),
+    ...(lines ? { lines } : {}),
+  };
+}
+
+/** Strict: the tests refuse a bad file before it is published. With `refused`, a bad `film` word is told to it and the film's
+ *  words of today are used: only the film needs them, and the page on a phone must still open. */
+export function parseAbout(raw: unknown, refused?: (why: unknown) => void): AboutContent {
   const file = 'about.json';
   const r = obj(raw, file, 'root');
   const statement = str(r.statement, file, 'statement', ABOUT_FALLBACK.statement);
@@ -701,7 +755,18 @@ export function parseAbout(raw: unknown): AboutContent {
       creative: bank((skillsRaw as Record<string, unknown>).creative, 'skills.creative'),
       technical: bank((skillsRaw as Record<string, unknown>).technical, 'skills.technical'),
     },
+    film: filmOrToday(r.film, file, refused),
   };
+}
+
+function filmOrToday(raw: unknown, file: string, refused?: (why: unknown) => void): AboutFilm {
+  try {
+    return parseAboutFilm(raw, file);
+  } catch (why) {
+    if (!refused) throw why;
+    refused(why);
+    return ABOUT_FALLBACK.film;
+  }
 }
 
 let aboutPromise: Promise<AboutContent> | null = null;
@@ -714,6 +779,7 @@ export function loadAbout(): Promise<AboutContent> {
     // dev servers answer missing files with the SPA's index.html — that is
     // an absent file, not a broken one
     if ((res.headers.get('content-type') ?? '').includes('text/html')) return ABOUT_FALLBACK;
-    return parseAbout(parseJson(await res.text(), 'about.json'));
+    // (the error names the field)
+    return parseAbout(parseJson(await res.text(), 'about.json'), (why) => console.error('[revachol] the film says its own words instead:', why));
   })());
 }

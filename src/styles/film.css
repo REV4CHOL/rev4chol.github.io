@@ -1,69 +1,123 @@
 /* ==========================================================================
-   ABOUT AS A FILM (owner, 2026-12-30; src/about/film/). A tall page and a
-   window's worth of it that stands still: the picture 2.39 to 1, black over
-   and under it, the site's header in the upper bar, a subtitle in the lower
-   one. Everything here is in the window's own px: the section stands outside
+   ABOUT AS A FILM (owner, 2026-12-30; src/about/film/). One window, and
+   nothing in it scrolls: the picture is the whole of it ("I prefer full
+   screen, no black bar for the animation"), a click takes the camera to the
+   next stop, and what is read stands on the picture itself. The train never
+   waits: a bright cloud, the hole's burning disc and he pass under every
+   word, so each has a shade of its own that is dark enough over plain white,
+   soft at its edges and there only while the words are.
+   Everything here is in the window's own px: the section stands outside
    the poster lock's zoom (page.ts), and its sizes come from the frame's plan
-   (plan.ts) as --f-u, the picture's scale, 1 at 1920 x 804.
+   (plan.ts) as --f-u, the picture's scale, 1 at 1920 x 1080.
    Loaded with the film's code only; about.css keeps the section hidden until.
    ========================================================================== */
 
+html.rvl-film { overflow: hidden; }
 html.rvl-film #film { display: block; }
-.film { --f-lime: #C8FF00; position: relative; height: calc(9 * var(--f-span) + 100svh); --f-span: max(70svh, 520px); background: var(--void); }
-.f-at { top: calc(var(--at) * var(--f-span) + 50svh); left: 0; }
+.film {
+  --f-lime: #C8FF00; --f-ink: 6, 6, 6; position: relative; height: var(--f-h, 100svh); background: var(--void);
+  cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.f-at { top: 50svh; left: 0; }
 
 /* what of the site's own layers stands back: no grain and no scan lines (nothing is laid over the photo), no foot readouts
-   under the subtitle, no deeper veil under the header, which has a black bar to itself */
+   under the words */
 html.rvl-film :is(#grain, .scan-layer, .hud-bl, .hud-br) { display: none; }
-html.rvl-film .nav::before { display: none; }
+
+/* ---- the header stands on the picture: its veil here is a long soft shade, never the black edge it has on a page. The words
+   that say OFF are half as bright as the rest, too little over a cloud: here they are a little brighter ---- */
+html.rvl-film .nav { background: none; }
+html.rvl-film .nav::before {
+  opacity: 1; height: 150px; transition: none; /* (plan.ts, VEIL: no word of the film stands under it) */
+  background: linear-gradient(rgba(6, 6, 6, 0.8), rgba(6, 6, 6, 0.76) 38%, rgba(6, 6, 6, 0.7) 62%, rgba(6, 6, 6, 0.36) 79%, rgba(6, 6, 6, 0.1) 92%, transparent);
+}
+html.rvl-film .hud-tr button[aria-pressed="false"] { color: color-mix(in srgb, var(--bone) 82%, transparent); }
+/* (a strip that takes the presses there: the picture under the header is not the film's to click) */
+.f-head { position: fixed; left: 0; top: 0; width: 100%; height: var(--f-head, 100px); z-index: 4; cursor: default; }
+/* on the way into the hole the shade gives way to the header's own veil, as CONTACT has it from the first moment it stands */
+html.rvl-film .nav::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0;
+  background: linear-gradient(180deg, var(--void) 0%, color-mix(in srgb, var(--void) 72%, transparent) 62%, transparent 100%);
+}
+html.rvl-film body:has(.film.is-leaving) .nav::before { animation: f-veil 3.5s linear reverse both; }
+html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 3.5s linear both; }
+@keyframes f-veil { 0%, 4% { opacity: 0; } 40%, 100% { opacity: 1; } }
+@keyframes f-veil-own { 0%, 60% { opacity: 0; } 96%, 100% { opacity: 1; } }
 
 /* ---- the picture ---- */
-.f-box { position: fixed; left: 0; top: var(--f-by, 0); width: 100%; height: var(--f-bh, 100svh); overflow: clip; opacity: 0; transition: opacity 0.7s linear; }
+.f-box { position: fixed; left: 0; top: 0; width: 100%; height: var(--f-h, 100svh); overflow: clip; opacity: 0; transition: opacity 0.7s linear; }
 .film.is-live .f-box { opacity: 1; }
-.f-box canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; }
+/* (the pointer is over the film, not over a canvas: src/shell/cursor.ts leaves a canvas to name its own tag) */
+.f-box canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; pointer-events: none; }
 /* the graphics lost with the film running: its last picture, dimmed, so that the words are read on it */
 .film.is-lost .f-box canvas { visibility: hidden; }
 .film.is-lost .f-box .f-still { visibility: visible; filter: brightness(0.42); }
 
-/* the way into the hole: with the bars open the header stands on the bright disc, so a shade comes under it and is gone again
-   before the picture is handed over */
-.film.is-leaving::after {
-  content: ''; position: fixed; left: 0; top: 0; width: 100%; height: calc(150px * var(--f-k)); z-index: 1; opacity: 0; pointer-events: none;
-  background: linear-gradient(rgba(6, 6, 6, 0.86), rgba(6, 6, 6, 0.62) 45%, transparent); animation: f-shade 3.2s linear both;
-}
-@keyframes f-shade { 0%, 8% { opacity: 0; } 28%, 70% { opacity: 1; } 100% { opacity: 0; } }
-
-/* ---- the subtitle: one line at a time, in the lower bar, gone before the camera goes ---- */
+/* ---- the subtitle: one line at a time, low in the middle, gone before the camera goes. Its shade is the picture's own foot
+   growing dark, no box: it comes with the words, reaches over as many lines as there are, and thins out to both sides ---- */
 .f-sub {
-  position: fixed; left: 50%; top: calc(var(--f-y) + var(--f-h) + var(--f-low) / 2); translate: -50% -50%; z-index: 2;
-  width: max-content; max-width: var(--f-subw); text-align: center; text-wrap: balance;
-  font-family: var(--f-text); font-weight: 400; font-variation-settings: 'opsz' 20; font-size: var(--f-subs); line-height: 1.42; color: var(--bone);
+  position: fixed; left: 50%; bottom: var(--f-foot, 88px); translate: -50% 0; z-index: 2;
+  width: max-content; max-width: var(--f-subw); margin: 0; text-align: center; text-wrap: balance;
+  font-family: var(--f-text); font-weight: 400; font-variation-settings: 'opsz' 20; font-size: var(--f-subs); line-height: 1.4; color: var(--bone);
+  text-shadow: 0 0 0.28em rgba(var(--f-ink), 0.8), 0 0 0.9em rgba(var(--f-ink), 0.55);
   opacity: 0; pointer-events: none; transition: opacity 0.16s linear; /* (never hidden outright: all four are there for a screen reader) */
+}
+.f-sub::before {
+  --side: calc(50% - var(--f-subw) / 2); content: ''; position: absolute; z-index: -1; left: 50%; translate: -50% 0; width: var(--f-w); top: -3.4em; bottom: calc(-1 * var(--f-foot, 88px));
+  background: linear-gradient(transparent, rgba(var(--f-ink), 0.14) 1.1em, rgba(var(--f-ink), 0.42) 2.3em, rgba(var(--f-ink), 0.64) 3.4em, rgba(var(--f-ink), 0.74) 70%, rgba(var(--f-ink), 0.82));
+  -webkit-mask: linear-gradient(90deg, rgba(0, 0, 0, 0.3), #000 var(--side), #000 calc(100% - var(--side)), rgba(0, 0, 0, 0.3)); mask: linear-gradient(90deg, rgba(0, 0, 0, 0.3), #000 var(--side), #000 calc(100% - var(--side)), rgba(0, 0, 0, 0.3));
 }
 .f-sub.is-up { opacity: 1; transition: opacity 0.36s linear 0.04s; }
 
-/* ---- the scroll cue (lib/swipe-nav.ts), one line in the lower bar as in the approved still ---- */
-.film .swipe-cue {
-  bottom: auto; top: calc(var(--f-y) + var(--f-h) + var(--f-low) / 2); translate: -50% -50%; z-index: 2; cursor: pointer; padding: 16px 24px;
-  color: color-mix(in srgb, var(--bone) 82%, transparent); text-shadow: none;
+/* ---- the cue: the hand that presses, in the foot under the words' place, and at the very start what it asks for over it ---- */
+.f-cue {
+  position: fixed; left: 50%; bottom: 0; translate: -50% 0; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: calc(6px * var(--f-u));
+  opacity: 0; pointer-events: none; transition: opacity 0.2s linear;
 }
-.film .swipe-cue .swc-kicker { font-weight: 600; font-size: max(11px, calc(12px * var(--f-u))); line-height: 1; letter-spacing: 0.24em; padding-left: 0.24em; margin: 0; opacity: 1; }
-.film .swipe-cue .swc-chevron { display: none; }
-/* (about.css takes the words away in a narrow PC window, where they stood on the bio: here the bar is theirs) */
-html.rvl-narrow .film .swipe-cue[data-state="scroll"] .swc-kicker { display: block; }
+.f-cue.is-up { opacity: 0.72; transition: opacity 0.6s linear; }
+.f-cue.is-up.is-said { opacity: 1; }
+.f-cue b {
+  display: none; position: relative; font: 600 max(13px * var(--f-k), 17px * var(--f-u)) / 1.4 var(--f-micro); letter-spacing: 0.24em; padding-left: 0.24em; white-space: nowrap; color: var(--bone);
+  text-shadow: 0 0 0.3em rgba(var(--f-ink), 0.85);
+}
+.f-cue.is-said b { display: block; }
+.f-cue b::before { content: ''; position: absolute; z-index: -1; inset: 0 -0.6em; background: rgba(var(--f-ink), 0.66); box-shadow: 0 0 2.4em 1.7em rgba(var(--f-ink), 0.66); }
+.f-cue .f-hand { position: static; display: block; --dot: var(--dot-s, 2px); margin: 0 0 0 calc(var(--dot) * 2); filter: drop-shadow(0 0 3px rgba(var(--f-ink), 0.9)); }
+.f-cue:not(.is-up) .f-hand { animation: none; }
 
-/* ---- the facts, in the hole's black ---- */
+/* ---- the row of the stops, at the foot's left under the site's name: a hairline each, the one the film is at lit ---- */
+.f-trail { position: fixed; left: calc(22px * var(--f-k)); bottom: calc(18px * var(--f-k)); z-index: 3; display: flex; align-items: center; cursor: default; }
+.f-trail::before {
+  content: ''; position: absolute; z-index: -1; left: calc(-22px * var(--f-k)); bottom: calc(-18px * var(--f-k)); width: calc(100% + 150px * var(--f-k)); height: var(--f-foot, 88px); pointer-events: none; /* (it ends under the subtitle, which it would dim) */
+  background: linear-gradient(to top, rgba(var(--f-ink), 0.74), rgba(var(--f-ink), 0.64) 62%, rgba(var(--f-ink), 0.26) 82%, transparent);
+  -webkit-mask: linear-gradient(90deg, #000 78%, transparent); mask: linear-gradient(90deg, #000 78%, transparent);
+}
+.f-trail button { position: relative; min-width: calc(32px * var(--f-k)); height: calc(32px * var(--f-k)); padding: 0; border: 0; background: none; color: var(--bone); cursor: pointer; }
+.f-mark::before { content: ''; position: absolute; left: calc(6px * var(--f-k)); right: calc(6px * var(--f-k)); top: 50%; height: max(1px, calc(1.5px * var(--f-k))); translate: 0 -50%; background: color-mix(in srgb, var(--bone) 78%, transparent); }
+.f-mark[aria-current]::before { height: max(2px, calc(3px * var(--f-k))); background: var(--f-lime); }
+.f-back { visibility: hidden; margin-left: calc(10px * var(--f-k)); font: 500 calc(12px * var(--f-k)) / 1 var(--f-micro); letter-spacing: 0.14em; white-space: nowrap; text-shadow: 0 0 4px rgba(var(--f-ink), 0.9); }
+.f-trail .f-back { padding: 0 calc(8px * var(--f-k)); }
+.f-back.is-there { visibility: visible; }
+@media (hover: hover) {
+  .f-mark:hover::before { height: max(2px, calc(3px * var(--f-k))); background: var(--bone); }
+  .f-mark[aria-current]:hover::before { background: var(--f-lime); }
+  .f-back:hover { color: var(--f-lime); }
+}
+.f-trail button:focus-visible { outline: 2px solid var(--bone); outline-offset: 0; box-shadow: 0 0 0 5px rgba(var(--f-ink), 0.8); }
+
+/* ---- the facts: in the hole's black when it stands there, on a shade of their own whatever comes by ---- */
 .f-facts {
-  position: fixed; left: 0; top: var(--f-y); z-index: 2; margin: 0; opacity: 0; pointer-events: none;
+  position: fixed; left: 0; top: 0; z-index: 2; margin: 0; opacity: 0; pointer-events: none;
   display: grid; grid-template-columns: auto auto; column-gap: calc(34px * var(--f-t)); row-gap: calc(12px * var(--f-t));
 }
+.f-facts::before { content: ''; position: absolute; z-index: -1; inset: calc(-4px * var(--f-t)); background: rgba(6, 6, 12, 0.68); box-shadow: 0 0 calc(44px * var(--f-t)) calc(30px * var(--f-t)) rgba(6, 6, 12, 0.68); }
 .f-facts .f-wide { grid-column: 1 / -1; }
-.f-facts dt { font: 500 max(10.5px * var(--f-k), 13px * var(--f-t)) / 1.4 var(--f-micro); letter-spacing: 0.2em; color: color-mix(in srgb, var(--bone) 78%, transparent); white-space: nowrap; }
+.f-facts dt { font: 500 max(10.5px * var(--f-k), 13px * var(--f-t)) / 1.4 var(--f-micro); letter-spacing: 0.2em; color: color-mix(in srgb, var(--bone) 88%, transparent); white-space: nowrap; }
 .f-facts dd { margin: 0; font: 700 calc(26px * var(--f-t)) / 1.24 var(--f-display); letter-spacing: 0.02em; color: var(--bone); white-space: nowrap; }
 .f-facts :is(dt, dd) { text-shadow: 0 0 6px rgba(6, 6, 12, 0.95), 0 0 18px rgba(6, 6, 12, 0.8); }
 
 /* ---- what both holograms are made of: light from the roof, and four corners ---- */
-.f-beams { position: fixed; left: 0; top: var(--f-y); width: 100%; height: var(--f-h); z-index: 1; overflow: visible; pointer-events: none; }
+.f-beams { position: fixed; left: 0; top: 0; width: 100%; height: var(--f-h); z-index: 1; overflow: visible; pointer-events: none; }
 .f-beams g { opacity: 0; }
 .f-corners {
   --c: var(--f-lime); --l: calc(24px * var(--f-u)); --w: max(2px, calc(4px * var(--f-u)));
@@ -78,7 +132,7 @@ html.rvl-narrow .film .swipe-cue[data-state="scroll"] .swc-kicker { display: blo
 
 /* ---- THE PHOTO (owner, 2026-12-30: "Its own colors. But with more clarity pls. and bigger. It still has to feel super HD"):
    the file as it is, no tint, no filter and nothing laid over it but one faint sheen; the light is all round it ---- */
-.f-face { position: fixed; left: 0; top: var(--f-y); z-index: 1; width: var(--w, 0); aspect-ratio: 4 / 5; margin: 0; opacity: 0; pointer-events: none; transform-origin: 50% 100%; }
+.f-face { position: fixed; left: 0; top: 0; z-index: 1; width: var(--w, 0); aspect-ratio: 4 / 5; margin: 0; opacity: 0; pointer-events: none; transform-origin: 50% 100%; }
 .f-face::before {
   content: ''; position: absolute; inset: calc(-14px * var(--f-u)); background: rgba(200, 255, 0, 0.13);
   box-shadow: 0 0 calc(26px * var(--f-u)) rgba(190, 255, 0, 0.32);
@@ -95,7 +149,7 @@ html.rvl-narrow .film .swipe-cue[data-state="scroll"] .swc-kicker { display: blo
 
 /* ---- THE SIGNAL: one link, its words made of light, the hand under them ---- */
 .f-signal {
-  --e: calc(34px * var(--f-u)); position: fixed; left: 0; top: var(--f-y); z-index: 3; display: block; opacity: 0; pointer-events: none;
+  --e: calc(34px * var(--f-u)); position: fixed; left: 0; top: 0; z-index: 3; display: block; opacity: 0; pointer-events: none;
   padding: calc(24px * var(--f-u)) var(--e) calc(20px * var(--f-u)); text-decoration: none; color: #E9FF9E;
   font: 700 var(--s, 92px) / 0.92 var(--f-display); letter-spacing: 0; white-space: nowrap;
 }
@@ -138,10 +192,10 @@ html.rvl-narrow .film .swipe-cue[data-state="scroll"] .swc-kicker { display: blo
 .f-signal.is-on .f-hand { animation: f-lit 0.5s steps(1) 0.95s 1 backwards, f-tap 1.56s steps(12, jump-none) 0.95s infinite; }
 
 /* ---- MOTION OFF: everything stands, whole ---- */
-.rvl-calm :is(.f-box, .f-sub, .f-sub.is-up) { transition: none; }
-.rvl-calm :is(.f-face, .f-sheen::before, .f-slip, .f-beams g, .f-signal .f-sheet, .f-signal .f-corners, .f-signal .f-word, .f-signal .f-hand) { animation: none !important; }
+.rvl-calm :is(.f-box, .f-sub, .f-sub.is-up, .f-cue, .f-cue.is-up) { transition: none; }
+.rvl-calm :is(.f-face, .f-sheen::before, .f-slip, .f-beams g, .f-signal .f-sheet, .f-signal .f-corners, .f-signal .f-word, .f-hand) { animation: none !important; }
 .rvl-calm .f-hand { background-position: 54.55% 0; }
 .rvl-lite :is(.f-sheen::before, .f-slip) { animation: none; }
 
-/* ---- the way out: the words and the lights go at once, the picture takes the whole window (page.ts) ---- */
-.film.is-leaving :is(.f-face, .f-facts, .f-signal, .f-beams, .f-sub, .swipe-cue) { opacity: 0 !important; pointer-events: none; transition: opacity 0.22s linear; }
+/* ---- the way out: the words and the lights go at once ---- */
+.film.is-leaving :is(.f-face, .f-facts, .f-signal, .f-beams, .f-sub, .f-cue, .f-trail) { opacity: 0 !important; pointer-events: none; transition: opacity 0.22s linear; }

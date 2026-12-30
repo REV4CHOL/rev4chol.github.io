@@ -69,6 +69,11 @@ class SoundEngine {
     else window.addEventListener('load', later, { once: true });
   }
 
+  /** For a page whose picture never stands still (ABOUT's film): the context made now, asleep, at a moment the page
+   *  chooses. Made inside the first click it held the picture for 183 ms on a slowed machine; the click then only wakes
+   *  it. Nothing with SFX off: the switch makes its own as it is pressed. */
+  warm(): void { if (this.enabled) this.ensureCtx(); }
+
   /** Any user gesture may call this; idempotent. */
   unlock(): void {
     const ctx = this.ensureCtx();

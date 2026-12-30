@@ -11,6 +11,7 @@ import { showPage } from '../../shell/address';
 import { lightNav } from '../../shell/shell';
 import type { FilmStage } from './contract';
 import { datamosh } from './mosh';
+import { filmSound } from './sound';
 import { paintPage } from './paint';
 import { warmPatterns } from './warm';
 
@@ -82,7 +83,7 @@ export async function handOver(stage: FilmStage, site: SiteContent): Promise<voi
     await Promise.race([page.ready, wait(READY_MS)]);
     await frame();
     await frame(); // (its pictures are drawn, its fixed pieces laid)
-    await datamosh(stage.canvas, paintPage(document.body), { ms: MOSH_MS, when: (take) => atFrame(stage, take, cover) });
+    await datamosh(stage.canvas, paintPage(document.body), { ms: MOSH_MS, when: (take) => atFrame(stage, () => { filmSound()?.mosh(); take(); }, cover) });
   } catch (e) {
     console.warn('hand-over', e);
     if (!document.getElementById('c-freq')?.textContent) leaveTo(CONTACT); // (the page did not come up: load it)
@@ -97,14 +98,12 @@ export async function handOver(stage: FilmStage, site: SiteContent): Promise<voi
 function coverWith(stage: FilmStage): HTMLElement {
   stage.onFrame = null; // (what followed the picture was ABOUT's)
   stage.onLost = null;
-  const box = document.createElement('div'), c = stage.canvas, was = c.getBoundingClientRect(), smooth = getComputedStyle(c).imageRendering;
+  const box = document.createElement('div'), c = stage.canvas, smooth = getComputedStyle(c).imageRendering;
   box.setAttribute('aria-hidden', 'true');
   box.style.cssText = 'position:fixed;inset:0;z-index:944;overflow:hidden;pointer-events:none;background:#060606';
   c.style.cssText = `position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;display:block;image-rendering:${smooth}`;
   document.documentElement.append(box);
-  box.append(c);
-  const now = c.getBoundingClientRect();
-  if (Math.abs(now.width - was.width) > 1 || Math.abs(now.height - was.height) > 1) stage.resize();
+  box.append(c); // (it had the whole window before: its size is the same)
   return box;
 }
 

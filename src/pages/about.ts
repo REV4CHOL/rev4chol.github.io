@@ -44,15 +44,12 @@ startPage(
     // the page is a fixed 1440px plate — zoom and window width scale it as
     // one poster, they never reflow it (owner decree: benchmark 100% only)
     armPosterLock({ narrow: true });
-    // this page scrolls, so the glide only arms at the respective end of the
-    // scroll — normal thumb-scrolling never drags the page itself
+    // the page's end leads on to the next page; its top leads nowhere (owner, 2026-12-30: "Abolish the scroll up to revert back to WORK")
     const se = document.scrollingElement ?? document.documentElement;
     armGlideNav({
-      ...navNeighbors(site.nav, location.pathname),
-      allow: (dir) =>
-        dir > 0
-          ? se.scrollTop + window.innerHeight >= se.scrollHeight - 6
-          : se.scrollTop <= 6,
+      next: navNeighbors(site.nav, location.pathname).next,
+      prev: null,
+      allow: (dir) => dir > 0 && se.scrollTop + window.innerHeight >= se.scrollHeight - 6,
     });
     const about = await loadAbout();
     render(site, about);
