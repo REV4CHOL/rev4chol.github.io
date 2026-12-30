@@ -102,7 +102,7 @@ void main() { float cy = cos(uLean.x), sy = sin(uLean.x), cp = cos(uLean.y), sp 
  *  uFace: where the face is in the photo and how large (0..1): there the photo has its own colours, all of its drawing, and nothing that breaks the picture. */
 export const SHEETF = `#version 300 es
 precision highp float; precision highp int; flat in vec3 R, D, N; out vec4 oC;
-uniform sampler2D uPhoto, uWho; uniform vec2 uCan, uFrom; uniform vec4 uAt, uHole, uG, uH, uFace; uniform vec3 uLens, uHaze, uDark, uLight; uniform float uT, uPow, uVig, uBack, uSeed, uCell, uRow, uDrawn;
+uniform sampler2D uPhoto, uWho; uniform vec2 uCan, uFrom; uniform vec4 uAt, uHole, uG, uH, uFace; uniform vec3 uLens, uHaze, uDark, uLight; uniform float uT, uPow, uOwn, uVig, uBack, uSeed, uCell, uRow, uDrawn;
 ${CHANCE}
 ${PALE}
 const vec3 LUMA = vec3(0.3, 0.55, 0.15), RIM = vec3(0.80, 0.68, 1.28); const float SPREAD = ${SPREAD}, DEEP = ${DEEP};
@@ -172,7 +172,7 @@ void main() {
       float open = 1.0 - own, bandy = uv0.y - 1.35 + fract(uT * 0.13) * 1.7; x *= (1.0 - 0.16 * mix(0.35, 1.0, away(uv)) * open * step(0.5, mod(floor(P.y + floor(uT * 9.0)), uRow) / uRow) * (1.0 + uG.y)) * (1.0 + 0.016 * open * (step(0.5, fract(P.x / uRow)) - 0.5)) * (1.0 + 0.42 * open * exp(-bandy * bandy * 260.0));
       x = (x + PALE * exp(-roll * roll * 26000.0) * 0.55 * free) * (1.0 - 0.35 * free * smoothstep(0.0, 0.004, roll) * (1.0 - smoothstep(0.004, 0.11, roll))) + veil;
     }
-    body = mix(print(x * uPow * (1.0 + 0.4 * uH.y)), pow(clamp(his * mix(1.0, uPow, 0.5) + rim * 0.8, 0.0, 1.0), vec3(1.0 / 2.2)), own);
+    body = mix(print(x * uPow * (1.0 + 0.4 * uH.y)), pow(clamp(his * mix(1.0, uOwn, 0.5) + rim * 0.8, 0.0, 1.0), vec3(1.0 / 2.2)), own); // (uOwn: the light's strength without a glitch's dip and flash)
     A = there * mix(mix(mix(0.74 + 0.20 * smoothstep(0.0, 0.22, lum), 0.95, w), 0.985, max(uBack, hush)), 1.0, own);
   }
 
