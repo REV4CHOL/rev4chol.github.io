@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fitAt, fitOn, fitsFor, GLIDE, HALF, hangsOn, HOME, KEPT, MOST_WIDE, openFraming, PLAIN, PRESS, ROW, seenAs, swung, tabletFrame, type Fit } from '../src/about/film/framing';
 import { advance, BOARD, FACE_EDGE, faceShift, faceWidth, filmFrame, footRests, LAST, setOut, signalSize, still, type Way } from '../src/about/film/plan';
 import { handheld, HOLE, inHouse, LAP_SECS, lapAt, leapSecs, legSecs, lookOf, shotOn, SIZE, STORY, type V3 } from '../src/about/film/story';
 import { FACTS_AT } from '../src/about/film/facts-ride';
-import { COLUMN, crawled, CRAWLS, FINEST, opensAt, swipeOf, tabletFor } from '../src/about/film/tablet';
+import { COLUMN, crawled, CRAWLS, FINEST, opensAt, swipeOf, tabletFor, tire, tired } from '../src/about/film/tablet';
 import { blocks, fromTrain, head, himAt, house } from './film-solids';
 
 // THE FILM ON A TABLET (owner, 2026-12-31: "start adapting About page + transformation to Contact onto Tablet"; spec:
@@ -66,6 +66,10 @@ describe('who gets the film on a touch screen', () => {
     expect(ride(110, 36)).toBeLessThan(CRAWLS); expect(ride(110, 38)).toBeGreaterThanOrEqual(CRAWLS);
     expect(ride(33, 60, ride(200, 10))).toBe(0);
     expect(crawled(0, 60000)).toBeLessThan(CRAWLS / 2);
+    const kept = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) });
+    expect([tired(), tire(), tired(), tire()]).toEqual([false, true, true, false]);
+    vi.unstubAllGlobals();
     expect(page).toContain('stage.onTired = () => { if (!leaving && !document.hidden && tire()) location.reload(); };');
   });
 });
