@@ -15,6 +15,9 @@ const [ct, st, cr, sr] = [Math.cos(tilt), Math.sin(tilt), Math.cos(roll), Math.s
 export const SPEED = 50;
 /** It is drawn this often, a second, at LITE, BALANCED and FULL: a dot a picture at FULL, two at BALANCED, five at LITE. */
 export const RUNS = [SPEED / 5, SPEED / 2, SPEED] as const;
+/** ...but where a floor draws only thirty pictures a second (it rests), at every one of them, by the clock: 25
+ *  steps told in thirty pictures were five hitches a second. At LITE a step is three pictures long, and stays. */
+export const paceAt = (tier: 0 | 1 | 2, dtMs: number): number => (tier > 0 && dtMs > 25 ? 0 : RUNS[tier]);
 /** The last whole step at or before `t`, s, at `rate` steps a second. The city is drawn at its steps alone and stands where the step
  *  is, not where the clock is: every step is as long as the last, whatever the screen's own rate (drawn by a clock of its own it went
  *  1, 0, 1, 1, 0, 2 dots a frame at 60 frames a second). */

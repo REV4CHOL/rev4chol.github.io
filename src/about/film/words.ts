@@ -1,7 +1,7 @@
 /** THE FILM'S WORDS, all of them from site.json and about.json (owner, 2026-12-30: "ensure this entire animation has editable
  *  text in our files"). On the screen each is said once: the name, the statement, the two banks and the skills are painted on
- *  the building itself (painted.ts), so here they are text for a screen reader and for the browser's search; the bio, the
- *  facts, the cue, the cursor's and the way back's words and the way on are written by the page. */
+ *  the building itself (painted.ts) and the facts ride out of the hole as letters (facts.ts), so here they are text for a
+ *  screen reader, for the browser's search and to be copied; the bio, the cue, the cursor's and the way back's words and the way on are written by the page. */
 import type { AboutContent, AboutFact } from '../../lib/content';
 import { crossedHtml } from '../../lib/cross';
 import { escapeHtml } from '../../lib/escape';
@@ -20,12 +20,8 @@ export const listHtml = (items: readonly string[]): string => aToZ(items).map((s
 export const bioHtml = (bio: readonly string[], cut?: readonly string[]): string =>
   (cut ?? bioLines(bio)).map((line, i) => (line ? `<p class="f-sub" data-at="${BIO_AT + i}">${escapeHtml(line)}</p>` : '')).join('');
 
-/** The facts, label over value; the last two stand side by side, as in the approved still. */
-export const factsHtml = (facts: readonly AboutFact[]): string =>
-  facts.map((f, i) => {
-    const pair = facts.length > 2 && i >= facts.length - 2;
-    return `<div${pair ? '' : ' class="f-wide"'}><dt>${escapeHtml(f.k.toUpperCase())}</dt><dd>${crossedHtml(f.v)}</dd></div>`;
-  }).join('');
+/** The facts, label and value, each slash as it was written. */
+export const factsHtml = (facts: readonly AboutFact[]): string => facts.map((f) => `<div><dt>${escapeHtml(f.k.toUpperCase())}</dt><dd>${crossedHtml(f.v)}</dd></div>`).join('');
 
 export interface FilmWords {
   name: string; statement: string; bio: string; creative: string; technical: string; facts: string;

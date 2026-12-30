@@ -32,6 +32,17 @@ export function middles(blocks: readonly Block[]): Float32Array {
   blocks.forEach((q, b) => { for (let v = 0; v < 24; v++) a.set([...q.mid, q.mass ? 1 : 0], (b * 24 + v) * 4); });
   return a;
 }
+/** HIS FACE: the two boxes that carry its eyes, eight corners each as they are cut, and the bones that move them */
+export const FACE_BONES = ['nighthead', 'machinehead'] as const;
+export function faceBoxes(names: readonly string[], blocks: readonly Block[], P: Float32Array): { bones: number[]; at: Float32Array } {
+  const bones = FACE_BONES.map((q) => names.indexOf(q)), at = new Float32Array(48);
+  bones.forEach((bone, b) => {
+    const box = blocks.reduce((most, q, i) => (q.bone === bone && (most < 0 || q.half > blocks[most].half) ? i : most), -1), seen = new Set<string>();
+    for (let v = box * 24; v < box * 24 + 24 && seen.size < 8; v++) { const p = P.subarray(v * 3, v * 3 + 3), key = p.join(); if (!seen.has(key)) { at.set(p, (b * 8 + seen.size) * 3); seen.add(key); } }
+  });
+  return { bones, at };
+}
+
 /** Which block of his carries a thing that lies on him: the one with a face in its plane that reaches round its place. */
 export function carrierOf(at: ArrayLike<number>, n: ArrayLike<number>, P: Float32Array): number {
   let best = Infinity, block = -1;

@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import city from '../src/works/overseer/city.json';
 import god from '../src/works/overseer/god.json';
-import { LAP, MOMENTS, OF_ONE, partAt, platesAt, REACH, ROOM, roundThem, RUNS, SPEED, stepAt, turnAt, type Three } from '../src/works/overseer/city-plan';
+import { LAP, MOMENTS, OF_ONE, paceAt, partAt, platesAt, REACH, ROOM, roundThem, RUNS, SPEED, stepAt, turnAt, type Three } from '../src/works/overseer/city-plan';
 import { onRing, SIDES, STILL } from '../src/works/overseer/ring-plan';
 
 /** THE SHIFTING CITY ON THE GOD'S RAILWAY (owner, 2026-12-30: "carrying a whole shfting city on it", "make it run infinitely
@@ -35,6 +35,12 @@ describe('the way it rides', () => {
       for (const l of long) expect(l).toBeCloseTo(SPEED / rate, 6);
       expect(Math.abs(long.length - 4 * rate)).toBeLessThanOrEqual(2);
     }
+  });
+  it('goes on with every picture where a floor draws thirty a second: no step falls out (it stood still five times a second)', () => {
+    const steps = (tier: 0 | 1 | 2, hz: number): number[] => { const list: number[] = []; let rode = STILL; for (let i = 1; i <= hz; i++) { const to = stepAt(STILL + i / hz, paceAt(tier, 1000 / hz)); list.push((to - rode) * SPEED); rode = to; } return list.slice(1); };
+    for (const tier of [1, 2] as const) for (const s of steps(tier, 30)) expect(s).toBeCloseTo(SPEED / 30, 6);
+    for (const tier of [0, 1, 2] as const) for (const hz of [60, 75]) expect(paceAt(tier, 1000 / hz)).toBe(RUNS[tier]); // (a screen that is quicker than the steps keeps them)
+    expect(paceAt(0, 1000 / 30)).toBe(RUNS[0]);
   });
   it('goes round his raised arm, never through it (owner, 2026-12-30: "wouldnt have to no-clip through the god\'s arm")', () => {
     // (his arm and hand are 209 dots deep behind his middle and 58 before it, as scripts/overseer/bake.py builds them; a plate is 24 dots to each side of the rails)

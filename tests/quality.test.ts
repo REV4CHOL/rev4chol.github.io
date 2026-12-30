@@ -4,7 +4,7 @@ import {
   DAY_MS, FAST_MEAN, HOLD_MS, LONG_FRAME, LONG_SHARE_FAST, LONG_SHARE_SLOW, REOPEN_MS, SLOW_MEAN, UP_AFTER_MS, WINDOW,
   FrameWindow, StallCounter, budgetFor, dataSaver, floorMode, grainIntervalFor, hardwareCeiling, judge, maxFpsFor, modeAfterTierChange,
   newGovernor, openAt, ownLoopCap, pinnedTier, resolutionFor, restoreState, saveState, signalOf, startTier, steer, tickFps,
-  videoCapFor, weakBy, type FloorFacts, type FloorMode, type Governor, type KeyStore, type Tier,
+  videoCapFor, weakBy, type FloorFacts, type FloorMode, type Governor, type KeyStore, type Tier, Keeps, TRIES, type Device, type Verdict,
 } from '../src/lib/quality';
 import { computePlaySet } from '../src/works/priority';
 import { parseJson, parseProjects } from '../src/lib/content';
@@ -111,6 +111,31 @@ describe("the window's verdict: the display's own interval is the yardstick, cap
   });
 });
 
+/** (owner, 2026-12-31, on a 13-inch iPad: "meadow land is super laggy", "And the entire god section too") */
+describe('an iPad, and whatever keeps up', () => {
+  const ipad: Device = { coarse: true, ipad: true, hardwareConcurrency: 4, gpu: 'Apple GPU' };
+  it("the threads an iPad's browser tells hold it back no more; it still opens at BALANCED and has the combined video, with a trackpad too", () => {
+    for (const dev of [ipad, { ...ipad, coarse: false }, { ...ipad, hardwareConcurrency: 2 }]) expect([startTier(dev), hardwareCeiling(dev), weakBy(dev)]).toEqual([1, 2, 'pointer']);
+    expect([hardwareCeiling({ ...ipad, ipad: false }), weakBy({ ...ipad, ipad: false })]).toEqual([1, 'threads']); // (a phone, and any other tablet)
+  });
+  it('is asked for a rest only after four windows running that missed the mark, and one that keeps it is enough to be asked no more', () => {
+    const keeps = new Keeps(), v = (ms: number): Verdict => judge(Array<number>(60).fill(ms).map((x, i) => (i % 10 === 0 ? 1000 / 60 : x))), GOOD = v(1000 / 60), MISSED = v(21);
+    expect([GOOD.fast, MISSED.fast, MISSED.slow]).toEqual([true, false, false]);
+    for (let i = 1; i < TRIES; i++) { keeps.take(MISSED); expect(keeps.up).toBe(true); }
+    keeps.take(GOOD); for (let i = 1; i < TRIES; i++) keeps.take(MISSED);
+    expect(keeps.up).toBe(true); keeps.take(MISSED); expect(keeps.up).toBe(false);
+    keeps.take(GOOD); expect(keeps.up).toBe(true);
+    for (let i = 0; i < TRIES; i++) keeps.take(MISSED);
+    keeps.afresh(); expect(keeps.up).toBe(true);
+  });
+  it('frames drawn at rest are never held for or against it', () => {
+    const w = new FrameWindow(); let now = 0, said = 0;
+    for (let i = 0; i < 200; i++) { now += 33; w.rest(now, true); if (w.take(now, 33)) { said++; expect(w.resting).toBe(true); } }
+    expect(said).toBeGreaterThan(1); now += 700;
+    for (let i = 0; i < 130; i++) { now += 17; if (w.take(now, 17)) expect(w.resting).toBe(false); }
+  });
+});
+
 describe('steering: down on slow, a ceiling that reopens once, up on fast', () => {
   const SLOW = judge(frames(60, [16.7, 33.3]));
   const FAST = judge(frames(60, 16.7));
@@ -172,7 +197,7 @@ describe('the verdict travels: the session carries the state, the day carries th
   });
 
   it('the session record wins and restores the ceiling and the downs; the day record only sets the opening tier', () => {
-    const s = store({ 'rvl-gfx-session': JSON.stringify({ tier: 0, ceiling: 1, downs: [0, 1, 2] }) });
+    const s = store({ 'rvl-gfx-session-2': JSON.stringify({ tier: 0, ceiling: 1, downs: [0, 1, 2] }) });
     expect(restoreState(s, store(), 1000, 2)).toEqual({ tier: 0, ceiling: 1, downs: [0, 1, 2] });
     const l = store({ 'rvl-gfx': JSON.stringify({ tier: 0, at: 1000 }) });
     expect(restoreState(store(), l, 1000 + DAY_MS - 1, 2)).toEqual({ tier: 0, ceiling: 2, downs: [0, 0, 0] });
@@ -180,8 +205,8 @@ describe('the verdict travels: the session carries the state, the day carries th
   });
 
   it('garbage and throwing storages read as a fresh visit; saving into a throwing storage is quiet', () => {
-    expect(restoreState(store({ 'rvl-gfx-session': '{oops' }), store({ 'rvl-gfx': 'no' }), 0, 2)).toEqual({ tier: 2, ceiling: 2, downs: [0, 0, 0] });
-    expect(restoreState(store({ 'rvl-gfx-session': JSON.stringify({ tier: 7, ceiling: -1, downs: 'x' }) }), null, 0, 2)).toEqual({ tier: 2, ceiling: 2, downs: [0, 0, 0] });
+    expect(restoreState(store({ 'rvl-gfx-session-2': '{oops' }), store({ 'rvl-gfx': 'no' }), 0, 2)).toEqual({ tier: 2, ceiling: 2, downs: [0, 0, 0] });
+    expect(restoreState(store({ 'rvl-gfx-session-2': JSON.stringify({ tier: 7, ceiling: -1, downs: 'x' }) }), null, 0, 2)).toEqual({ tier: 2, ceiling: 2, downs: [0, 0, 0] });
     expect(restoreState(broken, broken, 0, 1)).toEqual({ tier: 1, ceiling: 2, downs: [0, 0, 0] });
     const g: Governor = newGovernor(1, 1, 0);
     expect(() => saveState(broken, broken, g, 5)).not.toThrow();
@@ -192,7 +217,7 @@ describe('the verdict travels: the session carries the state, the day carries th
     const g = newGovernor(2, 2, 0);
     steer(g, judge(frames(60, [16.7, 33.3])), 2500);
     saveState(s, l, g, 9000);
-    expect(JSON.parse(s.m.get('rvl-gfx-session')!)).toEqual({ tier: 1, ceiling: 1, downs: [0, 0, 1] });
+    expect(JSON.parse(s.m.get('rvl-gfx-session-2')!)).toEqual({ tier: 1, ceiling: 1, downs: [0, 0, 1] });
     expect(JSON.parse(l.m.get('rvl-gfx')!)).toEqual({ tier: 1, at: 9000 });
     expect(restoreState(s, l, 9000, 2)).toEqual({ tier: 1, ceiling: 1, downs: [0, 0, 1] });
   });
@@ -477,7 +502,7 @@ describe('what the ladder also reads: counted and shown, deciding nothing yet', 
   it('a long frame is counted, and still stays out of the window (pins)', () => {
     const src = readFileSync('src/lib/quality.ts', 'utf8');
     expect(src).toContain('stalls.note(now, dt, afterHidden);');
-    expect(src).toMatch(/stalls\.note\(now, dt, afterHidden\);\s+afterHidden = false;\s+if \(document\.hidden \|\| dt > 250\) return;\s+if \(!steering\) return;/);
+    expect(src).toMatch(/stalls\.note\(now, dt, afterHidden\);\s+afterHidden = false;\s+const due = pace\.due\(now\);\s+if \(document\.hidden \|\| dt > 250\) \{ picture = now; return; \}\s+if \(!steering\) return;/);
     // a pinned page is measured and never moved; the STORY page is not sampled at all
     expect(src).toContain('if (opts.govern !== false) this.sample(pinned === null);');
     expect(src).toContain('state: () => this.report(),');

@@ -176,6 +176,12 @@ placeholders — replace them with your real photos.**
   cover-cropped to fill it (a little off the top and bottom of a 3:4
   photo). Make it about 1440 × 1800 and strip its metadata (camera,
   location) before committing: the repo is public.
+  On a PC, where ABOUT is a film, the same file stands over the roof as a
+  projection, lit by the scene. A new photo needs nothing else there: only the
+  thin light along the outline of the person belongs to the photo of 2026-11
+  (that outline was drawn by hand over it), and it is left out by itself with
+  any other. Glitches keep off the face: with a new photo, off the middle of the
+  picture a little above its half, so keep the face about there.
   No portrait = the frame stays black and says AWAITING SUBJECT.
 - The rings, the corner ticks and the SUBJ tag stand around the picture,
   the caption under it. (The old ABOUT archive, `about-old.html`, still runs
@@ -183,7 +189,9 @@ placeholders — replace them with your real photos.**
 - **`about.json`** (all fields optional — delete any and the page adapts):
   - `statement` — the line under your name
   - `bio` — list of paragraphs (first one renders big and italic)
-  - `facts` — list of `{ "k": "BASE", "v": "Saigon / Remote" }` rows
+  - `facts` — list of `{ "k": "BASE", "v": "Saigon / Remote" }` rows. A `/`
+    with a space on both sides is the red cross; one without, as in
+    `04/04/2003`, is the lightning on a computer
   - `skills` — the CAP skill board's two banks:
     `{ "creative": ["Colorist", …], "technical": ["DaVinci Resolve", …] }`, in any order: the page stands each
     bank A to Z
@@ -206,14 +214,14 @@ opens, in the site's own faces, Vietnamese letters too.
 | The two boards, CREATIVE and TECHNICAL | `film` → `banks` → `creative`, `technical` | at most 14 letters |
 | The name of each room | `skills` → `creative`, `technical` | made smaller past 19 letters |
 | The subtitles | `bio`, or `film` → `lines` | a line: at most 170 letters |
-| BASE, BORN and the others in the black hole | `facts` | keep them short |
+| BASE, BORN and the others, the letters that ride out of the black hole | `facts` | any length: a long line is made smaller. The first row stands in front, so put the longest there; one to three rows look best, up to six stand as letters, more are shown as plain text |
 | The cue at the foot of the screen | `film` → `cue` | at most 32 letters |
 | NEXT ▸ on the cursor | `film` → `next` (the arrow is the site's own) | at most 14 letters |
 | ◂ BACK in the row at the foot | `film` → `back` (the arrow is the site's own) | at most 14 letters |
 | The signal, INITIATE CONTACT? | `film` → `signal`, one or two words, each on its own line | each at most 12 letters |
 
-- **Too long** is never drawn over an edge: a word of the building is made
-  smaller until it fits. A `film` word past its limit (or empty) is refused:
+- **Too long** is never drawn over an edge: a word of the building, and a
+  line out of the black hole, is made smaller until it fits. A `film` word past its limit (or empty) is refused:
   the About page still opens, the film says all its own words of today (those
   under `film`) instead of yours, and the browser's console names the field.
   The checks before publishing refuse the file, so look at the film once after

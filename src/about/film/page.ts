@@ -8,7 +8,7 @@
  *  - The film counts as open once a frame has been drawn. Until then any failure is thrown and the page as it was before
  *    the film is put up instead (src/pages/about.ts). Graphics lost later leave the last picture, the words and the link. */
 import '../../styles/film.css';
-import { loadAbout, loadSite, type AboutContent, type SiteContent } from '../../lib/content';
+import { loadAbout, loadLoopManifest, loadSite, type AboutContent, type SiteContent } from '../../lib/content';
 import { reducedMotion } from '../../lib/env';
 import { onPageEnd, pageSignal } from '../../lib/page-end';
 import { pageZoomed } from '../../lib/page-zoom';
@@ -19,11 +19,12 @@ import { leaveTo } from '../../lib/transitions';
 import { FILM_AT_KEY } from '../../shell/address';
 import { setCursorLabel } from '../../shell/cursor';
 import type { FilmStage } from './contract';
-import { beams, cue, facts, photo, restMarks, signal, trail } from './lights';
+import { beams, cue, hologram, photo, restMarks, signal, type Holograms, type Stand } from './lights';
 import { paintedWords } from './painted';
-import { advance, asked, cueAfter, FACE_EDGE, faceShift, faceWidth, filmFrame, hurry, LAST, LONGEST, resting, secsLeft, setOut, signalSize, SOON, still, stopFor, stopIn, turnWheel, WHEEL, within, withStop, wordsAt, type Ask, type Frame, type Way } from './plan';
+import { advance, asked, BOARD, cueAfter, FACE_EDGE, FACE_MOST, faceWidth, filmFrame, footRests, hurry, LAST, leftAt, LONGEST, resting, secsLeft, setOut, shiftOn, signalSize, SOON, still, stopFor, stopIn, turnWheel, WHEEL, within, withStop, wordsAt, type Ask, type Frame, type Way } from './plan';
 import { openSound, warmSound, type FilmSound } from './sound';
-import { legSecs } from './story';
+import { leapSecs, legSecs, shotOn, STORY } from './story';
+import { trail } from './trail';
 import { filmWords } from './words';
 
 const CONTACT = '/contact.html';
@@ -58,10 +59,10 @@ function layout(): boolean {
   frame = filmFrame(w, h, row && row.height > 0 ? row.bottom + 8 * k : 100 * k, k);
   const u = frame.u;
   const vars: Record<string, string> = {
-    '--f-w': `${w}px`, '--f-h': `${h}px`, '--f-head': `${frame.head.toFixed(2)}px`, '--f-foot': `${frame.foot}px`, '--f-u': u.toFixed(4), '--f-t': frame.facts.toFixed(4), '--f-k': k.toFixed(4),
+    '--f-w': `${w}px`, '--f-h': `${h}px`, '--f-head': `${frame.head.toFixed(2)}px`, '--f-foot': `${frame.foot}px`, '--f-u': u.toFixed(4), '--f-k': k.toFixed(4), '--f-b': (BOARD * u).toFixed(4),
     '--f-subs': `${frame.sub.toFixed(2)}px`, '--f-subw': `${Math.floor(frame.subW)}px`,
     // (the hands' dots are whole px of the screen, so that they are all of one size)
-    '--dot': `${Math.max(2, Math.round(4 * u * d)) / d}px`, '--dot-s': `${Math.max(1, Math.round(2.2 * Math.max(u, 0.8 * k) * d)) / d}px`,
+    '--dot': `${Math.max(2, Math.round(4 * BOARD * u * d)) / d}px`, '--dot-s': `${Math.max(1, Math.round(2.2 * Math.max(u, 0.8 * k) * d)) / d}px`,
   };
   for (const [n, v] of Object.entries(vars)) if (film.style.getPropertyValue(n) !== v) film.style.setProperty(n, v);
   const now = `${w} ${h} ${d}`, changed = now !== size;
@@ -74,6 +75,9 @@ function layout(): boolean {
 let opening: Promise<FilmStage> | null = null;
 let gone = false;
 let lost: () => void = () => { gone = true; };
+/** the photo and the board as light (lights.ts), made beside the engine and gone with the page, or before it: at the press, and with the graphics */
+let holo: Holograms | null = null, relit: () => void = () => {};
+const unlight = (): void => { holo?.end(); holo = null; };
 
 /** Opens the engine, once: under the loading screen if there is one (src/pages/about.ts), or as the page is put up. */
 export function warmFilm(): Promise<FilmStage> {
@@ -81,15 +85,16 @@ export function warmFilm(): Promise<FilmStage> {
     layout();
     // (making the sound's machine takes a slow PC a moment: under the loading screen, not as the picture stands)
     warmSound();
-    const came = Promise.all([import('./stage'), loadSite(), loadAbout()])
-      .then(([m, site, about]) => m.openStage(id<HTMLCanvasElement>('f-canvas'), { calm: reducedMotion(), words: paintedWords(site.name, about) }));
     let late = false;
+    void loadLoopManifest().then(() => { if (!late && !gone) holo ??= hologram(() => relit()); }, () => {}); // (it names the photo)
+    const came = Promise.all([import('./stage'), loadSite(), loadAbout()])
+      .then(([m, site, about]) => m.openStage(id<HTMLCanvasElement>('f-canvas'), { calm: reducedMotion(), words: paintedWords(site.name, about), facts: about.facts }));
     void came.then((s) => { if (late) s.destroy(); }, () => {});
     try {
       const stage = await inTime(came, OPEN_MS, 'the film');
       stage.onLost = () => lost();
       return stage;
-    } catch (e) { late = true; throw e; }
+    } catch (e) { late = true; unlight(); throw e; }
   })());
 }
 
@@ -107,11 +112,14 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   id('f-technical-name').textContent = words.banks.technical;
   id('f-technical').innerHTML = words.technical;
   id('f-facts').innerHTML = words.facts;
+  /** the facts stand in the picture; without it, or without its letters, in plain text (film.css) */
+  const plainFacts = (seen: boolean) => { id('f-facts').className = seen ? 'f-facts' : 'visually-hidden f-at'; };
 
   const stage = await warmFilm();
+  plainFacts(!stage.told);
   armPosterLock({ narrow: true, exempt: '#film' });
   if (layout()) stage.resize();
-  const face = photo(site), call = signal(words.signal), lights = beams(), told = facts(), sign = cue(words.cue), life = pageSignal();
+  const face = photo(site), call = signal(words.signal), lights = beams(), sign = cue(words.cue), life = pageSignal();
   /** the film heard, once it stands; the page's own click is for as long as it is not */
   let heard: FilmSound | null = null;
   const click = () => { if (!heard?.awake) sound.click(); };
@@ -124,7 +132,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   head.setAttribute('aria-hidden', 'true');
   film.append(head);
 
-  let way: Way = still(openAt()), sent = NaN, up = -2, last = performance.now(), restedAt = last, travelled = false, leaving = false, near = false;
+  let way: Way = still(openAt()), sent = NaN, bound = -1, up = -2, last = performance.now(), restedAt = last, travelled = false, leaving = false, near = false;
   /** no camera to travel: MOTION OFF, or the graphics are gone */
   const cuts = () => calm || gone;
   /** on its way, or only just come: a press now is a hurry, and leads nowhere else */
@@ -164,14 +172,14 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   }
   function goTo(n: number, fast = false): void {
     if (leaving || (resting(way) && way.to === n)) return;
-    way = cuts() ? still(n) : setOut(way, n);
+    way = cuts() ? still(n) : setOut(way, n, leapSecs(shotOn(way), STORY[n], stage.turned));
     if (fast) way = hurry(way);
-    heard?.go(way.at, way.to, secsLeft(way, legSecs));
+    heard?.go(leftAt(way), way.to, secsLeft(way, legSecs));
     depart();
     settle();
     if (resting(way)) arrive();
     // (no frames are drawn by themselves: one is asked for, or the words change over the picture that is left)
-    if (gone) dress(); else if (calm) stage.go((sent = way.at));
+    if (gone) dress(); else if (calm) stage.go((sent = way.at), way.to);
   }
   /** What the visitor asks for by a click, a key or the wheel; on the way to that very stop it is a hurry. */
   function press(ask: Ask): void {
@@ -184,48 +192,57 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   function rush(): void {
     if (way.fast || resting(way)) return;
     way = hurry(way);
-    heard?.go(way.at, way.to, secsLeft(way, legSecs));
+    heard?.go(leftAt(way), way.to, secsLeft(way, legSecs));
   }
 
   const step = () => {
     const now = performance.now();
     if (!resting(way)) { way = advance(way, Math.min(LONGEST, (now - last) / 1000), legSecs); if (resting(way)) arrive(); }
     last = now;
-    if (way.at !== sent) stage.go((sent = way.at));
+    if (way.at !== sent || way.to !== bound) stage.go((sent = way.at), (bound = way.to), way.leap ? shotOn(way) : undefined);
     if (way.at >= NEAR_END && !near && !calm) { near = true; atIdle(() => void import('./handover').then((m) => m.prepareContact()).catch(() => {})); } // (once: the press asks for it again)
   };
 
+  /** Where the two holograms stand by the marks of this frame: the photo, and the board beside it, never on it. The stage asks before it paints, so that
+   *  their light is where they are. */
+  const stand: Stand & { foot: number; half: number } = { x: 0, y: 0, w: 0, foot: 0, half: 0, bx: 0, by: 0, bw: 0, bh: 0 };
+  const place = (m: FilmStage['marks']) => {
+    const u = frame.u, W = de.clientWidth, top = frame.top, low = frame.h - frame.low, f = m.face, g = m.signal, [right, down, end] = shiftOn(way), edge = FACE_EDGE * u;
+    const foot = footRests(f.y + down * f.k, low - edge, 40 * u), w = faceWidth(f.k, foot - top, u), half = w / 2 + edge, x = within(f.x + right * f.k + end * half, half, 0, W), box = call.size(signalSize(g.k, u), u);
+    stand.x = x; stand.y = foot - w * 0.625; stand.w = w; stand.foot = foot; stand.half = half; stand.bw = box.w; stand.bh = box.h;
+    stand.bx = within(Math.max(g.x, f.on > 0 ? x + half + 22 * u + box.w / 2 : 0), box.w / 2, 10 * u, W - 10 * u); stand.by = within(g.y, box.h / 2, top, low);
+  };
+  stage.place = () => { place(stage.marks); stage.glow = holo?.shine(stand, stage.marks, stage.sky) ?? null; };
+  relit = () => { if (calm && !gone) { keptAt = -1; stage.go(way.at); } };
+
   /** Everything that stands on the picture, where the building has it now: under the header and over the words' foot. */
   const dress = () => {
-    const now = leaving ? -1 : wordsAt(way), u = frame.u, W = de.clientWidth, m = gone ? restMarks(way.at, W, frame) : stage.marks, top = frame.top, low = frame.h - frame.low;
+    const now = leaving ? -1 : wordsAt(way), u = frame.u, W = de.clientWidth, m = gone ? restMarks(way.at, W, frame) : stage.marks;
     if (now !== up) { up = now; for (const s of subs) s.classList.toggle('is-up', Number(s.dataset.at) === up); if (up >= 0) heard?.words(); }
 
-    const f = m.face, [right, down, end] = faceShift(way.at), foot = Math.min(f.y + down * f.k, low - FACE_EDGE * u), w = faceWidth(f.k, foot - top, u), edge = FACE_EDGE * u, half = w / 2 + edge;
-    const fx = within(f.x + right * f.k + end * half, half, 0, W);
-    face.put(fx, foot, w, f.on, resting(way));
-    lights.put(0, m.roofFace, { l: fx - half, r: fx + half, t: foot - w * 1.25 - edge, b: foot + edge }, Math.min(f.on, m.roofFace.on));
-
-    const g = m.signal, s = signalSize(g.k, u), box = call.size(s, u), y = within(g.y, box.h / 2, top, low);
-    // (beside the photo, never on it)
-    const x = within(Math.max(g.x, f.on > 0 ? fx + half + 22 * u + box.w / 2 : 0), box.w / 2, 10 * u, W - 10 * u);
-    call.put(x, y, g.on);
-    lights.put(1, m.roofSignal, { l: x - box.w / 2, r: x + box.w / 2, t: y - box.h / 2, b: y + box.h / 2 }, Math.min(g.on, m.roofSignal.on));
-
-    const t = told.box;
-    told.put(within(m.facts.x - frame.back + t.w / 2, t.w / 2, 28 * u, W - 28 * u) - t.w / 2, within(m.facts.y + t.h / 2, t.h / 2, top, low) - t.h / 2, m.facts.on);
+    // (the photo and both cones as light; where that cannot be drawn, the plain photo and the plain beams)
+    place(m);
+    const { x: fx, foot, w, half, bx: x, by: y, bw, bh } = stand, edge = FACE_EDGE * u, plain = gone || !stage.glow ? 1 : 0;
+    face.put(fx, foot, w, plain * m.face.on, resting(way));
+    lights.put(0, m.roofFace, { l: fx - half, r: fx + half, t: foot - w * 1.25 - edge, b: foot + edge }, plain * Math.min(m.face.on, m.roofFace.on));
+    if (!plain) holo?.put(stand, FACE_MOST * u, stage.sky);
+    call.put(x, y, m.signal.on);
+    lights.put(1, m.roofSignal, { l: x - bw / 2, r: x + bw / 2, t: y - bh / 2, b: y + bh / 2 }, plain * Math.min(m.signal.on, m.roofSignal.on));
   };
 
-  /* ---- the last picture kept, for graphics lost with the film running: once a stop, as the camera comes to rest */
+  /* ---- the last picture kept, for graphics lost with the film running: once a stop, as the camera comes to rest, and again when the photo stands whole in it */
   const kept = document.createElement('canvas');
   kept.className = 'f-still';
   let keptAt = -1;
   const keep = () => {
-    if (!resting(way) || way.at === keptAt || (!calm && last - restedAt < 300)) return;
-    keptAt = way.at;
+    const now = way.at + (!calm && holo && stage.marks.face.on > 0 && last - restedAt > 1200 ? 0.5 : 0);
+    if (!resting(way) || now === keptAt || (!calm && last - restedAt < 300)) return;
+    keptAt = now;
     kept.width = 960;
     kept.height = Math.max(1, Math.round((960 * frame.h) / Math.max(1, de.clientWidth)));
     // (in the machine's own memory: the graphics card's goes with the graphics)
-    kept.getContext('2d', { willReadFrequently: true })?.drawImage(stage.canvas, 0, 0, kept.width, kept.height);
+    const g = kept.getContext('2d', { willReadFrequently: true });
+    if (g) { g.drawImage(stage.canvas, 0, 0, kept.width, kept.height); holo?.onto(g, kept.width / Math.max(1, de.clientWidth)); }
   };
 
   /* ---- open: the first frame drawn is the film's beginning */
@@ -237,7 +254,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
       step();
       stage.run(true);
     }), FIRST_MS, 'the first frame');
-  } catch (e) { stage.onFrame = null; stage.destroy(); throw e; }
+  } catch (e) { stage.onFrame = null; stage.destroy(); unlight(); throw e; }
 
   /** Back from CONTACT opens the film where it was left: at its last stop (shell/address.ts leaves the note). A reload, and Back
    *  from any other page, at the stop its own entry of the history holds; a new visit at the start. */
@@ -252,8 +269,10 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     gone = true;
     if (leaving) { leaveTo(CONTACT); return; }
     stage.run(false);
+    unlight();
     id('f-box').append(kept);
     film.classList.add('is-lost');
+    plainFacts(true);
     heard?.quiet(true);
     // (no frame calls any more: the film stands at the stop it was going to, and goes on by cuts)
     way = still(way.to);
@@ -270,7 +289,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
 
   /* ---- the window, the tab, the visitor's hands ---- */
   let due = 0;
-  const relay = () => { due ||= requestAnimationFrame(() => { due = 0; const other = layout(); told.again(); if (gone) dress(); else if (other) stage.resize(); else if (calm) dress(); }); };
+  const relay = () => { due ||= requestAnimationFrame(() => { due = 0; const other = layout(); if (gone) dress(); else if (other) stage.resize(); else if (calm) dress(); }); };
   window.addEventListener('resize', relay, { signal: life });
   window.addEventListener(NARROW_EVENT, relay, { signal: life });
   void document.fonts?.ready?.then(() => { call.again(); relay(); });
@@ -331,6 +350,9 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     tag(null);
     dress();
     film.classList.add('is-leaving');
+    // (they go with the words, and what drew them with them: the card is the flight's)
+    stage.place = stage.glow = null;
+    setTimeout(unlight, 400);
     if (heard?.awake) heard.press(); else { heard?.press(); sound.whoosh(); }
     try {
       const over = import('./handover');
@@ -346,7 +368,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     }
   }
 
-  onPageEnd(() => { cancelAnimationFrame(due); clearTimeout(waits); de.classList.remove('rvl-film'); opening = null; lost = () => {}; });
+  onPageEnd(() => { cancelAnimationFrame(due); clearTimeout(waits); de.classList.remove('rvl-film'); opening = null; lost = relit = () => {}; stage.place = stage.glow = null; unlight(); });
 }
 
 const atIdle = (run: () => void): void => { if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 1500 }); else setTimeout(run, 200); };

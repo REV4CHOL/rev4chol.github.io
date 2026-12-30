@@ -5,7 +5,7 @@ import { changes, FloorRest, restCap, REST_AFTER, REST_FPS, type Stir } from '..
 
 /** A WEAK DEVICE AT REST (spec 2026-12-29-work-performance-design, 8): the one thing of that round a careful eye could name. */
 describe('how often a floor draws', () => {
-  it('a weak device at BALANCED or FULL draws thirty a second once nothing has stirred for 0.9 s', () => {
+  it('a weak device that does not keep up, at BALANCED or FULL, draws thirty a second once nothing has stirred for 0.9 s', () => {
     for (const tier of [1, 2] as Tier[]) {
       expect(restCap(tier, true, REST_AFTER)).toBe(REST_FPS);
       expect(restCap(tier, true, REST_AFTER - 1)).toBe([30, 60, 0][tier]);
@@ -13,7 +13,7 @@ describe('how often a floor draws', () => {
     }
     expect([REST_AFTER, REST_FPS]).toEqual([900, 30]);
   });
-  it('a strong one never rests, and LITE keeps the cap it has', () => {
+  it('any other never rests, and LITE keeps the cap it has', () => {
     for (const tier of [0, 1, 2] as Tier[]) expect(restCap(tier, false, 1e9)).toBe([30, 60, 0][tier]);
     expect(restCap(0, true, 1e9)).toBe(30);
   });
@@ -60,8 +60,9 @@ describe('the cast and the teddy are placed again only when they or the view mov
 describe('a floor that rests and is stirred', () => {
   afterEach(() => { vi.restoreAllMocks(); });
   /** a floor ticked every 16 ms for `ms`, then its cap and what the level was told */
-  const floor = (weak: boolean, tier: Tier = 1) => {
+  const floor = (weak: boolean, tier: Tier = 1, keepsUp = false) => {
     vi.spyOn(quality, 'tier').mockReturnValue(tier);
+    vi.spyOn(quality, 'keepsUp').mockReturnValue(keepsUp);
     const said = vi.spyOn(quality, 'rest').mockImplementation(() => {});
     const rest = new FloorRest(weak), ticker = { maxFPS: 0 }, at: Stir = { x: 10, y: 20, scale: 0.4, seen: null, busy: false };
     let now = 5000;
@@ -70,6 +71,9 @@ describe('a floor that rests and is stirred', () => {
   };
   const FULL_RATE = tickFps(60), RESTS = tickFps(REST_FPS);
 
+  it('a tablet or a small laptop that keeps up is never slowed, however long nobody touches it (owner, 2026-12-31: "super laggy")', () => {
+    for (const tier of [1, 2] as Tier[]) { const f = floor(true, tier, true); expect(f.run(60_000)).toBe(tickFps([30, 60, 0][tier])); expect(f.resting()).toBe(false); }
+  });
   it('it opens at its own rate and comes to rest', () => {
     const f = floor(true);
     expect(f.run(800)).toBe(FULL_RATE); expect(f.resting()).toBe(false);
