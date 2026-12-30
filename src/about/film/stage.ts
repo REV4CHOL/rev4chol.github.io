@@ -7,8 +7,9 @@
 import { partAt } from '../../works/overseer/city-plan';
 import { roadsOf, seenOf } from './traffic';
 import { quality, startTier } from '../../lib/quality';
-import type { FilmStage, Mark, OpenStage } from './contract';
+import type { FilmStage, Mark, OpenStage, Sky } from './contract';
 import { paintBacks } from './backs';
+import { lightPrograms, openLight } from './holo-light';
 import { openLife } from './life/index';
 import type { Pieces } from './life/pieces';
 import { earAt, eclipseOf, openEars } from './heard';
@@ -85,6 +86,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
 
   /* ---------------------------------------------------------------- the programs: all asked for at once, waited for without holding the page */
   const asked = Object.entries({
+    ...lightPrograms,
     house: [G.solidV(true), G.HOUSEF], wallFar: [G.WALLV, G.FARF], cityFar: [G.solidV(false), G.CUTF(true)], railFar: [G.solidV(false), G.CUTF(false)], godFar: [G.GODV, G.FARF], city: [G.solidV(false), G.CITYF], rail: [G.solidV(false), G.RAILF], god: [G.GODV, G.GODF], cloud: [G.CLOUDV, G.CLOUDF], mist: [G.QUAD, G.MISTF], sky: [G.QUAD, G.SKYF], disc: [G.QUAD, G.DISCF], ink: [G.QUAD, G.INKF],
     half: [G.QUAD, G.HALFF], most: [G.QUAD, G.MOSTF], blur: [G.QUAD, G.BLURF], settle: [G.QUAD, G.SETTLEF], bright: [G.QUAD, G.BRIGHTF], gauss: [G.QUAD, G.GAUSSF], free: [G.QUAD, G.FREEF], ray: [G.QUAD, G.RAYF], dust: [G.DUSTV, G.DUSTF], final: [G.QUAD, G.FINALF], walls: [G.QUAD, G.WALLSF],
   }).map(([name, sources]) => {
@@ -318,7 +320,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const pinned = /[?&]film-grade=(\d)/.exec(location.search), asked_ = pinned ?? /[?&]film-open=(\d)/.exec(location.search);
   if (asked_) grade = Math.min(ceiling, +asked_[1]);
   if (pinned) ceiling = grade;
-  let place = 0, flying = -1, clock = 0, skyKey = '';
+  let place = 0, leaping: Shot | null = null, flying = -1, clock = 0, skyKey = '';
   /** px of the picture a CSS px takes at a grade: never more than the screen has */
   const finer = (g: number): number => Math.min(window.devicePixelRatio || 1, GRADES[g].wide / SHAPE / (2 * TALL * focal), 4096 / boxW);
   /** Sets the picture's size; true when it is another than before (the canvas is then empty). */
@@ -341,11 +343,15 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const paint = (t: Target | null, p: Program, v: Values): void => { into(t); set(p, v); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); };
 
   /** the lens is at the rooms: the building hides nearly all there is behind it by itself */
+  /** the glass smears the picture's edge only there, or it would soften him, the rails and the clouds */
+  const roomy = (s: Shot): number => clamp(1.5 * (1 - s.rooms.reduce((n, v) => n + v, 0) / s.rooms.length)) * (1 - s.deep);
   const indoors = (s: Shot): boolean => s.rooms.reduce((n, v) => n + (v < 0.6 ? 1 : 0), 0) > 11;
 
   /* ---------------------------------------------------------------- one picture */
   const none: Mark = { x: 0, y: 0, k: 0, on: 0 }, marks: FilmStage['marks'] = { face: { ...none }, signal: { ...none }, facts: { ...none }, roofFace: { ...none }, roofSignal: { ...none } };
   const VP = new Float32Array(16), ears = openEars();
+  /** the light of the two holograms (holo-light.ts), and what it needs to know of the hole */
+  const thrown = openLight<Target>(gl, (to, name, v) => paint(to, P[name], v)), sky_: Sky = { w: 1, h: 1, focal: 1, clock: 0, x: 0, y: 0, disc: 1, ahead: 0, toHole: [0, 0, 1], bright: 1, eclipse: 0, light: [1, 1, 1], shade: [1, 1, 1] };
   /** which way it is, whatever its height */
   const level = (v: ArrayLike<number>): Vec => { const k = -dot(ring.up, v); return norm([v[0] + ring.up[0] * k, v[1] + ring.up[1] * k, v[2] + ring.up[2] * k]); };
   /** his middle, the breast and the head */
@@ -355,7 +361,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   let rush = 0, moved = 0, rounds = 0, pressed = 0;
   function hasten(dt: number): void { moved = Math.max(0, moved - dt); rush += ((moved > 0 ? 1 : 0) - rush) * (1 - Math.exp(-dt * 2.6)); }
   function draw(t: number): void {
-    const g = GRADES[grade], u = flying < 0 ? -1 : clamp(flying / FLIGHT), s = over ?? (u < 0 ? shotAt(place) : flightAt(shotAt(place), u, pressed)), fallen = flying < 0 ? 0 : clamp((flying - FLIGHT * 0.86) / FALL), deepIn = fallen >= 1;
+    const g = GRADES[grade], u = flying < 0 ? -1 : clamp(flying / FLIGHT), at = leaping ?? shotAt(place), s = over ?? (u < 0 ? at : flightAt(at, u, pressed)), fallen = flying < 0 ? 0 : clamp((flying - FLIGHT * 0.86) / FALL), deepIn = fallen >= 1;
     if (deepIn) { walls(t, 1); return; }
     const px = focal * cssK, U = px / PAINTED;
     // the lens; at rest it is never quite still, as in a hand
@@ -377,11 +383,15 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     earAt(ears.him, add(HIM, eye, -1), right, fwd, 340, 850); earAt(ears.house, add(there([-16, 30, 16]), eye, -1), right, fwd, 26, 210); earAt(ears.hole, holeDir.map((v) => v * 1500 * Math.pow(0.2, Math.max(0, u))), right, fwd, 300, 3000);
     ears.clock = t; ears.place = place; ears.rush = rush; ears.flying = flying; ears.rooms = s.rooms; ears.eclipse = eclipseOf(level(add(HIM, eye, -1)), level(holeDir));
 
+    // where the hole stands from here, for the photo; the page then says where the photo is (holo.ts)
+    { const S = sky_, dz = dot(holeDir, fwd), at = sideOf(dot(holeDir, right), dot(holeDir, up), dz, tx, ty); S.w = boxW; S.h = boxH; S.focal = focal; S.clock = t; S.x = at[0] * boxW; S.y = at[1] * boxH; S.disc = 0.165 * 2 * s.wide * focal; S.ahead = dz; S.toHole[0] = dot(holeDir, right); S.toHole[1] = -dot(holeDir, up); S.toHole[2] = dz; S.bright = s.hole / 0.85; S.eclipse = ears.eclipse; S.light = s.light; S.shade = s.shade; }
+    stage.place?.();
+
     pose(t); ears.pulse = calm ? 0 : pulses(t); ears.turning = rig.turning;
     gl.bindTexture(gl.TEXTURE_2D, bonesT); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 3, B_ROWS, gl.RGBA, gl.FLOAT, bones);
 
     const HI = B.hi, common: Values = { uVP: VP, uEye: eye, uFwd: fwd, uRight: right, uUp: up, uHoleDir: holeDir, uSun: add(base, add(SUN, base0, -1)), uHome: homeM }, [hisX, hisY, hisFar] = project(HIM), held = onHim(s.his, hisX, hisY, hisFar), sharp = held > 0 ? Math.exp(Math.log(s.sharp) * (1 - held) + Math.log(hisFar) * held) : s.sharp;
-    const coef = (s.soft + (SOFT_ON_HIM - s.soft) * held) * sharp * 0.9 * U, focus = [sharp, coef, 0.35 * U], open = 1 - s.deep, near = open * (1 - held);
+    const coef = (s.soft + (SOFT_ON_HIM - s.soft) * held) * sharp * 0.9 * U, focus = [sharp, coef, 0.35 * U];
     const solid: Values = { ...common, uBones: bonesT, uPal: pal, uDark: s.dark, uWash: 0.75, uFoot: base, uUpW: fr.up, uFront: [s.sharp * 0.45, s.sharp * 0.95], uFrontK: s.front, uCut: s.cut, uGlow: 0.9 };
     into(HI); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
     // ---- how far all of it is, first (shaders.ts, WALLV): what is hidden is then never painted
@@ -393,7 +403,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
       set(P.railFar, { ...solid, uBone0: 0 }); gl.bindVertexArray(meshes.track.a); gl.drawElements(gl.TRIANGLES, meshes.track.count, gl.UNSIGNED_SHORT, 0);
     }
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.colorMask(true, true, true, true);
-    const house: Values = { ...solid, uSheet: sheets.tower, uGlass: 0, uFrom: g.ss > 1 ? 0.7 : 0.22, uRoom: s.rooms, uSign: s.sign, uEyeK: 0.85, uT: calm ? 0 : t, uS0: there(SIGN_A), uS1: there(SIGN_B), uRide: rideM, uLamp: [...there(s.lamp.at), Math.max(...s.lamp.c) > 0.002 ? s.lamp.r : 0], uLampC: s.lamp.c };
+    const house: Values = { ...solid, uSheet: sheets.tower, uGlass: 0, uFrom: g.ss > 1 ? 0.7 : 0.22, uRoom: s.rooms, uSign: s.sign, uEyeK: 0.85, uHis: 0, uT: calm ? 0 : t, uS0: there(SIGN_A), uS1: there(SIGN_B), uRide: rideM, uLamp: [...there(s.lamp.at), Math.max(...s.lamp.c) > 0.002 ? s.lamp.r : 0], uLampC: s.lamp.c };
     set(P.house, house); gl.bindVertexArray(meshes.tower.a); gl.drawElements(gl.TRIANGLES, meshes.tower.solid, gl.UNSIGNED_SHORT, 0);
     const news = life.tick(t, s.rooms, calm);
     if (news > 0) living.write(news);
@@ -406,7 +416,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     // (seen from behind, the name on the roof is the one that is turned: it never reads the wrong way round)
     const turned = dot(add(eye, base, -1), way([0, 0, 1])) < SIGN_OUT;
     if (sign) { set(P.house, { ...house, uSheet: sign.sheet }); gl.bindVertexArray(sign.a); gl.drawElements(gl.TRIANGLES, sign.solid, gl.UNSIGNED_SHORT, turned ? sign.behind * 2 : 0); }
-    set(P.house, { ...house, uSheet: eyesT, uGlow: 0.75, uRide: STILL }); gl.bindVertexArray(eyed.a); gl.drawElements(gl.TRIANGLES, gaze.pieces.quads * 6, gl.UNSIGNED_SHORT, 0);
+    set(P.house, { ...house, uSheet: eyesT, uGlow: 0.75, uHis: 1, uRide: STILL }); gl.bindVertexArray(eyed.a); gl.drawElements(gl.TRIANGLES, gaze.pieces.quads * 6, gl.UNSIGNED_SHORT, 0);
     set(P.city, { ...solid, uSheet: sheets.city, uBone0: B_CITY }); gl.bindVertexArray(meshes.city.a); gl.drawElements(gl.TRIANGLES, meshes.city.count, gl.UNSIGNED_SHORT, 0);
     set(P.god, { ...solid, uSheet: sheets.god, uBone0: B_GOD, uFronts: rig.fronts, uT: t }); gl.bindVertexArray(meshes.god.a); gl.drawElements(gl.TRIANGLES, meshes.god.count, gl.UNSIGNED_SHORT, 0);
     set(P.rail, { ...solid, uSheet: sheets.track, uBone0: 0, uShadow: shadow, uLamps: LAMPS, uMid: ring.c, uAcross: ring.right, uOut: ring.out }); gl.bindVertexArray(meshes.track.a); gl.drawElements(gl.TRIANGLES, meshes.track.count, gl.UNSIGNED_SHORT, 0);
@@ -445,12 +455,16 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     }
 
     // ---- all of it in one, inked; then out of focus
-    const spot = [h2[0] * W * g.ss, (1 - h2[1]) * H * g.ss], glass = u < 0 ? 0 : ease(u);
-    paint(B.pic, P.ink, { uC: HI.t[0], uB: HI.t[1], uDepth: HI.t[2], uSky: B.sky.t[0], uCloud: B.cloud.t[0], uNF: [NEAR, FAR], uInk: [Math.max(1, g.ss * s.line * U), s.near, 0.9, s.rim], uFocus: focus, uHoleAt: spot, uMaxR: 26 * U, uSkyR: (1.2 + SPACE_SOFT * s.deep) * U, uHisR: Math.max(0, Math.abs(1 / sharp - 1 / 120) * coef - 0.35 * U), uKeep: [open, near, near, near], uSS: g.ss });
+    const spot = [h2[0] * W * g.ss, (1 - h2[1]) * H * g.ss], glass = u < 0 ? 0 : ease(u), rim = roomy(s);
+    paint(B.pic, P.ink, { uC: HI.t[0], uB: HI.t[1], uDepth: HI.t[2], uSky: B.sky.t[0], uCloud: B.cloud.t[0], uNF: [NEAR, FAR], uInk: [Math.max(1, g.ss * s.line * U), s.near, 0.9, s.rim], uFocus: focus, uHoleAt: spot, uMaxR: 26 * U, uSkyR: (1.2 + SPACE_SOFT * s.deep) * U, uLensK: 1 - s.deep, uSS: g.ss });
+    // (the holograms' light: what falls on things goes soft with them, what hangs in the air is as sharp as the lens is so far off: before the lens where that is soft, after it where it is sharp)
+    const lamps = u < 0 && stage.glow ? thrown.aim(stage.glow, { w: W, h: H, k: cssK, px: U, lens: [tx, ty], eye, fwd, right, up, thrower: there(THROWS_FACE), soft: (z) => (Math.max(0, Math.abs(1 / sharp - 1 / z) * coef - 0.35 * U) * (1 - s.deep)) / U, seen: { uC: HI.t[0], uDepth: HI.t[2], uCloud: B.cloud.t[0], uCloudZ: B.cloud.t[1], uNF: [NEAR, FAR], uSS: g.ss }, hole: beamsAt(sky_.ahead) * s.hole * (1 - 0.6 * ears.eclipse), sky: sky_, marks }) : null;
+    lamps?.before(B.pic);
     paint(B.half, P.half, { uA: B.pic.t[0] }); paint(B.most, P.most, { uA: B.half.t[0] }); paint(B.blur, P.blur, { uA: B.half.t[0], uMost: B.most.t[0], uCat: 0.55, uN: g.taps }); paint(B.out, P.settle, { uA: B.pic.t[0], uB: B.blur.t[0] });
+    lamps?.after(B.out);
     // ---- the dust
     const discR = (0.165 * across * px) / H, drift = [ring.right[0] * -4 * t, 1.5 * t, ring.right[2] * -4 * t];
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); set(P.dust, { ...common, uDrift: drift, uFocus: [sharp, coef * open, 0.35 * U], uHoleAt: [h2[0] * 2 - 1, 1 - h2[1] * 2], uPx: px, uW: U, uWarm: s.warm, uDisc: discR * 1.05, uAsp: W / H }); gl.bindVertexArray(empty); gl.drawArrays(gl.POINTS, 0, u < 0 ? g.dust : g.dust * 2); gl.disable(gl.BLEND);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); set(P.dust, { ...common, uDrift: drift, uFocus: [sharp, coef * (1 - s.deep), 0.35 * U], uHoleAt: [h2[0] * 2 - 1, 1 - h2[1] * 2], uPx: px, uW: U, uWarm: s.warm, uDisc: discR * 1.05, uAsp: W / H }); gl.bindVertexArray(empty); gl.drawArrays(gl.POINTS, 0, u < 0 ? g.dust : g.dust * 2); gl.disable(gl.BLEND);
 
     // ---- the glass: what glows spreads, the hole streams
     const soften = (from: Target, by: Target, to: Target, r: number): void => { const n = Math.min(10, Math.ceil(r * 1.25 + 0.5)); paint(by, P.gauss, { uA: from.t[0], uDir: [1 / from.w, 0], uR: r, uN: n }); paint(to, P.gauss, { uA: by.t[0], uDir: [0, 1 / by.h], uR: r, uN: n }); };
@@ -458,7 +472,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     paint(B.k0, P.gauss, { uA: B.q0.t[0], uDir: [1 / B.k0.w, 0], uR: 17 * U, uN: Math.ceil(19 * U) }); paint(B.k1, P.gauss, { uA: B.k0.t[0], uDir: [0, 1 / B.k0.h], uR: 1.3, uN: 1 });
     // (the beams only where the hole is before the lens)
     if (beams > 0) { paint(B.r0, P.free, { uSky: B.sky.t[0], uCloud: B.cloud.t[0], uDepth: HI.t[2], uNF: [NEAR, FAR] }); paint(B.r1, P.ray, { uA: B.r0.t[0], uAt: [h2[0], 1 - h2[1]], uAsp: W / H, uDisc: discR, uT: calm ? 0 : t, uN: g.rays }); soften(B.r1, B.r0, B.r1, 1.6); }
-    paint(null, P.final, { uA: B.out.t[0], uB1: B.q2.t[0], uB2: B.e0.t[0], uB3: B.s0.t[0], uStreak: B.k1.t[0], uRays: B.r1.t[0], uGlass: [(0.01 + 0.03 * glass) * (0.35 + 0.65 * near), (0.01 + 0.03 * glass) * near], uGrade: [0.42, 0.18, 1.12, 1.04], uShade: s.shade, uLight: s.light, uAsp: H / W, uVeil: s.veil, uRayK: (0.7 + 0.5 * glass) * beams, uDark: 1 - ease(fallen * 1.9) });
+    paint(null, P.final, { uA: B.out.t[0], uB1: B.q2.t[0], uB2: B.e0.t[0], uB3: B.s0.t[0], uStreak: B.k1.t[0], uRays: B.r1.t[0], uGlass: [(0.01 + 0.03 * glass) * (0.35 + 0.65 * rim), (0.01 + 0.03 * glass) * rim], uGrade: [0.42, 0.18, 1.12, 1.04], uShade: s.shade, uLight: s.light, uAsp: H / W, uVeil: s.veil, uRayK: (0.7 + 0.5 * glass) * beams, uDark: 1 - ease(fallen * 1.9) });
     if (fallen > 0) walls(t, fallen);
   }
   /** THE DISC'S CELLS, kept until it turns by a dot, the lens draws it larger or shows a part of it that is not there yet: which cells can be seen is
@@ -547,12 +561,12 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const lost = (): void => { stage.run(false); if (!ended) stage.onLost?.(); };
   canvas.addEventListener('webglcontextlost', lost);
   const stage: FilmStage = {
-    canvas, marks, heard: ears, onFrame: null, onLost: null,
-    go(to) { const at = clamp(to, 0, STORY.length - 1); if (at !== place) moved = 0.15; place = at; if (calm && !going) requestAnimationFrame(() => paintOne()); },
+    canvas, marks, heard: ears, get turned() { const l = calm ? 0 : lapAt(clock); return l - 360 * Math.round(l / 360); }, glow: null, place: null, sky: sky_, onFrame: null, onLost: null,
+    go(to, shot) { const at = clamp(to, 0, STORY.length - 1); if (at !== place) moved = 0.15; place = at; leaping = shot ?? null; if (calm && !going) requestAnimationFrame(() => paintOne()); },
     resize() { if (ended || gl.isContextLost()) return; if (measure() || !going) paintOne(); },
     run(on) { if (on === going || ended) return; going = on && !calm; before = called = 0; times.length = calls.length = 0; if (going) raf = requestAnimationFrame(frame); else { cancelAnimationFrame(raf); if (on) paintOne(); } },
     fly() { flying = 0; stage.resize(); stage.run(true); return new Promise((r) => { landed = r; }); },
-    destroy() { if (ended) return; stage.run(false); ended = true; canvas.removeEventListener('webglcontextlost', lost); let_go(); gl.getExtension('WEBGL_lose_context')?.loseContext(); stage.onFrame = stage.onLost = null; delete (window as unknown as { rvlFilm?: unknown }).rvlFilm; },
+    destroy() { if (ended) return; stage.run(false); ended = true; canvas.removeEventListener('webglcontextlost', lost); let_go(); gl.getExtension('WEBGL_lose_context')?.loseContext(); stage.onFrame = stage.onLost = stage.place = stage.glow = null; delete (window as unknown as { rvlFilm?: unknown }).rvlFilm; },
   };
   measure();
   gl.getError();

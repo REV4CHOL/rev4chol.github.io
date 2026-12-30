@@ -54,7 +54,7 @@ vec4 texels(bool some) { vec2 w = vec2(length(vec2(dFdx(vT.x), dFdy(vT.x))), len
   vec2 o = min(w, 12.0) * 0.25; return 0.25 * (texelFetch(uSheet, ivec2(vT + o), 0) + texelFetch(uSheet, ivec2(vT - o), 0) + texelFetch(uSheet, ivec2(vT + vec2(o.x, -o.y)), 0) + texelFetch(uSheet, ivec2(vT + vec2(-o.x, o.y)), 0)); }`;
 
 export const HOUSEF = `${HEAD}${AIR}${SAYS}${SURFACE}
-uniform float uRoom[14], uGlass, uSign, uEyeK, uGlow, uFrom; uniform vec3 uS0, uS1, uLampC; uniform vec4 uLamp; flat in ivec4 vOwn;
+uniform float uRoom[14], uGlass, uSign, uEyeK, uGlow, uFrom, uHis; uniform vec3 uS0, uS1, uLampC; uniform vec4 uLamp; flat in ivec4 vOwn;
 vec4 means() {
   vec2 w = vec2(length(vec2(dFdx(vT.x), dFdy(vT.x))), length(vec2(dFdx(vT.y), dFdy(vT.y)))); if (vOwn.x < 0) return texelFetch(uSheet, ivec2(vT), 0); if (max(w.x, w.y) < uFrom) return texelFetch(uSheet, clamp(ivec2(vT), vOwn.xy, vOwn.zw), 0);
   vec2 o = min(w, 12.0) * 0.25; vec4 sum = vec4(0.0); for (int i = 0; i < 4; i++) { vec4 q = texelFetch(uSheet, clamp(ivec2(vT + o * vec2(float(i & 1) * 2.0 - 1.0, float(i >> 1) * 2.0 - 1.0)), vOwn.xy, vOwn.zw), 0); sum += vec4(q.rgb * q.a, q.a) * 0.25; } return vec4(sum.rgb / max(sum.a, 0.004), sum.a);
@@ -72,7 +72,7 @@ void main() {
   if (vB.y > 5080) { float w = min(c.r, min(c.g, c.b)); c = mix(c, vec3(0.42, 0.36, 0.72) * w, 0.55 * smoothstep(0.15, 0.7, w)) * uEyeK; }
   else if (vB.y > 5009) c *= uRoom[vB.y - 5010];
   else if (vB.x > 0) c *= uSign;
-  oC = vec4(air(c, dist, ray, 0.6) * t.a, t.a); says(vB.x == 0 ? 5000 : 5001, 1);
+  oC = vec4(air(c, dist, ray, 0.6) * t.a, t.a); says(vB.x == 0 ? 5000 : 5001, uHis > 0.5 ? 6 : 1); // (his eyes are painted here too, and are his)
 }`;
 
 const TONES = `uniform sampler2D uPal; vec3 tone(int row, int i) { return texelFetch(uPal, ivec2(i, row), 0).rgb; }
@@ -223,7 +223,7 @@ void main() {
 const DEPTHS = `uniform vec2 uNF; float far_(float z) { return uNF.x * uNF.y / (uNF.y - z * (uNF.y - uNF.x)); }`;
 /** a black line where one body stands before another; an edge with the light behind it burns */
 export const INKF = `${HEAD}${DEPTHS}
-in vec2 vQ; out vec4 oC; uniform sampler2D uC, uB, uDepth, uSky, uCloud; uniform vec4 uInk; uniform vec3 uFocus; uniform vec2 uHoleAt; uniform float uMaxR, uSkyR, uHisR; uniform vec4 uKeep; uniform int uSS; bool his = false; float keep = 1.0; // (how much of the lens's softness: the building and the city, him, the rails, the clouds)
+in vec2 vQ; out vec4 oC; uniform sampler2D uC, uB, uDepth, uSky, uCloud; uniform vec4 uInk; uniform vec3 uFocus; uniform vec2 uHoleAt; uniform float uMaxR, uSkyR, uLensK; uniform int uSS; bool his = false; float keep = 1.0; // (how much of the lens's softness: only the building and the city ever have any; he, the rails and the clouds are always sharp)
 float soft(float d) { return min(uMaxR, max(0.0, abs(1.0 / uFocus.x - 1.0 / d) * uFocus.y - uFocus.z)); }
 ivec2 S; int body(vec4 b) { return int(b.x * 255.0 + 0.5) + int(b.y * 255.0 + 0.5) * 256 + int(b.z * 255.0 + 0.5) * 65536; }
 void look(ivec2 p, out float d, out int b) { p = clamp(p, ivec2(0), S); float z = texelFetch(uDepth, p, 0).x; d = z >= 1.0 ? 1e6 : far_(z); b = z >= 1.0 ? -1 : body(texelFetch(uB, p, 0)); }
@@ -236,7 +236,7 @@ bool before(ivec2 p, float d, int b) { return farAt(p) < d && other(p, b); }
 float lit(ivec2 p, vec2 to, float d, int b) { ivec2 q = p + ivec2(floor(to + 0.5)); float e = farAt(q), o = e > d + 26.0 ? 1.0 : e > d + uInk.y && other(q, b) ? 0.6 : 0.0;
   if (o > 0.0) for (int i = 0; i < 2; i++) { float s = i == 0 ? 0.42 : -0.42; vec2 t = (to * 0.9 + vec2(-to.y, to.x) * s) * 1.35; q = p + ivec2(floor(t + 0.5)); e = farAt(q); if (e < d + 26.0 && (e < d + uInk.y || !other(q, b))) return 0.0; } return o; }
 vec3 one(ivec2 p, out float d) {
-  int b; look(p, d, b); if (b < 0) return vec3(0.0); vec3 c = texelFetch(uC, p, 0).rgb; int how = b >> 16; his = how == 4 || how == 6; keep = his ? uKeep.y : how == 3 || how == 7 ? uKeep.z : uKeep.x;
+  int b; look(p, d, b); if (b < 0) return vec3(0.0); vec3 c = texelFetch(uC, p, 0).rgb; int how = b >> 16; his = how == 4 || how == 6; keep = his || how == 3 || how == 7 ? 0.0 : uLensK;
   if (how > 1 && how < 5) { float wide = max(1.0, uInk.x * (how == 4 ? 1.2 : how == 3 ? 0.85 : 1.0)), step_ = (how == 4 ? 2.0 : how == 3 ? mix(0.35, 1.2, smoothstep(200.0, 400.0, d)) : 0.35) * (0.6 + d * 0.004), ink = 0.0, open = 0.0; int w = int(wide + 0.5); vec2 to = normalize(uHoleAt - vec2(p));
     if (before(p + ivec2(w, 0), d - step_, b) || before(p + ivec2(-w, 0), d - step_, b) || before(p + ivec2(0, w), d - step_, b) || before(p + ivec2(0, -w), d - step_, b)) ink = 1.0;
     open = max(lit(p, to * wide * 1.6, d, b), 0.78 * lit(p, vec2(0.0, wide * 1.6), d, b));
@@ -246,8 +246,8 @@ vec3 one(ivec2 p, out float d) {
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy); S = textureSize(uDepth, 0) - 1; vec3 c = vec3(0.0); float d, w = 0.0, n = 0.0;
   if (uSS == 1) { c = one(at, d); if (d < 1e5) { w = 1.0; n = d; } } else for (int i = 0; i < 4; i++) { c += one(at * 2 + ivec2(i & 1, i >> 1), d) * 0.25; if (d < 1e5) { w += 0.25; n += 0.25 * d; } }
-  vec3 sky = texelFetch(uSky, at, 0).rgb; c += sky * (1.0 - w); vec4 k = texture(uCloud, vQ); float r = w > 0.45 ? (his ? min(soft(n / w), uHisR) : soft(n / w)) * keep : uSkyR; if (w > 0.45 && n / w < uFocus.x) r = -r;
-  c = c * (1.0 - k.a) + k.rgb; oC = vec4(min(c, vec3(24.0)), mix(r, soft(260.0) * uKeep.w, k.a * step(0.2, k.a)));
+  vec3 sky = texelFetch(uSky, at, 0).rgb; c += sky * (1.0 - w); vec4 k = texture(uCloud, vQ); float r = w > 0.45 ? soft(n / w) * keep : uSkyR; if (w > 0.45 && n / w < uFocus.x) r = -r;
+  c = c * (1.0 - k.a) + k.rgb; oC = vec4(min(c, vec3(24.0)), r * (1.0 - k.a * step(0.2, k.a)));
 }`;
 
 // ---------------------------------------------------------------- the lens
