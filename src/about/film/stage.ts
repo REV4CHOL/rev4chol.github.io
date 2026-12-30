@@ -6,6 +6,7 @@
  *  on weaker devices": the buffers are the size of the picture, no larger than the grade says, and all of it goes when the film ends. */
 import { partAt } from '../../works/overseer/city-plan';
 import { roadsOf, seenOf } from './traffic';
+import type { AboutFact } from '../../lib/content';
 import { quality, startTier } from '../../lib/quality';
 import type { FilmStage, Mark, OpenStage } from './contract';
 import { paintBacks } from './backs';
@@ -14,20 +15,22 @@ import type { Pieces } from './life/pieces';
 import { earAt, eclipseOf, openEars } from './heard';
 import { facesFor, paintWords, type PaintedWords } from './painted';
 import { CLOUDS, cloudAt, comes, type Place } from './clouds';
+import { factPrograms, openFacts } from './facts';
+import { FACTS_AT } from './facts-ride';
 import { EYES, openGaze } from './gaze';
-import { blocksOf, carrierOf, middles, openRig, pulses, swell } from './rig';
+import { blocksOf, carrierOf, faceBoxes, middles, openRig, pulses, swell } from './rig';
 import * as G from './shaders';
 import { FALL, FLIGHT, HOLE, SIZE, STORY, beamsAt, flightAt, goneBy, handheld, inHouse, lapAt, lookOf, onHim, shotAt, sideOf, SOFT_ON_HIM, type Shot, type V3 } from './story';
 import { loadWorld, UNIT, type Picture, type World } from './world';
 
-/** How fine: the picture's width at the film's own shape, samples a px of a solid's edge, taps of the blur and of the beams, the hole's turning, pictures a second, dust. */
+/** How fine: the picture's width at the film's own shape, samples a px of a solid's edge, taps of the blur and of the beams, the hole's turning, pictures a second, dust, sparks. */
 export const GRADES = [
-  { wide: 960, ss: 1, taps: 14, rays: 14, fine: false, fps: 30, dust: 60 },
-  { wide: 1280, ss: 1, taps: 20, rays: 22, fine: false, fps: 60, dust: 100 },
-  { wide: 1600, ss: 1, taps: 26, rays: 30, fine: true, fps: 60, dust: 140 },
-  { wide: 1600, ss: 2, taps: 32, rays: 36, fine: true, fps: 60, dust: 170 },
-  { wide: 1920, ss: 2, taps: 40, rays: 40, fine: true, fps: 60, dust: 170 },
-  { wide: 2560, ss: 2, taps: 44, rays: 40, fine: true, fps: 60, dust: 170 },
+  { wide: 960, ss: 1, taps: 14, rays: 14, fine: false, fps: 30, dust: 60, sparks: 70 },
+  { wide: 1280, ss: 1, taps: 20, rays: 22, fine: false, fps: 60, dust: 100, sparks: 120 },
+  { wide: 1600, ss: 1, taps: 26, rays: 30, fine: true, fps: 60, dust: 140, sparks: 200 },
+  { wide: 1600, ss: 2, taps: 32, rays: 36, fine: true, fps: 60, dust: 170, sparks: 300 },
+  { wide: 1920, ss: 2, taps: 40, rays: 40, fine: true, fps: 60, dust: 170, sparks: 420 },
+  { wide: 2560, ss: 2, taps: 44, rays: 40, fine: true, fps: 60, dust: 170, sparks: 420 },
 ] as const;
 const OPENS = [0, 1, 4] as const;
 /** what a grade costs beside another, as measured on the weakest graphics at hand (2026-12-30) */
@@ -66,24 +69,22 @@ interface Program { p: WebGLProgram; u: Map<string, { at: WebGLUniformLocation; 
 interface Target { f: WebGLFramebuffer; t: WebGLTexture[]; w: number; h: number }
 type Values = Record<string, number | ArrayLike<number> | WebGLTexture>;
 
-export const openStage: OpenStage = async (canvas, { calm, words }) => {
+export const openStage: OpenStage = async (canvas, { calm, words, facts }) => {
   const made = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   if (!made) throw new Error('no WebGL2');
   // (a film that cannot open leaves nothing on the card for the page that is put up instead)
-  try { return await build(made, canvas, calm, words); } catch (e) { made.getExtension('WEBGL_lose_context')?.loseContext(); throw e; }
+  try { return await build(made, canvas, calm, words, facts); } catch (e) { made.getExtension('WEBGL_lose_context')?.loseContext(); throw e; }
 };
 
-async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm: boolean, words?: PaintedWords): Promise<FilmStage> {
+async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm: boolean, words?: PaintedWords, facts?: readonly AboutFact[]): Promise<FilmStage> {
   if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('no float buffers');
   if ((gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) < 8192) throw new Error('its pictures are too large for this card');
   const quick = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
   const clockOf = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
 
   /* ---------------------------------------------------------------- the programs: all asked for at once, waited for without holding the page */
-  // (PROTOTYPE, only where a bench asks for it: the facts as solid letters, facts.ts)
-  const bench = window as unknown as { FACTS?: 'A' | 'B' | 'C'; FACTS_T?: number; FACTS_VAL?: string; FACTS_MARK?: 1 | 2 | 3 | 4 }, thrown = bench.FACTS ? await import('./facts') : null;
   const asked = Object.entries({
-    ...thrown?.factPrograms,
+    ...(facts?.length ? factPrograms : null),
     house: [G.solidV(true), G.HOUSEF], city: [G.solidV(false), G.CITYF], rail: [G.solidV(false), G.RAILF], god: [G.GODV, G.GODF], cloud: [G.CLOUDV, G.CLOUDF], mist: [G.QUAD, G.MISTF], sky: [G.QUAD, G.SKYF], ink: [G.QUAD, G.INKF],
     half: [G.QUAD, G.HALFF], most: [G.QUAD, G.MOSTF], blur: [G.QUAD, G.BLURF], settle: [G.QUAD, G.SETTLEF], bright: [G.QUAD, G.BRIGHTF], gauss: [G.QUAD, G.GAUSSF], free: [G.QUAD, G.FREEF], ray: [G.QUAD, G.RAYF], dust: [G.DUSTV, G.DUSTF], final: [G.QUAD, G.FINALF], walls: [G.QUAD, G.WALLSF],
   }).map(([name, sources]) => {
@@ -95,6 +96,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   if (quick) for (let i = 0; i < 600 && !asked.every(({ p }) => gl.isContextLost() || gl.getProgramParameter(p, quick.COMPLETION_STATUS_KHR)); i++) await new Promise((r) => setTimeout(r, 30));
   const P = {} as Record<string, Program>;
   for (const { name, p, shaders } of asked) {
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && name in factPrograms) continue; // (the film goes on without it)
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`the film's ${name}: ${shaders.map((s) => gl.getShaderInfoLog(s)).join(' ')} ${gl.getProgramInfoLog(p)}`);
     shaders.forEach((s) => gl.deleteShader(s));
     const u: Program['u'] = new Map();
@@ -219,8 +221,8 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   [[3, 0], [2, 3], [4, 5], [4, 9], [2, 13]].forEach(([n, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, EACH * 4, at * 4); gl.vertexAttribDivisor(i, 1); });
   gl.bindVertexArray(null);
 
-  const fx = thrown && bench.FACTS ? await thrown.openFacts({ gl, quads: quadsAt, set: (name, v) => set(P[name], v), table: (rows, data) => texture(3, rows, data, FULL), cells: (w, h, px) => texture(w, h, px), smooth: (c) => texture(0, 0, c, RGBA, true) }, (await (await import('../../lib/content')).loadAbout()).facts.map((f, i) => (i === 0 && bench.FACTS_VAL ? { ...f, v: bench.FACTS_VAL } : f)), bench.FACTS, bench.FACTS_MARK ?? 1) : null, lensM = new Float32Array(16);
-  if (fx) (window as unknown as { FACTS_COST?: unknown }).FACTS_COST = fx.cost;
+  /** THE FACTS as letters out of the hole (facts.ts). Whatever keeps them from being made, the film goes on, and the page says them in plain text. */
+  const fx = facts?.length && Object.keys(factPrograms).every((name) => P[name]) ? await openFacts({ gl, set: (name, v) => set(P[name], v), table: (rows, data) => texture(4, rows, data, FULL), cells: (w, h, px) => texture(w, h, px), smooth: (c) => texture(0, 0, c, RGBA, true) }, facts).catch((e: unknown) => { console.warn('[revachol] the facts stand in plain text', e); return null; }) : null;
 
   /* ---------------------------------------------------------------- where things are */
   const { ring } = head, fr0 = head.fr, base0 = head.base;
@@ -307,7 +309,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const pinned = /[?&]film-grade=(\d)/.exec(location.search), asked_ = pinned ?? /[?&]film-open=(\d)/.exec(location.search);
   if (asked_) grade = Math.min(ceiling, +asked_[1]);
   if (pinned) ceiling = grade;
-  let place = 0, flying = -1, clock = 0, skyKey = '';
+  let place = 0, bound = 0, flying = -1, clock = 0, skyKey = '';
   /** px of the picture a CSS px takes at a grade: never more than the screen has */
   const finer = (g: number): number => Math.min(window.devicePixelRatio || 1, GRADES[g].wide / SHAPE / (2 * TALL * focal), 4096 / boxW);
   /** Sets the picture's size; true when it is another than before (the canvas is then empty). */
@@ -330,18 +332,38 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const paint = (t: Target | null, p: Program, v: Values): void => { into(t); set(p, v); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); };
 
   /* ---------------------------------------------------------------- one picture */
-  const none: Mark = { x: 0, y: 0, k: 0, on: 0 }, marks: FilmStage['marks'] = { face: { ...none }, signal: { ...none }, facts: { ...none }, roofFace: { ...none }, roofSignal: { ...none } };
+  const none: Mark = { x: 0, y: 0, k: 0, on: 0 }, marks: FilmStage['marks'] = { face: { ...none }, signal: { ...none }, roofFace: { ...none }, roofSignal: { ...none } };
   const VP = new Float32Array(16), ears = openEars();
   /** which way it is, whatever its height */
   const level = (v: ArrayLike<number>): Vec => { const k = -dot(ring.up, v); return norm([v[0] + ring.up[0] * k, v[1] + ring.up[1] * k, v[2] + ring.up[2] * k]); };
   /** his middle, the breast and the head */
   const HIM: Vec = (() => { const m = head.meshes.god, P = new Float32Array(world.data, m.P, m.vertices * 3), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < P.length; i++) { lo[i % 3] = Math.min(lo[i % 3], P[i]); hi[i % 3] = Math.max(hi[i % 3], P[i]); } return lo.map((v, i) => (v + hi[i]) / 2); })();
   let drawnTurn = -1, over: Shot | null = null, still = false;
+  /** THE FACTS stand in the space of their own stop, which rides with the train and keeps its heading in the world: its three ways, and where it is from the
+   *  train's foot; the lens, and his face, as seen from there */
+  const factsAt = STORY[FACTS_AT], home = (d: V3 | Vec): Vec => [0, 1, 2].map((i) => fr0.ahead[i] * d[0] + fr0.up[i] * d[1] + fr0.out[i] * d[2]), factsWays = (() => { const f = norm(home(lookOf(factsAt.yaw, factsAt.pitch))), r = norm(cross(f, [...fr0.up])); return [r, cross(r, f), f]; })(), factsFrom = home(factsAt.eye);
+  const factsL = new Float32Array(16), factsEye = new Float32Array(3), box = faceBoxes(head.god.names, body.blocks, his), faceNow = new Float32Array(48), factsOrigin = factsL.subarray(12, 15);
+  factsWays.forEach((v, i) => factsL.set(v, i * 4)); factsL[15] = 1;
+  let wide = 0, was = 0;
+  function standFacts(t: number, eye: Vec, tx: number): void {
+    const { ride } = fx!, ways = factsWays, at = factsOrigin;
+    if (tx !== wide && flying < 0) ride.fit((wide = tx));
+    for (let i = 0; i < 3; i++) at[i] = base[i] + factsFrom[i];
+    for (let k = 0; k < 3; k++) factsEye[k] = (eye[0] - at[0]) * ways[k][0] + (eye[1] - at[1]) * ways[k][1] + (eye[2] - at[2]) * ways[k][2];
+    for (let i = 0; i < 16; i++) {
+      const m = rig.moves[box.bones[i >> 3]], x = box.at[i * 3], y = box.at[i * 3 + 1], z = box.at[i * 3 + 2], X = m[0] * x + m[1] * y + m[2] * z + m[3] - at[0], Y = m[4] * x + m[5] * y + m[6] * z + m[7] - at[1], Z = m[8] * x + m[9] * y + m[10] * z + m[11] - at[2];
+      for (let k = 0; k < 3; k++) faceNow[i * 3 + k] = X * ways[k][0] + Y * ways[k][1] + Z * ways[k][2];
+    }
+    ride.sees(faceNow);
+    if (calm) ride.stand(place === FACTS_AT); else ride.step(Math.max(0, t - was), place, bound);
+    was = t;
+    if (ride.up) fx!.pose(t, VP, factsL, factsEye, W, H, GRADES[grade].sparks);
+  }
   /** how much of the camera's haste is in the hand now, 0..1, and for how long still, s; the whole rounds the train has gone, as a held camera counts them */
   let rush = 0, moved = 0, rounds = 0, pressed = 0;
   function hasten(dt: number): void { moved = Math.max(0, moved - dt); rush += ((moved > 0 ? 1 : 0) - rush) * (1 - Math.exp(-dt * 2.6)); }
   function draw(t: number): void {
-    const g = GRADES[grade], u = flying < 0 ? -1 : clamp(flying / FLIGHT), s = over ?? (u < 0 ? (fx && place > 7.99 && place < 8.01 ? fx.shot : shotAt(place)) : flightAt(shotAt(place), u, pressed)), fallen = flying < 0 ? 0 : clamp((flying - FLIGHT * 0.86) / FALL), deepIn = fallen >= 1;
+    const g = GRADES[grade], u = flying < 0 ? -1 : clamp(flying / FLIGHT), s = over ?? (u < 0 ? shotAt(place) : flightAt(shotAt(place), u, pressed)), fallen = flying < 0 ? 0 : clamp((flying - FLIGHT * 0.86) / FALL), deepIn = fallen >= 1;
     if (deepIn) { walls(t, 1); return; }
     const px = focal * cssK, U = px / PAINTED;
     // the lens; at rest it is never quite still, as in a hand
@@ -357,14 +379,15 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     for (let c = 0; c < 4; c++) { const x = c < 3 ? right[c] : -dot(right, eye), y = c < 3 ? up[c] : -dot(up, eye), z = c < 3 ? -fwd[c] : dot(fwd, eye); VP[c * 4] = x / tx; VP[c * 4 + 1] = y / ty; VP[c * 4 + 2] = a * z + (c === 3 ? b : 0); VP[c * 4 + 3] = -z; }
     const project = (p: Vec): [number, number, number] => { const d = add(p, eye, -1), z = dot(d, fwd); return [(dot(d, right) / z / tx) * 0.5 + 0.5, 0.5 - (dot(d, up) / z / ty) * 0.5, z]; };
     const mark = (m: Mark, p: Vec, on: number, k = 0): void => { const [x, y, z] = project(p); m.x = x * boxW; m.y = y * boxH; m.k = k || focal / Math.max(1, z); m.on = z > 4 ? on : 0; };
-    mark(marks.face, there(FACE), s.face); mark(marks.roofFace, there(THROWS_FACE), s.face); mark(marks.signal, add(add(base, seen(last.eye)), through(last, 0.575, 0.24), 128), s.signal); mark(marks.roofSignal, there(THROWS_SIGNAL), s.signal); mark(marks.facts, add(eye, through(STORY[8], 0.588, 0.315), 1500), s.facts, focal / PAINTED);
-
-    if (fx) { const at0 = add(base, seen(fx.shot.eye)), b0 = basis(fx.shot); [b0.right, b0.up, b0.fwd, at0].forEach((v, i) => lensM.set(v, i * 4)); lensM[15] = 1; fx.pose(t, bench.FACTS_T ?? t); }
+    mark(marks.face, there(FACE), s.face); mark(marks.roofFace, there(THROWS_FACE), s.face); mark(marks.signal, add(add(base, seen(last.eye)), through(last, 0.575, 0.24), 128), s.signal); mark(marks.roofSignal, there(THROWS_SIGNAL), s.signal);
     // what the sound hears: him, the hole, the building
     earAt(ears.him, add(HIM, eye, -1), right, fwd, 340, 850); earAt(ears.house, add(there([-16, 30, 16]), eye, -1), right, fwd, 26, 210); earAt(ears.hole, holeDir.map((v) => v * 1500 * Math.pow(0.2, Math.max(0, u))), right, fwd, 300, 3000);
     ears.clock = t; ears.place = place; ears.rush = rush; ears.flying = flying; ears.rooms = s.rooms; ears.eclipse = eclipseOf(level(add(HIM, eye, -1)), level(holeDir));
 
-    pose(t); ears.pulse = calm ? 0 : pulses(t); ears.turning = rig.turning;
+    pose(t);
+    // (only while they are called, or there: else nothing of them is worked out)
+    if (fx && (fx.ride.up || Math.abs(place - FACTS_AT) < 0.2)) standFacts(t, eye, tx); else was = t;
+    ears.pulse = calm ? 0 : pulses(t); ears.turning = rig.turning;
     gl.bindTexture(gl.TEXTURE_2D, bonesT); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 3, B_ROWS, gl.RGBA, gl.FLOAT, bones);
 
     const HI = B.hi, common: Values = { uVP: VP, uEye: eye, uFwd: fwd, uRight: right, uUp: up, uHoleDir: holeDir, uSun: add(base, add(SUN, base0, -1)), uHome: homeM }, [hisX, hisY, hisFar] = project(HIM), held = onHim(s.his, hisX, hisY, hisFar), sharp = held > 0 ? Math.exp(Math.log(s.sharp) * (1 - held) + Math.log(hisFar) * held) : s.sharp;
@@ -388,7 +411,8 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     set(P.city, { ...solid, uSheet: sheets.city, uBone0: B_CITY }); gl.bindVertexArray(meshes.city.a); gl.drawElements(gl.TRIANGLES, meshes.city.count, gl.UNSIGNED_SHORT, 0);
     set(P.god, { ...solid, uSheet: sheets.god, uBone0: B_GOD, uFronts: rig.fronts, uT: t }); gl.bindVertexArray(meshes.god.a); gl.drawElements(gl.TRIANGLES, meshes.god.count, gl.UNSIGNED_SHORT, 0);
     set(P.rail, { ...solid, uSheet: sheets.track, uBone0: 0, uShadow: shadow, uLamps: LAMPS, uMid: ring.c, uAcross: ring.right, uOut: ring.out }); gl.bindVertexArray(meshes.track.a); gl.drawElements(gl.TRIANGLES, meshes.track.count, gl.UNSIGNED_SHORT, 0);
-    if (fx) fx.solid({ uVP: VP, uL: lensM });
+    const told = fx?.ride.up ? fx : null;
+    told?.solid();
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]);
     set(P.house, { ...house, uGlass: 1 }); gl.bindVertexArray(meshes.tower.a); gl.drawElements(gl.TRIANGLES, meshes.tower.count - meshes.tower.solid, gl.UNSIGNED_SHORT, meshes.tower.solid * 2);
     if (life.pieces.quads > life.solid) { set(P.house, { ...house, uSheet: sheets.life, uGlass: 1 }); gl.bindVertexArray(living.a); gl.drawElements(gl.TRIANGLES, (life.pieces.quads - life.solid) * 6, gl.UNSIGNED_SHORT, life.solid * 12); }
@@ -420,13 +444,13 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
 
     // ---- all of it in one, inked; then out of focus
     const spot = [h2[0] * W * g.ss, (1 - h2[1]) * H * g.ss], glass = u < 0 ? 0 : ease(u);
-    paint(B.pic, P.ink, { uC: HI.t[0], uB: HI.t[1], uDepth: HI.t[2], uSky: B.sky.t[0], uCloud: B.cloud.t[0], uNF: [NEAR, FAR], uInk: [Math.max(1, g.ss * s.line * U), s.near, 0.9, s.rim], uFocus: focus, uHoleAt: spot, uMaxR: 26 * U, uSkyR: (1.2 + SPACE_SOFT * s.deep) * U, uHisR: Math.max(0, Math.abs(1 / sharp - 1 / 120) * coef - 0.35 * U), uKeep: [open, near, near, near], uSS: g.ss, ...fx?.bend(W, H, px) });
+    paint(B.pic, P.ink, { uC: HI.t[0], uB: HI.t[1], uDepth: HI.t[2], uSky: B.sky.t[0], uCloud: B.cloud.t[0], uNF: [NEAR, FAR], uInk: [Math.max(1, g.ss * s.line * U), s.near, 0.9, s.rim], uFocus: focus, uHoleAt: spot, uMaxR: 26 * U, uSkyR: (1.2 + SPACE_SOFT * s.deep) * U, uHisR: Math.max(0, Math.abs(1 / sharp - 1 / 120) * coef - 0.35 * U), uKeep: [open, near, near, near], uSS: g.ss, uAuraOn: 0, ...told?.aura });
     paint(B.half, P.half, { uA: B.pic.t[0] }); paint(B.most, P.most, { uA: B.half.t[0] }); paint(B.blur, P.blur, { uA: B.half.t[0], uMost: B.most.t[0], uCat: 0.55, uN: g.taps }); paint(B.out, P.settle, { uA: B.pic.t[0], uB: B.blur.t[0] });
     // ---- the dust
     const discR = (0.165 * across * px) / H, drift = [ring.right[0] * -4 * t, 1.5 * t, ring.right[2] * -4 * t];
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); set(P.dust, { ...common, uDrift: drift, uFocus: [sharp, coef * open, 0.35 * U], uHoleAt: [h2[0] * 2 - 1, 1 - h2[1] * 2], uPx: px, uW: U, uWarm: s.warm, uDisc: discR * 1.05, uAsp: W / H }); gl.bindVertexArray(empty); gl.drawArrays(gl.POINTS, 0, u < 0 ? g.dust : g.dust * 2); gl.disable(gl.BLEND);
 
-    if (fx) fx.light({ uVP: VP, uL: lensM, uDepth: HI.t[2], uNF: [NEAR, FAR], uSS: g.ss }, W, H);
+    told?.light(HI.t[2], NEAR, FAR, g.ss, calm);
 
     // ---- the glass: what glows spreads, the hole streams
     const soften = (from: Target, by: Target, to: Target, r: number): void => { const n = Math.min(10, Math.ceil(r * 1.25 + 0.5)); paint(by, P.gauss, { uA: from.t[0], uDir: [1 / from.w, 0], uR: r, uN: n }); paint(to, P.gauss, { uA: by.t[0], uDir: [0, 1 / by.h], uR: r, uN: n }); };
@@ -434,7 +458,9 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     paint(B.k0, P.gauss, { uA: B.q0.t[0], uDir: [1 / B.k0.w, 0], uR: 17 * U, uN: Math.ceil(19 * U) }); paint(B.k1, P.gauss, { uA: B.k0.t[0], uDir: [0, 1 / B.k0.h], uR: 1.3, uN: 1 });
     // (the beams only where the hole is before the lens)
     if (beams > 0) { paint(B.r0, P.free, { uSky: B.sky.t[0], uCloud: B.cloud.t[0], uDepth: HI.t[2], uNF: [NEAR, FAR] }); paint(B.r1, P.ray, { uA: B.r0.t[0], uAt: [h2[0], 1 - h2[1]], uAsp: W / H, uDisc: discR, uT: calm ? 0 : t, uN: g.rays }); soften(B.r1, B.r0, B.r1, 1.6); }
-    paint(null, P.final, { uA: B.out.t[0], uB1: B.q2.t[0], uB2: B.e0.t[0], uB3: B.s0.t[0], uStreak: B.k1.t[0], uRays: B.r1.t[0], uGlass: fx && u < 0 ? [0.0035 + 0.0015 * near, 0.0025 * near] : [(0.01 + 0.03 * glass) * (0.35 + 0.65 * near), (0.01 + 0.03 * glass) * near], uGrade: [0.42, 0.18, 1.12, 1.04], uShade: s.shade, uLight: s.light, uAsp: H / W, uVeil: s.veil, uRayK: (0.7 + 0.5 * glass) * beams, uDark: 1 - ease(fallen * 1.9) });
+    // (where the facts stand the glass is a cleaner one: their edges are read to the picture's side)
+    const plain = 1 - 0.6 * s.facts;
+    paint(null, P.final, { uA: B.out.t[0], uB1: B.q2.t[0], uB2: B.e0.t[0], uB3: B.s0.t[0], uStreak: B.k1.t[0], uRays: B.r1.t[0], uGlass: [(0.01 + 0.03 * glass) * (0.35 + 0.65 * near) * plain, (0.01 + 0.03 * glass) * near * plain], uGrade: [0.42, 0.18, 1.12, 1.04], uShade: s.shade, uLight: s.light, uAsp: H / W, uVeil: s.veil, uRayK: (0.7 + 0.5 * glass) * beams, uDark: 1 - ease(fallen * 1.9) });
     if (fallen > 0) walls(t, fallen);
   }
   function walls(t: number, k: number): void {
@@ -494,8 +520,8 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const lost = (): void => { stage.run(false); if (!ended) stage.onLost?.(); };
   canvas.addEventListener('webglcontextlost', lost);
   const stage: FilmStage = {
-    canvas, marks, heard: ears, onFrame: null, onLost: null,
-    go(to) { const at = clamp(to, 0, STORY.length - 1); if (at !== place) moved = 0.15; place = at; if (calm && !going) requestAnimationFrame(() => paintOne()); },
+    canvas, marks, heard: ears, told: !!fx, onFrame: null, onLost: null,
+    go(to, stop = Math.round(to)) { const at = clamp(to, 0, STORY.length - 1); if (at !== place) moved = 0.15; place = at; bound = stop; if (calm && !going) requestAnimationFrame(() => paintOne()); },
     resize() { if (ended || gl.isContextLost()) return; if (measure() || !going) paintOne(); },
     run(on) { if (on === going || ended) return; going = on && !calm; before = 0; times.length = 0; if (going) raf = requestAnimationFrame(frame); else { cancelAnimationFrame(raf); if (on) paintOne(); } },
     fly() { flying = 0; stage.resize(); stage.run(true); return new Promise((r) => { landed = r; }); },
@@ -504,6 +530,6 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   measure();
   gl.getError();
   // (for the checks, as rvlWorld is for the floor)
-  (window as unknown as { rvlFilm?: unknown }).rvlFilm = { stage, state: () => ({ grade, w: W, h: H, card: +card.toFixed(2), shown, place, flying, error: gl.getError(), disc: drawnTurn }), at: (t: number, p?: number, f = -1, as: Shot | null = null) => { stage.run(false); over = as; still = !!as; rush = 0; clock = t; flying = f; if (p !== undefined) place = p; paintOne(); }, still: () => { paintOne(); return canvas.toDataURL('image/png'); } };
+  (window as unknown as { rvlFilm?: unknown }).rvlFilm = { stage, state: () => ({ grade, w: W, h: H, facts: fx ? fx.ride.u : null, card: +card.toFixed(2), shown, place, flying, error: gl.getError(), disc: drawnTurn }), at: (t: number, p?: number, f = -1, as: Shot | null = null) => { stage.run(false); over = as; still = !!as; rush = 0; clock = t; flying = f; if (p !== undefined) { place = p; bound = Math.round(p); } paintOne(); }, still: () => { paintOne(); return canvas.toDataURL('image/png'); } };
   return stage;
 }

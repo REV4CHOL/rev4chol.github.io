@@ -53,7 +53,7 @@ describe('the frame', () => {
     });
   }
   it("is 1 at 1920 x 1080 and goes with the height, as the stage's picture does; a narrow window's width holds it back", () => {
-    expect(filmFrame(1920, 1080, 100)).toMatchObject({ u: 1, sub: 30, foot: 88, facts: 1, back: 0 });
+    expect(filmFrame(1920, 1080, 100)).toMatchObject({ u: 1, sub: 30, foot: 88 });
     expect(filmFrame(2560, 1080, 100).u).toBe(1);
     expect(filmFrame(2560, 1440, 100).u).toBeCloseTo(4 / 3, 9);
     expect(filmFrame(960, 1040, 100).u).toBeLessThan(0.75);
@@ -245,7 +245,7 @@ describe('what is read, over any picture', () => {
     expect(over(1, shade(/rgba\(var\(--f-ink\), ([\d.]+)\) 3\.4em/)), 'subtitle').toBeGreaterThanOrEqual(4.5);
     expect(over(1, shade(/\.f-cue b::before \{[^}]*background: rgba\(var\(--f-ink\), ([\d.]+)\)/)), 'cue').toBeGreaterThanOrEqual(4.5);
     expect(over(1, shade(/rgba\(var\(--f-ink\), ([\d.]+)\) 62%/)), 'row').toBeGreaterThanOrEqual(4.5);
-    expect(over(0.88, shade(/\.f-facts::before \{[^}]*background: rgba\(6, 6, 12, ([\d.]+)\)/)), 'facts').toBeGreaterThanOrEqual(4.5);
+    expect(over(0.88, shade(/\.f-facts \{[^}]*background: rgba\(6, 6, 12, ([\d.]+)\)/)), 'facts').toBeGreaterThanOrEqual(4.5);
     // (the header's switches end 92 px down; OFF is the dimmest word in it)
     expect(css).toContain(`height: ${VEIL}px; transition: none;`);
     expect((VEIL * 0.62)).toBeGreaterThan(92);

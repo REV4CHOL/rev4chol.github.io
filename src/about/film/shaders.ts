@@ -200,10 +200,10 @@ const DEPTHS = `uniform vec2 uNF; float far_(float z) { return uNF.x * uNF.y / (
 /** a black line where one body stands before another; an edge with the light behind it burns */
 export const INKF = `${HEAD}${DEPTHS}
 in vec2 vQ; out vec4 oC; uniform sampler2D uC, uB, uDepth, uSky, uCloud; uniform vec4 uInk; uniform vec3 uFocus; uniform vec2 uHoleAt; uniform float uMaxR, uSkyR, uHisR; uniform vec4 uKeep; uniform int uSS; bool his = false, ours = false; float keep = 1.0; // (how much of the lens's softness: the building and the city, him, the rails, the clouds)
-// (PROTOTYPE: the facts' own dark behind each line, the light that wavers there, and the shock that runs through it; off unless uAuraOn is set)
-uniform float uAuraOn, uAuraT, uAuraU; uniform vec4 uAura[3], uShock[3]; uniform vec3 uAuraK;
-vec3 aura(vec2 p) { vec3 o = vec3(0.0, 0.0, 1.0); if (uAuraOn < 0.5) return o; for (int i = 0; i < 3; i++) { vec2 q = abs(p - uAura[i].xy) / max(uAura[i].zw, vec2(1.0)); float f = uAuraK[i] > 0.0 ? exp(-pow(q.x, 5.0) * 0.9 - pow(q.y, 2.6) * 0.9) : 0.0; o.z *= 1.0 - uAuraK[i] * f;
-  o.xy += f * uAuraU * vec2(7.0 * sin(p.y / uAuraU * 0.052 + uAuraT * 3.3 + sin(p.x / uAuraU * 0.013)), 4.0 * sin(p.x / uAuraU * 0.031 - uAuraT * 2.6)); vec2 d = p - uShock[i].xy; float r = max(length(d), 1.0), x = (r - uShock[i].z) / (34.0 * uAuraU); o.xy -= d / r * uShock[i].w * exp(-x * x); } o.xy = floor(o.xy / 3.0 + 0.5) * 3.0; return o; }
+// (the facts' own dark behind each line, and the light that wavers there as over a fire; only while they stand: facts.ts)
+uniform float uAuraOn, uAuraT, uAuraU, uAuraK[6]; uniform int uAuraN; uniform vec4 uAura[6];
+vec3 aura(vec2 p) { vec3 o = vec3(0.0, 0.0, 1.0); if (uAuraOn < 0.5) return o; for (int i = 0; i < uAuraN; i++) { vec2 q = abs(p - uAura[i].xy) / max(uAura[i].zw, vec2(1.0)); if (q.x > 1.35 || q.y > 1.8 || uAuraK[i] <= 0.0) continue; float f = exp(-pow(q.x, 5.0) * 0.9 - pow(q.y, 2.6) * 0.9); o.z *= 1.0 - uAuraK[i] * f;
+  o.xy += f * uAuraU * vec2(7.0 * sin(p.y / uAuraU * 0.052 + uAuraT * 3.3 + sin(p.x / uAuraU * 0.013)), 4.0 * sin(p.x / uAuraU * 0.031 - uAuraT * 2.6)); } o.xy = floor(o.xy / 3.0 + 0.5) * 3.0; return o; }
 float soft(float d) { return min(uMaxR, max(0.0, abs(1.0 / uFocus.x - 1.0 / d) * uFocus.y - uFocus.z)); }
 ivec2 S; int body(vec4 b) { return int(b.x * 255.0 + 0.5) + int(b.y * 255.0 + 0.5) * 256 + int(b.z * 255.0 + 0.5) * 65536; }
 void look(ivec2 p, out float d, out int b) { p = clamp(p, ivec2(0), S); float z = texelFetch(uDepth, p, 0).x; d = z >= 1.0 ? 1e6 : far_(z); b = z >= 1.0 ? -1 : body(texelFetch(uB, p, 0)); }
