@@ -81,9 +81,8 @@ describe("a phone's chrome", () => {
   const c = css('components');
   const phone = c.slice(c.indexOf("/* A PHONE'S CHROME"));
 
-  it('drops the bottom readouts and the film count on every page (they were printed over the page\'s text)', () => {
+  it('drops the bottom readouts on every page (they were printed over the page\'s text)', () => {
     expect(phone).toContain('.hud-bl, .hud-br { display: none; }');
-    expect(phone).toContain('#hud-count { display: none; }');
   });
 
   it("holds the scrolled veil solid through the switches' row (the page's text showed through them as a ghost)", () => {

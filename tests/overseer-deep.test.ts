@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error (the baker's own reader: plain JavaScript)
 import { readPng } from '../scripts/meadow/png.mjs';
 import { CHANNELS } from '../src/works/channels';
+import { WORLD_PAD } from '../src/works/constants';
 import deep from '../src/works/overseer/deep.json';
 import { awayFrom, COMET, cometAt, cometIn, COUNT, HIS_LIGHT, LAYERS, lensesOf, placeOf, shipAt, starAt, starsOf, swayAt } from '../src/works/overseer/deep-plan';
 import { fineOf } from '../src/works/overseer/fine';
@@ -65,7 +66,21 @@ describe('how deep it is', () => {
     const hole = of('hole'), r = 54 * ((3 * Math.sqrt(3)) / 2) * layer('hole').size; // (54 dots a radius: scripts/overseer/hole.py)
     expect(hole.x - r).toBeGreaterThan(x0); expect(hole.x - r).toBeLessThan(x1); expect(hole.y).toBeGreaterThan(y0); expect(hole.y).toBeLessThan(y1);
     expect(hole.x + r).toBeGreaterThan(x1 + 60);
-    for (const n of ['blockA', 'blockB', 'blockC']) { const p = of(n), half = 50 * layer(n).size; expect(p.x + half < x0 || p.x - half > x1 || p.y - half > y1 || p.y + half < y0, n).toBe(true); }
+    for (const n of ['blockA', 'blockB']) { const p = of(n), half = 50 * layer(n).size; expect(p.x + half < x0 || p.x - half > x1 || p.y - half > y1 || p.y + half < y0, n).toBe(true); }
+  });
+});
+
+describe('the near blocks', () => {
+  it('never stand over his raised hand, from anywhere the visitor can look (owner, 2026-12-30: "Remove this block obstructing the arm")', () => {
+    const hand = PARTS.filter((p) => /palm|hand|finger|thumb/.test(p.name)).map((p) => [p.pic[4] - MID.x, p.pic[5] - MID.y, p.pic[4] + p.pic[2] - MID.x, p.pic[5] + p.pic[3] - MID.y]).filter((b) => b[2] < -150);
+    expect(hand.length).toBeGreaterThan(3);
+    for (const { floor, w, h, fine } of views) {
+      const s = seatOf(floor.carpet), { scale } = opened(floor, w, h, fine), d = DOT * s.k, c = floor.carpet, halo = Math.max(WORLD_PAD, (c.maxX - c.minX) * 0.3, (c.maxY - c.minY) * 0.45), top = c.minY - halo, foot = c.maxY + halo;
+      for (const l of LAYERS.filter((q) => q.pic.startsWith('block'))) for (let i = 0; i <= 10; i++) for (let j = 0; j <= 8; j++) {
+        const v = seen((s.far * i) / 10, top + ((foot - top) * j) / 8, scale, w, h), he = standAt(s, v), p = placeOf(s, v, scale, scale, l.at, l.follows), x = (p.x - he.x) / d, y = (p.y - he.y) / d, half = 40 * l.size; // (its shape, without its soft edge)
+        for (const b of hand) expect(x + half < b[0] || x - half > b[2] || y + half < b[1] || y - half > b[3], `${l.pic} ${i} ${j}`).toBe(true);
+      }
+    }
   });
 });
 

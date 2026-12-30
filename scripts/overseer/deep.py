@@ -125,9 +125,8 @@ def near(name, size, r, blur, tone, at):
     solid(name, (rgb * 1.25)[::2, ::2], (A * fade(200, 200, .06))[::2, ::2], soft)
 
 
-near('blockA', (104, 104, 104), (24, 18, 12), 3.0, 1., (-322, -122))
+near('blockA', (104, 104, 104), (24, 18, 12), 3.0, 1., (-322, -72))
 near('blockB', (70, 70, 70), (50, 30, 20), 2.4, 1., (292, -138))
-near('blockC', (112, 80, 96), (10, -20, 30), 4.6, .75, (-640, -400))
 
 # --- the dark under the clouds, where the rest of him goes down
 H, W = 90, 190

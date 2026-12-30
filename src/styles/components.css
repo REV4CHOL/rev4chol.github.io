@@ -1242,13 +1242,12 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
 body.is-gliding > .nav, body.is-gliding > .hud-tr { margin-top: var(--glide-top, 0px); }
 body.is-gliding > #grain, body.is-gliding > .scan-layer { display: none; }
 
-/* A PHONE'S CHROME (the review's walkthroughs, 2026-09-30): the bottom readouts and the film count leave every page (the
+/* A PHONE'S CHROME (the review's walkthroughs, 2026-09-30): the bottom readouts leave every page (the
    homepage's decree, everywhere: they were printed over the page's own text as it scrolled), the switches take a
    thumb's target, and the scrolled veil reaches their row. */
 /* narrow: layout */
 @media (max-width: 640px) and (pointer: coarse) {
   .hud-bl, .hud-br { display: none; }
-  #hud-count { display: none; }
   .hud-tr button { padding: 10px 4px 14px; margin: -10px 0 -14px; }
   /* (that is 40 px: the invisible box ends it at 44, downward only, for the menu's links end where a switch begins) */
   .hud-tr button { position: relative; }

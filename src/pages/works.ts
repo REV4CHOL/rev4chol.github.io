@@ -196,7 +196,6 @@ startPage(
       if (v === 'list') world?.pause();
       else world?.resume();
       reel?.park(v === 'list');
-      hud.setCount(v === 'list' ? projects.length : channelProjects(projects, active).length);
       if (keep) { try { sessionStorage.setItem(VIEW_KEY, v); } catch { /* no storage */ } }
       // (the wall asked for again after its floor failed: another try, never an empty box)
       if (v === 'floor' && broken) void flip(active);
@@ -283,7 +282,6 @@ startPage(
 
     const mount = async (key: ChannelKey) => {
       const list = channelProjects(projects, key);
-      if (view !== 'list') hud.setCount(list.length); // films only — a held place is not a project (THE LIST counts every film)
       const { WorksWorld, readyPosters } = await floorEngine(); // (in already, as a rule: the boot asked for it under the loading screen)
       const made: WorksWorld = await WorksWorld.create(host, channelProjects(floor, key), {
         onCoords: (x, y) => hud.setCoords(x, y),
@@ -429,9 +427,6 @@ startPage(
         if (view === 'list') world!.pause();
         else world!.arrive();
       }
-      // the count says what shows: every film under the list, else the chapter's (mount set the chapter's before the
-      // list could open, and the strip's wait leaves time to press ALL)
-      hud.setCount(view === 'list' ? projects.length : channelProjects(projects, key).length);
       await new Promise((r) => setTimeout(r, reducedMotion() ? 80 : 380));
     };
 
@@ -455,7 +450,6 @@ startPage(
     };
     if (reelOn) {
       reel = mountReel(main, projects, { active, onTune: (key) => void flip(key), onAll: () => setView('list', true), start: reelBack, onOpen: (place) => { queued = null; stamp({ reel: place }); } });
-      hud.setCount(channelProjects(projects, active).length);
       if (view === 'list') openList();
       else setView(view);
     } else {

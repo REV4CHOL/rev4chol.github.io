@@ -14,7 +14,7 @@ vi.mock('../src/lib/readout', () => ({ statsWanted: () => false }));
 vi.mock('../src/lib/transitions', () => ({ initTransitions: () => {} }));
 vi.mock('../src/shell/cursor', () => ({ initCursor: () => {} }));
 vi.mock('../src/shell/grain', () => ({ mountAtmosphere: () => {} }));
-vi.mock('../src/shell/hud', () => ({ mountHud: () => ({ setCoords: () => {}, setCount: () => {} }) }));
+vi.mock('../src/shell/hud', () => ({ mountHud: () => ({ setCoords: () => {} }) }));
 
 /** A stand-in element: what the shell sets on the header and its links. */
 class El {

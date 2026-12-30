@@ -254,8 +254,7 @@ async function visit(search: string, phone = false, opts: { create?: Promise<voi
   vi.stubGlobal('location', loc);
   vi.stubGlobal('sessionStorage', store());
   vi.stubGlobal('localStorage', store());
-  const counts: number[] = [];
-  const ran = h.page!({ hud: { setCount: (n: number) => counts.push(n), setCoords: () => undefined } });
+  const ran = h.page!({ hud: { setCoords: () => undefined } });
   if (opts.fails) await expect(ran).rejects.toThrow('Failed to fetch');
   else await ran;
   for (const w of h.worlds) w.calls.length = 0; // (the load's own setView: what follows is the visitor's)
@@ -264,7 +263,6 @@ async function visit(search: string, phone = false, opts: { create?: Promise<voi
     win,
     hist,
     loc,
-    counts,
     main: ids.get('app')!,
     list: ids.get('film-list')!,
     kept: () => sessionStorage.getItem('rvl-work-view'),
@@ -312,7 +310,7 @@ beforeAll(async () => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('a chapter flip that THE LIST overlaps (its button stays live: the static takes no press)', () => {
-  it('pressed while the old floor leaves: the new floor stands still under the list, and the count is every film', async () => {
+  it('pressed while the old floor leaves: the new floor stands still under the list', async () => {
     const v = await visit('');
     const exit = held();
     h.exitHeld = exit.p;
@@ -326,13 +324,11 @@ describe('a chapter flip that THE LIST overlaps (its button stays live: the stat
     expect(now.chapter).toBe('machine');
     expect(now.paused).toBe(true);
     expect(running(now)).toBe(false);
-    expect(v.counts[v.counts.length - 1]).toBe(5);
-    // and back at the wall: the floor runs again, counting its chapter
+    // and back at the wall: the floor runs again
     v.toggle.dispatch('click');
     await settle(20);
     expect(v.main.classList.contains('is-list')).toBe(false);
     expect(running(v.world())).toBe(true);
-    expect(v.counts[v.counts.length - 1]).toBe(2);
   });
 
   it('pressed while no floor stands (the new one is being built): it stands still under the list too', async () => {
@@ -348,7 +344,6 @@ describe('a chapter flip that THE LIST overlaps (its button stays live: the stat
     expect(v.world().chapter).toBe('machine');
     expect(v.world().paused).toBe(true);
     expect(running(v.world())).toBe(false);
-    expect(v.counts[v.counts.length - 1]).toBe(5);
   });
 
   it('a flip that lands before the list opens is as before: it arrives running, the list pauses it', async () => {
@@ -357,13 +352,11 @@ describe('a chapter flip that THE LIST overlaps (its button stays live: the stat
     await settle(150);
     expect(v.world().calls.map((c) => c[0])).toEqual(['arrive']);
     expect(running(v.world())).toBe(true);
-    expect(v.counts[v.counts.length - 1]).toBe(2);
     v.toggle.dispatch('click');
     expect(v.world().paused).toBe(true);
-    expect(v.counts[v.counts.length - 1]).toBe(5);
   });
 
-  it("on a phone, ALL pressed during the strip's wait: the count is every film", async () => {
+  it("on a phone, ALL pressed during the strip's wait opens the list", async () => {
     const v = await visit('', true);
     expect(h.worlds.length).toBe(0); // (a phone builds no floor)
     h.strip!.onTune('machine');
@@ -371,7 +364,6 @@ describe('a chapter flip that THE LIST overlaps (its button stays live: the stat
     h.strip!.onAll();
     await settle(150);
     expect(v.main.classList.contains('is-list')).toBe(true);
-    expect(v.counts[v.counts.length - 1]).toBe(5);
   });
 });
 
@@ -612,7 +604,6 @@ describe('a first floor that fails to build', () => {
     expect(v.main.classList.contains('is-list')).toBe(true);
     expect(v.list.hidden).toBe(false);
     expect(v.toggle.textContent).toContain('WALL');
-    expect(v.counts[v.counts.length - 1]).toBe(5);
     expect(v.kept()).toBeNull();
   });
   it('the wall asked for again builds it, once it can be built', async () => {
@@ -623,7 +614,6 @@ describe('a first floor that fails to build', () => {
     expect(v.main.classList.contains('is-list')).toBe(false);
     expect(h.worlds).toHaveLength(1);
     expect(running(v.world())).toBe(true);
-    expect(v.counts[v.counts.length - 1]).toBe(3);
   });
   it('failing again it ends: no loop, the list still a press away', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -641,7 +631,7 @@ describe('a first floor that fails to build', () => {
 // THE LIST NEEDS NO FLOOR, yet a page that opened on it showed nothing of it until Pixi, every poster and the dither
 // were done.
 describe('a page that opens on THE LIST', () => {
-  it('shows it at once, counting every film, while the floor is still being built; the floor then stands still under it', async () => {
+  it('shows it at once, while the floor is still being built; the floor then stands still under it', async () => {
     const gate = held();
     let up = false;
     const coming = visit('?view=list', false, { create: gate.p }).then((v) => { up = true; return v; });
@@ -653,7 +643,6 @@ describe('a page that opens on THE LIST', () => {
     expect(at('floor-hint').children[1].textContent).toContain('WALL');
     gate.open();
     const v = await coming;
-    expect(new Set(v.counts)).toEqual(new Set([5]));
     expect(running(v.world())).toBe(false);
   });
 
@@ -666,7 +655,6 @@ describe('a page that opens on THE LIST', () => {
     const v = await coming;
     expect(v.main.classList.contains('is-list')).toBe(false);
     expect(running(v.world())).toBe(true);
-    expect(v.counts[v.counts.length - 1]).toBe(3);
   });
 });
 

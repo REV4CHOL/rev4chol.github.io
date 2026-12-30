@@ -6,7 +6,6 @@ import { switchLabel } from './switches';
 
 export interface Hud {
   setCoords(x: number, y: number): void;
-  setCount(n: number): void;
 }
 
 const pad = (n: number, w: number) => String(Math.max(0, Math.floor(n))).padStart(w, '0');
@@ -68,7 +67,7 @@ export function mountHud(): Hud {
   // reader each keeps one name and aria-pressed says the state (as the player's bar does): "MUSIC OFF, not pressed"
   // could be heard as on
   const sep = '<span class="hud-sep" aria-hidden="true">▪</span>';
-  tr.innerHTML = `<span id="hud-count"></span> <button id="hud-snd" aria-label="SFX" aria-pressed="${sound.enabled}" title="Sound effects: on / off">${switchLabel('SFX', sound.enabled)}</button>${sep}<button id="hud-mus" aria-label="MUSIC" aria-pressed="${music.enabled}" title="Music: on / off">${switchLabel('MUSIC', music.enabled)}</button>${sep}<button id="hud-mtn" aria-label="MOTION" aria-pressed="${!calmActive()}" title="Motion: full / calm (the page reloads)">${switchLabel('MOTION', !calmActive())}</button>`;
+  tr.innerHTML = `<button id="hud-snd" aria-label="SFX" aria-pressed="${sound.enabled}" title="Sound effects: on / off">${switchLabel('SFX', sound.enabled)}</button>${sep}<button id="hud-mus" aria-label="MUSIC" aria-pressed="${music.enabled}" title="Music: on / off">${switchLabel('MUSIC', music.enabled)}</button>${sep}<button id="hud-mtn" aria-label="MOTION" aria-pressed="${!calmActive()}" title="Motion: full / calm (the page reloads)">${switchLabel('MOTION', !calmActive())}</button>`;
 
   document.body.append(bl, br);
   // the switches stand right under the menu, so Tab reaches them right after it, not after the whole page
@@ -126,9 +125,7 @@ export function mountHud(): Hud {
   });
 
   const coords = writer(bl.querySelector('#hud-coords')!);
-  const count = tr.querySelector('#hud-count') as HTMLElement;
   return {
     setCoords: (x, y) => coords(`X:${pad(Math.abs(x), 4)} Y:${pad(Math.abs(y), 4)}`),
-    setCount: (n) => { count.textContent = `${pad(n, 2)} PROJECTS LOADED ·`; },
   };
 }

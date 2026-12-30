@@ -43,8 +43,7 @@ export const LAYERS: readonly Layer[] = [
   { pic: 'hole', at: [128, -322], follows: 0.44, size: 1, tier: 0, dots: true },
   { pic: 'shafts', at: [150, -130], follows: 0.5, size: 3, tier: 1, front: true, dots: true, add: true, alpha: 1, breath: 0.36 }, // (the hole's light in the air, slowly swelling and thinning)
   { pic: 'dark', at: [-10, 92], follows: 0.55, size: 4.6, tier: 0, front: true },
-  { pic: 'blockA', at: [-322, -122], follows: 0.7, size: 1.9, tier: 1, front: true, sway: [6, 5, 26, 0] },
-  { pic: 'blockC', at: [-640, -400], follows: 0.74, size: 2.4, tier: 1, front: true, sway: [9, 8, 36, 0.62] },
+  { pic: 'blockA', at: [-322, -72], follows: 0.7, size: 1.9, tier: 1, front: true, sway: [6, 5, 26, 0] },
   { pic: 'blockB', at: [292, -138], follows: 0.76, size: 1.7, tier: 1, front: true, sway: [8, 6, 31, 0.31] },
 ];
 
