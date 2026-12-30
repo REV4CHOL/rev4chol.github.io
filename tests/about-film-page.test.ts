@@ -413,4 +413,15 @@ describe('the two holograms are laid out seldom', () => {
   it('the way into CONTACT that is stopped does not leave the film held', () => {
     expect(page).toMatch(/if \(!gone\) leaveTo\(CONTACT\);[\s\S]{0,360}setTimeout\(\(\) => location\.reload\(\), 45000\)/);
   });
+
+  it('a film that is late says so: no black window after the loading screen, and no word where it comes at once', () => {
+    const rule = /\.film:not\(\.is-live\)::after \{([^}]*)\}/.exec(css)![1];
+    expect(rule).toContain("content: 'LOADING'");
+    expect(rule).toMatch(/animation: f-late 0\.4s 1\.6s both/);
+  });
+  it('opens where a browser can draw into half floats only (an iPad was reported so: WebKit bug 247240)', () => {
+    const stage = read('src/about/film/stage.ts');
+    expect(stage).toContain("if (!slim && !gl.getExtension('EXT_color_buffer_half_float')) throw");
+    expect(stage).toContain('LIGHT: Format = slim ? [gl.R11F_G11F_B10F, gl.RGB, gl.HALF_FLOAT] : HALF');
+  });
 });

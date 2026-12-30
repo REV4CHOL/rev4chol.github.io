@@ -19,6 +19,13 @@ html.rvl-film #film { display: block; }
   cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
 .f-at { top: 50svh; left: 0; }
+/* THE FILM IS LATE (a slow line, a slow tablet): the loading screen is gone after ten seconds at the most (owner), and a black window after it would look
+   broken. One quiet word until the picture stands; where it comes soon (Back, any quick start) nobody sees it */
+.film:not(.is-live)::after {
+  content: 'LOADING'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); cursor: default;
+  font: 700 12px/1 var(--f-micro); letter-spacing: 0.24em; text-indent: 0.24em; color: var(--bone); opacity: 0.72; animation: f-late 0.4s 1.6s both;
+}
+@keyframes f-late { from { opacity: 0; } }
 
 /* what of the site's own layers stands back: no grain and no scan lines (nothing is laid over the photo), no foot readouts
    under the words */

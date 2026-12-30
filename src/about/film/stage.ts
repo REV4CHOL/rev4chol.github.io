@@ -87,7 +87,9 @@ export const openStage: OpenStage = async (canvas, { calm, words, facts, tablet 
 const breath = (): Promise<void> => new Promise((r) => setTimeout(r));
 
 async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm: boolean, words?: PaintedWords, facts?: readonly AboutFact[], tablet = false): Promise<FilmStage> {
-  if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('no float buffers');
+  // (light is kept in 4 bytes a px where a browser can draw into that; one that has half floats only, as some tablets' may, keeps it in 8)
+  const slim = !!gl.getExtension('EXT_color_buffer_float');
+  if (!slim && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no float buffers');
   if ((gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) < 8192) throw new Error('its pictures are too large for this card');
   const quick = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
   const clockOf = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
@@ -140,7 +142,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
 
   /* ---------------------------------------------------------------- pictures and buffers */
   type Format = [inside: number, format: number, type: number];
-  const RGBA: Format = [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], PAIR: Format = [gl.RG8, gl.RG, gl.UNSIGNED_BYTE], HALF: Format = [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], TWO: Format = [gl.RG16F, gl.RG, gl.HALF_FLOAT], LIGHT: Format = [gl.R11F_G11F_B10F, gl.RGB, gl.HALF_FLOAT], FULL: Format = [gl.RGBA32F, gl.RGBA, gl.FLOAT], DEPTH: Format = [gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT];
+  const RGBA: Format = [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], PAIR: Format = [gl.RG8, gl.RG, gl.UNSIGNED_BYTE], HALF: Format = [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], TWO: Format = [gl.RG16F, gl.RG, gl.HALF_FLOAT], LIGHT: Format = slim ? [gl.R11F_G11F_B10F, gl.RGB, gl.HALF_FLOAT] : HALF, FULL: Format = [gl.RGBA32F, gl.RGBA, gl.FLOAT], DEPTH: Format = [gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT];
   function texture(w: number, h: number, data: ArrayBufferView | ImageBitmap | HTMLCanvasElement | null, [inside, format, type]: Format = RGBA, smooth = false): WebGLTexture {
     const t = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
