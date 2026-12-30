@@ -92,7 +92,8 @@ describe('the pages that opt in', () => {
     expect(page('index')).toContain("armPosterLock({ exempt: '#hero-host', narrow: true });");
     expect(page('works')).toContain("armPosterLock({ exempt: '#floor', narrow: true });");
     expect(page('story')).toContain("armPosterLock({ exempt: '#a3c, .a3-still', narrow: true });");
-    for (const p of ['about', 'contact', 'project', 'lost']) expect(page(p), p).toContain('armPosterLock({ narrow: true });');
+    for (const p of ['about', 'project', 'lost']) expect(page(p), p).toContain('armPosterLock({ narrow: true });');
+    expect(readFileSync('src/contact/mount.ts', 'utf8')).toContain('armPosterLock({ narrow: true });'); // (CONTACT's page is there)
   });
   it('the archived ABOUT never does: it keeps today\'s poster', () => {
     expect(page('about-old')).toContain('armPosterLock();');

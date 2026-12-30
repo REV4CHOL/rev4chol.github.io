@@ -114,7 +114,7 @@ describe('scrollEdge: a page that scrolls passes a swipe on only at its end', ()
   });
 
   it('CONTACT arms the glide with that check (it was armed with none)', () => {
-    const src = readFileSync('src/pages/contact.ts', 'utf8');
+    const src = readFileSync('src/contact/mount.ts', 'utf8');
     expect(src).toMatch(/armGlideNav\(\{[\s\S]*?allow: \(dir\) => scrollEdge\(dir, /);
   });
 });

@@ -1,5 +1,5 @@
 // CONTACT'S METER AS NUMBERS (owner, 2026-12-23: "more animated motions and stuff"): how high each bar stands at a step.
-// Pure: the page's loop (src/pages/contact.ts) hands in the step and how loud the page is, and draws what comes back.
+// Pure: the page's loop (src/contact/mount.ts) hands in the step and how loud the page is, and draws what comes back.
 import { mulberry32 } from '../lib/rng';
 import { hashSlug } from '../project/dossier';
 

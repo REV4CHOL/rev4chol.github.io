@@ -1,3 +1,4 @@
+import { onPageEnd, pageSignal } from './page-end';
 import { NARROW_CLASS, narrowWindow, winPin } from './window-fit';
 
 /** POSTER LOCK — a page that arms this renders on a fixed-width plate, and
@@ -109,7 +110,8 @@ export function armPosterLock(opts: { designW?: number; exempt?: string; narrow?
     }
   };
   fit();
-  window.addEventListener('resize', fit); // browser zoom fires resize too
+  const signal = pageSignal();
+  window.addEventListener('resize', fit, { signal }); // browser zoom fires resize too
   // Back/Forward restores the page from bfcache with the OLD factor baked in
   // and no resize event; a background tab can also miss the zoom's resize.
   // Re-assert on every re-entry, then once more after the window settles —
@@ -117,11 +119,16 @@ export function armPosterLock(opts: { designW?: number; exempt?: string; narrow?
   // event a bad k would stick until refresh. fit() is idempotent and cheap.
   const refit = () => {
     fit();
-    setTimeout(fit, 280);
+    setTimeout(() => { if (!signal.aborted) fit(); }, 280);
   };
-  window.addEventListener('pageshow', refit);
+  window.addEventListener('pageshow', refit, { signal });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refit();
+  }, { signal });
+  // a page let go in the same document leaves the body as a fresh page has it: the next one's own lock reads it so
+  onPageEnd(() => {
+    for (const p of ['zoom', '--plate', '--zw']) document.body.style.removeProperty(p);
+    root.classList.remove(NARROW_CLASS);
   });
 }
 

@@ -134,7 +134,7 @@ describe('the signposts are wired (pins)', () => {
     // (a mouse is told the gesture, a touch screen what the word under it is: cueKicker, 2026-09-30)
     ['src/lib/swipe-nav.ts', "return fine ? 'SCROLL DOWN ▾' : 'NEXT PAGE';"],
     ['src/lib/swipe-nav.ts', "'NEXT PAGE ▸' : '◂ PREVIOUS PAGE'"],
-    ['src/pages/contact.ts', "copy.textContent = 'COPY'"],
+    ['src/contact/mount.ts', "copy.textContent = 'COPY'"],
     // (owner, 2026-12-23: "Change Copy email to COPY"; its name for a screen reader still says what it copies)
     ['contact.html', '<button class="c-copy" id="c-copy" aria-label="Copy email">COPY</button>'],
     // (the switches say their state in words too, through one function: shell/switches.ts, 2026-09-30)
@@ -163,7 +163,7 @@ describe('the signposts are wired (pins)', () => {
       ['story.html', ['▸ LOOK', '▸ MOVE', '▸ BOOST', '▸ TIME']],
       ['src/pages/project.ts', ['THE FLOOR', 'PLACEHOLDER PANE', 'TRANSMISSION PENDING', 'FLOOR ◂']],
       ['src/lib/swipe-nav.ts', ['TUNING ▸']],
-      ['src/pages/contact.ts', ['COPY FREQ']],
+      ['src/contact/mount.ts', ['COPY FREQ']],
       ['contact.html', ['COPY FREQ']],
       ['src/shell/hud.ts', ['MUS ${', 'MTN ${']],
     ];

@@ -55,7 +55,7 @@ describe('words a screen reader was missing', () => {
 
   it("CONTACT says COPIED aloud through a status line, and a blocked copy selects the address and says so", () => {
     expect(read('contact.html')).toContain('<p class="visually-hidden" id="c-copy-said" role="status" aria-live="polite"></p>');
-    const c = read('src/pages/contact.ts');
+    const c = read('src/contact/mount.ts');
     expect(c).toContain("answer('COPIED ▸', 'Email address copied');");
     expect(c).toContain('range.selectNodeContents(freq);');
     expect(c).toContain('else copyByHand();');

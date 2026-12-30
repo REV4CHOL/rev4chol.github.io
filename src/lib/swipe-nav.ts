@@ -9,6 +9,7 @@
  */
 import { finePointer, reducedMotion } from './env';
 import { music } from './music';
+import { onPageEnd, pageSignal } from './page-end';
 import { pageOf } from './page-path';
 import { pageZoomed } from './page-zoom';
 import { sound } from './sound';
@@ -119,8 +120,9 @@ export function armScrollCue(): HTMLElement {
   document.body.append(cue);
   const sync = () => { cue.dataset.state = cueState(false, (document.scrollingElement ?? document.documentElement).scrollTop); };
   sync();
-  window.addEventListener('scroll', sync, { passive: true });
-  window.addEventListener('resize', sync);
+  window.addEventListener('scroll', sync, { passive: true, signal: pageSignal() });
+  window.addEventListener('resize', sync, { signal: pageSignal() });
+  onPageEnd(() => cue.remove());
   cue.addEventListener('click', (e) => {
     e.preventDefault();
     window.scrollBy({ top: window.innerHeight * 0.85, behavior: reducedMotion() ? 'auto' : 'smooth' });
@@ -146,6 +148,7 @@ const CAP_AT = 0.6;
 export function armGlideNav(opts: GlideOptions): void {
   const { next, prev } = opts;
   if (!next && !prev) return;
+  const signal = pageSignal(); // (every listener below leaves with the page: lib/page-end.ts)
 
   // ---- the cue: the onward page's name over a dipping chevron, tap-able ----
   const cue = next ? document.createElement('a') : null;
@@ -215,9 +218,13 @@ export function armGlideNav(opts: GlideOptions): void {
       else cue.setAttribute('aria-hidden', 'true');
     };
     syncCue();
-    window.addEventListener('scroll', syncCue, { passive: true });
-    window.addEventListener('resize', syncCue);
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(syncCue).observe(document.body);
+    window.addEventListener('scroll', syncCue, { passive: true, signal });
+    window.addEventListener('resize', syncCue, { signal });
+    if (typeof ResizeObserver !== 'undefined') {
+      const sizes = new ResizeObserver(syncCue);
+      sizes.observe(document.body);
+      onPageEnd(() => sizes.disconnect());
+    }
     // a press of the plain hint takes no focus to it (Chrome hands a link the focus on a press, before its click): the
     // focus would rest on something a screen reader is told nothing of until the scroll stood the hint down
     cue.addEventListener('mousedown', (e) => { if (cue.dataset.state !== 'next') e.preventDefault(); });
@@ -315,8 +322,8 @@ export function armGlideNav(opts: GlideOptions): void {
       else putBack();
     }, RESCUE_MS);
   };
-  document.addEventListener('visibilitychange', () => { if (rescueWaits && !document.hidden) armRescue(); });
-  window.addEventListener('pagehide', () => { clearTimeout(rescueT); rescueWaits = false; }); // (it did load: nothing may fire in a page kept for Back)
+  document.addEventListener('visibilitychange', () => { if (rescueWaits && !document.hidden) armRescue(); }, { signal });
+  window.addEventListener('pagehide', () => { clearTimeout(rescueT); rescueWaits = false; }, { signal }); // (it did load: nothing may fire in a page kept for Back)
 
   const commit = (dir: 1 | -1) => {
     const stop = stopFor(dir);
@@ -357,7 +364,7 @@ export function armGlideNav(opts: GlideOptions): void {
       poisoned = false;
       inert = false;
     },
-    { passive: true },
+    { passive: true, signal },
   );
 
   document.addEventListener(
@@ -384,14 +391,14 @@ export function armGlideNav(opts: GlideOptions): void {
       }
       setDrag(Math.max(0, -dy * dir), dir);
     },
-    { passive: true },
+    { passive: true, signal },
   );
 
   // while a glide owns the touch, the browser must not scroll or pull-to-refresh under it
   document.addEventListener(
     'touchmove',
     (e) => { if (engaged) e.preventDefault(); },
-    { passive: false },
+    { passive: false, signal },
   );
 
   const release = (e: PointerEvent) => {
@@ -419,7 +426,7 @@ export function armGlideNav(opts: GlideOptions): void {
       }
     }
   };
-  document.addEventListener('pointerup', release, { passive: true });
+  document.addEventListener('pointerup', release, { passive: true, signal });
   document.addEventListener(
     'pointercancel',
     (e) => {
@@ -427,7 +434,7 @@ export function armGlideNav(opts: GlideOptions): void {
       id = null;
       if (engaged && !committed) settleBack();
     },
-    { passive: true },
+    { passive: true, signal },
   );
 
   // ---- the wheel (owner: scroll down to each section, on to the next): on a page that cannot scroll, or one
@@ -440,7 +447,7 @@ export function armGlideNav(opts: GlideOptions): void {
   window.addEventListener('scroll', () => {
     const top = (document.scrollingElement ?? document.documentElement).scrollTop;
     if (top !== lastTop) { lastTop = top; restAt = performance.now(); }
-  }, { passive: true });
+  }, { passive: true, signal });
   window.addEventListener('wheel', (e) => {
     if (committed || calm) return;
     // a zoom is not counted, and it ends a scroll counted before it, so a notch after the zoom starts a fresh count
@@ -453,13 +460,14 @@ export function armGlideNav(opts: GlideOptions): void {
     if (!may(dir) || now - restAt < 450) return;
     wheelSum = Math.sign(wheelSum) === dir ? wheelSum + e.deltaY : e.deltaY;
     if (Math.abs(wheelSum) >= 360) { wheelSum = 0; commit(dir); }
-  }, { passive: true });
+  }, { passive: true, signal });
 
   // ---- Back into a page the glide left: the browser's back cache shows it exactly as it left, the body slid 108vh
   // away (the header and the HUD with it), the glide latched and its card up, so the page came back black and dead to
   // the wheel and the finger until a reload (the 2026-12-08 round's check). Put the page back and arm the glide again. A
   // fresh load's pageshow is left alone: a glide that has already started to leave must finish.
-  window.addEventListener('pageshow', (e) => { if (e.persisted) putBack(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) putBack(); }, { signal });
+  onPageEnd(() => { putBack(); cue?.remove(); panel.remove(); });
 
   // debug handle for verification
   (window as unknown as { rvlGlide: unknown }).rvlGlide = {

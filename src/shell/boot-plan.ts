@@ -63,6 +63,23 @@ export function quickPin(search: string): boolean {
   try { return new URLSearchParams(search).get('boot') === 'quick'; } catch { return false; }
 }
 
+/** THE ONE-TIME QUICK NOTE. Back from CONTACT into ABOUT's film is a fresh load that the browser does not call Back
+ *  (shell/address.ts), so that page says it here: its next load, and only that one, passes as Back does. Kept for the
+ *  tab, by the address it is for: a load of any other page clears it and takes the whole screen. */
+export const QUICK_KEY = 'rvl-boot-quick';
+interface NoteStore { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
+export function leaveQuickNote(store: () => NoteStore, path: string): void {
+  try { store().setItem(QUICK_KEY, path); } catch { /* no note: the whole screen */ }
+}
+export function takeQuickNote(store: () => NoteStore, path: string): boolean {
+  try {
+    const s = store(), note = s.getItem(QUICK_KEY);
+    if (note === null) return false;
+    s.removeItem(QUICK_KEY);
+    return note === path;
+  } catch { return false; }
+}
+
 /** The preload's count, for the line under the log. */
 export interface PreloadCount { done: number; total: number; released: boolean }
 /** The line under the log, where the skip words stood: the count while files come, READY when the page is ready,

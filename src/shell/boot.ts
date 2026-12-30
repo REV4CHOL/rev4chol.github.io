@@ -1,7 +1,7 @@
 import { ContentError } from '../lib/content';
 import { reducedMotion } from '../lib/env';
 import { escapeHtml } from '../lib/escape';
-import { CAP_MS, bootMode, closeWait, countWords, pickScene, quickPin, shownAt, type PreloadCount, type SceneKey, type TaskRun } from './boot-plan';
+import { CAP_MS, bootMode, closeWait, countWords, pickScene, quickPin, shownAt, takeQuickNote, type PreloadCount, type SceneKey, type TaskRun } from './boot-plan';
 import { FLAT_URL } from './loader/name';
 import { logBox, nameBox, stageFor } from './loader/layout';
 
@@ -82,7 +82,8 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage, alone
   const navType = (() => {
     try { return (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type ?? ''; } catch { return ''; }
   })();
-  const quick = typeof location !== 'undefined' && quickPin(location.search ?? '');
+  const noted = typeof location !== 'undefined' && takeQuickNote(() => sessionStorage, location.pathname);
+  const quick = noted || (typeof location !== 'undefined' && quickPin(location.search ?? ''));
   const calm = reducedMotion();
   const mode = bootMode(navType, calm, quick);
   const scene = pickScene(() => localStorage, mode.full);

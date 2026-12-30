@@ -22,6 +22,20 @@ const HREF_FOR: Record<PageKey, string> = {
   lost: '', // the site's own "not found" (404.html) is no page of the menu: nothing is lit
 };
 
+/** The lit link says so to a screen reader too; a film page lights WORK, the part of the site it belongs to, which is
+ *  current without being the page itself. */
+function lightLink(a: HTMLAnchorElement, href: string, active: PageKey): void {
+  const lit = href === HREF_FOR[active];
+  a.classList.toggle('is-active', lit);
+  if (lit) a.setAttribute('aria-current', active === 'project' ? 'true' : 'page');
+  else if (a.getAttribute('aria-current')) a.removeAttribute('aria-current');
+}
+
+/** The header as it stands, for a page put up in the same document (src/about/film/handover.ts). */
+export function lightNav(active: PageKey): void {
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('header.nav .nav-links a')) lightLink(a, a.getAttribute('href') ?? '', active);
+}
+
 export interface ShellOptions {
   /** false: the page governs its own quality (the STORY city) — the shell only opens at the remembered tier */
   govern?: boolean;
@@ -48,12 +62,7 @@ export function mountShell(site: SiteContent, active: PageKey, opts: ShellOption
     a.href = item.href;
     a.textContent = item.label;
     a.dataset.internal = '';
-    // the lit link says so to a screen reader too; a film page lights WORK, the part of the site it belongs to, which is
-    // current without being the page itself
-    if (item.href === HREF_FOR[active]) {
-      a.classList.add('is-active');
-      a.setAttribute('aria-current', active === 'project' ? 'true' : 'page');
-    }
+    lightLink(a, item.href, active);
     links.append(a);
   }
   header.append(brand, links);

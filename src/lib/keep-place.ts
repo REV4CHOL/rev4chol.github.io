@@ -9,6 +9,8 @@
  *  The place is kept in PLATE px (the scroll divided by the poster lock's zoom, lib/poster-lock.ts), and put back at the
  *  zoom the page has when it is restored. A page restored whole from the back cache keeps its own scroll: nothing to do. */
 
+import { onPageEnd, pageSignal } from './page-end';
+
 const KEY = 'rvlPlace';
 /** Once there, the place is held this long: anything late that moves the page (a face landing, the browser's own late
  *  try) is put right. */
@@ -87,8 +89,10 @@ export function keepPlace(): void {
     if (restoring) return; // (the place being put back stands until it is back)
     try { history.replaceState(withPlace(history.state, window.scrollY, zoomNow()), ''); } catch { /* no keeping */ }
   };
-  window.addEventListener('scroll', () => { clearTimeout(saveTimer); saveTimer = window.setTimeout(save, SAVE_MS); }, { passive: true });
-  window.addEventListener('pagehide', save);
+  window.addEventListener('scroll', () => { clearTimeout(saveTimer); saveTimer = window.setTimeout(save, SAVE_MS); }, { passive: true, signal: pageSignal() });
+  window.addEventListener('pagehide', save, { signal: pageSignal() });
+  // (a page let go in the same document: the next history entry is not its own to write in)
+  onPageEnd(() => { clearTimeout(saveTimer); try { history.scrollRestoration = 'auto'; } catch { /* as it was */ } });
 
   if (!restoring || !place) return;
   // THE PUTTING BACK: the browser's own try stops here (it is what left the page at 961)
@@ -111,6 +115,7 @@ export function keepPlace(): void {
     for (const ev of GIVE_WAY) window.removeEventListener(ev, giveWay, true);
   };
   for (const ev of GIVE_WAY) window.addEventListener(ev, giveWay, { capture: true, passive: true });
+  onPageEnd(stop);
   const step = () => {
     if (!restoring) return;
     if (underScreen()) { deadline = performance.now() + WAIT_MS; return; }

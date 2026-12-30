@@ -1,4 +1,4 @@
-// CONTACT's pictures. The page loads this module lazily once its own content is up (`src/pages/contact.ts`); the
+// CONTACT's pictures. The page loads this module lazily once its own content is up (`./mount.ts`); the
 // contract is `./art-contract.ts`. Decoration: whatever fails in here, the page is whole without it.
 import '../styles/contact-art.css';
 import { CONTACT_ART_HOSTS as HOSTS, type ContactArt, type ContactChannel } from './art-contract';

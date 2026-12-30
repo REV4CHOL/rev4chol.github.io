@@ -37,7 +37,7 @@ describe("a piece's entry", () => {
   });
 
   const CSS = readFileSync('src/styles/contact.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const TS = readFileSync('src/pages/contact.ts', 'utf8');
+  const TS = readFileSync('src/contact/mount.ts', 'utf8');
   const secs = (re: RegExp) => Number(re.exec(CSS)![1]) * 1000;
 
   it('has the time to finish: the class outlives the last step of each entry', () => {

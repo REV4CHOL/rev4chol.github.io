@@ -6,7 +6,7 @@ import { CONTACT_ART_HOSTS } from '../src/contact/art-contract';
 // motions and stuff, in line with our overall art direction."): what the page promises its pictures and its visitors.
 const read = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 const HTML = read('contact.html');
-const TS = read('src/pages/contact.ts');
+const TS = read('src/contact/mount.ts');
 const CSS = read('src/styles/contact.css').replace(/\/\*[\s\S]*?\*\//g, '');
 
 describe("CONTACT's pictures", () => {
@@ -22,8 +22,8 @@ describe("CONTACT's pictures", () => {
   it('are deaf to the pointer, and loaded lazily, in a real browser only, with a failure let go', () => {
     expect(CSS).toMatch(/\.c-radar-screen \{[^}]*pointer-events: none/);
     expect(CSS).toMatch(/\.c-courier \{[^}]*pointer-events: none/);
-    expect(TS).not.toMatch(/^import (?!type)[^;]*contact\/art'/m);
-    expect(TS).toMatch(/typeof IntersectionObserver !== 'undefined'\) \{\s*try \{[\s\S]*import\('\.\.\/contact\/art'\)[\s\S]*\.catch\([\s\S]*\} catch \{/);
+    expect(TS).not.toMatch(/^import (?!type)[^;]*'\.\/art'/m);
+    expect(TS).toMatch(/typeof IntersectionObserver !== 'undefined'\) \{\s*try \{[\s\S]*import\('\.\/art'\)[\s\S]*\.catch\([\s\S]*\} catch \{/);
   });
 
   it('answer a copy that succeeded, never one that did not', () => {
