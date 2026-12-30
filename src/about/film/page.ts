@@ -19,11 +19,12 @@ import { leaveTo } from '../../lib/transitions';
 import { FILM_AT_KEY } from '../../shell/address';
 import { setCursorLabel } from '../../shell/cursor';
 import type { FilmStage } from './contract';
-import { beams, cue, facts, photo, restMarks, signal, trail } from './lights';
+import { beams, cue, facts, photo, restMarks, signal } from './lights';
 import { paintedWords } from './painted';
 import { advance, asked, cueAfter, FACE_EDGE, faceShift, faceWidth, filmFrame, hurry, LAST, LONGEST, resting, secsLeft, setOut, signalSize, SOON, still, stopFor, stopIn, turnWheel, WHEEL, within, withStop, wordsAt, type Ask, type Frame, type Way } from './plan';
 import { openSound, warmSound, type FilmSound } from './sound';
 import { legSecs } from './story';
+import { trail } from './trail';
 import { filmWords } from './words';
 
 const CONTACT = '/contact.html';
