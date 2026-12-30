@@ -28,8 +28,8 @@ export interface Shot {
   /** 0: the camera rides on the train and the world goes by; 1: it goes along beside the train and keeps its heading in the world, so that the hole
    *  stays before it and the train turns under it */
   hold: number;
-  /** the photo, the facts, the signal */
-  face: number; facts: number; signal: number;
+  /** the photo, the signal */
+  face: number; signal: number;
 }
 
 const RAD = Math.PI / 180;
@@ -57,13 +57,13 @@ export function stop({ eye, look, focus, ...more }: Stop): Shot {
   const aim = typeof focus === 'number' ? (eye.map((v, i) => v + to[i] * focus) as unknown as V3) : inHouse(focus);
   return {
     eye, yaw: Math.atan2(d[2], d[0]) / RAD, pitch: Math.asin(d[1] / l) / RAD, aim, sharp: awayFrom(eye, to, aim), soft: 10, his: 0, deep: 0, rooms: all(1), dark: [0.88, 0.62, 1.45, 0.85], sign: 1, front: 0.1, cut: 0,
-    lamp: NO_LAMP, rim: 1.5, line: 1.2, near: 5, veil: 0.8, light: [1.02, 1, 1], shade: [0.8, 0.82, 1.18], warm: 0.25, wide: Math.tan(35 * RAD), hole: 0.85, face: 0, facts: 0, signal: 0, lap: 0, hold: 0, ...more,
+    lamp: NO_LAMP, rim: 1.5, line: 1.2, near: 5, veil: 0.8, light: [1.02, 1, 1], shade: [0.8, 0.82, 1.18], warm: 0.25, wide: Math.tan(35 * RAD), hole: 0.85, face: 0, signal: 0, lap: 0, hold: 0, ...more,
   };
 }
 /** in front of a room: its own lamp, its edges burning, the rest of the house asleep */
 const inside = { rim: 2.3, line: 1.8, veil: 0.5, near: 9, sign: 0.3, soft: 7, dark: [0.88, 0.62, 0.6, 0.7] as const, warm: 0.8 };
 const skills = { ...inside, sign: 0.75, soft: 8, dark: [0.88, 0.62, 0.6, 0.75] as const, warm: 0.6 };
-const OPEN: V3 = [-86, 102, 118], TRACKING: V3 = [-122, 94, 108];
+const OPEN: V3 = [-86, 102, 118], TRACKING: V3 = [-122, 94, 108], DISC_EYE: V3 = [-90, 162, 122];
 const away = (from: V3, yaw: number, pitch: number): V3 => { const d = lookOf(yaw, pitch); return [from[0] + 100 * d[0], from[1] + 100 * d[1], from[2] + 100 * d[2]]; };
 
 /** THE TRAIN RUNS BY ITSELF (owner, 2026-12-30: "I want our cutscene stops to just keep playing, while the train just keep running on its own, never
@@ -84,7 +84,7 @@ export const STORY: readonly Shot[] = [
   /* behind him */ stop({ lap: 196, eye: [-128, 70, 128], look: [-22, 112, -120], focus: [130, 130, 300], soft: 7, his: 1, rooms: all(1.3), line: 1.3, front: 0.5, face: 1 }),
   /* CREATIVE */ stop({ ...skills, lap: 238, eye: [-48, 32, 4], look: [-15.3, 14.6, -2.4], focus: [110, 250, 106], rooms: lit(['cinema', 'coding', 'color', 'directing'], 0.22), light: [1.08, 0.99, 0.92] }),
   /* TECHNICAL */ stop({ ...skills, lap: 280, eye: [-8, 31, 52], look: [2.6, 14.8, 15.3], focus: [250, 110, 106], rooms: lit(['effects', 'layers', 'claude', 'resolve'], 0.22) }),
-  /* the facts, in the hole's dark */ stop({ lap: 352, hold: 1, eye: OPEN, look: [-16, 112, 50], focus: 90, soft: 8, his: 1, hole: 0.55, facts: 1 }),
+  /* the facts, on the hole's disc (facts-ride.ts) */ stop({ lap: 352, hold: 1, eye: DISC_EYE, look: away(DISC_EYE, -44.69, -2.06), focus: 124, soft: 5, his: 1, wide: Math.tan(33 * RAD), hole: 0.46 }),
   /* the long ride */ stop({ lap: 360, hold: 1, eye: TRACKING, look: away(TRACKING, -34, -5), focus: [130, 130, 420], soft: 8, deep: 1, rooms: all(1.35), line: 1.4, hole: 0.6, face: 1, signal: 1 }),
 ];
 /** What a way is bent towards, and how long it takes, s. Between two rooms the camera draws back a little; from the eye it goes out and up as his back
@@ -137,7 +137,7 @@ export function mixShots(a: Shot, b: Shot, t: number): Shot {
     rooms: mixed(a.rooms, b.rooms, t), dark: mixed(a.dark, b.dark, t) as unknown as Shot['dark'], sign: n('sign'), front: n('front'), cut: n('cut'),
     lamp: { at: lamp.at, r: lamp.r, c: lamp.c.map((v) => v * glow) as unknown as V3 }, rim: n('rim'), line: n('line'), near: n('near'), veil: n('veil'),
     light: mixed(a.light, b.light, t) as unknown as V3, shade: mixed(a.shade, b.shade, t) as unknown as V3, warm: n('warm'), wide: n('wide'), hole: n('hole'), lap: n('lap'), hold: n('hold'),
-    face: both(a.face, b.face), facts: own(a.facts, b.facts), signal: own(a.signal, b.signal),
+    face: both(a.face, b.face), signal: own(a.signal, b.signal),
   };
 }
 export function shotAt(place: number): Shot {
@@ -178,7 +178,7 @@ export function flightAt(from: Shot, u: number, lap = 0): Shot {
   return {
     ...from, eye: [over[0] + d[0] * 520 * on, over[1] + d[1] * 520 * on + overHim(lap) * smooth(clamp(t / 0.85)), over[2] + d[2] * 520 * on], yaw: mix(from.yaw, to[0], turn), pitch: mix(from.pitch, to[1], turn),
     sharp: Math.exp(mix(Math.log(from.sharp), Math.log(500), smooth(clamp(t * 1.6)))), front: mix(from.front, 1, off), deep: from.deep * (1 - smooth(clamp(t * 2))),
-    wide: from.wide * Math.exp(3.4 * Math.pow(t, 2.6)), hole: mix(from.hole, 1, t), face: from.face * (1 - smooth(clamp(t * 5))), signal: from.signal * (1 - smooth(clamp(t * 5))), facts: 0,
+    wide: from.wide * Math.exp(3.4 * Math.pow(t, 2.6)), hole: mix(from.hole, 1, t), face: from.face * (1 - smooth(clamp(t * 5))), signal: from.signal * (1 - smooth(clamp(t * 5))),
   };
 }
 

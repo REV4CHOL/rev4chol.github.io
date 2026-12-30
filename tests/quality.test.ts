@@ -477,7 +477,7 @@ describe('what the ladder also reads: counted and shown, deciding nothing yet', 
   it('a long frame is counted, and still stays out of the window (pins)', () => {
     const src = readFileSync('src/lib/quality.ts', 'utf8');
     expect(src).toContain('stalls.note(now, dt, afterHidden);');
-    expect(src).toMatch(/stalls\.note\(now, dt, afterHidden\);\s+afterHidden = false;\s+if \(document\.hidden \|\| dt > 250\) return;\s+if \(!steering\) return;/);
+    expect(src).toMatch(/stalls\.note\(now, dt, afterHidden\);\s+afterHidden = false;\s+const due = pace\.due\(now\);\s+if \(document\.hidden \|\| dt > 250\) \{ picture = now; return; \}\s+if \(!steering\) return;/);
     // a pinned page is measured and never moved; the STORY page is not sampled at all
     expect(src).toContain('if (opts.govern !== false) this.sample(pinned === null);');
     expect(src).toContain('state: () => this.report(),');

@@ -27,8 +27,6 @@ export interface Frame {
   u: number;
   /** the subtitle's size, the widest its lines may be, how far over the window's foot they end, and what two lines take from there up */
   sub: number; subW: number; foot: number; low: number;
-  /** the facts' own scale, never too small to read, and how far left that takes them, px: they stay in the hole's black */
-  facts: number; back: number;
 }
 
 /** What stands on a picture that is the whole window of w x h, under a header that takes `head` px (owner, 2026-12-30: "I
@@ -36,8 +34,8 @@ export interface Frame {
 export function filmFrame(w: number, h: number, head: number, k = 1): Frame {
   // (a tall window shows as much of the height and less of the sides: what stands on the picture keeps to its width too)
   const u = Math.min(h / 1080, w / 1350), sub = clamp(30 * Math.min(w / 1920, h / 1080), 19 * k, 42);
-  const foot = Math.round(Math.max(88 * u, 74 * k)), facts = Math.max(u, 0.64 * k);
-  return { h, head: Math.min(head, 0.3 * h), top: Math.min(Math.max(head, VEIL * k), 0.3 * h), u, sub, subW: Math.min(w * 0.9, sub * 42), foot, low: foot + 2 * SUB_LINE * sub, facts, back: (facts - u) * 260 };
+  const foot = Math.round(Math.max(88 * u, 74 * k));
+  return { h, head: Math.min(head, 0.3 * h), top: Math.min(Math.max(head, VEIL * k), 0.3 * h), u, sub, subW: Math.min(w * 0.9, sub * 42), foot, low: foot + 2 * SUB_LINE * sub };
 }
 
 /* ----------------------------------------------------------------------------------------------- the travel -- */

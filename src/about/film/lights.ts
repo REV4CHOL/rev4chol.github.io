@@ -1,5 +1,5 @@
 /** WHAT STANDS ON THE FILM'S PICTURE: the photo and the signal, both light from the building's roof (owner, 2026-12-30; as a
- *  projection in the film's own light since 2026-12-31: holo.ts, and where that cannot be drawn the plain photo), their beams, and the facts, each put where page.ts says it is, frame by frame, writing only what has changed; and what stands
+ *  projection in the film's own light since 2026-12-31: holo.ts, and where that cannot be drawn the plain photo), their beams, each put where page.ts says it is, frame by frame, writing only what has changed; and what stands
  *  still at the picture's foot: the sign that a click goes on (the row of the stops is trail.ts). */
 import { aboutPortrait, type SiteContent } from '../../lib/content';
 import { reducedMotion } from '../../lib/env';
@@ -125,19 +125,6 @@ export function signal(words: readonly string[]): { link: HTMLAnchorElement; siz
   };
 }
 
-export function facts(): { readonly box: { w: number; h: number }; again(): void; put(x: number, y: number, on: number): void } {
-  const el = id('f-facts'), box = { w: 0, h: 0 };
-  const again = () => { box.w = el.offsetWidth; box.h = el.offsetHeight; };
-  again();
-  return {
-    box, again,
-    put(x, y, on) {
-      style(el, 'opacity', shade(on));
-      if (on > 0) style(el, 'transform', `translate(${Math.round(x)}px, ${Math.round(y)}px)`);
-    },
-  };
-}
-
 /** THE CUE: a click goes on (owner, 2026-12-30: "I prefer clicking instead"). The words with the hand's sign, or the sign
  *  alone. For the eye: a reader has the page's text whole, and the row of the stops. */
 export function cue(words: string): { show(said: boolean): void; hide(): void } {
@@ -176,9 +163,9 @@ export function beams(): { put(i: 0 | 1, from: Mark, q: Rect, on: number): void 
   };
 }
 
-/** Where things stand on the last picture kept, when no engine says so any more: the facts and the signal by the picture's
- *  own measures; the photo and the beams are not put on a picture they may not belong to. */
+/** Where things stand on the last picture kept, when no engine says so any more: the signal by the picture's own
+ *  measures; the photo and the beams are not put on a picture they may not belong to. */
 export function restMarks(place: number, w: number, f: Frame): FilmStage['marks'] {
   const at = (x: number, y: number, on: boolean): Mark => { const [X, Y] = onPicture(x, y, w, f.h); return { x: X, y: Y, k: 7.4 * f.u, on: on ? 1 : 0 }; };
-  return { face: at(0, 0, false), roofFace: at(0, 0, false), roofSignal: at(0, 0, false), facts: at(0.588, 0.315, place === LAST - 1), signal: at(0.575, 0.24, place === LAST) };
+  return { face: at(0, 0, false), roofFace: at(0, 0, false), roofSignal: at(0, 0, false), signal: at(0.575, 0.24, place === LAST) };
 }

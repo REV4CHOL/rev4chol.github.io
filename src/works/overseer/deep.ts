@@ -4,7 +4,7 @@
  *  them, at FULL alone, while a film is awake or while the visitor is still with the films. Every other softness is baked
  *  into the pictures. `sky`, the stars and the comet, lies under it all and out of the blur, which would leave nothing of a
  *  point one px wide: it only dims while a film is awake. All wait for their three sheets (scripts/overseer/deep.py); without them he is as he was. */
-import { BlurFilter, Container, Rectangle, Sprite, Texture, type Application } from 'pixi.js';
+import { Container, Rectangle, Sprite, Texture, type Application } from 'pixi.js';
 import { dprCap, reducedMotion } from '../../lib/env';
 import { quality } from '../../lib/quality';
 import type { ViewRect } from '../priority';
@@ -15,6 +15,7 @@ import { cut } from './cut';
 import deep from './deep.json';
 import { discOf, type Disc } from './disc';
 import { fineOf } from './fine';
+import { focusFor } from './focus';
 import { awayFrom, COMET, cometIn, COUNT, HIS_LIGHT, LAYERS, lensesOf, placeOf, shipAt, SOFT, starAt, starsOf, swayAt, type Layer, type Star } from './deep-plan';
 import { DOT, FOLLOWS, grey, type Seat } from './plan';
 import { ringOf, type Ring } from './ring';
@@ -37,9 +38,6 @@ export interface Deep {
 const PULLS = 170;
 /** Under this the blur is not drawn at all, px. */
 const NONE = 0.04;
-/** What is blurred reaches this far past the window, px: always the same. Pixi's own hem grows with the blur, and each px of it
- *  moved the whole picture: he shook 3 px to and fro as a film woke (owner 2026-12-29). */
-const HEM = 64;
 /** The stars twinkle this often, s: slower than an eye can tell from always. */
 const TWINKLES = 0.1;
 /** Three buffers as large as the window lie idle once the blur draws at another fineness or not at all: they go back to the
@@ -50,8 +48,6 @@ const SETTLED = 600;
 let clock = 0;
 /** ...and that of what is round him, which holds still with him while a film is awake (the sky goes on). */
 let round = 0;
-/** THE FOCUS itself: one for the visit, on whichever floor stands. */
-let focus: BlurFilter | null = null;
 const point = (): Texture => Texture.WHITE;
 let cross: Texture | null = null;
 /** a bright star: a point with four short arms */
@@ -76,7 +72,7 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
   sky.visible = back.visible = front.visible = false;
   const stars: { s: Sprite; q: Star; lit: number }[] = [], things: { s: Sprite; l: Layer }[] = [], ships: Sprite[] = [];
   const area = new Rectangle(), looked = changes(), went = changes();
-  let ring: Ring | null = null, turning: { disc: Disc; hole: Sprite } | null = null, comet: Sprite | null = null, gone = false, stands = false, there = 0, pulled = 0, blur = 0, twinkled = -1;
+  let ring: Ring | null = null, turning: { disc: Disc; hole: Sprite } | null = null, comet: Sprite | null = null, gone = false, stands = false, there = 0, pulled = 0, blur = 0, twinkled = -1, low = 0;
   let fineness = 0, idle = 0;
 
   /** The stars a quality shows are made when it first shows them, under the comet. */
@@ -146,15 +142,12 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
     const rest = SOFT.open * awayFrom(seat, view, mid);
     blur = full && !out ? (rest + (SOFT.film - rest) * pulled) * there * ((view.h * scale) / 900) : 0;
     if (blur < NONE) { blur = 0; if (plane.filters?.length) plane.filters = []; drawsAt(0, dt); return; }
-    focus ??= new BlurFilter({ strength: 0, quality: 3 });
     // (a slight blur on every px the screen has, or he would jump as it comes and goes)
-    focus.resolution = blur < 0.6 * SOFT.open * ((view.h * scale) / 900) ? dprCap() : fineOf(view.w * scale, dprCap());
-    drawsAt(focus.resolution, dt);
-    focus.strength = blur;
-    focus.padding = HEM; // (after the strength, which sets its own)
+    const fine = blur < 0.6 * SOFT.open * ((view.h * scale) / 900) ? dprCap() : fineOf(view.w * scale, dprCap()), focus = focusFor(app, blur, fine);
+    drawsAt(fine, dt);
     area.x = view.x; area.y = view.y; area.width = view.w; area.height = view.h;
     plane.filterArea = area;
-    if (!plane.filters?.length) plane.filters = [focus];
+    if (plane.filters?.[0] !== focus) plane.filters = [focus];
   }
 
   return {
@@ -207,8 +200,9 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
         const p = placeOf(seat, view, scale, at, [0, 0], FOLLOWS);
         c.position.set(p.x, p.y);
         c.scale.set(dot);
+        low = (view.y + view.h - p.y) / dot;
       }
-      ring!.tick(dt, STILL + round, calm || film);
+      ring!.tick(dt, STILL + round, calm || film, low);
       turning!.disc.tick(dt, turning!.hole, view, calm, film || there < 1);
       if (moved || drifts) ships.forEach((s, i) => {
         const p = shipAt(i, calm ? 0 : round), q = placeOf(seat, view, scale, at, [p.x, p.y], 0.56);

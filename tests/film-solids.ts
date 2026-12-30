@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { MOMENTS, partAt } from '../src/works/overseer/city-plan';
-import { blocksOf, openRig, swell } from '../src/about/film/rig';
+import { blocksOf, faceBoxes, openRig, swell } from '../src/about/film/rig';
 import { read, type Head } from '../src/about/film/world';
 
 export type P3 = [number, number, number];
@@ -46,6 +46,14 @@ export function himAt(t: number, look: (t: number) => ArrayLike<number>): Solid 
   blocks.forEach((q, b) => { const k = 1 + swell(q, rig.fronts), m = rig.moves[q.bone]; for (let v = b * 24; v < b * 24 + 24; v++) { const p = [0, 1, 2].map((r) => q.mid[r] + (P[v * 3 + r] - q.mid[r]) * k); for (let r = 0; r < 3; r++) at[v * 3 + r] = m[r * 4] * p[0] + m[r * 4 + 1] * p[1] + m[r * 4 + 2] * p[2] + m[r * 4 + 3]; } });
   for (let f = 0; f < shape.quads; f++) [0, 1, 2, 0, 2, 3].forEach((c, i) => { for (let r = 0; r < 3; r++) T[f * 18 + i * 3 + r] = at[(f * 4 + c) * 3 + r]; if (i % 3 === 0) who.push(`him, ${head.god.names[blocks[Math.floor(f / 6)].bone]}`); });
   return { name: 'him', T, who };
+}
+/** the corners of his face's two boxes at `t`, in the world */
+const boxes = faceBoxes(head.god.names, blocks, new Float32Array(data, shape.P, shape.vertices * 3)), faces = openRig(head.god.names, mids);
+export function faceAt(t: number, look: (t: number) => ArrayLike<number>): Float32Array {
+  const out = new Float32Array(48);
+  faces.pose(t, look, false);
+  for (let i = 0; i < 16; i++) { const m = faces.moves[boxes.bones[i >> 3]]; for (let r = 0; r < 3; r++) out[i * 3 + r] = m[r * 4] * boxes.at[i * 3] + m[r * 4 + 1] * boxes.at[i * 3 + 1] + m[r * 4 + 2] * boxes.at[i * 3 + 2] + m[r * 4 + 3]; }
+  return out;
 }
 export const rails = triangles('track', (p) => p, () => 'the rails');
 
