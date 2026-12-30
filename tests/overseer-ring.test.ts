@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error (the baker's own reader: plain JavaScript)
 import { readPng } from '../scripts/meadow/png.mjs';
 import deep from '../src/works/overseer/deep.json';
-import { bobOf, cloudAt, cloudsOf, DRAWN, FOOT, KINDS, LAMPS, LAYS, onRing, PUFF, puffAt, puffsOf, RIDES, PX, ROWS, SIDES } from '../src/works/overseer/ring-plan';
+import { bobOf, cloudAt, cloudsOf, DRAWN, FOOT, KINDS, LAMPS, LAYS, onRing, PUFF, puffAt, puffsOf, RIDES, PX, ROWS, SIDES, SPOTLIGHT } from '../src/works/overseer/ring-plan';
 
 /** THE CLOUDS ROUND THE OVERSEER AND THE RAILWAY IN THEM (owner, 2026-12-30: "I want the ring of cloud denser with more volume and
  *  haze. Make it look really cinematic too. / Then in between and on top of the cloud's surface, lay train tracks encompassing
@@ -77,6 +77,16 @@ describe('its clouds', () => {
     for (const l of LAYS) for (const v of l.box) expect(Math.abs(v % PX)).toBe(0); // (a layer begins and ends on a whole one)
     for (const [, , w, h] of Object.values(clouds)) { expect(w * PX).toBeLessThanOrEqual(192); expect(h * PX).toBeLessThanOrEqual(114); }
     expect(draws).toContain('pictureOf(w / PX, h / PX)'); expect(draws).toContain('ivec2 at = ivec2(floor(vPx / ${PX}.0));'); expect(draws).toContain('texelFetch(uPicture, at, 0)');
+  });
+  it('leave the films the spotlight: at night under them, and lighter from one of their px to the next, never in a step', () => {
+    const tones = (n: string): number[] => [...draws.match(new RegExp(`${n} = \\[([^\\]]+)\\]`))![1].matchAll(/0x([0-9a-f]{6})/g)].map((m) => { const [r, g, b] = [0, 2, 4].map((i) => (parseInt(m[1].slice(i, i + 2), 16) / 255) ** 2.2); return 0.2126 * r + 0.7152 * g + 0.0722 * b; });
+    const night = tones('NIGHT'), moon = tones('MOON');
+    expect(night).toHaveLength(moon.length);
+    night.forEach((v, i) => { expect(v).toBeLessThan(moon[i] * 0.6); if (i) expect(v).toBeGreaterThan(night[i - 1]); });
+    expect(night.at(-1)!).toBeLessThan(0.12);
+    // (the ring's left end lies under the films; the change takes nearly half of the ring, in steps finer than a cloud's own tones)
+    expect(SPOTLIGHT.night).toBeGreaterThan(R.x - R.rx); expect(SPOTLIGHT.day - SPOTLIGHT.night).toBeGreaterThan(R.rx * 0.8);
+    expect(draws).toMatch(/day = floor\(day \* 24\.0 \+ dot\) \/ 24\.0/);
   });
   it('have a sheet of light alone, and the page gives it moonlight: never grey smoke again, eight tones that only get lighter', () => {
     const tones = (n: string): number[][] => [...draws.match(new RegExp(`${n} = \\[([^\\]]+)\\]`))![1].matchAll(/0x([0-9a-f]{6})/g)].map((m) => [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)));

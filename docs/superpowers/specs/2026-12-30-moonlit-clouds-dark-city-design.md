@@ -43,3 +43,12 @@ The god is violet, calm and large, and stays exactly as he is. Everything round 
 | the clouds' sheet | 28 KB | 14 KB |
 
 At LITE the clouds stand still and the city rides, as before.
+
+## The films keep the spotlight (owner, later that day)
+
+"i want this half of the clouds under the panes here to be of a darker, dimmer colours. One reason is to not take away the panes'
+spotlight. Make sure the transition to the brighter clouds are seamless with gradient"
+
+The cloud shader knows where along the ring a px of a cloud is (`SPOTLIGHT` in ring-plan.ts, dots from his middle): up to -500,
+under the films, it takes the tones of `NIGHT`; from there to 0, by the lake's far corner, it goes over to moonlight in 24 steps
+whose edges are lost in the dots. A cloud that rides through grows lighter px by px, never at once. No picture more, no memory more.

@@ -22,7 +22,7 @@ import { cityOf, type City } from './city';
 import { platesAt, RUNS } from './city-plan';
 import { cut } from './cut';
 import deep from './deep.json';
-import { bobOf, cloudAt, cloudsOf, DRAWN, FOOT, LAMPS, LAYS, onRing, PUFF, puffAt, puffsOf, PX, ROWS, SIDES, type Lay } from './ring-plan';
+import { bobOf, cloudAt, cloudsOf, DRAWN, FOOT, LAMPS, LAYS, onRing, PUFF, puffAt, puffsOf, PX, ROWS, SIDES, SPOTLIGHT, type Lay } from './ring-plan';
 import { grey } from './plan';
 
 /** Tint takes light away and gives none, so everything is painted this much darker and the shader gives it back. */
@@ -34,8 +34,10 @@ const lightOf = (light: number, hole: number): number => (grey(light / HEAD) & 0
 
 const vertex = `#version 300 es
 in vec2 aPosition;
+in float aLeft; // where the layer begins, dots from his middle
 out vec2 vPx;
 out vec4 vTint;
+flat out float vLeft;
 uniform mat3 uProjectionMatrix;
 uniform mat3 uWorldTransformMatrix;
 uniform vec4 uWorldColorAlpha;
@@ -44,16 +46,21 @@ uniform vec4 uColor;
 void main() {
   gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
   vPx = aPosition;
+  vLeft = aLeft;
   vTint = uColor * uWorldColorAlpha;
 }`;
 /** The clouds' tones, from their shade to their light: moonlight, and by the black hole's light nearer to its violet. */
 export const MOON = [0x0f1b56, 0x1e388e, 0x3761c0, 0x6092e2, 0x91bdf5, 0xbfddfe, 0xe2f2ff, 0xffffff], HOLE = [0x1c1a5c, 0x3d3b98, 0x6768d0, 0x929aed, 0xb7c3fa, 0xd6e0fe, 0xedf3ff, 0xffffff];
+/** ...and under the films: the same clouds at night, dim and quiet. */
+export const NIGHT = [0x080b1c, 0x0d1229, 0x131b3b, 0x1a254d, 0x23305f, 0x2d3c70, 0x384981, 0x455792];
 const rgb = (h: number): string => `vec3(${[h >> 16, (h >> 8) & 255, h & 255].map((v) => (v / 255).toFixed(5)).join(', ')})`;
 const fragment = `#version 300 es
 in vec2 vPx;
 in vec4 vTint;
+flat in float vLeft;
 out vec4 finalColor;
 uniform sampler2D uPicture;
+const vec3 NIGHT[${NIGHT.length}] = vec3[](${NIGHT.map(rgb).join(', ')});
 const vec3 MOON[${MOON.length}] = vec3[](${MOON.map(rgb).join(', ')});
 const vec3 HOLE[${HOLE.length}] = vec3[](${HOLE.map(rgb).join(', ')});
 const float DOTS[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -65,7 +72,10 @@ void main() {
   float light = clamp(c.r / max(c.a, 0.004) * ${HEAD}.0, 0.0, 1.0);
   int i = int(floor(light * ${MOON.length - 1}.0 + 0.5 + (dot - 0.5) * 0.8));
   float hole = floor(c.b / max(c.a, 0.004) * 3.0 + 0.5 + (dot - 0.5) * 0.6) / 3.0;
-  finalColor = vec4(mix(MOON[i], HOLE[i], hole) * cover, cover) * vTint;
+  // (a px of a cloud has one colour, and the next one a hair lighter: many small steps, their edges lost in the dots)
+  float day = smoothstep(${SPOTLIGHT.night.toFixed(1)}, ${SPOTLIGHT.day.toFixed(1)}, vLeft + (float(at.x) + 0.5) * ${PX}.0);
+  day = floor(day * 24.0 + dot) / 24.0;
+  finalColor = vec4(mix(NIGHT[i], mix(MOON[i], HOLE[i], hole), day) * cover, cover) * vTint;
 }`;
 
 export interface Ring {
@@ -218,7 +228,7 @@ function layerOf(app: Application, lay: Lay, program: GlProgram, soft: Texture, 
   });
 
   const picture = pictureOf(w / PX, h / PX), shader = new Shader({ glProgram: program, resources: { uPicture: picture.source } });
-  const geometry = new Geometry({ attributes: { aPosition: new Float32Array([0, 0, w, 0, w, h, 0, h]) }, indexBuffer: new Uint32Array([0, 1, 2, 0, 2, 3]) });
+  const geometry = new Geometry({ attributes: { aPosition: new Float32Array([0, 0, w, 0, w, h, 0, h]), aLeft: { buffer: new Float32Array([x, x, x, x]), format: 'float32' } }, indexBuffer: new Uint32Array([0, 1, 2, 0, 2, 3]) });
   const quad = new Mesh({ geometry, shader });
   quad.position.set(x, y);
   return {

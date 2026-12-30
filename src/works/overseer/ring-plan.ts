@@ -64,6 +64,12 @@ export function cloudAt(c: Cloud, row: number, t: number): Seen {
   return { ...p, hole: holeAt(p.x, p.y - 40), before: soft(s, -PASSES, PASSES), lit: (lit[1] + (lit[0] - lit[1]) * f + c.lit) * side };
 }
 
+/** THE FILMS KEEP THE SPOTLIGHT (owner, 2026-12-30: "i want this half of the clouds under the panes here to be of a darker,
+ *  dimmer colours. One reason is to not take away the panes' spotlight. Make sure the transition to the brighter clouds are
+ *  seamless with gradient"). Dots from his middle along the floor: left of `night`, where the films lie before them, clouds
+ *  and haze are at their dimmest; from there it grows lighter with every px of a cloud, and at `day` it is whole moonlight. */
+export const SPOTLIGHT = { night: -500, day: 0 } as const;
+
 /** HAZE between two rows: puffs that ride the ring a little faster than the clouds, `tone` away from the hole and by it. */
 export interface Haze { out: number; up: number; n: number; strong: number; tone: readonly [number, number]; seed: number }
 const haze = (seed: number, out: number, up: number, n: number, strong: number, away: number, by: number): Haze => ({ seed, out, up, n, strong, tone: [away, by] });
