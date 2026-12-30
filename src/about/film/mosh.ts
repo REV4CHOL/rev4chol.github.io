@@ -165,16 +165,6 @@ function linked(gl: WebGL2RenderingContext, src: string): WebGLProgram {
   return p;
 }
 
-/** Has the browser make the glass's three programs ahead of the press, on a glass of its own (it keeps what it has made
- *  once): made at the press they held one frame of the flight for some 80 ms. Nothing here waits for them. */
-export function warmMosh(): void {
-  const gl = document.createElement('canvas').getContext('webgl2');
-  if (!gl) return;
-  for (const src of [TAKE, STEP, SHOW]) linked(gl, src);
-  gl.flush();
-  setTimeout(() => gl.getExtension('WEBGL_lose_context')?.loseContext(), 3000);
-}
-
 interface Mosher { take(from: TexImageSource): void; step(was: number, now: number): void; show(now: number): void; lost(): boolean; free(): void }
 
 function mosher(glass: HTMLCanvasElement, to: Painted): Mosher | null {

@@ -10,7 +10,7 @@ import { leaveTo } from '../../lib/transitions';
 import { showPage } from '../../shell/address';
 import { lightNav } from '../../shell/shell';
 import type { FilmStage } from './contract';
-import { datamosh, warmMosh } from './mosh';
+import { datamosh } from './mosh';
 import { paintPage } from './paint';
 import { warmPatterns } from './warm';
 
@@ -28,7 +28,7 @@ function contactKit(): Promise<Kit> {
 
 /** Everything CONTACT needs, fetched and held, so that nothing is waited for after the press. The page calls it as the
  *  visitor reaches the last stop. Never rejects: what did not come is asked for again at the press. */
-export const prepareContact = (): Promise<void> => contactKit().then(() => { warmMosh(); warmPatterns(); }).catch(() => undefined);
+export const prepareContact = (): Promise<void> => contactKit().then(warmPatterns).catch(() => undefined);
 
 async function load(): Promise<Kit> {
   // a chunk that does not come must not reload the film under the visitor (the self-heal of shell/page.ts): it goes by the
