@@ -7,8 +7,9 @@
 import { partAt } from '../../works/overseer/city-plan';
 import { roadsOf, seenOf } from './traffic';
 import { quality, startTier } from '../../lib/quality';
-import type { FilmStage, Mark, OpenStage } from './contract';
+import type { FilmStage, Mark, OpenStage, Sky } from './contract';
 import { paintBacks } from './backs';
+import { lightPrograms, openLight } from './holo-light';
 import { openLife } from './life/index';
 import type { Pieces } from './life/pieces';
 import { earAt, eclipseOf, openEars } from './heard';
@@ -81,6 +82,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
 
   /* ---------------------------------------------------------------- the programs: all asked for at once, waited for without holding the page */
   const asked = Object.entries({
+    ...lightPrograms,
     house: [G.solidV(true), G.HOUSEF], city: [G.solidV(false), G.CITYF], rail: [G.solidV(false), G.RAILF], god: [G.GODV, G.GODF], cloud: [G.CLOUDV, G.CLOUDF], mist: [G.QUAD, G.MISTF], sky: [G.QUAD, G.SKYF], ink: [G.QUAD, G.INKF],
     half: [G.QUAD, G.HALFF], most: [G.QUAD, G.MOSTF], blur: [G.QUAD, G.BLURF], settle: [G.QUAD, G.SETTLEF], bright: [G.QUAD, G.BRIGHTF], gauss: [G.QUAD, G.GAUSSF], free: [G.QUAD, G.FREEF], ray: [G.QUAD, G.RAYF], dust: [G.DUSTV, G.DUSTF], final: [G.QUAD, G.FINALF], walls: [G.QUAD, G.WALLSF],
   }).map(([name, sources]) => {
@@ -326,6 +328,8 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   /* ---------------------------------------------------------------- one picture */
   const none: Mark = { x: 0, y: 0, k: 0, on: 0 }, marks: FilmStage['marks'] = { face: { ...none }, signal: { ...none }, facts: { ...none }, roofFace: { ...none }, roofSignal: { ...none } };
   const VP = new Float32Array(16), ears = openEars();
+  /** the light of the two holograms (holo-light.ts), and what it needs to know of the hole */
+  const thrown = openLight<Target>(gl, (to, name, v) => paint(to, P[name], v)), sky_: Sky = { w: 1, h: 1, focal: 1, clock: 0, x: 0, y: 0, disc: 1, ahead: 0, toHole: [0, 0, 1], bright: 1, eclipse: 0, light: [1, 1, 1], shade: [1, 1, 1] };
   /** which way it is, whatever its height */
   const level = (v: ArrayLike<number>): Vec => { const k = -dot(ring.up, v); return norm([v[0] + ring.up[0] * k, v[1] + ring.up[1] * k, v[2] + ring.up[2] * k]); };
   /** his middle, the breast and the head */
@@ -356,6 +360,10 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     // what the sound hears: him, the hole, the building
     earAt(ears.him, add(HIM, eye, -1), right, fwd, 340, 850); earAt(ears.house, add(there([-16, 30, 16]), eye, -1), right, fwd, 26, 210); earAt(ears.hole, holeDir.map((v) => v * 1500 * Math.pow(0.2, Math.max(0, u))), right, fwd, 300, 3000);
     ears.clock = t; ears.place = place; ears.rush = rush; ears.flying = flying; ears.rooms = s.rooms; ears.eclipse = eclipseOf(level(add(HIM, eye, -1)), level(holeDir));
+
+    // where the hole stands from here, for the photo; the page then says where the photo is (holo.ts)
+    { const S = sky_, dz = dot(holeDir, fwd), at = sideOf(dot(holeDir, right), dot(holeDir, up), dz, tx, ty); S.w = boxW; S.h = boxH; S.focal = focal; S.clock = t; S.x = at[0] * boxW; S.y = at[1] * boxH; S.disc = 0.165 * 2 * s.wide * focal; S.ahead = dz; S.toHole[0] = dot(holeDir, right); S.toHole[1] = -dot(holeDir, up); S.toHole[2] = dz; S.bright = s.hole / 0.85; S.eclipse = ears.eclipse; S.light = s.light; S.shade = s.shade; }
+    stage.place?.();
 
     pose(t); ears.pulse = calm ? 0 : pulses(t); ears.turning = rig.turning;
     gl.bindTexture(gl.TEXTURE_2D, bonesT); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 3, B_ROWS, gl.RGBA, gl.FLOAT, bones);
@@ -413,7 +421,11 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     // ---- all of it in one, inked; then out of focus
     const spot = [h2[0] * W * g.ss, (1 - h2[1]) * H * g.ss], glass = u < 0 ? 0 : ease(u);
     paint(B.pic, P.ink, { uC: HI.t[0], uB: HI.t[1], uDepth: HI.t[2], uSky: B.sky.t[0], uCloud: B.cloud.t[0], uNF: [NEAR, FAR], uInk: [Math.max(1, g.ss * s.line * U), s.near, 0.9, s.rim], uFocus: focus, uHoleAt: spot, uMaxR: 26 * U, uSkyR: (1.2 + SPACE_SOFT * s.deep) * U, uHisR: Math.max(0, Math.abs(1 / sharp - 1 / 120) * coef - 0.35 * U), uKeep: [open, near, near, near], uSS: g.ss });
+    // (the holograms' light: what falls on things goes soft with them, what hangs in the air is as sharp as the lens is so far off: before the lens where that is soft, after it where it is sharp)
+    const lamps = u < 0 && stage.glow ? thrown.aim(stage.glow, { w: W, h: H, k: cssK, px: U, lens: [tx, ty], eye, fwd, right, up, thrower: there(THROWS_FACE), soft: (z) => (Math.max(0, Math.abs(1 / sharp - 1 / z) * coef - 0.35 * U) * open) / U, seen: { uC: HI.t[0], uDepth: HI.t[2], uCloud: B.cloud.t[0], uCloudZ: B.cloud.t[1], uNF: [NEAR, FAR], uSS: g.ss }, hole: beamsAt(sky_.ahead) * s.hole * (1 - 0.6 * ears.eclipse), sky: sky_, marks }) : null;
+    lamps?.before(B.pic);
     paint(B.half, P.half, { uA: B.pic.t[0] }); paint(B.most, P.most, { uA: B.half.t[0] }); paint(B.blur, P.blur, { uA: B.half.t[0], uMost: B.most.t[0], uCat: 0.55, uN: g.taps }); paint(B.out, P.settle, { uA: B.pic.t[0], uB: B.blur.t[0] });
+    lamps?.after(B.out);
     // ---- the dust
     const discR = (0.165 * across * px) / H, drift = [ring.right[0] * -4 * t, 1.5 * t, ring.right[2] * -4 * t];
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); set(P.dust, { ...common, uDrift: drift, uFocus: [sharp, coef * open, 0.35 * U], uHoleAt: [h2[0] * 2 - 1, 1 - h2[1] * 2], uPx: px, uW: U, uWarm: s.warm, uDisc: discR * 1.05, uAsp: W / H }); gl.bindVertexArray(empty); gl.drawArrays(gl.POINTS, 0, u < 0 ? g.dust : g.dust * 2); gl.disable(gl.BLEND);
@@ -484,12 +496,12 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const lost = (): void => { stage.run(false); if (!ended) stage.onLost?.(); };
   canvas.addEventListener('webglcontextlost', lost);
   const stage: FilmStage = {
-    canvas, marks, heard: ears, onFrame: null, onLost: null,
+    canvas, marks, heard: ears, glow: null, place: null, sky: sky_, onFrame: null, onLost: null,
     go(to) { const at = clamp(to, 0, STORY.length - 1); if (at !== place) moved = 0.15; place = at; if (calm && !going) requestAnimationFrame(() => paintOne()); },
     resize() { if (ended || gl.isContextLost()) return; if (measure() || !going) paintOne(); },
     run(on) { if (on === going || ended) return; going = on && !calm; before = 0; times.length = 0; if (going) raf = requestAnimationFrame(frame); else { cancelAnimationFrame(raf); if (on) paintOne(); } },
     fly() { flying = 0; stage.resize(); stage.run(true); return new Promise((r) => { landed = r; }); },
-    destroy() { if (ended) return; stage.run(false); ended = true; canvas.removeEventListener('webglcontextlost', lost); let_go(); gl.getExtension('WEBGL_lose_context')?.loseContext(); stage.onFrame = stage.onLost = null; delete (window as unknown as { rvlFilm?: unknown }).rvlFilm; },
+    destroy() { if (ended) return; stage.run(false); ended = true; canvas.removeEventListener('webglcontextlost', lost); let_go(); gl.getExtension('WEBGL_lose_context')?.loseContext(); stage.onFrame = stage.onLost = stage.place = stage.glow = null; delete (window as unknown as { rvlFilm?: unknown }).rvlFilm; },
   };
   measure();
   gl.getError();

@@ -183,9 +183,17 @@ export function faceWidth(k: number, room: number, u: number): number {
  *  these stops, so it is never seen to go from one to the next.) */
 export const faceShift = (place: number): readonly [number, number, 0 | -1] => (place < 3 ? [-8.8, 7.6, -1] : place < 7 ? [15.4, -2.4, 0] : [-0.8, 0, 0]);
 
-/** The words' size, px: as the building's distance has it, within a tenth of its size in the approved still. */
+/** The photo's foot, and the lowest it may be: it comes to rest there softly, over the last `soft` px, so that it still sways a little with its roof. */
+export function footRests(foot: number, low: number, soft: number): number {
+  const near = Math.max(0, 1 - Math.abs(foot - low) / soft);
+  return Math.min(foot, low) - near * near * soft / 4;
+}
+
+/** THE BOARD (INITIATE CONTACT?) against its first size (owner, 2026-12-31: "The initiate contact board must be smaller"): its words, its room (film.css, --b) and its hand. */
+export const BOARD = 0.65;
+/** The words' size, px: as the building's distance has it, within a tenth of that size. */
 export function signalSize(k: number, u: number): number {
-  return clamp(9.2 * k, 84 * u, 100 * u);
+  return BOARD * clamp(9.2 * k, 84 * u, 100 * u);
 }
 
 /** The photo's and the signal's laid-out size, px: the one they have while the wanted one stays near it (the rest is a scale,
