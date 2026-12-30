@@ -72,6 +72,9 @@ describe('the glitches', () => {
     for (let i = 0; i < OUTLINE.length; i += 2) if (OUTLINE[i + 1] < 870) head.push([OUTLINE[i] / 1440, OUTLINE[i + 1] / 1800]);
     expect(head.length).toBeGreaterThan(20);
     for (const [x, y] of head) expect(Math.max(Math.abs(x - FACE[0]) / FACE[2], Math.abs(y - FACE[1]) / FACE[3]), `${x} ${y}`).toBeLessThan(Number(still));
+    // (and its flash and its dip leave the face as it is: the board's light is the same one, without a glitch)
+    expect(SHEETF).toContain('his * mix(1.0, uOwn, 0.5)');
+    expect(holo).toContain("gl.uniform1f(u('uOwn'), glow.board.power);");
     for (const line of ['go *= free;', 'float split = 0.016 * uG.y * free;', 'step(0.99, away((cell + 0.5) / grid))']) expect(SHEETF).toContain(line);
   });
 });

@@ -201,7 +201,7 @@ export function openHolo(url: string, came: () => void): Hologram | null {
       gl.uniform3f(u('uDark'), sky.shade[0], sky.shade[1], sky.shade[2]); gl.uniform3f(u('uLight'), sky.light[0], sky.light[1], sky.light[2]); gl.uniform1f(u('uVig'), 1 - 0.366 * smooth((r2 - 0.07) / 0.29)); gl.uniform1f(u('uBack'), sky.ahead > 0 ? clamp(1.6 - gap) : 0);
       gl.uniform2f(u('uFrom'), (glow.fromX - x) / w, (glow.fromY - y) / w); gl.uniform4f(u('uFace'), face[0], face[1], face[2], face[3]); gl.uniform1f(u('uDrawn'), drawn ? 1 : 0);
       gl.uniform4f(u('uG'), f.slices, f.split, f.blocks, f.roll); gl.uniform4f(u('uH'), f.drop, f.flash, f.loose, up); gl.uniform1f(u('uSeed'), f.seed % 997);
-      gl.uniform1f(u('uT'), sky.clock); gl.uniform1f(u('uPow'), glow.power); gl.uniform1f(u('uCell'), Math.max(2, Math.round((most * dpr) / 62))); gl.uniform1f(u('uRow'), Math.max(2, Math.round((most * dpr) / 98))); // (whole px, and the same all through a flight)
+      gl.uniform1f(u('uT'), sky.clock); gl.uniform1f(u('uPow'), glow.power); gl.uniform1f(u('uOwn'), glow.board.power); gl.uniform1f(u('uCell'), Math.max(2, Math.round((most * dpr) / 62))); gl.uniform1f(u('uRow'), Math.max(2, Math.round((most * dpr) / 98))); // (whole px, and the same all through a flight)
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     onto(g, k) { if (shown === '1') { const r = canvas.getBoundingClientRect(); g.drawImage(canvas, r.left * k, r.top * k, r.width * k, r.height * k); } },
