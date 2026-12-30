@@ -222,7 +222,11 @@ describe('its place on the floor', () => {
   it('does not shake him as a film wakes: one hem, whatever the blur, and px he always falls on whole', () => {
     // (owner 2026-12-29: "whenever I highlight a pane, the god start shaking": Pixi's hem grows with the blur, and on a coarser
     // picture each px of it moved him 3 px to and fro)
-    expect(draws).toMatch(/focus\.strength = blur;\s+focus\.padding = HEM;/);
+    // (since 2026-12-31 a slight blur has a hem of its own, 16 px; it too is whole px of every picture it is drawn on)
+    const focus = readFileSync('src/works/overseer/focus.ts', 'utf8');
+    expect(focus).toContain('const HEM = { near: REACH, far: 64 } as const;');
+    expect(focus).toMatch(/wide\.strength = strength;\s+wide\.padding = HEM\.far;/);
+    expect(focus).toContain('slight.padding = Number.isInteger(HEM.near * resolution) ? HEM.near : HEM.far;');
     for (const [w, dpr, fine] of [[1366, 1, 1], [1600, 1, 1], [1920, 1.25, 1.25], [2560, 1, 1], [1440, 2, 1], [3440, 1, 0.5], [2560, 1.5, 0.75], [3840, 2, 0.5]]) { expect(fineOf(w, dpr), `${w} at ${dpr}`).toBe(fine); expect(64 * fine % 1).toBe(0); }
     // he and what is round him hold still while it is awake; the sky goes on
     expect(view).toContain('if (!calm && !s.film) clock += dt / 1000;');
@@ -231,8 +235,9 @@ describe('its place on the floor', () => {
   it('gives back what the blur left behind once it has settled, and one blur does for every floor of a visit', () => {
     // (2026-12-29: on a wide screen it went from the screen's own fineness to half of it, and three buffers of 4096 x 2048 stayed)
     expect(draws).toMatch(/if \(fine !== fineness\) \{ if \(fineness\) idle = SETTLED; fineness = fine; \} else if \(idle > 0 && \(idle -= dt\) <= 0\) dropSpare\(\);/);
-    expect(draws).toMatch(/\nlet focus: BlurFilter \| null = null;/);
-    expect(draws).not.toContain('focus?.destroy()');
+    const focus = readFileSync('src/works/overseer/focus.ts', 'utf8');
+    expect(focus).toMatch(/\nlet wide: BlurFilter \| null = null, slight: TwoLooks \| null = null;/);
+    expect(draws + focus).not.toMatch(/(focus|wide|slight)\??\.destroy\(\)/);
   });
   it('blurs live at FULL alone, never on a machine that struggles; without its sheets he keeps all his light', () => {
     expect(draws).toMatch(/const full = quality\.tier\(\) === 2;/);

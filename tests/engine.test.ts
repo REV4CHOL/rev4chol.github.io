@@ -12,6 +12,7 @@ let failNext = false;
 class FakeApp {
   stage!: InstanceType<typeof Container>;
   canvas = { id: 'canvas' };
+  ticker = { maxFPS: 0, update: () => {} };
   screen = { width: 0, height: 0 };
   calls: string[] = [];
   options: Record<string, unknown> = {};

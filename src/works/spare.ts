@@ -12,11 +12,41 @@ import { Texture, TexturePool, type FilterSystem } from 'pixi.js';
 
 /** What Pixi's filters remember (private fields, as the pool's: tests/spare.test.ts). */
 interface Memory {
+  renderer?: { screen?: { width: number; height: number } };
   _filterStack: { inputTexture: Texture | null; backTexture: Texture | null; filters: unknown; container: unknown }[];
   /** none on Pixi's canvas renderer, which draws where the browser gives no WebGL */
   _globalFilterBindGroup?: { resources: Record<number, unknown>; setResource(r: unknown, i: number): void };
 }
 let filters: Memory | null = null;
+/** This long without use is idle, ms. */
+const SETTLED = 200;
+
+/** ...AND ONE AS LARGE AS THE WINDOW IS NO LARGER. Rounded up to powers of two, what a tablet's window of 2097 x 1457 is blurred in took
+ *  4096 x 2048, and a card that draws in tiles (every Apple one) clears and keeps all of a buffer, not the part in use: more than
+ *  twice the memory and the traffic. What covers the whole window is rounded up to a tile instead. What covers a part of it changes
+ *  its size with every step of a drag, and stays with the powers of two: it would ask for a new buffer each time. */
+const LARGE = 1 << 18, TILE = 64;
+interface Pool { _texturePool: Record<string, Texture[]>; _poolKeyHash: Record<number, string | number> }
+const pow2 = TexturePool.getOptimalTexture;
+TexturePool.getOptimalTexture = function (frameWidth, frameHeight, resolution = 1, antialias = false, mipmaps = false) {
+  const wide = Math.ceil(frameWidth * resolution - 1e-6), high = Math.ceil(frameHeight * resolution - 1e-6), window = filters?.renderer?.screen;
+  if (!window || mipmaps || wide * high < LARGE || frameWidth < window.width || frameHeight < window.height) return pow2.call(this, frameWidth, frameHeight, resolution, antialias, mipmaps);
+  const w = Math.ceil(wide / TILE) * TILE, h = Math.ceil(high / TILE) * TILE, key = `${w}x${h}${antialias ? ' smooth' : ''}`, pool = this as unknown as Pool;
+  let t = (pool._texturePool[key] ??= []).pop();
+  if (!t) {
+    t = this.createTexture(w, h, antialias, false);
+    setTimeout(() => dropSpare(SETTLED), 2 * SETTLED); // (the window has another size: what it was drawn in before goes)
+  }
+  const { source, frame } = t;
+  source._resolution = resolution;
+  source.width = w / resolution; source.height = h / resolution;
+  source.pixelWidth = w; source.pixelHeight = h;
+  frame.x = frame.y = 0;
+  frame.width = frameWidth; frame.height = frameHeight;
+  t.updateUvs();
+  pool._poolKeyHash[t.uid] = key;
+  return t;
+};
 
 /** The filters of the renderer that draws the floors now; null when it goes. */
 export function minds(system: FilterSystem | null): void { filters = system as unknown as Memory | null; }
@@ -44,8 +74,6 @@ export function dropSpare(unused = 0): number {
   return n;
 }
 
-/** This long without use is idle, ms. */
-const SETTLED = 200;
 let soon: ReturnType<typeof setTimeout> | undefined;
 
 /** An effect has ended: what it alone drew into goes a moment later, once it has lain idle (after the frame, too: an effect
