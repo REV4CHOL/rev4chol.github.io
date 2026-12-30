@@ -23,14 +23,15 @@ import { platesAt, RUNS } from './city-plan';
 import { cut } from './cut';
 import deep from './deep.json';
 import { bobOf, cloudAt, cloudsOf, DRAWN, FOOT, LAMPS, LAYS, onRing, PUFF, puffAt, puffsOf, PX, ROWS, SIDES, SPOTLIGHT, type Lay } from './ring-plan';
-import { grey } from './plan';
+import { CLOUDLIGHT as L, comes, SUN } from './light';
 
 /** Tint takes light away and gives none, so everything is painted this much darker and the shader gives it back. */
 const HEAD = 2;
-/** The track and its stones are quieter than what rides them (owner's pick: the city leads). */
-const TRACK = 0x74809c;
 /** What a cloud or a puff is painted with: its light, and in the blue how near the black hole's light is. */
-const lightOf = (light: number, hole: number): number => (grey(light / HEAD) & 0xffff00) | Math.round(255 * hole);
+const lightOf = (light: number, x: number, y: number, near: number, haze = 1): number => {
+  const c = L.hole * haze * comes(x, y, near), right = Math.min(1, Math.max(0, 0.5 + (SUN.x - x) / 500)), put = (v: number): number => Math.round(255 * Math.min(1, Math.max(0, v / HEAD)));
+  return (put(light * L.night * (0.4 + 0.6 * haze)) << 16) | (put(c * right) << 8) | put(c * (1 - right));
+};
 
 const vertex = `#version 300 es
 in vec2 aPosition;
@@ -69,9 +70,10 @@ void main() {
   vec4 c = texelFetch(uPicture, at, 0);
   float dot = (DOTS[(at.y & 3) * 4 + (at.x & 3)] + 0.5) / 16.0;
   float cover = floor(c.a * 4.0 + 0.5 + (dot - 0.5) * 0.4) / 4.0;
-  float light = clamp(c.r / max(c.a, 0.004) * ${HEAD}.0, 0.0, 1.0);
+  vec3 three = c.rgb / max(c.a, 0.004) * ${HEAD}.0; // (the night's own, the hole's from the right of it, and from its left)
+  float all = three.r + three.g + three.b, light = clamp(all * 1.12 / (1.0 + 0.36 * all), 0.0, 1.0); // (it never burns out)
   int i = int(floor(light * ${MOON.length - 1}.0 + 0.5 + (dot - 0.5) * 0.8));
-  float hole = floor(c.b / max(c.a, 0.004) * 3.0 + 0.5 + (dot - 0.5) * 0.6) / 3.0;
+  float hole = floor(clamp((three.g + three.b) / max(three.r + three.g + three.b, 0.01) * 1.25, 0.0, 1.0) * 6.0 + dot) / 6.0;
   // (a px of a cloud has one colour, and the next one a hair lighter: many small steps, their edges lost in the dots)
   float day = smoothstep(${SPOTLIGHT.night.toFixed(1)}, ${SPOTLIGHT.day.toFixed(1)}, vLeft + (float(at.x) + 0.5) * ${PX}.0);
   day = floor(day * 24.0 + dot) / 24.0;
@@ -121,8 +123,8 @@ function build(app: Application, soft: Texture, dots: Texture, sheet: Texture): 
       s.position.set(Math.round(p.x) + corners.lamplight[0], Math.round(p.y) + corners.lamplight[1]);
       s.blendMode = 'add';
     }
-    for (const n of Object.keys(corners) as (keyof typeof corners)[]) if (n.startsWith(`stone${name}`)) { const s = put(n); s.tint = TRACK; stones.push({ s, y: s.y }); }
-    put(`track${name}`).tint = TRACK;
+    for (const n of Object.keys(corners) as (keyof typeof corners)[]) if (n.startsWith(`stone${name}`)) { const s = put(n); stones.push({ s, y: s.y }); }
+    put(`track${name}`);
     root.addChild(seat);
     if (mine[1]) root.addChild(mine[1].quad);
     const sprite = new Sprite(picture);
@@ -163,7 +165,7 @@ function build(app: Application, soft: Texture, dots: Texture, sheet: Texture): 
     state: () => ({ at, painted, ran }),
     ride(bytes, sheet) {
       if (riders || ended || !webgl2) return;
-      riders = cityOf(app, bytes, sheet, SIDES);
+      riders = cityOf(app, bytes, sheet);
       again();
     },
     tick(dtMs, t, still) {
@@ -207,7 +209,7 @@ function layerOf(app: Application, lay: Lay, program: GlProgram, soft: Texture, 
         if (!s.visible) return;
         s.position.set(Math.round(q.x / PX), Math.round(q.y / PX));
         s.alpha = q.strong;
-        s.tint = lightOf(q.tone, q.hole);
+        s.tint = lightOf(q.tone, q.x, q.y, q.near, 0.3);
       });
     }
     const clouds = cloudsOf(p), list = many(ROWS[p].n);
@@ -222,7 +224,7 @@ function layerOf(app: Application, lay: Lay, program: GlProgram, soft: Texture, 
         s.texture = pic;
         s.position.set(Math.round(c.q.x / PX) - (pic.width >> 1), Math.round(c.q.y / PX) - Math.trunc(pic.height * FOOT));
         s.alpha = lay.before ? c.q.before : 1; // (behind him it is whole until it is whole before him)
-        s.tint = lightOf(c.q.lit, c.q.hole);
+        s.tint = lightOf(c.q.lit, c.q.x, c.q.y - 40, c.q.near);
       });
     };
   });

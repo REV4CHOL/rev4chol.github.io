@@ -11,16 +11,16 @@ const { ring: R } = deep, TURN = 2 * Math.PI;
 const tilt = Math.asin(R.ry / R.rx), roll = (R.roll * Math.PI) / 180;
 const [ct, st, cr, sr] = [Math.cos(tilt), Math.sin(tilt), Math.cos(roll), Math.sin(roll)];
 
-/** Dots a second along the rails. */
-export const SPEED = 30;
+/** Dots a second along the rails: slow, as something large is. */
+export const SPEED = 20;
 /** It is drawn this often, a second, at LITE, BALANCED and FULL: a dot a picture at FULL, two at BALANCED, three at LITE. */
-export const RUNS = [10, 15, 30] as const;
+export const RUNS = [SPEED / 3, SPEED / 2, SPEED] as const;
 /** Where its front is as the floor opens; ten seconds on, all of it stands before him. */
-const FRONT = (67 * Math.PI) / 180;
+const FRONT = (76 * Math.PI) / 180;
 /** The plates glide this far over the rails. */
-const OVER = 4;
+const OVER = 2;
 /** A plate reaches this far from its middle to each side, over the rails and under them. */
-export const REACH = { side: 132, up: 156, down: 34 } as const;
+export const REACH = { side: 55, up: 68, down: 15 } as const;
 
 export type Three = readonly [number, number, number];
 /** The eye's x, y, z of a plate's forward, up and right hand, at a place on the ring. */
@@ -43,6 +43,14 @@ export function platesAt(t: number): Plate[] {
     return { a, x: Math.round(p.x), y: Math.round(p.y), near: p.near, before: Math.sin(a) >= 0 };
   });
 }
+/** The least box round plates: x, y, w, h, dots from his middle; and what holds it wherever they are (a test looks): the city is
+ *  drawn into a picture no larger than itself, which goes round with it. */
+export function roundThem(list: readonly Plate[]): [number, number, number, number] {
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  for (const p of list) { l = Math.min(l, p.x - REACH.side); r = Math.max(r, p.x + REACH.side); t = Math.min(t, p.y - REACH.up); b = Math.max(b, p.y + REACH.down); }
+  return [l, t, r - l, b - t];
+}
+export const ROOM = [384, 160] as const;
 /** Once round, s. */
 export const LAP = (TURN * R.rx) / SPEED;
 
@@ -50,7 +58,7 @@ export const LAP = (TURN * R.rx) / SPEED;
 export const MOMENTS = 64, OF_ONE = 12;
 /** A part that moves farther than this between two moments (dots), or turns farther (a third of a right angle; as the sum of a turn's cosines), has
  *  jumped back to where it looks the same (a row of people, one place on; a wheel, some spokes on): it holds, and is there. */
-const JUMP = 8, FLIP = 2.7;
+const JUMP = 8 * R.size, FLIP = 2.7;
 /** How alike two turns are: 3 the same, 1 a right angle apart. */
 function alike(poses: Int16Array, a: number, b: number): number {
   let sum = 0;
@@ -61,10 +69,10 @@ function alike(poses: Int16Array, a: number, b: number): number {
 export function partAt(poses: Int16Array, first: number, t: number, out: Float32Array, to: number): void {
   const u = ((((t / city.period) % 1) + 1) % 1) * MOMENTS, i = Math.floor(u) % MOMENTS;
   const a = (first * MOMENTS + i) * OF_ONE, b = (first * MOMENTS + ((i + 1) % MOMENTS)) * OF_ONE;
-  const far = Math.hypot(poses[b + 9] - poses[a + 9], poses[b + 10] - poses[a + 10], poses[b + 11] - poses[a + 11]) / 64, still = far > JUMP || alike(poses, a, b) < FLIP, k = still ? 0 : u - Math.floor(u);
+  const far = Math.hypot(poses[b + 9] - poses[a + 9], poses[b + 10] - poses[a + 10], poses[b + 11] - poses[a + 11]) / city.unit, still = far > JUMP || alike(poses, a, b) < FLIP, k = still ? 0 : u - Math.floor(u);
   const mix = (n: number): number => poses[a + n] * (1 - k) + poses[b + n] * k;
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 3; col++) out[to + row * 4 + col] = mix(row * 3 + col) / 16384;
-    out[to + row * 4 + 3] = mix(9 + row) / 64;
+    out[to + row * 4 + 3] = mix(9 + row) / city.unit;
   }
 }

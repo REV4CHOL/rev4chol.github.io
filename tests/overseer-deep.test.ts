@@ -7,7 +7,9 @@ import { CHANNELS } from '../src/works/channels';
 import deep from '../src/works/overseer/deep.json';
 import { awayFrom, COMET, cometAt, cometIn, COUNT, HIS_LIGHT, LAYERS, lensesOf, placeOf, shipAt, starAt, starsOf, swayAt } from '../src/works/overseer/deep-plan';
 import { fineOf } from '../src/works/overseer/fine';
+import { comes, FAR, SUN, towards } from '../src/works/overseer/light';
 import { DOT, FOLLOWS, MID, PARTS, seatOf, standAt } from '../src/works/overseer/plan';
+import { onRing } from '../src/works/overseer/ring-plan';
 import { chapterFloor } from './chapter-floor';
 import { opened } from './floor-view';
 
@@ -36,7 +38,8 @@ describe('how deep it is', () => {
   it('has its layers in the order of their distance, he between them', () => {
     const f = LAYERS.map((l) => l.follows);
     expect([...f].sort((a, b) => a - b)).toEqual(f);
-    for (const l of LAYERS) expect(l.follows > FOLLOWS, l.pic).toBe(l.front === true);
+    for (const l of LAYERS) if (l.pic !== 'shafts') expect(l.follows > FOLLOWS, l.pic).toBe(l.front === true);
+    expect(layer('shafts').follows).toBe(FOLLOWS); expect(layer('shafts').front).toBe(true); // (the hole's light in the air round him: it goes with him)
     for (const q of [...starsOf(200), ...lensesOf(40)]) expect(q.follows).toBeLessThan(layer('hole').follows);
     expect(Math.max(...starsOf(400).map((q) => q.follows))).toBeLessThan(layer('haze').follows);
   });
@@ -81,9 +84,45 @@ describe('the black hole', () => {
   it('hides what is behind it: it is no light laid over the stars and the comet, and it lies over both', () => {
     // (owner 2026-12-29: "the comet cannot be seen through the black hole")
     expect(layer('hole').add).toBeUndefined(); expect(layer('hole').alpha).toBeUndefined(); expect(layer('hole').breath).toBeUndefined();
-    expect(LAYERS.filter((l) => l.add).every((l) => LAYERS.indexOf(l) < LAYERS.indexOf(layer('hole')))).toBe(true); // (no light of the deep over its dark)
+    for (const l of LAYERS) if (l.add && LAYERS.indexOf(l) > LAYERS.indexOf(layer('hole'))) expect(l.pic).toBe('shafts'); // (no light of the deep over its dark, but its own beams, which are cut out over it: 'the light of it all')
     expect(readFileSync('src/works/overseer/view.ts', 'utf8')).toContain('space.addChild(deep.sky, plane);');
     const draws = readFileSync('src/works/overseer/deep.ts', 'utf8'); expect(draws).toContain('sky.addChild(comet);'); expect(draws).toContain('(l.front ? front : back).addChild(s);');
+  });
+});
+
+describe('the light of it all', () => {
+  // (owner, 2026-12-30: "The central light came from our black hole, illuminate everything around it")
+  it('is one light: the page lights the city and the clouds from where the baker lit him and the track from', () => {
+    const py = readFileSync('scripts/overseer/holelight.py', 'utf8'), [, sx, sy] = /^SUN = \((\d+), (\d+)\)/m.exec(py)!.map(Number);
+    const line = /^([A-Z, ]+DARK) = ([\d., ]+)$/m.exec(py)!, names = line[1].split(', '), of = (n: string): number => Number(line[2].split(', ')[names.indexOf(n)]);
+    expect([SUN.x, -SUN.y, SUN.near, FAR]).toEqual([sx, sy + of('UP'), of('Z'), of('FAR')]);
+  });
+  it('is strong on the city by the hole and weak on the far side of him', () => {
+    const at = (a: number): number => { const p = onRing(a, 0, 30); return comes(p.x, p.y, p.near); };
+    const by = at(-0.5), before = at(Math.PI / 2 + 0.35), left = at(Math.PI);
+    expect(by).toBeGreaterThan(1.7 * left); expect(by).toBeGreaterThan(2 * before);
+    for (let a = 0; a < 6.28; a += 0.05) expect(Math.abs(at(a + 0.01) - at(a))).toBeLessThan(0.03); // (and it comes and goes slowly)
+    for (const [x, y, near] of [[0, 0, 0], [-700, -200, 0], [100, -300, 400]]) expect(Math.hypot(...towards(x, y, near))).toBeCloseTo(1);
+  });
+  it('never lies over the hole\'s own dark, however far the two slide apart as the visitor looks round', () => {
+    const png = readPng(readFileSync('public/content/overseer/dots.png')) as { w: number; data: Uint8Array }, [hx, hy, hw, hh] = deep.dots.pics.hole, [bx, by, bw, bh] = deep.dots.pics.shafts, H = layer('hole'), B = layer('shafts');
+    // (how far that is, dots: across the whole floor, as WORK opens to the black hole)
+    const slide = Math.max(...floors.map(({ floor }) => { const s = seatOf(floor.carpet); return ((B.follows - H.follows) * Math.abs(s.far - mid(floor))) / (DOT * s.k); }));
+    expect(slide).toBeGreaterThan(5); expect(slide).toBeLessThan(90);
+    let dark = 0, most = 0;
+    for (let j = 0; j < hh; j += 2) for (let i = 0; i < hw; i += 2) {
+      const o = ((hy + j) * png.w + hx + i) * 4; if (png.data[o + 3] !== 255 || Math.max(png.data[o], png.data[o + 1], png.data[o + 2]) > 32) continue;
+      dark++;
+      for (const dx of [-90, -45, 0, 45, 90]) for (const dy of [-30, 0, 30]) {
+        const x = Math.floor((i - hw / 2 + H.at[0] + dx - B.at[0]) / B.size + bw / 2), y = Math.floor((j - hh / 2 + H.at[1] + dy - B.at[1]) / B.size + bh / 2);
+        if (x >= 0 && y >= 0 && x < bw && y < bh) most = Math.max(most, png.data[((by + y) * png.w + bx + x) * 4 + 3]);
+      }
+    }
+    expect(dark).toBeGreaterThan(5000); expect(most).toBe(0);
+  });
+  it('hangs in the air as beams that swell and thin once in nine seconds, and stand still with MOTION OFF', () => {
+    expect(layer('shafts').breath).toBeGreaterThan(0.3); expect(layer('shafts').tier).toBe(1); // (left out at LITE)
+    expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('* (calm ? 0.5 : 0.5 + 0.5 * Math.sin((2 * Math.PI * round) / 9))'); // (still, they stand at their middle)
   });
 });
 
@@ -183,7 +222,7 @@ describe('its place on the floor', () => {
   it('blurs live at FULL alone, never on a machine that struggles; without its sheets he keeps all his light', () => {
     expect(draws).toMatch(/const full = quality\.tier\(\) === 2;/);
     expect(draws).toContain('get his() { return 1 - (1 - HIS_LIGHT) * there; }');
-    expect(HIS_LIGHT).toBeGreaterThan(0.2);
+    expect(HIS_LIGHT).toBeGreaterThan(0.1); expect(HIS_LIGHT).toBeLessThan(0.3); // (owner, 2026-12-30: "The central light came from our black hole, illuminate everything around it": his own is what is left of it)
   });
 });
 

@@ -32,7 +32,8 @@ uniform sampler2D uGround;
 uniform sampler2D uLight;
 uniform float uFrame;
 uniform float uTop; // 0: under the swimmers, the lake's bed; 1: over them, all but the lake
-const vec3 NET = ${rgb(0xa8f0ff)}, GLINT = vec3(1.0), FOAM = ${rgb(0xedede6)}, GUST = ${rgb(0x94c200)};
+// (all of it by the black hole's light, as the baker painted the rest: scripts/meadow/lit.mjs)
+const vec3 NET = ${rgb(0x6f74dc)}, GLINT = ${rgb(0xe9e0ff)}, FOAM = ${rgb(0xa79ee6)}, GUST = ${rgb(0x6f8a4a)};
 void main() {
   ivec2 at = clamp(ivec2(floor(vPx)), ivec2(0), ivec2(${W - 1}, ${H - 1}));
   vec4 c = texelFetch(uGround, at, 0);

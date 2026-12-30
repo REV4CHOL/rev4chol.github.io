@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { readPng } from '../scripts/meadow/png.mjs';
 import { toFloor } from '../src/works/life-plan';
 import {
-  BOAT_AT, DAY, FISHING, FPS, H, HOOK, LP, LQ, MARK, movers, OUT, OX, OY, playing, shore, standing, STILL, W, type Loop, type Pose,
+  BOAT_AT, DAY, FISHING, FPS, H, HOOK, LP, LQ, MARK, movers, OUT, OX, OY, playing, reaches, shore, standing, STILL, W, type Loop, type Pose,
 } from '../src/works/meadow/plan';
 import scene from '../src/works/meadow/scene.json';
 import { radiusOf, SLAB, slabBox, slabPlace } from '../src/works/slab';
@@ -92,6 +92,34 @@ describe('the files', () => {
     const { data } = readPng(readFileSync(new URL('../public/content/meadow/light.png', import.meta.url)));
     expect([...data.slice(0, 3)]).toEqual([...MARK]);
     expect(MARK[0] & 7).toBe(0); // (nothing lies there: the shader draws nothing)
+  });
+});
+
+describe('the light on it', () => {
+  // (owner, 2026-12-30: "I want the meadow land and lake to also have this kind of lighting. Of course the light still comes from
+  // the black hole"; of three strengths they took "B: Cinema")
+  type Png = { w: number; h: number; data: Uint8Array };
+  const read = (name: string): Png => readPng(readFileSync(new URL(`../public/content/meadow/${name}.png`, import.meta.url))) as Png;
+  const ground = read('ground'), sheet = read('cast'), at = (p: Png, x: number, y: number): number[] => [...p.data.subarray((y * p.w + x) * 4, (y * p.w + x) * 4 + 4)];
+  const bright = (p: number[]): number => 0.3 * p[0] + 0.59 * p[1] + 0.11 * p[2];
+  it('comes from behind it and its right: strongest at the far right side, least by the films', () => {
+    expect(reaches(LP, 0)).toBe(1); expect(reaches(0, 0)).toBeGreaterThan(0.9); expect(reaches(LP, LQ)).toBeLessThan(0.4); expect(reaches(0, LQ)).toBeLessThan(reaches(LP, LQ));
+    for (const s of standing()) { expect(s.lit).toBeGreaterThan(0); expect(s.lit).toBeLessThanOrEqual(1); }
+    // the grass, a strip along its far right side against one by the films
+    const strip = (q: number): number => { let sum = 0, n = 0; for (let p = 40; p < 180; p += 3) { const c = at(ground, Math.round(OX + p - q), Math.round(OY + (p + q) / 2) - 14); if (c[3] === 255) { sum += bright(c); n++; } } return sum / n; };
+    expect(strip(24)).toBeGreaterThan(1.3 * strip(300));
+  });
+  it('is painted into the two sheets when they are baked, in as many colours as a palette holds: it costs the page nothing', () => {
+    for (const [name, most] of [['cast', 620], ['ground', 90]] as const) {
+      const file = readFileSync(new URL(`../public/content/meadow/${name}.png`, import.meta.url));
+      expect(file[25], name).toBe(3); expect(file.length, name).toBeLessThan(most * 1024); // (3: a palette)
+    }
+  });
+  it('leaves the page\'s own look at its first picture true: green grass, a blue lake, the blue roof over it', () => {
+    const grass = at(ground, OX, OY + 40), lake = at(ground, OX - 100, OY + 270); // (looksRight in view.ts)
+    expect(grass[1]).toBeGreaterThan(grass[2] + 8); expect(lake[2]).toBeGreaterThan(lake[0] + 40);
+    const house = standing().find((s) => s.fig === 'houseboiler')!, f = figures.houseboiler, x = 518 - (house.x - f.anchor[0]), y = 199 - (house.y - f.anchor[1]);
+    for (const [sx, sy, , , dx, dy] of f.clips.idle) { const c = at(sheet, sx + x - dx, sy + y - dy); expect(c[3]).toBe(255); expect(c[2]).toBeGreaterThan(c[1] + 20); }
   });
 });
 

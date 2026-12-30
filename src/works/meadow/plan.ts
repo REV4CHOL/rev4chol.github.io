@@ -46,9 +46,13 @@ export const PATH_FROM = LQ * (DOOR[1] - 0.015);
 /** A point of the slab, h art px over it, as a pixel of the picture. */
 export const at = (p: number, q: number, h = 0): [number, number] => [Math.round(OX + p - q), Math.round(OY + (p + q) / 2 - h)];
 
+/** How much of the black hole's light reaches a point of the slab: it stands far behind the meadow and to its right, so 1 at the far
+ *  right side, and little by the films. */
+export const reaches = (p: number, q: number): number => Math.min(1, Math.max(0, 1.02 - 0.74 * (q / LQ) + 0.16 * (p / LP - 0.5)));
+
 /** Something that stands: its figure, its ground point in the picture, what is drawn over what (the larger over), how
- *  far into its clip it begins, and the soft shadow under it (baked into the ground). */
-export interface Standing { fig: string; x: number; y: number; z: number; off: number; shade?: readonly [number, number] }
+ *  far into its clip it begins, how much of the hole's light there is, and the soft shadow under it (baked into the ground). */
+export interface Standing { fig: string; x: number; y: number; z: number; off: number; lit: number; shade?: readonly [number, number] }
 /** Where a mover is at one frame: null when it is not there. `fade`: how much of the water lies over it, 0 to 1. */
 export interface Pose { x: number; y: number; z: number; clip: string; frame: number; fade?: number }
 export interface Mover { fig: string; under: boolean; shade?: readonly [number, number]; at(f: number): Pose | null }
@@ -83,7 +87,7 @@ export function standing(): Standing[] {
   const out: Standing[] = [];
   const add = (fig: string, p: number, q: number, o: { off?: number; z?: number; shade?: readonly [number, number]; wet?: boolean } = {}): void => {
     const [x, y] = at(p, q, o.wet ? 0 : BANK);
-    out.push({ fig, x, y, z: p + q + (o.z ?? 0), off: o.off ?? 0, shade: o.shade });
+    out.push({ fig, x, y, z: p + q + (o.z ?? 0), off: o.off ?? 0, lit: reaches(p, q), shade: o.shade });
   };
   const hp = P(HOUSE[0]), hq = Q(HOUSE[1]);
   add('houseboiler', hp, hq, { shade: [58, 30], z: 20 });

@@ -18,12 +18,14 @@ VIEW = rot(0, 30, 0) @ rot(-45, 0, 0)
 
 
 class Scene:
-    """`k`: dots a unit. Every dot keeps the nearest block's depth, tone, stuff, number, and how far it is from an edge."""
+    """`k`: dots a unit. Every dot keeps the nearest block's depth, tone, stuff, number, how far it is from an edge, and its
+    face (`faces`: the way it looks, its block's middle). It knows no light: that is laid on later (holelight.py)."""
 
     def __init__(s, w, h, cx, cy, k):
         s.w, s.h, s.cx, s.cy, s.k = w, h, cx, cy, k
         s.Z = np.full((h, w), -1e9); s.T = np.zeros((h, w)); s.M = np.full((h, w), -1, np.int16)
         s.B = np.zeros((h, w), np.int32); s.E = np.full((h, w), 99.0); s.n = 0; s.named = {}
+        s.F = np.zeros((h, w), np.int32); s.faces = [(np.zeros(3), np.zeros(3))]
 
     def at(s, p):
         return VIEW @ (np.asarray(p, float) * s.k)
@@ -57,15 +59,14 @@ class Scene:
                 if not ok.any():
                     continue
                 U, V, w_, h_ = u + half[a], v + half[b], 2 * half[a], 2 * half[b]
-                # the light: tops lightest, his front in the middle, his side dark
-                up, side = (r[:, i] * sign)[1], (r[:, i] * sign)[0]
-                T, M = np.full(u.shape, tone + .19 * up - .19 * side), np.full(u.shape, mat, np.int16)
+                T, M = np.full(u.shape, tone), np.full(u.shape, mat, np.int16)
                 if paint:
                     add, lamp = paint(U, V, w_, h_, 'xyz'[i] + ('+' if sign > 0 else '-'))
                     T = T + add
                     M = np.where(lamp, LAMP, M)
                 edge = np.minimum(np.minimum(U, w_ - U), np.minimum(V, h_ - V))
-                for buf, val in ((s.Z, z), (s.T, T), (s.M, M), (s.B, np.full(u.shape, me)), (s.E, edge)):
+                s.faces.append((n, ctr))
+                for buf, val in ((s.Z, z), (s.T, T), (s.M, M), (s.B, np.full(u.shape, me)), (s.E, edge), (s.F, np.full(u.shape, len(s.faces) - 1))):
                     buf[Y, X] = np.where(ok, val, buf[Y, X])
 
     def limb(s, a, b, w, d, n=1, gap=0, taper=1., **k):

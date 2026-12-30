@@ -35,11 +35,12 @@ export const DRAWN = [0, 2, 4] as const;
 /** A row: how far outside the track, how high its foot before him and behind him, how many, how light there and there, how
  *  far a cloud strays from its line, how much higher every sixth stands before him (over the rails). */
 interface Row { out: number; up: readonly [number, number]; n: number; lit: readonly [number, number]; strays: number; odd: number }
+const EDGE = 22 * R.wide; // (the bed's own edge: the rows lie as near to it whatever its size)
 export const ROWS: readonly Row[] = [
-  { out: 112, up: [-88, -70], n: 26, lit: [0.8, 0.8], strays: 12, odd: 0 },
-  { out: 70, up: [-81, -66], n: 28, lit: [1, 0.92], strays: 9, odd: 34 },
-  { out: -66, up: [-62, -84], n: 24, lit: [0.96, 0.96], strays: 8, odd: 0 },
-  { out: -88, up: [-52, -92], n: 21, lit: [0.86, 0.86], strays: 10, odd: 0 },
+  { out: EDGE + 53, up: [-88, -70], n: 26, lit: [0.8, 0.8], strays: 12, odd: 0 },
+  { out: EDGE + 11, up: [-81, -66], n: 28, lit: [1, 0.92], strays: 9, odd: 34 },
+  { out: -EDGE - 7, up: [-62, -84], n: 24, lit: [0.96, 0.96], strays: 8, odd: 0 },
+  { out: -EDGE - 29, up: [-52, -92], n: 21, lit: [0.86, 0.86], strays: 10, odd: 0 },
 ];
 /** A px of a cloud is this many of his dots (the baker's own: scripts/overseer/clouds.py). */
 export const PX = deep.clouds.px;
@@ -58,7 +59,8 @@ export interface Seen extends Place { before: number; lit: number; hole: number 
 const holeAt = (x: number, y: number): number => Math.exp(-(Math.hypot((x - 150) / 430, (y + 300) / 300) ** 1.6));
 export function cloudAt(c: Cloud, row: number, t: number): Seen {
   const a = c.a + (RIDES * t) / R.rx, s = Math.sin(a), { up, lit } = ROWS[row], f = soft(s, -0.35, 0.55);
-  const p = onRing(a, c.out, up[1] + (up[0] - up[1]) * f + c.up + c.odd * soft(s, 0.15, 0.6));
+  // (within the ring it draws in from the line by the ring's ends: what lies over the far half of the bed would stop where the near half begins)
+  const p = onRing(a, c.out < 0 ? c.out - 84 * Math.exp(-((s / 0.4) ** 2)) : c.out, up[1] + (up[0] - up[1]) * f + c.up + c.odd * soft(s, 0.15, 0.6));
   // (lit a little more on the black hole's side)
   const side = 0.88 + 0.18 * Math.min(1, Math.max(0, (p.x - R.x + R.rx) / (2 * R.rx))) ** 1.3;
   return { ...p, hole: holeAt(p.x, p.y - 40), before: soft(s, -PASSES, PASSES), lit: (lit[1] + (lit[0] - lit[1]) * f + c.lit) * side };
@@ -78,24 +80,24 @@ export function puffsOf(h: Haze): Puff[] {
   const r = dice(701 + 53 * h.seed);
   return Array.from({ length: h.n }, (_, i) => ({ kind: i % 4, a: (TURN * (i + 0.6 * r() - 0.3)) / h.n }));
 }
-/** `strong`: how much it covers (0: it is on the other side of him) */
+/** `strong`: how much it covers (0: it is on the other side of him, or at the ring's ends, where the line's two halves meet) */
 export function puffAt(p: Puff, h: Haze, before: boolean, t: number): Place & { strong: number; tone: number; hole: number } {
   const a = p.a + (DRIFTS * t) / R.rx, at = onRing(a, h.out, h.up), s = Math.sin(a), sun = Math.exp(-(Math.hypot((at.x - 330) / 420, (at.y + 330) / 260) ** 1.3));
-  return { ...at, hole: holeAt(at.x, at.y), strong: h.strong * soft(before ? s : -s, -0.08, 0.25), tone: h.tone[0] + (h.tone[1] - h.tone[0]) * sun };
+  return { ...at, hole: holeAt(at.x, at.y), strong: h.strong * soft(before ? s : -s, 0.1, 0.4), tone: h.tone[0] + (h.tone[1] - h.tone[0]) * sun };
 }
 
 /** A LAYER: behind him or before him, its paint from the farthest (a number is a row), and what of the picture it takes: x, y, w, h, whole px of a cloud every one. */
 export interface Lay { before: boolean; paint: readonly (number | Haze)[]; box: readonly [number, number, number, number] }
 export const LAYS: readonly Lay[] = [
-  { before: false, box: [-834, -384, 1488, 402], paint: [haze(1, 70, -24, 24, 0.71, 0.44, 0.68), 0, haze(2, 40, -46, 24, 0.78, 0.51, 0.73), 1] },
-  { before: false, box: [-726, -324, 1266, 312], paint: [haze(3, -30, -50, 22, 0.71, 0.55, 0.77), 2, haze(8, -70, -86, 22, 0.78, 0.51, 0.7), 3] },
-  { before: true, box: [-708, -288, 1230, 300], paint: [3, haze(4, -50, -56, 22, 0.51, 0.53, 0.75), 2] },
-  { before: true, box: [-858, -324, 1554, 474], paint: [haze(5, 16, -60, 24, 0.31, 0.55, 0.77), 1, haze(6, 60, -104, 24, 0.48, 0.48, 0.66), 0, haze(7, 118, -158, 26, 1, 0.46, 0.57)] },
+  { before: false, box: [-825, -378, 1452, 393], paint: [haze(1, 70, -24, 24, 0.71, 0.44, 0.68), 0, haze(2, 40, -46, 24, 0.78, 0.51, 0.73), 1] },
+  { before: false, box: [-678, -336, 1176, 309], paint: [2, haze(8, -70, -86, 22, 0.78, 0.51, 0.7), 3] },
+  { before: true, box: [-699, -282, 1215, 300], paint: [3, haze(4, -50, -56, 22, 0.51, 0.53, 0.75), 2] },
+  { before: true, box: [-852, -321, 1545, 471], paint: [haze(5, 16, -60, 24, 0.31, 0.55, 0.77), 1, haze(6, 60, -104, 24, 0.48, 0.48, 0.66), 0, haze(7, 118, -158, 26, 1, 0.46, 0.57)] },
 ];
 /** The two pictures the page shows, behind him and before him: the wider layer of each holds the other and the track. */
 const [, , , fore] = LAYS, [aft] = LAYS;
 const higher = ([x, y, w, h]: Lay['box'], by: number): Lay['box'] => [x, y - by, w, h + by]; // (the city's towers stand over the clouds)
-export const SIDES = [higher(aft.box, 110), higher(fore.box, 106)] as const;
+export const SIDES = [higher(aft.box, 28), higher(fore.box, 24)] as const;
 /** A cloud's foot is this far down its picture; a puff is four dots a px. */
 export const FOOT = 0.72, PUFF = 4;
 

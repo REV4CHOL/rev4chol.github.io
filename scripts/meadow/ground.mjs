@@ -1,5 +1,6 @@
 // THE MEADOW'S GROUND, every pixel worked out from its place on the slab: the grass, its path and its bank, the clear
-// lake with its bed, the lip under its front, the two lines the slab always had, the soft shadows of what stands on it.
+// lake with its bed, the lip under its front, the two lines the slab always had, the soft shadows of what stands on it; and over
+// all of it the black hole's light (lit.mjs).
 // Two pictures come out: the ground as it rests, and a sheet of numbers from which the shader (src/works/meadow/light.ts)
 // moves the light on the water and the wind over the grass.
 const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -15,9 +16,11 @@ const WATER = ['#58d0ee', '#2c8cfb', '#1f55f2', '#1b2ad0'].map(hex), BED = ['#9f
 const LIME = [180, 230, 0], BONE = [225, 225, 218], VOID = [6, 6, 6];
 
 /** What a pixel is, in the low three bits of the sheet's red: the shader's own list (light.ts) is the same. */
+import { litGround } from './lit.mjs';
 export const NOTHING = 0, MEADOW = 1, SOLID = 2, LAKE = 4, FACE_RIGHT = 5, FACE_LEFT = 6;
 
-export function layGround(M) {
+/** `shape`: a figure's first frame, to lay its shadow by (lit.mjs) */
+export function layGround(M, shape) {
   const { W, H, OX, OY, LP, LQ, BANK, LIP, hash, noise, shore, pathP, PATH_FROM } = M, N = W * H;
   const many = (x, y, s) => 0.55 * noise(x, y, s) + 0.3 * noise(x * 2.1, y * 2.1, s + 1) + 0.15 * noise(x * 4.3, y * 4.3, s + 2);
   const rgb = new Float32Array(N * 3), kind = new Uint8Array(N), depth = new Float32Array(N), off = new Float32Array(N), P = new Float32Array(N);
@@ -97,6 +100,7 @@ export function layGround(M) {
     if (kind[i] !== LAKE) for (let c = 0; c < 3; c++) rgb[i * 3 + c] *= 0.5;
   }
 
+  const { glitter } = litGround(M, { rgb, kind, depth, SOLID, LAKE, FACE_RIGHT, FACE_LEFT }, shape);
   const ground = new Uint8Array(N * 4), light = new Uint8Array(N * 2 * 4).fill(255);
   for (let i = 0; i < N; i++) {
     const x = i % W, y = (i / W) | 0, k = kind[i], low = (N + i) * 4;
@@ -106,8 +110,8 @@ export function layGround(M) {
     if (k === LAKE) {
       if (hash(Math.floor(P[i] / 4), 5, 91) > 0.25) flags |= 8; // (the lap's line is broken here and there)
       if (hash(Math.floor(P[i] / 7), 6, 92) > 0.45) flags |= 16;
-      const h = hash(Math.floor((x + (y >> 1) * 7) / 13), y >> 1, 81); // glints: one cell in ten, each with its own time, pace and length
-      if (!(y & 1) && h < 0.1) { flags |= 128; turn = Math.floor(((h * 977) % 12) * 12); more |= ((Math.floor(h * 3000) % 3) << 4) | (Math.floor(h * 40) << 6); }
+      const h = hash(Math.floor((x + (y >> 1) * 7) / 13), y >> 1, 81); // glints: many on the road of the hole's light, few beside it, each with its own time, pace and length
+      if (!(y & 1) && h < 0.025 + glitter[i] * 0.6) { flags |= 128; turn = Math.floor(((h * 977) % 12) * 12); more |= ((Math.floor(h * 3000) % 3) << 4) | (Math.floor(h * 40) << 6); }
     }
     light.set([flags, turn, more, 255], i * 4);
     light.set([Math.max(0, Math.min(255, Math.round(depth[i] * 255))), Math.min(255, Math.round(off[i] * 8)), 0, 255], low);

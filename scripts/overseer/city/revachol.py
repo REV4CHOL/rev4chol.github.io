@@ -74,32 +74,25 @@ def _core(U, V, w, h, f):
     out.put(v > FLOOR - SLAB - 1.2, NIGHT, .2); return out.T - .5, out.M, out.G
 
 
-# ---- the sign: letters 11.5 wide and 17 high, four dots thick, a bone core in a lime edge
-STROKES = dict(R=((0, 0, 0, 16), (0, 16, 7, 16), (7, 16, 8, 14), (8, 14, 8, 10), (8, 10, 6, 8), (0, 8, 6, 8), (4, 8, 8, 0)), E=((0, 0, 0, 16), (0, 16, 8, 16), (0, 8, 7, 8), (0, 0, 8, 0)), V=((0, 16, 4, 0), (4, 0, 8, 16)),
-    A=((0, 0, 4, 16), (4, 16, 8, 0), (2, 5, 6, 5)), C=((8, 13, 8, 15), (8, 16, 1, 16), (0, 15, 0, 1), (1, 0, 8, 0), (8, 1, 8, 3)), H=((0, 0, 0, 16), (8, 0, 8, 16), (0, 8, 8, 8)), O=((1, 16, 7, 16), (0, 15, 0, 1), (1, 0, 7, 0), (8, 1, 8, 15)), L=((0, 0, 0, 16), (0, 0, 8, 0)))
-LET_H, _wide = 20, dict(V=15, A=15, L=10)  # (V and A wider, or V closes to a Y)
-_x = np.cumsum([0] + [_wide.get(c, 11) + 3 for c in 'REVACHOL'])
-WIDE = int(_x[-1] - 1)
+# ---- the sign: letters six dots wide and ten high as they are seen, a stroke two (one is lost as the plate turns)
+LETTERS = dict(
+    R='#####. ###### ##..## ##..## #####. #####. ##.##. ##..## ##..## ##..##',
+    E='###### ###### ##.... ##.... #####. #####. ##.... ##.... ###### ######',
+    V='##..## ##..## ##..## ##..## ##..## ##..## .####. .####. ..##.. ..##..',
+    A='..##.. ..##.. .####. .####. ##..## ##..## ###### ###### ##..## ##..##',
+    C='.##### ###### ##.... ##.... ##.... ##.... ##.... ##.... ###### .#####',
+    H='##..## ##..## ##..## ##..## ###### ###### ##..## ##..## ##..## ##..##',
+    O='.####. ###### ##..## ##..## ##..## ##..## ##..## ##..## ###### .####.',
+    L='##.... ##.... ##.... ##.... ##.... ##.... ##.... ##.... ###### ######')
+BITS = np.array([[c == '#' for c in '.'.join(LETTERS[q].split()[y] for q in 'REVACHOL')] for y in range(10)])
+WIDE, LET_H = BITS.shape[1] / SIZE, BITS.shape[0] / SIZE
 
 
-def _bits():
-    im = Image.new('L', (WIDE, LET_H)); d = ImageDraw.Draw(im)
-    for i, ch in enumerate('REVACHOL'):
-        x, k_ = int(_x[i]) + 1, (_wide.get(ch, 11) - 4) / 8
-        for a, b, c, e in STROKES[ch]:
-            n = int(max(abs(c - a), abs(e - b)) * 2) + 1
-            for k in range(n + 1): u, v = (a + (c - a) * k / n) * k_, b + (e - b) * k / n; X, Y = round(x + u), round(LET_H - 3 - v); d.rectangle((X - 1, Y - 1, X + 2, Y + 1), fill=255)
-    return np.asarray(im) > 0
-BITS = _bits(); _in = lambda a, dx, dy: np.roll(np.roll(a, dx, 1), dy, 0)
-CORE = BITS & _in(BITS, 1, 0) & _in(BITS, -1, 0) & _in(BITS, 0, 1) & _in(BITS, 0, -1)
-
-
-def _letters(front, face):
+def _letters(front):
     def paint(U, V, w, h, f):
-        if f[0] != 'z': return 0, -2, False
-        u = np.clip((w - U if front else U).astype(int), 0, BITS.shape[1] - 1); v = np.clip((h - V).astype(int), 0, LET_H - 1); on, core = BITS[v, u], CORE[v, u]
-        if f != ('z+' if front else 'z-') or not face: return -.28, np.where(on, LIME, -2), False
-        return np.where(core, .4, .16), np.where(on, np.where(core, BONE, LIME), -2), on
+        if f != ('z+' if front else 'z-'): return 0, -2, False
+        u = np.clip(((w - U if front else U) * SIZE).astype(int), 0, BITS.shape[1] - 1); v = np.clip(((h - V) * SIZE).astype(int), 0, BITS.shape[0] - 1); on = BITS[v, u]
+        return .3, np.where(on, LIME, -2), on
     return paint
 
 
@@ -155,9 +148,8 @@ def still(s, x=0, y=14):
     s.box((x, b + 1, 0), (WIDE + 2, 4, 9), 'ultra', .40)
     for k in (-1, 0, 1): s.box((x + 38 * k, top + 2.5, 0), (3, 6, 3), 'metal', .7)
     s.box((x, top + .4, 0), (LONG - 2, .8, DEEP - 3), 'ultra', .26)
-    s.box((x, b + 2 + LET_H / 2, 0), (WIDE - 8, LET_H - 5, 1.4), 'night', .1)
-    for front in (True, False):
-        for q, face in ((1.8, 0), (2.8, 0), (3.8, 1)): s.box((x, b + 2.5 + LET_H / 2, q if front else -q), (math.ceil(WIDE), LET_H, .5), 'lime', .55, paint=_letters(front, face), part=900 + front)
+    s.box((x, b + 5 + LET_H / 2, 0), (WIDE + 6, LET_H + 6, 1.4), 'night', .1)
+    for front in (True, False): s.box((x, b + 5 + LET_H / 2, 1.6 if front else -1.6), (WIDE, LET_H, .5), 'lime', .55, paint=_letters(front), part=900 + front)
 
 
 def moves(y=14, z=0, yaw=0):

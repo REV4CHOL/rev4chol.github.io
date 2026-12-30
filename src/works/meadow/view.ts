@@ -185,6 +185,7 @@ function build(app: Application, sheet: Texture, groundT: Texture, lightT: Textu
     const sprite = put(up, s.fig);
     sprite.position.set(s.x, s.y);
     sprite.zIndex = s.z;
+    if (s.fig !== 'houseboiler') sprite.tint = 0x010101 * Math.round(255 * (0.66 + 0.34 * s.lit)); // (darker the farther from the hole's side)
     return { sprite, frames: framesOf(s.fig, 'idle', sheet), off: s.off };
   });
   const moving = movers(scene.loops as Record<string, Loop>).map((m: Mover) => {

@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import city from '../src/works/overseer/city.json';
 import god from '../src/works/overseer/god.json';
-import { LAP, MOMENTS, OF_ONE, partAt, platesAt, REACH, RUNS, SPEED, turnAt, type Three } from '../src/works/overseer/city-plan';
+import { LAP, MOMENTS, OF_ONE, partAt, platesAt, REACH, ROOM, roundThem, RUNS, SPEED, turnAt, type Three } from '../src/works/overseer/city-plan';
 import { onRing, SIDES, STILL } from '../src/works/overseer/ring-plan';
 
 /** THE SHIFTING CITY ON THE GOD'S RAILWAY (owner, 2026-12-30: "carrying a whole shfting city on it", "make it run infinitely
@@ -28,11 +28,11 @@ describe('the way it rides', () => {
     expect(LAP).toBeGreaterThan(60); expect(SPEED / RUNS[2]).toBe(1); expect(SPEED / RUNS[1]).toBe(2); // (whole dots a picture)
   });
   it('goes round his raised arm, never through it (owner, 2026-12-30: "wouldnt have to no-clip through the god\'s arm")', () => {
-    // (his arm and hand are 209 dots deep behind his middle and 58 before it, as scripts/overseer/bake.py builds them; a plate is 60 dots to each side of the rails)
+    // (his arm and hand are 209 dots deep behind his middle and 58 before it, as scripts/overseer/bake.py builds them; a plate is 24 dots to each side of the rails)
     const reach = Math.min(...god.parts.filter((p) => ['nightarm', 'palm', 'thumb'].includes(p.name)).map((p) => p.pic[4] - god.middle[0]));
     expect(reach).toBeLessThan(-490);
-    for (let a = 0; a < 2 * Math.PI; a += 0.01) for (const up of [0, 120]) { const inner = onRing(a, -60, up); if (inner.x < 0 && inner.near > -209 && inner.near < 58) expect(inner.x).toBeLessThan(reach - 12); }
-    expect(onRing(Math.PI, -60).x).toBeLessThan(reach - 60); // (and there is sky to be seen between them)
+    for (let a = 0; a < 2 * Math.PI; a += 0.01) for (const up of [0, 50]) { const inner = onRing(a, -24, up); if (inner.x < 0 && inner.near > -209 && inner.near < 58) expect(inner.x).toBeLessThan(reach - 12); }
+    expect(onRing(Math.PI, -24).x).toBeLessThan(reach - 60); // (and there is sky to be seen between them)
   });
   it('keeps its plates nose to tail, all before him ten seconds after the floor opened', () => {
     const plates = platesAt(STILL + 10);
@@ -52,7 +52,7 @@ describe('the way it rides', () => {
 describe('its solids', () => {
   it('are the file the page asks for, whole, and as light as a picture', () => {
     expect(file.length).toBe(vertices + indices + poses);
-    expect(file.length).toBeLessThan(1_300_000); expect(statSync(`public/content/overseer/${city.file}`).size).toBeLessThan(260_000);
+    expect(file.length).toBeLessThan(360_000); expect(statSync(`public/content/overseer/${city.file}`).size).toBeLessThan(30_000);
     let corner = 0, index = 0, pose = 0;
     for (const p of city.plates) { expect(p.vertex[0]).toBe(corner); expect(p.index[0]).toBe(index); expect(p.pose).toBe(pose); corner += p.vertex[1]; index += p.index[1]; pose += p.parts; expect(p.vertex[1]).toBeLessThan(65536); }
     expect(corner * 16).toBe(vertices); expect(index * 2).toBeLessThanOrEqual(indices); expect(pose * MOMENTS * OF_ONE * 2).toBe(poses);
@@ -63,7 +63,7 @@ describe('its solids', () => {
     // the eight corners of every part's box, which hold all of it
     const boxes = city.plates.map((p) => {
       const all = Array.from({ length: p.parts + 1 }, () => [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]);
-      for (let v = p.vertex[0]; v < p.vertex[0] + p.vertex[1]; v++) { const b = all[facing[v * 16 + 11]]; for (let k = 0; k < 3; k++) { const c = corners[v * 8 + k] / 64; b[k] = Math.min(b[k], c); b[k + 3] = Math.max(b[k + 3], c); } }
+      for (let v = p.vertex[0]; v < p.vertex[0] + p.vertex[1]; v++) { const b = all[facing[v * 16 + 11]]; for (let k = 0; k < 3; k++) { const c = corners[v * 8 + k] / city.unit; b[k] = Math.min(b[k], c); b[k + 3] = Math.max(b[k + 3], c); } }
       return all;
     });
     for (let t = STILL; t < STILL + LAP; t += 1.7) platesAt(t).forEach((p, i) => {
@@ -77,6 +77,10 @@ describe('its solids', () => {
       } });
     });
     expect([...new Set(over)].slice(0, 12)).toEqual([]);
+    for (let t = STILL; t < STILL + LAP; t += 0.05) for (const side of [true, false]) { // (and the city's own small picture holds it)
+      const here = platesAt(t).filter((p) => p.before === side);
+      if (here.length) { const [, , w, h] = roundThem(here); expect(w).toBeLessThanOrEqual(ROOM[0]); expect(h).toBeLessThanOrEqual(ROOM[1]); }
+    }
   });
   it('shift without a seam: every part is back where it was after a period, never bent; what jumps back holds first', () => {
     const now = new Float32Array(12), then = new Float32Array(12);
@@ -86,7 +90,7 @@ describe('its solids', () => {
       for (let r = 0; r < 3; r++) expect(Math.hypot(now[r * 4], now[r * 4 + 1], now[r * 4 + 2])).toBeGreaterThan(0.95);
     }
     const jump = new Int16Array(MOMENTS * OF_ONE); // (a row of people who walk 20 dots and are back)
-    for (let i = 0; i < MOMENTS; i++) { jump[i * OF_ONE] = jump[i * OF_ONE + 4] = jump[i * OF_ONE + 8] = 16384; jump[i * OF_ONE + 9] = Math.round((20 * i * 64) / MOMENTS); }
+    for (let i = 0; i < MOMENTS; i++) { jump[i * OF_ONE] = jump[i * OF_ONE + 4] = jump[i * OF_ONE + 8] = 16384; jump[i * OF_ONE + 9] = Math.round((20 * i * city.unit) / MOMENTS); }
     const steps = Array.from({ length: 4 * MOMENTS }, (_, i) => { partAt(jump, 0, (i * city.period) / 4 / MOMENTS, now, 0); return now[3]; });
     for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeGreaterThanOrEqual(steps[i - 1]); // (never seen sweeping back)
   });

@@ -525,6 +525,15 @@ It needs Chrome on the computer, opens no window, and takes a few
 minutes. On a weak computer the scene moves at half the pictures a
 second: `LITE_EVERY = 2` in `src/works/meadow/view.ts` (1 is full).
 
+The black hole's light is painted into those pictures. How strong it is: the
+five numbers of `Q` at the top of `scripts/meadow/lit.mjs`; then `npm run meadow`.
+
+The size of the city and the track round the god is one number, `SIZE` in
+`scripts/overseer/track.py`. After a change, run `npm run overseer:deep` and
+`npm run overseer:city`; the city's sign and its reach (`REACH` in
+`src/works/overseer/city-plan.ts`) are drawn for 0.4, and the tests say what no
+longer fits.
+
 ## STORY without graphics acceleration
 
 The live city needs a graphics chip. A browser drawing without one (graphics

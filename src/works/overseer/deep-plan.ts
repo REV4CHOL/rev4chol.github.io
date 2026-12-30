@@ -41,6 +41,7 @@ export interface Layer {
 export const LAYERS: readonly Layer[] = [
   { pic: 'haze', at: [40, -330], follows: 0.24, size: 4.4, tier: 1, add: true, grows: 0.35 },
   { pic: 'hole', at: [128, -322], follows: 0.44, size: 1, tier: 0, dots: true },
+  { pic: 'shafts', at: [150, -130], follows: 0.5, size: 3, tier: 1, front: true, dots: true, add: true, alpha: 1, breath: 0.36 }, // (the hole's light in the air, slowly swelling and thinning)
   { pic: 'dark', at: [-10, 92], follows: 0.55, size: 4.6, tier: 0, front: true },
   { pic: 'blockA', at: [-322, -122], follows: 0.7, size: 1.9, tier: 1, front: true, sway: [6, 5, 26, 0] },
   { pic: 'blockC', at: [-640, -400], follows: 0.74, size: 2.4, tier: 1, front: true, sway: [9, 8, 36, 0.62] },
@@ -48,7 +49,7 @@ export const LAYERS: readonly Layer[] = [
 ];
 
 /** How much of his own wide light stays before the black hole's. */
-export const HIS_LIGHT = 0.28;
+export const HIS_LIGHT = 0.18;
 /** The blur, screen px of a window 900 high: him as WORK opens, and all of the deep behind a film that is awake. */
 export const SOFT = { open: 2, film: 9 };
 export const COUNT = { stars: [110, 220, 460], lenses: [0, 12, 34], ships: 3 } as const;

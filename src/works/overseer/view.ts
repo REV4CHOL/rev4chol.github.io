@@ -38,7 +38,7 @@ export interface Overseer {
 
 const VOID = 0x060606;
 /** The dim side of the ring, against the bright one. */
-const DIM = [0x94, 0x89, 0xd6] as const;
+const DIM = [0x8c, 0x82, 0xc4] as const;
 /** The panes land about this long after a floor is built (world.ts arrive); the plate waits for them, s. */
 const LANDED = 1.2;
 /** The window lies this far inside the plate before he is left undrawn, screen px: more than its smoothed edge. */

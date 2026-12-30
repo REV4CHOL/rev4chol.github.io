@@ -9,7 +9,7 @@ import revachol as tower
 PERIOD, GAP, TAU, m_ = 16, 0, 2 * math.pi, mat_of
 LONG = 108                      # every plate, so that trams and boats go over from one to the next
 N, S, SKYW, FL = 19.5, 21, 18, 13  # the near quay, the far quay and its streets, the canal's face, a storey
-HALF = LONG / RING.r / 2        # half the bend of one plate: its ends are cut on the ring's own radius, so the ground closes
+HALF = LONG / BEND / 2        # half the bend of one plate: its ends are cut on the ring's own radius, so the ground closes
 COPPER, BONE, SKY, METAL, PINK, LIME, NIGHT, ULTRA, STEEL = (m_(q) for q in 'copper bone sky metal pink lime night ultra steel'.split())
 sway = lambda t, every=16, at=0.: math.sin(TAU * (t / every + at))
 def ease(t, every=16, at=0.):
@@ -27,7 +27,7 @@ FLAT = rot(0, 90, 0)
 def slab(s, z0, z1, y0, y1, mat, tone, paint=None, x0=None, x1=None, **k):
     """a strip of ground as long as the plate, its ends cut on the ring's radius (or at x0, x1)"""
     more = ([((1, 0, 0), x1)] if x1 is not None else []) + ([((-1, 0, 0), -x0)] if x0 is not None else [])
-    zc = (z0 + z1) / 2; d = RING.r * math.sin(HALF) + .4 - math.sin(HALF) * zc
+    zc = (z0 + z1) / 2; d = BEND * math.sin(HALF) + .4 - math.sin(HALF) * zc
     solid(s, (0, (y0 + y1) / 2, zc), (LONG + 24, y1 - y0, z1 - z0), mat, tone, paint=paint, cut=[((math.cos(HALF), 0, math.sin(HALF)), d), ((-math.cos(HALF), 0, math.sin(HALF)), d)] + more, **k)
 
 
@@ -230,7 +230,7 @@ def walkers(n, gap, x, y, z, coat, back=False, m=4):
     return (lambda s: row(s, 0, 0, 0, n, gap, same=coat)), pose
 
 
-TOW = RING.r * math.tan(HALF) + 56 * math.tan(HALF)  # where the towpath crosses a joint: who leaves a plate there is on the next one
+TOW = BEND * math.tan(HALF) + 56 * math.tan(HALF)  # where the towpath crosses a joint: who leaves a plate there is on the next one
 def stream(a, b, n, z, y, coat, back=False):
     """`n` places from a to b along a street, one place in eight seconds; its ends stand in a gate or on a joint"""
     g = (b - a) / n; return walkers(n, g, a - g / 2, y, z, coat, back, 2)

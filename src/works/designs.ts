@@ -19,6 +19,7 @@ import { dataSaverNow } from '../lib/quality';
 import scene from './meadow/scene.json';
 import city from './overseer/city.json';
 import deep from './overseer/deep.json';
+import disc from './overseer/disc.json';
 import god from './overseer/god.json';
 import bear from './teddy/sheet.json';
 
@@ -56,6 +57,19 @@ export const citySolids = (): Promise<ArrayBuffer> => (solids ??= (async () => {
     await new Promise((go) => { setTimeout(go, 1500); });
   }
 })());
+
+/** What the black hole's disc turns by: not on the list, and only a strong machine whose floor stands asks for it, once
+ *  (overseer/disc.ts). It is packed, whatever the server does. */
+export async function discNumbers(): Promise<Uint8Array> {
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(`/content/overseer/${disc.file}?v=${disc.v}`, { priority: 'low' });
+      if (r.ok) return new Uint8Array(await new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    } catch { /* asked for again */ }
+    if (i === 2) throw new Error('the disc did not come');
+    await new Promise((go) => { setTimeout(go, 1500); });
+  }
+}
 
 let asked: Promise<void> | null = null, come = false;
 

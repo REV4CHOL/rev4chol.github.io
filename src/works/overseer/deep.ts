@@ -13,6 +13,7 @@ import { changes } from '../rest';
 import { dropSpare } from '../spare';
 import { cut } from './cut';
 import deep from './deep.json';
+import { discOf, type Disc } from './disc';
 import { fineOf } from './fine';
 import { awayFrom, COMET, cometIn, COUNT, HIS_LIGHT, LAYERS, lensesOf, placeOf, shipAt, SOFT, starAt, starsOf, swayAt, type Layer, type Star } from './deep-plan';
 import { DOT, FOLLOWS, grey, type Seat } from './plan';
@@ -28,7 +29,7 @@ export interface Deep {
   /** `light`: his own, 0..1; `film`: is a film awake; `out`: nothing of it can be seen now, only its time goes on */
   tick(dtMs: number, view: ViewRect, scale: number, light: number, film: boolean, out: boolean): void;
   /** is it there, and the blur in screen px (the proofs' probe) */
-  state(): { there: number; blur: number; comet: boolean; ring: ReturnType<Ring['state']> | null };
+  state(): { there: number; blur: number; comet: boolean; ring: ReturnType<Ring['state']> | null; disc: ReturnType<Disc['state']> | null };
   destroy(): void;
 }
 
@@ -75,7 +76,7 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
   sky.visible = back.visible = front.visible = false;
   const stars: { s: Sprite; q: Star; lit: number }[] = [], things: { s: Sprite; l: Layer }[] = [], ships: Sprite[] = [];
   const area = new Rectangle(), looked = changes(), went = changes();
-  let ring: Ring | null = null, comet: Sprite | null = null, gone = false, stands = false, there = 0, pulled = 0, blur = 0, twinkled = -1;
+  let ring: Ring | null = null, turning: { disc: Disc; hole: Sprite } | null = null, comet: Sprite | null = null, gone = false, stands = false, there = 0, pulled = 0, blur = 0, twinkled = -1;
   let fineness = 0, idle = 0;
 
   /** The stars a quality shows are made when it first shows them, under the comet. */
@@ -104,6 +105,7 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
       if (l.colour !== undefined) s.tint = l.colour;
       things.push({ s, l });
       (l.front ? front : back).addChild(s);
+      if (l.pic === 'hole') turning = { disc: discOf(app, dots), hole: s };
       if (l.pic === 'hole') back.addChild(ring!.back);
       if (l.pic === 'dark') front.addChild(ring!.front);
     };
@@ -199,7 +201,7 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
         s.position.set(p.x, p.y);
         s.scale.set(l.size * dot * p.by);
         if (l.turn && !calm) s.rotation = (2 * Math.PI * round) / l.turn;
-        s.alpha = (l.alpha ?? 1) * (l.breath && !calm ? 1 - l.breath * (0.5 + 0.5 * Math.sin((2 * Math.PI * round) / 9)) : 1);
+        s.alpha = (l.alpha ?? 1) * (1 - (l.breath ?? 0) * (calm ? 0.5 : 0.5 + 0.5 * Math.sin((2 * Math.PI * round) / 9)));
       }
       if (moved) for (const c of [ring!.back, ring!.front]) {
         const p = placeOf(seat, view, scale, at, [0, 0], FOLLOWS);
@@ -207,6 +209,7 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
         c.scale.set(dot);
       }
       ring!.tick(dt, STILL + round, calm || film);
+      turning!.disc.tick(dt, turning!.hole, view, calm, film || there < 1);
       if (moved || drifts) ships.forEach((s, i) => {
         const p = shipAt(i, calm ? 0 : round), q = placeOf(seat, view, scale, at, [p.x, p.y], 0.56);
         s.position.set(q.x, q.y);
@@ -222,7 +225,7 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
       }
       pull(dt, view, scale, false);
     },
-    state: () => ({ there, blur, comet: comet?.visible ?? false, ring: ring?.state() ?? null }),
+    state: () => ({ there, blur, comet: comet?.visible ?? false, ring: ring?.state() ?? null, disc: turning?.disc.state() ?? null }),
     destroy() {
       gone = true;
       stands = false;

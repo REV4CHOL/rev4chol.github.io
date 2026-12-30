@@ -7,6 +7,7 @@ import hashlib, io, json, math, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
+import holelight
 from blocks import LAMP, METAL, NIGHT, Scene, noise, rot
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,7 +16,6 @@ K = 4.2 / DOT           # dots a unit of the model
 AIR = 160               # dots round him for his light to fade out in
 W, H, CX, CY = 1130 + 2 * AIR, 1120 + 2 * AIR, 600 + AIR, 690 + AIR
 hx = lambda s: np.array([int(s[i:i + 2], 16) for i in (1, 3, 5)], float)
-RAMP = np.array([hx(c) for c in ('#060606', '#0a0a14', '#0f0e2b', '#17164a', '#221f6b', '#352f8f', '#5147b0', '#7665d6', '#9a86f0', '#bba9fb', '#d9cbff', '#f1ebff')])
 INK = (6, 6, 10)
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16 - .47
 
@@ -67,31 +67,37 @@ SKY = night()
 shift = lambda a, dx, dy: np.roll(np.roll(a, dx, 1), dy, 0)
 
 
-def picture(s):
-    """a scene in dots: flat tones, a lit edge on every block, a black line where one stands before another and round it all"""
-    full, dark, T, out = s.M >= 0, s.M == NIGHT, s.T.copy(), np.zeros((H, W, 4), np.uint8)
-    for dx, dy, a in ((3, -4, .075), (5, -8, .05)):
-        z = shift(s.Z, -dx, -dy)
-        T -= np.where(full & (z > s.Z + 10) & (z < 1e8), a, 0)
-    T += np.where((s.E < 1.05) & (s.M != LAMP), .085, 0)
-    out[full, :3] = RAMP[np.clip(np.floor(np.clip(T, 0, .999) * 12), 1, 11).astype(int)[full]]
+#: his machine half from its night to its light, and the edges of his night half: the line, and the one inside it
+METAL_ = np.array([hx(c) for c in ('#060606', '#0a0a18', '#100f2c', '#181744', '#221f64', '#332d8c', '#4f45b0', '#7566d4', '#a08ef0', '#c8b9fd', '#e8deff', '#fffaff')])
+EDGE = np.array([hx(c) for c in ('#3b3370', '#5c4d9e', '#8a73e6', '#b79cff', '#e0d5ff', '#fffaff')])
+EDGE2 = np.array([hx(c) for c in ('#1d1a44', '#322b66', '#5146a0', '#7c69d4', '#a78ff4', '#c9b8ff')])
+
+
+def picture(s, alone=False):
+    """a scene in dots by the black hole's light (holelight.py): every face as light as what falls on it, the edges turned to it
+    burning, a black line where one block stands before another and round it all. `alone`: he lays no shadow on it"""
+    full, dark, out = s.M >= 0, s.M == NIGHT, np.zeros((H, W, 4), np.uint8)
+    E, R = holelight.lit(s, CX, CY, () if alone else [(ALL, CX, CY)])
+    yy, xx = np.mgrid[0:H, 0:W]
+    d = BAYER[yy % 4, xx % 4]
+    T = (s.T + .08) * E * 1.18 + (s.T - .5) * .10 + np.where(s.E < 1.05, .035, 0) + R * .62
+    out[full, :3] = METAL_[np.clip(np.floor(np.clip(T, 0, .999) * 12 + d * .55), 1, 11).astype(int)[full]]
     out[full, 3] = 255
-    light = np.round(np.clip(1 + (T - .5) * 1.9, .62, 1.5) * 5) / 5
+    light = np.clip(np.round((.42 + E * 1.25) * 6 + d * .5) / 6, .4, 1.9)
     out[dark, :3] = np.clip(SKY * light[..., None], 0, 255)[dark]
-    out[dark & (s.E < 2), :3] = hx('#5c4d9e')
-    edge, lit = dark & (s.E < 1.15), (T - .5) * 2
-    out[edge, :3] = hx('#b79cff')
-    out[edge & (lit < -.15), :3] = hx('#8a73e6')
-    out[edge & (lit > .2), :3] = hx('#d9cbff')
-    lamp = s.M == LAMP
+    near, edge = dark & (s.E < 2), dark & (s.E < 1.15)
+    v = np.floor(np.clip(E * .62 + R * .85, 0, .999) * 6).astype(int)
+    out[near, :3] = EDGE2[v[near]]
+    out[edge, :3] = EDGE[v[edge]]
+    lamp, turned = s.M == LAMP, np.array([f[0] for f in s.faces])[s.F]
     out[lamp, :3] = hx('#c8ff00')
-    out[lamp & (T > 1.02), :3] = hx('#efffa6')
-    out[lamp & (T < .80), :3] = hx('#93c400')
+    out[lamp & (turned[..., 1] > .5), :3] = hx('#efffa6')
+    out[lamp & (turned[..., 1] <= .5) & (turned[..., 0] < 0), :3] = hx('#93c400')
     line, ring = np.zeros((H, W), bool), np.zeros((H, W), bool)
-    for d in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        z = shift(s.Z, *d)
-        line |= full & (shift(s.B, *d) != s.B) & (z > s.Z + 2) & (z > -1e8)
-        ring |= shift(full, *d)
+    for to in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        z = shift(s.Z, *to)
+        line |= full & (shift(s.B, *to) != s.B) & (z > s.Z + 2) & (z > -1e8)
+        ring |= shift(full, *to)
     out[line] = out[ring & ~full] = (*INK, 255)
     return out
 
@@ -187,6 +193,7 @@ s = part('crown')
 s.box(hp(78, 684, 20), hs(130, 22, 190), mat=METAL, tone=.72)
 s.box(hp(112, 730, 10), hs(9, 78, 9), mat=METAL, tone=.72)
 s.box(hp(112, 776, 10), hs(22, 22, 22), mat=LAMP, tone=.95)
+ALL = np.maximum.reduce([parts[n].Z for n in order])  # (all of him: what lays shadows on him)
 pics = {n: picture(parts[n]) for n in order}
 
 # --- the machine's mouth: a grille and five lamps
@@ -260,7 +267,7 @@ rolls = []
 for i in range(ROLLS):
     s = Scene(W, H, CX, CY, K)
     s.box((0, 0, 0), (44, 44, 28), rot(0, 0, 90 * i / ROLLS), mat=METAL, tone=.86)
-    rolls.append(cut(picture(s)))
+    rolls.append(cut(picture(s, True)))
 
 # --- his light: dotted steps round his night half, his head and the ring, and a disc behind his head
 glow = np.zeros((H, W))
@@ -340,6 +347,11 @@ out = dict(v=hashlib.sha256(data).hexdigest()[:10], size=[W2, sheet.shape[0]], *
 (ROOT / 'public/content/overseer').mkdir(parents=True, exist_ok=True)
 (ROOT / 'public/content/overseer/god.png').write_bytes(data)
 (ROOT / 'src/works/overseer/god.json').write_text(json.dumps(out, separators=(',', ':')) + '\n', encoding='utf8')
+# (how near each of his dots is: what lays his shadow on the railway and in the air. deep.py reads it, and asks whether it is of
+# the same god)
+ys, xs = np.nonzero(ALL > -1e8)
+z = ALL[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+np.savez_compressed(Path(__file__).with_name('god-depth.npz'), z=np.where(z > -1e8, np.round(z / 4), -32768).astype(np.int16), at=[CX - xs.min(), CY - ys.min()], of=out['v'])
 print(f'god.png {W2} x {sheet.shape[0]}, {len(data) // 1024} KB, {len(colours)} colours, {len(order)} parts, {len(EYES)} eyes')
 if '--look' in sys.argv:
     o = Image.new('RGBA', (W, H), (6, 6, 6, 255))

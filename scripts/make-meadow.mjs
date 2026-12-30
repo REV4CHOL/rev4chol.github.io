@@ -18,6 +18,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { layGround } from './meadow/ground.mjs';
+import { fewer, litFrame } from './meadow/lit.mjs';
 import { readPng, writePng } from './meadow/png.mjs';
 import { solveSwims } from './meadow/swims.mjs';
 
@@ -68,21 +69,29 @@ for (const [name, clips] of [...used].sort(([a], [b]) => (a < b ? -1 : 1))) {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = ((c.y + y0 + y) * SW + c.x + x0 + x) * 4; if (data[s + 3] > 127) { px[(y * w + x) * 4] = data[s]; px[(y * w + x) * 4 + 1] = data[s + 1]; px[(y * w + x) * 4 + 2] = data[s + 2]; px[(y * w + x) * 4 + 3] = 255; } }
     const key = `${w}x${h}:${createHash('sha256').update(px).digest('hex')}`;
     let cut = byPicture.get(key);
-    if (!cut) { cut = { w, h, px, x: 0, y: 0 }; byPicture.set(key, cut); cuts.push(cut); }
+    if (!cut) { cut = { w, h, px, x: 0, y: 0, fig: name, dx: x0, dy: y0 }; byPicture.set(key, cut); cuts.push(cut); }
     return { cut, dx: x0, dy: y0 };
   });
 }
 cuts.sort((a, b) => b.h - a.h || b.w - a.w);
 let X = 0, Y = 0, row = 0;
 for (const c of cuts) { if (X + c.w > MAX_W) { X = 0; Y += row + 1; row = 0; } c.x = X; c.y = Y; X += c.w + 1; row = Math.max(row, c.h); }
+// (the black hole's light on every one of them, once their pictures are known apart; the shadows are laid by the shapes themselves)
+for (const c of cuts) litFrame(c.px, c.w, c.h, (x, y) => (y * c.w + x) * 4, c.fig, c.dx, c.dy);
 const sheet = { w: MAX_W, h: Y + row, data: new Uint8Array(MAX_W * (Y + row) * 4) };
 if (sheet.h > 4096) stop(`the sheet is ${sheet.h} px tall: more than an older machine's card takes.`);
 for (const c of cuts) for (let y = 0; y < c.h; y++) sheet.data.set(c.px.subarray(y * c.w * 4, (y + 1) * c.w * 4), ((c.y + y) * MAX_W + c.x) * 4);
+fewer(sheet.data);
 // a frame in the map: [x, y, w, h, dx, dy]: its place in the sheet, and where it stands in its figure's box
 for (const f of Object.values(map)) for (const k of Object.keys(f.clips)) f.clips[k] = f.clips[k].map((c) => (Array.isArray(c) ? c : [c.cut.x, c.cut.y, c.cut.w, c.cut.h, c.dx, c.dy]));
 
 // 4. the ground, and the files
-const { ground, light } = layGround(M);
+const shape = (fig) => {
+  const f = map[fig], [x, y, w, h, dx, dy] = f.clips.idle[0], has = (i, j) => i >= 0 && j >= 0 && i < w && j < h && sheet.data[((y + j) * MAX_W + x + i) * 4 + 3] > 127;
+  return { w: f.w, h: f.h, ax: f.anchor[0], ay: f.anchor[1], solid: (i, j) => has(i - dx, j - dy) };
+};
+const { ground, light } = layGround(M, shape);
+fewer(ground.data);
 const files = { 'cast.png': writePng(sheet), 'ground.png': writePng(ground), 'light.png': writePng(light) };
 const sum = createHash('sha256'); for (const b of Object.values(files)) sum.update(b);
 const scene = JSON.stringify({ v: sum.digest('hex').slice(0, 10), size: [sheet.w, sheet.h], loops, figures: map }) + '\n';

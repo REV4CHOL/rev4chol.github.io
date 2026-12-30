@@ -8,7 +8,9 @@ from pathlib import Path
 import numpy as np
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from blocks import VIEW, rot  # noqa: E402
-from track import R as RING  # noqa: E402
+from track import R as RING, SIZE  # noqa: E402
+
+BEND = RING.r / SIZE  # the ring's radius in the city's own dots: it is drawn at its first size, and made smaller when it is baked
 
 NAMES = 'metal ultra steel bone lime pink sky copper night'.split()  # the stuffs, by their number in the sheet
 mat_of = NAMES.index

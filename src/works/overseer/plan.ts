@@ -85,13 +85,16 @@ export function driftBy(waves: readonly Wave[], t: number): number {
 }
 export const driftOf = (name: string, t: number): number => driftBy(wavesOf(name), t);
 
-/** A block of the ring: where it is, which of its turns it shows, and how bright it is (the side of his night half shines). */
+/** A block of the ring: where it is, which of its turns it shows, and how bright it is (the nearer the hole's brightest, the more:
+ *  HOLE, dots from his middle, and how far off its light no longer tells). */
 export const RING = { blocks: 24, turn: 64 };
+const HOLE = { x: 300, y: -400, far: 575 } as const;
 export function ringAt(i: number, t: number): { x: number; y: number; roll: number; bright: number } {
   const { at, u, v, r, rolls } = god.ring, a = 2 * Math.PI * (i / RING.blocks + t / RING.turn), c = Math.cos(a), s = Math.sin(a);
   const q = r / Math.max(Math.abs(c), Math.abs(s)) ** 0.55, along = q * c, up = q * s * 0.98;
   const turned = ((((a * 180) / Math.PI + 45 * (i % 2)) % 90) + 90) % 90;
-  return { x: at[0] + along * u[0] + up * v[0], y: at[1] + along * u[1] + up * v[1], roll: Math.round((turned / 90) * rolls.length) % rolls.length, bright: Math.min(1, Math.max(0, 0.5 - c * 2.2)) };
+  const x = at[0] + along * u[0] + up * v[0], y = at[1] + along * u[1] + up * v[1];
+  return { x, y, roll: Math.round((turned / 90) * rolls.length) % rolls.length, bright: Math.min(1, 1.25 * Math.max(0, 1 - Math.hypot(x - god.middle[0] - HOLE.x, y - god.middle[1] - HOLE.y) / HOLE.far)) };
 }
 
 /** How far an iris reaches, as a share of its eye, along and across: an almond's, a lens's. */

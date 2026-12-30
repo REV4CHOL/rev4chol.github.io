@@ -19,6 +19,7 @@
     "teddy": "python scripts/teddy/bake.py",
     "overseer": "python scripts/overseer/bake.py",
     "overseer:deep": "python scripts/overseer/deep.py",
+    "overseer:disc": "python scripts/overseer/disc.py",
     "overseer:city": "python scripts/overseer/city/bake.py"
   },
   "dependencies": {

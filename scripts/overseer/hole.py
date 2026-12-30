@@ -65,15 +65,15 @@ def half(a):
     return a.reshape(H // 2, 2, W // 2, 2).mean((1, 3))
 
 
-def black_hole(gauss):
-    """how light it is, a dot, and how much of what lies behind it hides, both 0..1"""
-    hit, fell, along = trace()
+def black_hole(gauss, traced=None, turned=0.):
+    """how light it is, a dot, and how much of what lies behind it hides, both 0..1; `turned`: how far its disc has gone round, radians"""
+    hit, fell, along = traced or trace()
     light, left, disc = np.zeros((H, W)), np.ones((H, W)), np.zeros((H, W))
     for r, side in hit:
         on = np.isfinite(r) & (r > IN * .94) & (r < OUT)
         R, A = np.where(on, r, IN), np.where(on, side, 0)
         out = np.clip(np.log(R / (IN * .94)) / math.log(OUT / (IN * .94)), 0, .999)
-        wound = A + 8.82 * R ** -.5                        # (the inner turns faster: its streaks are wound)
+        wound = A + 8.82 * R ** -.5 - turned               # (the inner turns faster: its streaks are wound)
         t = .42 * swirl(out, wound, 11, 26, 7) + .33 * swirl(out, wound, 12, 60, 11) + .25 * swirl(out, wound, 13, 120, 17)
         strength = np.clip((R - IN * .94) / (IN * .12), 0, 1) * (IN / R) ** 1.55 * np.clip((1 - out) / .45, 0, 1) ** 1.2
         # fainter from deep down, brighter where the disc comes this way

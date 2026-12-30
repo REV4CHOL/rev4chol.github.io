@@ -26,7 +26,8 @@ describe('the ring', () => {
     let on = 0, n = 0;
     for (let d = 1; d < 360; d++) { const p = onRing((d * Math.PI) / 180), pic = d < 180 ? 'trackfront' : 'trackback'; n++; if (solid(pic, p.x, p.y)) on++; }
     expect(on / n).toBeGreaterThan(0.97);
-    expect(LAMPS).toHaveLength(30);
+    expect(LAMPS).toHaveLength(60);
+    expect(R.size).toBe(0.4); // (owner, 2026-12-30: "scale down the size of the train and track. So it would not overpower the god's monumental size")
   });
 });
 
@@ -70,7 +71,7 @@ describe('its clouds', () => {
       for (const [n, [x, y]] of Object.entries(R.corners)) if (n.includes(i ? 'front' : 'back')) { const [, , w, h] = (deep.dots.pics as unknown as Record<string, number[]>)[n]; expect(inside(x, y - 2, w, h + 4), n).toBe(true); }
     }
     const px = (l: readonly number[]): number => l[2] * l[3] * 4, all = SIDES.reduce((s, b) => s + px(b), 0) + LAYS.reduce((s, l) => s + px(l.box) / PX ** 2, 0); // (what they cost the card: the two that are shown, the four of light, a ninth each)
-    expect(all).toBeLessThan(7.5 * 1024 * 1024);
+    expect(all).toBeLessThan(6.5 * 1024 * 1024);
   });
   it('are pixels three times his: baked so, painted so, never between two (owner: "I need it to be more pixelated")', () => {
     expect(PX).toBe(3); expect(readFileSync('scripts/overseer/clouds.py', 'utf8')).toMatch(/^PX = 3\r?$/m);

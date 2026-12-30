@@ -8,6 +8,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 import clouds
+import holelight
+import shafts
 import track
 from blocks import NIGHT, Scene, rot
 from hole import black_hole
@@ -78,6 +80,7 @@ HOLE = ramp(np.array(AT), ((0, '#040309'), (.05, '#0b082c'), (.16, '#2a2186'), (
 v, hides = black_hole(gauss)
 yy, xx = np.mgrid[0:v.shape[0], 0:v.shape[1]]
 d, own = BAYER[yy % 4, xx % 4] + .47, hides > .3
+v_hole = v.copy()
 t = np.interp(v, AT, range(len(AT)))
 t = np.floor(t + .5 + .56 * np.clip(t - 1, 0, 1) * (d - .5)).astype(int)  # (no dots between the two darkest: the dark is clean)
 solid('hole', HOLE[np.where(own, t, np.maximum(t, 1)).clip(0, len(AT) - 1)], np.where(own, 1, np.floor(np.clip(v / .12, 0, 1) * 5 + d) / 5 * .8), dots)
@@ -105,11 +108,15 @@ light('comet', (ramp(tail * .60 + head, ((0, '#000000'), (.15, '#1f1a78'), (.45,
 
 
 # --- blocks nearer than he is, out of focus: a clear shape, dark, its edges lit
-def near(name, size, r, blur, tone):
+def near(name, size, r, blur, tone, at):
     s = Scene(200, 200, 100, 100, 1.)
     s.box((0, 0, 0), size, rot(*r), mat=NIGHT, tone=.5)
     m = s.M >= 0
     edge = m & (s.E < 3)
+    # (its faces and its edges by where the hole is from it)
+    faces, mids = (np.array([f[i] for f in s.faces])[s.F] for i in (0, 1))
+    X, Y = np.meshgrid(np.arange(200) - 100. + at[0], 100. - np.arange(200) - at[1])
+    s.T = .30 + .42 * np.clip(holelight.falls(X, Y, s.Z + 160, faces) * 1.3, 0, 1) + 1.0 * holelight.burns(X, Y, s.E, mids + np.array([at[0], -at[1], 0]), 3)
     rgb = np.where(m[..., None], hx('#07070f') + np.clip(s.T - .32, 0, 1)[..., None] * hx('#4438b8') * .9 * tone, 0)
     rgb[edge] = hx('#9d86ff') * (.55 + .75 * np.clip(s.T[edge] - .2, 0, 1))[:, None] * tone
     rgb[m & (np.random.RandomState(int(size[0])).rand(200, 200) > .9982)] = 255
@@ -118,9 +125,9 @@ def near(name, size, r, blur, tone):
     solid(name, (rgb * 1.25)[::2, ::2], (A * fade(200, 200, .06))[::2, ::2], soft)
 
 
-near('blockA', (104, 104, 104), (24, 18, 12), 3.0, 1.)
-near('blockB', (70, 70, 70), (50, 30, 20), 2.4, 1.)
-near('blockC', (112, 80, 96), (10, -20, 30), 4.6, .75)
+near('blockA', (104, 104, 104), (24, 18, 12), 3.0, 1., (-322, -122))
+near('blockB', (70, 70, 70), (50, 30, 20), 2.4, 1., (292, -138))
+near('blockC', (112, 80, 96), (10, -20, 30), 4.6, .75, (-640, -400))
 
 # --- the dark under the clouds, where the rest of him goes down
 H, W = 90, 190
@@ -134,6 +141,9 @@ for name, (img, corner) in track.pictures().items():
     dots[name], corners[name] = img, corner
 for i, v in enumerate(clouds.puffs()):
     soft[f'puff{i}'] = np.dstack([np.full(v.shape + (3,), 255.), v * 255]).round().astype(np.uint8)
+
+# --- the hole's light in the air: beams that stream past him, over his shoulders and between his fingers
+dots['shafts'] = shafts.draw(v_hole, hides, track.HIM)
 
 # --- a ship, its light behind it
 ship = np.zeros((5, 34, 4), np.uint8)
@@ -164,9 +174,9 @@ def sheet(pics, w2, gap):
 for n, q in soft.items():
     if not n.startswith('puff') and max(q[0, :, 3].max(), q[-1, :, 3].max(), q[:, 0, 3].max(), q[:, -1, 3].max()) > 1:
         raise SystemExit(f'{n} is cut off at its edge')
-sky = {f'cloud{i}': np.dstack([t, t, np.ones_like(t), a]).__mul__(255).round().astype(np.uint8) for i, (t, a) in enumerate(clouds.clouds())}  # (in the blue the page writes how near the black hole's light is)
+sky = {f'cloud{i}': np.dstack([t, a]).__mul__(255).round().astype(np.uint8) for i, (t, a) in enumerate(clouds.clouds())}  # (the night's own light on it, the hole's from the right of it, and from its left)
 made, total = {}, 0
-for name, pics, w2, gap, ext, fine in (('soft', soft, 1100, 4, 'webp', 90), ('dots', dots, 1210, 2, 'png', 0), ('clouds', sky, 268, 1, 'webp', 100)):
+for name, pics, w2, gap, ext, fine in (('soft', soft, 1100, 4, 'webp', 90), ('dots', dots, 1430, 2, 'png', 0), ('clouds', sky, 268, 1, 'webp', 100)):
     img, spots = sheet(pics, w2, gap)
     buf = io.BytesIO()
     if ext == 'webp':
@@ -184,6 +194,6 @@ for name, pics, w2, gap, ext, fine in (('soft', soft, 1100, 4, 'webp', 90), ('do
     made[name] = dict(file=f'{name}.{ext}', v=hashlib.sha256(data).hexdigest()[:10], size=[img.shape[1], img.shape[0]], pics=spots)
     total += len(data)
     print(f'{name}.{ext} {img.shape[1]} x {img.shape[0]}, {len(data) // 1024} KB')
-made['ring'] = dict(track.RING, wide=track.WIDE, lamps=track.LAMPS, corners=corners)
+made['ring'] = dict(track.RING, size=track.SIZE, wide=track.WIDE, lamps=track.LAMPS, corners=corners)
 made['clouds']['px'] = clouds.PX
 (ROOT / 'src/works/overseer/deep.json').write_text(json.dumps(made, separators=(',', ':')) + '\n', encoding='utf8')

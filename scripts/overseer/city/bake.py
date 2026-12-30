@@ -1,14 +1,17 @@
 """THE CITY ON THE RING, baked: python scripts/overseer/city/bake.py (Python with numpy and Pillow). It draws streets.py into little
 solids, cuts away every face that is never seen, and packs what is left into city.webp, city.bin and src/works/overseer/city.json.
 
+IT IS DRAWN AT ITS FIRST SIZE AND MADE SMALLER HERE (track.SIZE): a texel stays a dot, so each takes in some of the drawing: a
+window that fills a third of it lights it, else the stuff there is most of; what is thinner than a dot goes.
+
 city.webp, one texel a dot, no light in it: R = (tone + .3) / 1.5 of 255; G = the stuff (its number in shapes.NAMES) + 16 if it
 glows + 32 on a lit edge, or 255: a hole; B = 0.
 city.bin, little endian: all vertices, all indices (uint16, from their plate's first vertex), all ways. A vertex is 16 bytes: int16
-x, y, z in 1/64 dot (of a moving part: in its own axes), int16 body (1 to 250: a black line falls between two bodies), int8 normal
+x, y, z in 1/UNIT dot (of a moving part: in its own axes), int16 body (1 to 250: a black line falls between two bodies), int8 normal
 x, y, z (0, 0, 0: paint that knows no light, never to be normalised), int8 part (0 stands still), uint16 u, v in 1/8 texel.
 Triangles turn left seen from outside; the ring's frame is a mirror, so on the screen they turn right.
-A way is a part's 64 moments, evenly over the period, each 12 int16: its turn row by row in 1/16384, then x, y, z in 1/64 dot; a
-leap of more than 8 dots is a jump. city.json: for every plate its length, its vertices and indices (first, how many), how many
+A way is a part's 64 moments, evenly over the period, each 12 int16: its turn row by row in 1/16384, then x, y, z in 1/UNIT dot; a
+leap of more than 8 of its first dots is a jump. city.json: for every plate its length, its vertices and indices (first, how many), how many
 parts move and the number of the first one's way."""
 import gzip
 import hashlib
@@ -18,12 +21,26 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 import streets
-from shapes import FRAMES, Rec, frame, rot, slim
+from shapes import FRAMES, SIZE, Rec, frame, rot, slim
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / 'public/content/overseer'
-HW, UP, DOWN = 130, 200, 90  # a plate's own picture: half its width, how far over and under the rails
+HW, UP, DOWN, UNIT = 56, 84, 38, 256  # a plate's own picture: half its width, how far over and under the rails; how many of a corner's steps make a dot
 ANGLES, MOMENTS = [10 * k + 3 for k in range(36)], 16  # from where and when it is looked at to find what is never seen
+
+
+def smaller(q, thin):
+    """a face made as much smaller as the city is; its tile is drawn over, a texel a dot again. -> is it still there"""
+    a, b = np.sort(np.ptp(q.P, axis=0))[1:] * SIZE; glow = (q.tile[..., 1] & 16).any() and not (q.tile[..., 1] == 255).all()
+    q.P = q.P * SIZE
+    if b < .8 or (thin and a < (.45 if glow else .8)): return False
+    (h, w), k = q.tile.shape[:2], 4; H, W = max(1, round(h * SIZE)), max(1, round(w * SIZE)); q.UV = q.UV * (W / w, H / h)
+    at = lambda n, m: ((np.arange(n * k) + .5) * m / (n * k)).astype(int)
+    cut = q.tile[at(H, h)][:, at(W, w)].reshape(H, k, W, k, 2).transpose(0, 2, 1, 3, 4).reshape(H, W, k * k, 2).astype(int); T, G = cut[..., 0], cut[..., 1]
+    hole = G == 255; lit = ~hole & ((G & 16) > 0); glows = lit.sum(-1) >= .34 * k * k; of = np.where(glows[..., None], lit, ~hole & ~lit)
+    stuff = (((G & 15)[..., None] == np.arange(9)) & of[..., None]).sum(2).argmax(-1); of &= (G & 15) == stuff[..., None]; n = np.maximum(of.sum(-1), 1)
+    out = np.zeros((H, W, 2), np.uint8); out[..., 0] = np.round((T * of).sum(-1) / n); out[..., 1] = stuff + 16 * glows + 32 * (((G & 32) > 0) & of).sum(-1).__ge__(.4 * n)
+    out[hole.sum(-1) > k * k / 2] = (0, 255); q.tile = out; return not (out[..., 1] == 255).all()
 
 
 def mesh(patches):
@@ -60,7 +77,11 @@ def plate(i):
     s = Rec(eye, True, 0); p['still'](s); poses = []
     for k, (draw, pose) in enumerate(moves):
         ts = [pose(PERIOD * m / 64) for m in range(64)]; R = np.array([rot(*q[3:]) for q in ts]); s.eyes, s.upright, s.now = np.concatenate([eye @ r for r in R[::4]]), all(abs(q[4]) + abs(q[5]) < 1e-9 for q in ts), k + 1
-        draw(s); poses.append(np.concatenate([np.round(R.reshape(64, 9) * 16384), np.round(np.array([q[:3] for q in ts], float) * 64)], 1).astype('<i2'))
+        draw(s); poses.append(np.concatenate([np.round(R.reshape(64, 9) * 16384), np.round(np.array([q[:3] for q in ts], float) * SIZE * UNIT)], 1).astype('<i2'))
+    size = {}  # (how large a whole body is: a thin one loses its faces, a large one keeps its thin sides)
+    for q in s.out: a = size.setdefault((q.part, q.body), [q.P.min(0), q.P.max(0)]); a[0], a[1] = np.minimum(a[0], q.P.min(0)), np.maximum(a[1], q.P.max(0))
+    s.out = [q for q in s.out if smaller(q, np.sort(size[q.part, q.body][1] - size[q.part, q.body][0])[1] * SIZE < 1.1)]
+    small = [(d, lambda t, p=p: (*(np.asarray(p(t)[:3], float) * SIZE), *p(t)[3:])) for d, p in moves]
     # what is never seen goes
     ps = s.out; P, tri, own, face = mesh(ps); part = np.array([q.part for q in ps])[own]; uv = np.concatenate([q.UV for q in ps]); most = np.zeros(s.faces, int); holed = np.array([(q.tile[..., 1] == 255).any() for q in ps]); w, h = 2 * HW, UP + DOWN
     wide = np.array([q.tile.shape[1] for q in ps]); tall = np.array([q.tile.shape[0] for q in ps]); first = np.cumsum([0] + [q.tile.shape[0] * q.tile.shape[1] for q in ps]); gaps = np.concatenate([(q.tile[..., 1] == 255).ravel() for q in ps]); sel = [np.where(part == k)[0] for k in range(len(moves) + 1)]
@@ -73,14 +94,14 @@ def plate(i):
         F = frame(a); Z = np.full(w * h, -1e9); _, t, _ = raster(look(P, F), tri[sel[0]], w, h, Z, through(sel[0])); count(face[sel[0]][t])
         for m in range(MOMENTS if moves else 0):
             z = Z.copy(); who = np.full(w * h, -1)
-            for k, (_, pose) in enumerate(moves):
+            for k, (_, pose) in enumerate(small):
                 dot, t, _ = raster(look(P, F, pose(PERIOD * (m + .3) / MOMENTS)), tri[sel[k + 1]], w, h, z, through(sel[k + 1])); who[dot] = face[sel[k + 1]][t]
             count(who[who >= 0])
     left = []
     for q in ps:
         ok = most[q.face] >= 2
         if ok.any(): q.tri = q.tri[ok]; slim(q); left.append(q)
-    return dict(patches=left, poses=poses, long=p['long'], parts=len(moves))
+    return dict(patches=left, poses=poses, long=p['long'] * SIZE, parts=len(moves))
 
 
 def bake():
@@ -104,13 +125,13 @@ def bake():
     for p in plates:
         bodies, V, T, base = {}, [], [], 0
         for q in p['patches']:
-            b = bodies.setdefault(q.body, len(bodies)) % 250 + 1; r = np.zeros(len(q.P), kind); r['p'] = np.round(q.P * 64); r['body'] = b; r['n'] = np.round(np.clip(q.N, -1, 1) * 127); r['part'] = q.part; h, w = q.tile.shape[:2]
+            b = bodies.setdefault(q.body, len(bodies)) % 250 + 1; r = np.zeros(len(q.P), kind); r['p'] = np.round(q.P * UNIT); r['body'] = b; r['n'] = np.round(np.clip(q.N, -1, 1) * 127); r['part'] = q.part; h, w = q.tile.shape[:2]
             X, Y = at[(q.tile.shape, q.tile.tobytes())]; r['uv'][:, 0] = np.round((X + np.clip(q.UV[:, 0], .125, w - .125)) * 8); r['uv'][:, 1] = np.round((Y + np.clip(q.UV[:, 1], .125, h - .125)) * 8); V.append(r); T.append(q.tri + base); base += len(r)
         V, T = np.concatenate(V), np.concatenate(T); flat = V[T.ravel()]; _, one, inv = np.unique(flat.view('V16'), return_index=True, return_inverse=True); rank = np.argsort(np.argsort(one)); T = rank[inv.ravel()].reshape(-1, 3); V = flat[np.sort(one)]
         T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]; assert len(V) < 65536, f'a plate has {len(V)} vertices: more than uint16 can count'
         vs.append(V); ix.append(T.ravel().astype('<u2')); po += p['poses']; info.append(dict(long=p['long'], vertex=[nv, len(V)], index=[ni, T.size], parts=p['parts'], pose=np_)); nv += len(V); ni += T.size; np_ += p['parts']
     parts = [b''.join(v.tobytes() for v in q) for q in (vs, ix, po)]; raw = b''.join(parts); (OUT / 'city.bin').write_bytes(raw); v = hashlib.sha1(raw + (OUT / 'city.webp').read_bytes()).hexdigest()[:8]
-    (ROOT / 'src/works/overseer/city.json').write_text(json.dumps(dict(file='city.webp', solids='city.bin', v=v, period=streets.PERIOD, gap=streets.GAP, size=[W, high], bytes=dict(vertices=len(parts[0]), indices=len(parts[1]), poses=len(parts[2])), plates=info)) + '\n', newline='\n')
+    (ROOT / 'src/works/overseer/city.json').write_text(json.dumps(dict(file='city.webp', solids='city.bin', v=v, period=streets.PERIOD, gap=streets.GAP * SIZE, unit=UNIT, size=[W, high], bytes=dict(vertices=len(parts[0]), indices=len(parts[1]), poses=len(parts[2])), plates=info)) + '\n', newline='\n')
     print('city.webp', W, 'x', high, (OUT / 'city.webp').stat().st_size, 'bytes; city.bin', len(raw), 'bytes, gzip', len(gzip.compress(raw, 9)), '; vertices, triangles a plate:', *((q['vertex'][1], q['index'][1] // 3) for q in info))
 
 

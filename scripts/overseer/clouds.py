@@ -105,6 +105,12 @@ def cloud(seed, w=190, h=112, humps=2, tall=1.):
     down = np.clip((yy - (base - room)) / room, 0, 1)
     rim = np.clip(1.55 - 1.5 * gauss(on * 1., 2.2 * S), 0, 1) * soft(nx * l[0] + ny * l[1], -.1, .8)  # (thin at the outline, it lets the light through)
     t = .10 + .46 * key * (1 - .62 * shade) + .12 * sky + .13 * crest + .20 * (1 - down) ** .8 + .20 * rim - .16 * soft(down, .55, 1.05)
+    # the hole's light, from behind it and above, from the right and from the left: it wraps the crowns and shines through what
+    # is thin at the outline
+    thin, by = np.clip(1.62 - 1.5 * gauss(on * 1., 2.6 * S), 0, 1), []
+    for sx in (.62, -.62):
+        turned = nx * sx - ny * .78
+        by.append(np.clip(.06 + .50 * soft(turned - .30 * nz, -.25, .85) * (1 - .55 * shade) + .10 * crest + .85 * thin * soft(turned, .0, .8) - .10 * soft(down, .5, 1), 0, 1))
     # its foot melts into long flat veils
     veil = noise(H, W, 46 * S, 7 * S, seed + 3) * .65 + noise(H, W, 17 * S, 4 * S, seed + 4) * .35
     cover = solid * soft(base + 5 + (veil - .5) * MELT - yy, -MELT * .3, MELT * .6)
@@ -114,12 +120,13 @@ def cloud(seed, w=190, h=112, humps=2, tall=1.):
         x, y, q = w * .5 + s * w * r.uniform(.30, .43), base - r.uniform(0, 14), r.uniform(8, 17)
         out = np.maximum(out, .62 * np.exp(-(((xx - x) / (q * 1.5)) ** 2 + ((yy - y) / (q * .42)) ** 2)))
     out *= np.clip(np.minimum(np.minimum(xx, w - xx) / 12, (h - yy) / 6), 0, 1)
-    t = np.where(cover > .02, t, .42) * cover + .42 * (1 - cover)
+    t, *by = (np.where(cover > .02, v, w) * cover + w * (1 - cover) for v, w in ((t, .42), (by[0], .3), (by[1], .3)))
     cover, n = np.clip(np.maximum(cover, out), 0, 1), S * PX
     # a px is the light of all that is in it, each part by how much it covers
-    whole = [np.pad(a, ((0, -H % n), (0, -W % n))) for a in (np.clip(t, 0, 1) * cover, cover)]
-    lit, cover = (a.reshape(a.shape[0] // n, n, a.shape[1] // n, n).mean((1, 3)) for a in whole)
-    return np.where(cover > .004, lit / np.maximum(cover, .004), .42), cover
+    whole = [np.pad(a, ((0, -H % n), (0, -W % n))) for a in (np.clip(t, 0, 1) * cover, by[0] * cover, by[1] * cover, cover)]
+    lit, r_, l_, cover = (a.reshape(a.shape[0] // n, n, a.shape[1] // n, n).mean((1, 3)) for a in whole)
+    of = lambda v, none: np.where(cover > .004, v / np.maximum(cover, .004), none)
+    return np.dstack([of(lit, .42), of(r_, .3), of(l_, .3)]), cover
 
 
 def one(i):
