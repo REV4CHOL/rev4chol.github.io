@@ -107,7 +107,7 @@ export async function openFacts(kit: Kit, facts: readonly AboutFact[], way: Way,
       }
       const mid = add(add(foot, X0, (q.wide * cell) / 2), Y0, (CAP * cell) / 2), after = u - landed(l), there = ease((u - landed(l) + 0.1) / 0.35), end = q.first + q.count - 1;
       label(l, add(add(foot, Y0, (CAP + (l === 2 ? 11 : 5.5)) * cell), X0, 0.6 * cell), X0, Y0, (16.5 * c.z) / LENS, there);
-      if (after > 0) { const r = 78 * (1 - Math.exp(-after * 1.9)) + 6; blast(l, mid, [1, 0, 0], [0, 1, 0], r, 1.25 * Math.exp(-after * 1.35), 1.6 + after * 1.0); } else blast(l, mid, [1, 0, 0], [0, 1, 0], 1, 0, 1);
+      if (after > 0) { const r = 66 * (1 - Math.exp(-after * 1.7)) + 5; blast(l, mid, [1, 0, 0], [0, 1, 0], r, 1.35 * Math.exp(-after * 1.75), 1.2 + after * 0.7); } else blast(l, mid, [1, 0, 0], [0, 1, 0], 1, 0, 1);
       leaps(l, l === 2 ? 3 : 5, t, there, cell);
       // (what ties it to the hole: two smooth streams, and now and then a bolt)
       const deepAt = times(H, 420);
@@ -119,9 +119,9 @@ export async function openFacts(kit: Kit, facts: readonly AboutFact[], way: Way,
   }
 
   /* ------------------------------------------------------------------------------------------------ B: on the disc */
-  const MID = times(H, 240), tilt = (() => { let up: V = turn([0, 1, 0], [1, 0, 0], -23 * RAD); up = turn(up, H, 9 * RAD); const e1 = norm(add(times(H, -1), up, dot(H, up))); return { up: norm(up), e1, e2: norm(cross(up, e1)) }; })();
+  const MID = times(H, 240), tilt = (() => { let up: V = turn([0, 1, 0], [1, 0, 0], -27 * RAD); up = turn(up, H, 7 * RAD); const e1 = norm(add(times(H, -1), up, dot(H, up))); return { up: norm(up), e1, e2: norm(cross(up, e1)) }; })();
   // (from the far line to the near one: the shortest on the smallest round; they leave in the file's own order)
-  const B: { r: number; cap: number; a: number; t0: number }[] = [{ r: 143, cap: 92, a: -19, t0: 0.1 }, { r: 111, cap: 78, a: -24, t0: 0.6 }, { r: 74, cap: 64, a: -38, t0: 1.1 }];
+  const B: { r: number; cap: number; a: number; t0: number }[] = [{ r: 134, cap: 92, a: -8, t0: 0.1 }, { r: 110, cap: 78, a: -14, t0: 0.6 }, { r: 80, cap: 64, a: -34, t0: 1.1 }];
   if (dot(tilt.e2, [1, 0, 0]) < 0) tilt.e2 = times(tilt.e2, -1);
   const rim = (r: number, a: number): V => add(add(MID, tilt.e1, r * Math.cos(a)), tilt.e2, r * Math.sin(a));
   const RIDE = 1.5, LOOKS = 0.30, rest = new Float32Array(MOST), reach = lines.map(() => [0, 0]);
@@ -140,8 +140,8 @@ export async function openFacts(kit: Kit, facts: readonly AboutFact[], way: Way,
         const Y = norm(add(tilt.up, out, -0.06)), P = add(rim(r, a), Y, (CAP / 2) * cell + rise);
         put(i, X, Y, times(out, -1), P, s <= 0 ? 0 : cell); heat[i] = s < 1 ? 0.55 * k + 0.25 * (1 - s) : 0; fly[i] = s < 0.8 ? 1 : 0; wake[i] = 0;
       }
-      const fl = c.a * RAD * LOOKS, X = add(times(tilt.e2, Math.cos(fl)), tilt.e1, -Math.sin(fl)), lift = add(front, tilt.up, (CAP + 6) * cell), wide = (small.at[l][2] - 2 * small.pad) * ((16.5 * front[2]) / LENS / small.cap);
-      label(l, add(lift, X, -wide / 2), X, tilt.up, (16.5 * front[2]) / LENS, there);
+      const fl = c.a * RAD * LOOKS, X = add(times(tilt.e2, Math.cos(fl)), tilt.e1, -Math.sin(fl)), lift = add(front, tilt.up, (CAP + (l === 2 ? 15 : 12)) * cell), wide = (small.at[l][2] - 2 * small.pad) * ((16.5 * front[2]) / LENS / small.cap);
+      label(l, add(add(lift, X, -wide / 2), H, -2.5), X, tilt.up, (16.5 * front[2]) / LENS, there);
       if (after > 0) blast(l, add(rim(c.r * 0.98, c.a * RAD), tilt.up, 0.4), tilt.e2, tilt.e1, 12 + 95 * (1 - Math.exp(-after * 1.7)), 1.1 * Math.exp(-after * 1.1), 2.2 + after * 1.4); else blast(l, front, tilt.e2, tilt.e1, 1, 0, 1);
       arc.set([r, (reach[l][1] - reach[l][0]) / 2, (reach[l][0] + reach[l][1]) / 2 + back, s <= 0 ? 0 : 0.55 + 0.45 * e], l * 4);
       leaps(l, 4, t, there, cell, true);

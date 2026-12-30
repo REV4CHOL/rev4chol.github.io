@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { CLOUDS, cloudAt } from '../src/about/film/clouds';
 import { STOPS } from '../src/about/film/contract';
 import * as shaders from '../src/about/film/shaders';
-import { FLIGHT, HOLE, STORY, beamsAt, between, flightAt, goneBy, inHouse, lookOf, shotAt, sideOf } from '../src/about/film/story';
+import { FLIGHT, HOLE, STORY, beamsAt, between, flightAt, goneBy, inHouse, lookOf, shotAt, sideOf, onHim } from '../src/about/film/story';
 import { read } from '../src/about/film/world';
 import { LAP, SPEED } from '../src/works/overseer/city-plan';
 
@@ -30,6 +30,24 @@ describe('the story', () => {
   it('never goes through the building: outside its walls wherever it is lower than the roof', () => {
     const half = 130 * 0.118, roof = inHouse([130, 130, 518])[1];
     for (const p of places) { const [x, y, z] = shotAt(p).eye; if (y < roof + 4) expect(Math.max(Math.abs(x), Math.abs(z))).toBeGreaterThan(half + 2); }
+  });
+  it('the shot behind the building and the one before the hole are sharp on HIM wherever the ride has him in the picture, and on the building when he is not (owner 2026-12-30: "This shot should have focus on GOD instead", "This shot too")', () => {
+    expect(STORY.map((s) => s.his)).toEqual([0, 0, 0, 0, 0, 1, 0, 0, 1, 0]);
+    for (const [x, y] of [[0.5, 0.5], [0.2, 0.4], [0.95, 0.5], [0.4, 0.95]]) expect(onHim(1, x, y, 500), `${x} ${y}`).toBe(1);
+    for (const [x, y, far] of [[1.4, 0.5, 500], [-0.4, 0.5, 500], [0.5, 0.5, -300], [0.5, 0.5, 100]]) expect(onHim(1, x, y, far), `${x} ${y} ${far}`).toBe(0);
+    // (he goes out of the picture and comes back: the lens turns to him and away without a jump)
+    let was = onHim(1, 0.5, 0.5, 500);
+    for (let x = 0.5; x < 1.5; x += 0.01) { const now = onHim(1, x, 0.5, 500); expect(Math.abs(now - was)).toBeLessThan(0.08); was = now; }
+    expect(onHim(0, 0.5, 0.5, 500)).toBe(0);
+  });
+  it('the last shot is in deep focus: only outer space is soft there; and the flight out of it goes back to a lens (owner 2026-12-30: "I want DEEP focus on everything! Except for the outer spaces")', () => {
+    expect(STORY.map((s) => s.deep)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    expect(flightAt(STORY[9], 0).deep).toBe(1); expect(flightAt(STORY[9], 0.6).deep).toBe(0);
+    // (what keeps the lens's softness: the building and the city, him, the rails, the clouds; the sky has its own, the more of it in deep focus)
+    expect(shaders.INKF).toContain('uniform vec4 uKeep;'); expect(shaders.INKF).toContain('how == 3 || how == 7 ? uKeep.z');
+    const stage = readFileSync('src/about/film/stage.ts', 'utf8');
+    expect(stage).toContain('open = 1 - s.deep, near = open * (1 - held);'); // (owner: "when god is in focus, so do the clouds and tracks too")
+    expect(stage).toContain('uKeep: [open, near, near, near]'); expect(stage).toContain('uSkyR: (1.2 + SPACE_SOFT * s.deep) * U');
   });
   it('keeps something sharp in front of the lens all the way', () => { for (const p of places) expect(shotAt(p).sharp).toBeGreaterThanOrEqual(9); });
   it('shows the photo only outside, the facts and the signal each at its own stop', () => {

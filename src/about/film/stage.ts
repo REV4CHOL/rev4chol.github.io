@@ -51,6 +51,8 @@ function palette(): Uint8Array {
   rows.forEach((row, y) => row.split(' ').forEach((c, x) => { for (let i = 0; i < 3; i++) px[(y * 12 + x) * 4 + i] = parseInt(c.slice(i * 2, i * 2 + 2), 16); }));
   return px;
 }
+/** how much softer outer space is where all that stands before it is in deep focus, px of the painted width */
+const SPACE_SOFT = 1.2;
 const LAMPS = [353, 376, 0.28, 0, 201, 188, 0.19, 0, 283, 476, 0.17, 0, -70, 269, 0.14, 0, 143, 528, 0.12, 0, -24, 466, 0.1, 0];
 
 type Vec = number[];
@@ -366,7 +368,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     gl.bindTexture(gl.TEXTURE_2D, bonesT); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 3, B_ROWS, gl.RGBA, gl.FLOAT, bones);
 
     const HI = B.hi, common: Values = { uVP: VP, uEye: eye, uFwd: fwd, uRight: right, uUp: up, uHoleDir: holeDir, uSun: add(base, add(SUN, base0, -1)), uHome: homeM }, [hisX, hisY, hisFar] = project(HIM), held = onHim(s.his, hisX, hisY, hisFar), sharp = held > 0 ? Math.exp(Math.log(s.sharp) * (1 - held) + Math.log(hisFar) * held) : s.sharp;
-    const coef = (s.soft + (SOFT_ON_HIM - s.soft) * held) * sharp * 0.9 * U, focus = [sharp, coef, 0.35 * U];
+    const coef = (s.soft + (SOFT_ON_HIM - s.soft) * held) * sharp * 0.9 * U, focus = [sharp, coef, 0.35 * U], open = 1 - s.deep, near = open * (1 - held);
     const solid: Values = { ...common, uBones: bonesT, uPal: pal, uDark: s.dark, uWash: 0.75, uFoot: base, uUpW: fr.up, uFront: [s.sharp * 0.45, s.sharp * 0.95], uFrontK: s.front, uCut: s.cut, uGlow: 0.9 };
     into(HI); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
     const house: Values = { ...solid, uSheet: sheets.tower, uGlass: 0, uFrom: g.ss > 1 ? 0.7 : 0.22, uRoom: s.rooms, uSign: s.sign, uEyeK: 0.85, uT: calm ? 0 : t, uS0: there(SIGN_A), uS1: there(SIGN_B), uRide: rideM, uLamp: [...there(s.lamp.at), Math.max(...s.lamp.c) > 0.002 ? s.lamp.r : 0], uLampC: s.lamp.c };
@@ -418,11 +420,11 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
 
     // ---- all of it in one, inked; then out of focus
     const spot = [h2[0] * W * g.ss, (1 - h2[1]) * H * g.ss], glass = u < 0 ? 0 : ease(u);
-    paint(B.pic, P.ink, { uC: HI.t[0], uB: HI.t[1], uDepth: HI.t[2], uSky: B.sky.t[0], uCloud: B.cloud.t[0], uNF: [NEAR, FAR], uInk: [Math.max(1, g.ss * s.line * U), s.near, 0.9, s.rim], uFocus: focus, uHoleAt: spot, uMaxR: 26 * U, uSkyR: 1.2 * U, uHisR: Math.max(0, Math.abs(1 / sharp - 1 / 120) * coef - 0.35 * U), uSS: g.ss, ...fx?.bend(W, H, px) });
+    paint(B.pic, P.ink, { uC: HI.t[0], uB: HI.t[1], uDepth: HI.t[2], uSky: B.sky.t[0], uCloud: B.cloud.t[0], uNF: [NEAR, FAR], uInk: [Math.max(1, g.ss * s.line * U), s.near, 0.9, s.rim], uFocus: focus, uHoleAt: spot, uMaxR: 26 * U, uSkyR: (1.2 + SPACE_SOFT * s.deep) * U, uHisR: Math.max(0, Math.abs(1 / sharp - 1 / 120) * coef - 0.35 * U), uKeep: [open, near, near, near], uSS: g.ss, ...fx?.bend(W, H, px) });
     paint(B.half, P.half, { uA: B.pic.t[0] }); paint(B.most, P.most, { uA: B.half.t[0] }); paint(B.blur, P.blur, { uA: B.half.t[0], uMost: B.most.t[0], uCat: 0.55, uN: g.taps }); paint(B.out, P.settle, { uA: B.pic.t[0], uB: B.blur.t[0] });
     // ---- the dust
     const discR = (0.165 * across * px) / H, drift = [ring.right[0] * -4 * t, 1.5 * t, ring.right[2] * -4 * t];
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); set(P.dust, { ...common, uDrift: drift, uFocus: focus, uHoleAt: [h2[0] * 2 - 1, 1 - h2[1] * 2], uPx: px, uW: U, uWarm: s.warm, uDisc: discR * 1.05, uAsp: W / H }); gl.bindVertexArray(empty); gl.drawArrays(gl.POINTS, 0, u < 0 ? g.dust : g.dust * 2); gl.disable(gl.BLEND);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); set(P.dust, { ...common, uDrift: drift, uFocus: [sharp, coef * open, 0.35 * U], uHoleAt: [h2[0] * 2 - 1, 1 - h2[1] * 2], uPx: px, uW: U, uWarm: s.warm, uDisc: discR * 1.05, uAsp: W / H }); gl.bindVertexArray(empty); gl.drawArrays(gl.POINTS, 0, u < 0 ? g.dust : g.dust * 2); gl.disable(gl.BLEND);
 
     if (fx) fx.light({ uVP: VP, uL: lensM, uDepth: HI.t[2], uNF: [NEAR, FAR], uSS: g.ss }, W, H);
 
@@ -432,7 +434,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     paint(B.k0, P.gauss, { uA: B.q0.t[0], uDir: [1 / B.k0.w, 0], uR: 17 * U, uN: Math.ceil(19 * U) }); paint(B.k1, P.gauss, { uA: B.k0.t[0], uDir: [0, 1 / B.k0.h], uR: 1.3, uN: 1 });
     // (the beams only where the hole is before the lens)
     if (beams > 0) { paint(B.r0, P.free, { uSky: B.sky.t[0], uCloud: B.cloud.t[0], uDepth: HI.t[2], uNF: [NEAR, FAR] }); paint(B.r1, P.ray, { uA: B.r0.t[0], uAt: [h2[0], 1 - h2[1]], uAsp: W / H, uDisc: discR, uT: calm ? 0 : t, uN: g.rays }); soften(B.r1, B.r0, B.r1, 1.6); }
-    paint(null, P.final, { uA: B.out.t[0], uB1: B.q2.t[0], uB2: B.e0.t[0], uB3: B.s0.t[0], uStreak: B.k1.t[0], uRays: B.r1.t[0], uGlass: fx && u < 0 ? [0.005, 0.0025] : [0.01 + 0.03 * glass, 0.01 + 0.03 * glass], uGrade: [0.42, 0.18, 1.12, 1.04], uShade: s.shade, uLight: s.light, uAsp: H / W, uVeil: s.veil, uRayK: (0.7 + 0.5 * glass) * beams, uDark: 1 - ease(fallen * 1.9) });
+    paint(null, P.final, { uA: B.out.t[0], uB1: B.q2.t[0], uB2: B.e0.t[0], uB3: B.s0.t[0], uStreak: B.k1.t[0], uRays: B.r1.t[0], uGlass: fx && u < 0 ? [0.0035 + 0.0015 * near, 0.0025 * near] : [(0.01 + 0.03 * glass) * (0.35 + 0.65 * near), (0.01 + 0.03 * glass) * near], uGrade: [0.42, 0.18, 1.12, 1.04], uShade: s.shade, uLight: s.light, uAsp: H / W, uVeil: s.veil, uRayK: (0.7 + 0.5 * glass) * beams, uDark: 1 - ease(fallen * 1.9) });
     if (fallen > 0) walls(t, fallen);
   }
   function walls(t: number, k: number): void {

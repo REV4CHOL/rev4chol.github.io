@@ -205,7 +205,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     face.put(fx, foot, w, f.on, resting(way));
     lights.put(0, m.roofFace, { l: fx - half, r: fx + half, t: foot - w * 1.25 - edge, b: foot + edge }, Math.min(f.on, m.roofFace.on));
 
-    const g = m.signal, s = signalSize(g.k, u), box = call.size(s, u), y = within(g.y, box.h / 2, top, low);
+    const g = m.signal, s = signalSize(g.k, u) * ((window as unknown as { BOARD_K?: number }).BOARD_K ?? 1), box = call.size(s, u), y = within(g.y, box.h / 2, top, low);
     // (beside the photo, never on it)
     const x = within(Math.max(g.x, f.on > 0 ? fx + half + 22 * u + box.w / 2 : 0), box.w / 2, 10 * u, W - 10 * u);
     call.put(x, y, g.on);

@@ -9,7 +9,7 @@ float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 /** what a cell is made of, in light */
 const STUFF = `vec3 stuff(int m) { return m == 1 ? lin(vec3(1.0, 0.18, 0.388)) * 1.15 : m == 2 ? lin(vec3(0.784, 1.0, 0.0)) * 0.95 : m == 3 ? vec3(0.004, 0.003, 0.012) : m == 4 ? vec3(0.72, 0.52, 1.35) : lin(vec3(0.93, 0.93, 0.90)); }`;
 const SAYS = `layout(location=0) out vec4 oC; layout(location=1) out vec4 oB; void says(int body, int how) { oB = vec4(float(body & 255), float((body >> 8) & 255), float(how), 255.0) / 255.0; }`;
-/** their bodies begin here (shaders.ts INKF keeps the shade off them, and those at rest sharp whatever the lens looks at); in flight 1000 on */
+/** their bodies begin here (shaders.ts INKF keeps the shade off them, and those at rest sharp whatever the lens looks at: they say 8, in flight 2) */
 export const BODY = 60000;
 
 // ---------------------------------------------------------------- the letters
@@ -42,7 +42,7 @@ void main() {
     // (their light comes from the hole behind: hot at the back, dark where the face begins; streaks of it run forward)
     c *= face; if (m != 2) c += vec3(0.42, 0.30, 1.5) * step(0.78, n2(vec2(cell.x * 0.7 + cell.y * 0.9, z * 6.0 + uT * 2.4))) * z * 0.8 + vec3(0.5, 0.7, 1.8) * charge * smoothstep(0.22, 0.0, z); c = mix(c, vec3(0.75, 0.50, 2.0), heat * 0.5);
   }
-  oC = vec4(c, 1.0); says(${BODY} + vI + (uFly[vI] > 0.0 ? 1000 : 0), 2);
+  oC = vec4(c, 1.0); says(${BODY} + vI, uFly[vI] > 0.0 ? 2 : 8);
 }`;
 
 // ---------------------------------------------------------------- the letters as blocks that fly in and lock
@@ -70,7 +70,7 @@ void main() { int f = vI.z >> 1; bool rim = (vI.z & 1) == 1; vec3 c; float up = 
   if (f == 0) { c = stuff(vI.y) * 1.10 * (0.86 + 0.14 * up); vec2 d = min(vQ, 1.0 - vQ) * vSize; float edge = min(d.x, d.y); if (vI.y != 3) { if (edge < 0.32) c = vQ.x * vSize < 0.32 || (1.0 - vQ.y) * vSize < 0.32 ? c * 1.05 + vec3(0.12, 0.10, 0.20) : c * vec3(0.78, 0.73, 0.95); }
     if (rim && vI.y != 3) c = mix(c, vI.y == 0 ? vec3(0.62, 0.62, 1.9) : c * 1.5, 0.06 + 0.60 * step(0.70, n1(uT * 2.3 + float(vI.x) * 3.0 + vY * 0.23, 4.0))); }
   else { float k = floor(vZ * 6.0 + bayer(gl_FragCoord.xy * 0.5)) / 6.0, face = 0.62 + 0.46 * dot(normalize(vN), normalize(vec3(0.35, 0.80, -0.30))); c = (k < 0.34 ? mix(uSide[0], uSide[1], k / 0.34) : k < 0.7 ? mix(uSide[1], uSide[2], (k - 0.34) / 0.36) : mix(uSide[2], uSide[3], (k - 0.7) / 0.3)) * face; if (vI.y == 1) c = mix(c, vec3(1.0, 0.03, 0.13) * (0.14 + 0.9 * k), 0.75); if (vI.y == 2) c = mix(c, vec3(0.30, 0.72, 0.0) * (0.05 + 0.8 * k), 0.92); }
-  c = mix(c, f == 0 ? vec3(1.10, 0.86, 2.1) : vec3(0.46, 0.28, 1.8), clamp(vHeat, 0.0, 1.0)); oC = vec4(c, 1.0); says(${BODY} + vI.x + (vFly > 0.5 ? 1000 : 0), 2); }`;
+  c = mix(c, f == 0 ? vec3(1.10, 0.86, 2.1) : vec3(0.46, 0.28, 1.8), clamp(vHeat, 0.0, 1.0)); oC = vec4(c, 1.0); says(${BODY} + vI.x, vFly > 0.5 ? 2 : 8); }`;
 
 // ---------------------------------------------------------------- light: what comes after the focus
 /** Something solid may stand before it. And where HE stands before the hole (owner, 2026-12-30: "full focus on GOD"), what runs back to the hole runs
@@ -112,8 +112,8 @@ precision highp float; uniform mat4 uVP, uL; uniform vec4 uRing[6]; uniform vec2
 void main() { int i = gl_VertexID / 6, k = gl_VertexID % 6; vec2 q = vec2(k == 1 || k == 2 || k == 4 ? 1.0 : -1.0, k == 2 || k == 4 || k == 5 ? 1.0 : -1.0) * 1.12; vR = vec3(uRingK[i], uRing[i].w); vQ = q; vec3 l = uRing[i].xyz + (uRingX[i] * q.x + uRingY[i] * q.y) * uRing[i].w; vec4 p = uVP * (uL * vec4(l, 1.0)); vD = l.z; gl_Position = vR.x <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : p; }`;
 export const RINGF = `${HEAD}${HASH}${DEEP}
 in vec2 vQ; in float vD; flat in vec3 vR; out vec4 oC; uniform float uT, uFarCut;
-void main() { float s = seen(vD) * (1.0 - smoothstep(uFarCut * 0.86, uFarCut, vD)); if (s <= 0.0) discard; float n = 1.0 / (0.36 / vR.z); vec2 q = (floor(vQ * n) + 0.5) / n; float r = length(q), a = atan(q.y, q.x), w = vR.y / vR.z, rough = (n1(a * 7.0 + 40.0, 3.0) - 0.5) * w * 0.7, d = (1.0 - r + rough) / w; float front = smoothstep(-0.35, 0.0, d) * exp(-max(0.0, d) * 2.2), tail = step(0.0, d) * exp(-d * 0.55) * 0.35 * step(0.55, n1(a * 38.0 + 90.0, 8.0));
-  float k = (front + tail) * (0.55 + 0.45 * n1(a * 5.0 + 20.0, 6.0)) * vR.x; k = floor(max(0.0, k - 0.11) * 6.0 + bayer(floor(vQ * n) + 200.0) * 0.8) / 6.0; if (k <= 0.0) discard; oC = vec4(mix(vec3(0.34, 0.20, 1.5), vec3(1.0, 0.92, 1.7), clamp(k * 1.1 - 0.25, 0.0, 1.0)) * k * s, 0.0); }`;
+void main() { float s = seen(vD) * (1.0 - smoothstep(uFarCut * 0.86, uFarCut, vD)); if (s <= 0.0) discard; float n = 1.0 / (0.36 / vR.z); vec2 q = (floor(vQ * n) + 0.5) / n; float r = length(q), a = atan(q.y, q.x), w = vR.y / vR.z, rough = (n1(a * 7.0 + 40.0, 3.0) - 0.5) * w * 0.7, d = (1.0 - r + rough) / w; float front = smoothstep(-0.35, 0.0, d) * exp(-max(0.0, d) * 2.2), tail = step(0.0, d) * exp(-d * 0.8) * 0.16;
+  float k = (front + tail) * (0.78 + 0.22 * n1(a * 5.0 + 20.0, 6.0)) * vR.x; k = floor(max(0.0, k - 0.11) * 6.0 + bayer(floor(vQ * n) + 200.0) * 0.8) / 6.0; if (k <= 0.0) discard; oC = vec4(mix(vec3(0.34, 0.20, 1.5), vec3(1.0, 0.92, 1.7), clamp(k * 1.1 - 0.25, 0.0, 1.0)) * k * s, 0.0); }`;
 
 /** SPARKS: square, born on a letter's edge, drawn back to the hole; or on their way out of it (`uOut`) */
 export const SPARKV = `#version 300 es
