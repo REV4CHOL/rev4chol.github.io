@@ -2,19 +2,21 @@
  *  heard and from where in its file, what comes by itself. Pure: no Web Audio and no DOM, so that all of it is tested
  *  (tests/about-film-sound.test.ts). sound-desk.ts plays what is said here.
  *  - One bed a place, never cut: they cross-fade under each other. In front of a room its own bed is up and the world outside goes
- *    dull and low; on the wide stops the universe, he and the hole lead.
+ *    dull and low; on the wide stops the wind, the universe, he and the hole lead.
+ *  - IT BLOWS UP HERE (owner, 2026-12-30: "the sounds need to have ambiance of the wind too. I bet the wind up here is strong wind, since we are high
+ *    up"): the wind is there wherever the lens is outside, gusts over it, more of both as the camera goes; before a room it is heard through the walls.
  *  - The words are read while it plays: everything here only ever turns a sound DOWN from the level its file is made for. */
 import { BEAT, type Heard } from './heard';
 import { STORY } from './story';
 
 /** The beds, by their files' names, in the order in which they are fetched after those of the stop on show. */
-export const LOOPS = ['space', 'hole', 'him', 'train', 'wind', 'city', 'house', 'r-grade', 'r-cut', 'r-hall', 'r-creative', 'r-technical', 'holo'] as const;
+export const LOOPS = ['space', 'wind', 'gusts', 'hole', 'him', 'train', 'city', 'house', 'r-grade', 'r-cut', 'r-hall', 'r-creative', 'r-technical', 'holo'] as const;
 export const CUES = ['go-short', 'go-long', 'go-in', 'go-out', 'land', 'knock-a', 'knock-b', 'press', 'fly', 'mosh', 'words', 'back', 'holo-on', 'eclipse', 'pulse', 'gaze', 'call'] as const;
 export type Loop = (typeof LOOPS)[number];
 export type Cue = (typeof CUES)[number];
 const at = Object.fromEntries(LOOPS.map((n, i) => [n, i])) as Record<Loop, number>;
 /** those that are outside the building: dull and low while the lens stands before a room */
-export const OUTSIDE: ReadonlySet<Loop> = new Set<Loop>(['space', 'hole', 'him', 'train', 'wind', 'city']);
+export const OUTSIDE: ReadonlySet<Loop> = new Set<Loop>(['space', 'wind', 'gusts', 'hole', 'him', 'train', 'city']);
 /** those that stand somewhere, and are heard from there */
 export const PLACED: ReadonlySet<Loop> = new Set<Loop>(['hole', 'him', 'train', 'city', 'house', 'holo']);
 
@@ -69,7 +71,8 @@ export function mixOf(h: Heard, m: Mix): Mix {
   g[at.hole] = (0.17 + 0.53 * facing * Math.sqrt(facing)) * (1 - 0.45 * inside);
   g[at.him] = (0.25 + 0.75 * clamp(h.him.near)) * (0.4 + 0.6 * his) * (1 - 0.6 * inside);
   g[at.train] = (0.3 + 0.7 * smooth(near * 1.5)) * (1 - 0.35 * inside);
-  g[at.wind] = Math.min(1, 0.2 + 0.5 * high + 0.5 * rush) * (1 - 0.8 * inside);
+  g[at.wind] = Math.min(1, 0.76 + 0.14 * high + 0.3 * rush) * (1 - 0.78 * inside);
+  g[at.gusts] = Math.min(1, 0.48 + 0.2 * high + 0.5 * rush) * (1 - 0.9 * inside);
   g[at.city] = smooth(near * 1.9) * (1 - 0.6 * inside);
   g[at.house] = smooth((near + 0.08) / 0.7) * (1 - 0.3 * inside);
 
@@ -196,7 +199,7 @@ export function moveAt(from: number, to: number, secs: number, hitOf: (cue: Cue)
 /* --------------------------------------------------------------------------------------- what a cue takes down -- */
 
 /** A cue takes the beds down by 3 dB while it speaks, for as long as this, s; they come back slowly. The rest are small, and leave them be. */
-const TAKES: Partial<Record<Cue, number>> = { 'go-short': 2.6, 'go-long': 5.5, 'go-in': 3, 'go-out': 3, land: 0.9, eclipse: 4.5, press: 1, fly: 3.4, mosh: 1.6 };
+const TAKES: Partial<Record<Cue, number>> = { 'go-short': 2.6, 'go-long': 5.5, 'go-in': 3, 'go-out': 3, land: 0.9, eclipse: 5.4, press: 1, fly: 3.4, mosh: 1.6 };
 export const DUCKED = 0.708;
 export class Duck {
   /** when each of the last four speaks, from and to */
