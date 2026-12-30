@@ -152,11 +152,15 @@ in vec2 vQ; out vec4 oC; uniform sampler2D uC, uB, uDepth, uSky, uCloud; uniform
 float soft(float d) { return min(uMaxR, max(0.0, abs(1.0 / uFocus.x - 1.0 / d) * uFocus.y - uFocus.z)); }
 ivec2 S; int body(vec4 b) { return int(b.x * 255.0 + 0.5) + int(b.y * 255.0 + 0.5) * 256 + int(b.z * 255.0 + 0.5) * 65536; }
 void look(ivec2 p, out float d, out int b) { p = clamp(p, ivec2(0), S); float z = texelFetch(uDepth, p, 0).x; d = z >= 1.0 ? 1e6 : far_(z); b = z >= 1.0 ? -1 : body(texelFetch(uB, p, 0)); }
+// how open it is towards the light: asked a little to either side too, or an edge that runs with the light is lit at each step of its stair and
+// reads as a row of dots
+float lit(ivec2 p, vec2 to, float d, int b) { float e; int q; look(p + ivec2(floor(to + 0.5)), e, q); float o = e > d + 26.0 ? 1.0 : e > d + uInk.y && q != b ? 0.6 : 0.0;
+  if (o > 0.0) for (int i = 0; i < 2; i++) { float s = i == 0 ? 0.42 : -0.42; vec2 t = (to * 0.9 + vec2(-to.y, to.x) * s) * 1.35; look(p + ivec2(floor(t + 0.5)), e, q); if (e < d + 26.0 && (e < d + uInk.y || q == b)) return 0.0; } return o; }
 vec3 one(ivec2 p, out float d) {
   vec3 c = texelFetch(uC, p, 0).rgb; int b, q; look(p, d, b); if (b < 0) return vec3(0.0); int how = b >> 16; float e; his = how == 4 || how == 6;
   if (how > 1 && how < 5) { float wide = max(1.0, uInk.x * (how == 4 ? 1.2 : how == 3 ? 0.85 : 1.0)), step_ = (how == 4 ? 2.0 : how == 3 ? mix(0.35, 1.2, smoothstep(200.0, 400.0, d)) : 0.35) * (0.6 + d * 0.004), ink = 0.0, open = 0.0; int w = int(wide + 0.5); vec2 to = normalize(uHoleAt - vec2(p));
     look(p + ivec2(w, 0), e, q); if (q >= 0 && q != b && e < d - step_) ink = 1.0; look(p + ivec2(-w, 0), e, q); if (q >= 0 && q != b && e < d - step_) ink = 1.0; look(p + ivec2(0, w), e, q); if (q >= 0 && q != b && e < d - step_) ink = 1.0; look(p + ivec2(0, -w), e, q); if (q >= 0 && q != b && e < d - step_) ink = 1.0;
-    look(p + ivec2(to * wide * 1.6), e, q); if (e > d + 26.0) open = 1.0; else if (e > d + uInk.y && q != b) open = 0.6; look(p + ivec2(0, int(wide * 1.6)), e, q); if (e > d + 26.0) open = max(open, 0.8); else if (e > d + uInk.y && q != b) open = max(open, 0.45);
+    open = max(lit(p, to * wide * 1.6, d, b), 0.78 * lit(p, vec2(0.0, wide * 1.6), d, b));
     float far = how == 3 ? 1.0 - smoothstep(45.0, 115.0, d) : 1.0; ink *= far; open *= far; c = mix(c, vec3(0.0023) + c * 0.04, ink * uInk.z) + (1.0 - ink) * open * uInk.w * vec3(0.78, 0.68, 1.12);
   } else if (how == 1 && (b & 65535) == 5000) { look(p + ivec2(normalize(uHoleAt - vec2(p)) * uInk.x * 1.3), e, q); if (e > d + 40.0) c += uInk.w * 0.75 * vec3(0.62, 0.52, 1.0); }
   return c; }
