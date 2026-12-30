@@ -81,6 +81,9 @@ export const openStage: OpenStage = async (canvas, { calm, words, facts }) => {
   try { return await build(made, canvas, calm, words, facts); } catch (e) { made.getExtension('WEBGL_lose_context')?.loseContext(); throw e; }
 };
 
+/** IT IS MADE IN STEPS, with a moment for the loading screen between them: in one go the page stood still for up to a tenth of a second, half a second on a slow laptop. */
+const breath = (): Promise<void> => new Promise((r) => setTimeout(r));
+
 async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm: boolean, words?: PaintedWords, facts?: readonly AboutFact[]): Promise<FilmStage> {
   if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('no float buffers');
   if ((gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) < 8192) throw new Error('its pictures are too large for this card');
@@ -98,7 +101,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     gl.linkProgram(p);
     return { name, p, shaders: made_ };
   });
-  const [world, painted]: [World, ReturnType<typeof paintWords> | null] = await Promise.all([loadWorld(), words ? facesFor(words) : null]).then(([w]) => [w, words ? paintWords(w.head, words) : null]), { head } = world;
+  const [world, painted]: [World, ReturnType<typeof paintWords> | null] = await Promise.all([loadWorld(), words ? facesFor(words) : null]).then(async ([w]) => { await breath(); return [w, words ? paintWords(w.head, words) : null]; }), { head } = world;
   if (quick) for (let i = 0; i < 600 && !asked.every(({ p }) => gl.isContextLost() || gl.getProgramParameter(p, quick.COMPLETION_STATUS_KHR)); i++) await new Promise((r) => setTimeout(r, 30));
   const P = {} as Record<string, Program>;
   for (const { name, p, shaders } of asked) {
@@ -209,17 +212,23 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     gl.bindVertexArray(null);
     return { a, write(n) { own(p.N, p.T, p.A, n); for (const q of parts) { gl.bindBuffer(gl.ARRAY_BUFFER, q.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, q.data, 0, n * 4 * q.size); } } };
   }
+  await breath();
   /** what is written on the building, painted once from the site's own files */
   const sign = painted && { ...loose(painted.pieces, gl.STATIC_DRAW), sheet: texture(0, 0, painted.sheet, RGBA, true), solid: painted.solid * 6, behind: painted.behind * 6, count: painted.pieces.quads * 6 };
+  await breath();
   /** its two walls without rooms, which only a camera that is held sees */
   const rear = paintBacks(head), back = { ...loose(rear.pieces, gl.DYNAMIC_DRAW), sheet: texture(0, 0, rear.sheet) };
+  await breath();
   // (the card has both: the page's own copies go)
   for (const c of [painted?.sheet, rear.sheet]) if (c) c.width = c.height = 0;
   /** everybody in its rooms and on its roof */
   const life = openLife(head, world.pictures.life, painted?.tops), living = loose(life.pieces, gl.DYNAMIC_DRAW);
   const empty = gl.createVertexArray()!;
   const poses = new Int16Array(world.data.slice(head.poses, head.poses + (head.bones.length - head.plates.length) * 64 * 12 * 2)), roads = roadsOf(poses, head.bones.slice(head.plates.length), UNIT);
-  const holeSize = [world.pictures.hole.width, world.pictures.hole.height], size = head.vis.size, sheets = Object.fromEntries(Object.entries(world.pictures).map(([n, b]) => { const t = texture(0, 0, b, n === 'city' || n === 'track' ? PAIR : RGBA, n === 'tower' || n === 'clouds'); b.close(); return [n, t]; })) as Record<Picture, WebGLTexture>;
+  const holeSize = [world.pictures.hole.width, world.pictures.hole.height], size = head.vis.size, sheets = {} as Record<Picture, WebGLTexture>;
+  // (the large ones: one at a time)
+  for (const [n, b] of Object.entries(world.pictures) as [Picture, ImageBitmap][]) { await breath(); sheets[n] = texture(0, 0, b, n === 'city' || n === 'track' ? PAIR : RGBA, n === 'tower' || n === 'clouds'); b.close(); }
+  await breath();
   gl.bindTexture(gl.TEXTURE_2D, sheets.clouds); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4); gl.generateMipmap(gl.TEXTURE_2D);
   const shadow = texture(size[0], size[1], new Uint8Array(world.data, head.vis.at, size[0] * size[1] * 4), RGBA, true), cells = texture(head.cells.size[0], head.cells.size[1], new Uint8Array(world.data, head.cells.at, head.cells.size[0] * head.cells.size[1] * 4)), pal = texture(12, 17, palette());
   gl.bindTexture(gl.TEXTURE_2D, shadow); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
@@ -274,6 +283,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   };
   function row(at: number, x: ArrayLike<number>, y: ArrayLike<number>, z: ArrayLike<number>, p: ArrayLike<number>): void { for (let r = 0; r < 3; r++) { bones[at * 12 + r * 4] = x[r]; bones[at * 12 + r * 4 + 1] = y[r]; bones[at * 12 + r * 4 + 2] = z[r]; bones[at * 12 + r * 4 + 3] = p[r]; } }
   const part = new Float32Array(12), X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], plates = head.plates.length;
+  await breath();
   /** HIS EYES look about in the universe, never at the train (gaze.ts), and each rides on the block of his that carries it; the last quad is the metal
    *  head's grille (its lamps and slits), which looks nowhere and rides with the great lens above it */
   const far = UNIVERSE.uFar as number[], gaze = openGaze([UNIVERSE.uCloudA as Vec, UNIVERSE.uCloudB as Vec, ...[0, 1, 2, 3, 4].map((i) => far.slice(i * 4, i * 4 + 3)), (UNIVERSE.uWorldAt as number[]).slice(0, 3), holeDir]), eyesT = texture(gaze.w, gaze.h, gaze.px), eyed = loose(gaze.pieces, gl.DYNAMIC_DRAW);
