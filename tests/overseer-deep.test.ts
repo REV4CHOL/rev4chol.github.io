@@ -222,11 +222,10 @@ describe('its place on the floor', () => {
   it('does not shake him as a film wakes: one hem, whatever the blur, and px he always falls on whole', () => {
     // (owner 2026-12-29: "whenever I highlight a pane, the god start shaking": Pixi's hem grows with the blur, and on a coarser
     // picture each px of it moved him 3 px to and fro)
-    // (since 2026-12-31 a slight blur has a hem of its own, 16 px; it too is whole px of every picture it is drawn on)
     const focus = readFileSync('src/works/overseer/focus.ts', 'utf8');
-    expect(focus).toContain('const HEM = { near: REACH, far: 64 } as const;');
-    expect(focus).toMatch(/wide\.strength = strength;\s+wide\.padding = HEM\.far;/);
-    expect(focus).toContain('slight.padding = Number.isInteger(HEM.near * resolution) ? HEM.near : HEM.far;');
+    expect(focus).toContain('const HEM = 64;');
+    expect(focus).toMatch(/wide\.strength = strength;\s+wide\.padding = HEM;/);
+    expect(focus).toContain('slight.padding = HEM;');
     for (const [w, dpr, fine] of [[1366, 1, 1], [1600, 1, 1], [1920, 1.25, 1.25], [2560, 1, 1], [1440, 2, 1], [3440, 1, 0.5], [2560, 1.5, 0.75], [3840, 2, 0.5]]) { expect(fineOf(w, dpr), `${w} at ${dpr}`).toBe(fine); expect(64 * fine % 1).toBe(0); }
     // he and what is round him hold still while it is awake; the sky goes on
     expect(view).toContain('if (!calm && !s.film) clock += dt / 1000;');

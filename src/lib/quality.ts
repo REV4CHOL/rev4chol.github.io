@@ -23,7 +23,12 @@ export interface Device {
   connection?: { effectiveType?: string; saveData?: boolean };
   /** the WebGL renderer string (WEBGL_debug_renderer_info), when the browser gives it */
   gpu?: string;
+  /** an iPad. Its Safari tells the same few threads whatever is inside ("4" on an iPhone of six cores, read 2026-11-25), so they say
+   *  nothing: until 2026-12-31 they held every iPad at BALANCED for good, the newest too. A phone is read as before. */
+  ipad?: boolean;
 }
+/** The threads a browser reports, where they say something of the machine. */
+const threadsOf = (dev: Device): number | undefined => (dev.ipad ? undefined : dev.hardwareConcurrency);
 
 /** A software rasteriser: nothing full-screen will ever be smooth. */
 export const SOFTWARE_GPU = /swiftshader|llvmpipe|software|microsoft basic render/i;
@@ -43,7 +48,7 @@ const INTEGRATED_GPU = new RegExp([
 export function startTier(dev: Device): Tier {
   let t: Tier = 2;
   const cap = (m: Tier) => { if (m < t) t = m; };
-  if (dev.coarse) cap(1);
+  if (dev.coarse || dev.ipad) cap(1); // (an iPad with a trackpad has a fine pointer)
   if (hardwareCeiling(dev) < 2) cap(1);
   if (dataSaver(dev)) cap(0);
   if (dev.gpu) {
@@ -70,7 +75,7 @@ export function pinnedTier(search: string): Tier | null {
 export function hardwareCeiling(dev: Device): Tier {
   const small =
     (dev.deviceMemory !== undefined && dev.deviceMemory <= 4) ||
-    (dev.hardwareConcurrency !== undefined && dev.hardwareConcurrency <= 4);
+    (threadsOf(dev) ?? 8) <= 4;
   return small ? 1 : 2;
 }
 
@@ -83,8 +88,8 @@ export function hardwareCeiling(dev: Device): Tier {
 export type WeakBy = 'memory' | 'threads' | 'pointer';
 export function weakBy(dev: Device): WeakBy | null {
   if (dev.deviceMemory !== undefined && dev.deviceMemory <= 8) return 'memory';
-  if (dev.hardwareConcurrency !== undefined && dev.hardwareConcurrency <= 4) return 'threads';
-  if (dev.coarse) return 'pointer';
+  if ((threadsOf(dev) ?? 8) <= 4) return 'threads';
+  if (dev.coarse || dev.ipad) return 'pointer';
   return null;
 }
 
@@ -206,7 +211,8 @@ export class FrameWindow {
   private iv: number[] = [];
   private quietUntil = -Infinity;
   private restUntil = -Infinity;
-  private resting = false;
+  /** the last frames were drawn under the floor's own cap */
+  resting = false;
 
   /** Nothing is collected for `ms` from `now`. A later call never shortens a spell that is running. */
   quiet(now: number, ms: number = FLOOR_QUIET_MS): void {
@@ -230,6 +236,21 @@ export class FrameWindow {
     this.iv.length = 0;
     return resting ? { ...v, fast: false } : v;
   }
+}
+
+/** DOES IT KEEP UP? Asked before a floor may rest (works/rest.ts). Owner, 2026-12-31, on a tablet: "meadow land is super laggy", "And
+ *  the entire god section too". Whatever looked weak by what it reports, any tablet and any laptop of 8 GB, drew thirty pictures a
+ *  second from 0.9 s after the last touch, and at thirty the city's 25 steps a second stood still five times in each. Resting is for a
+ *  machine that needs it: so all are drawn at their own rate until a machine has missed the mark TRIES windows running, and a window
+ *  that keeps it (a drag, a glide) earns it that rate again. A tablet that is only looked at is judged too, and climbs. */
+export const TRIES = 4;
+export class Keeps {
+  private missed = 0;
+  /** a verdict on frames drawn at the tier's own rate */
+  take(v: Verdict): void { this.missed = v.fast ? 0 : this.missed + 1; }
+  /** another tier: asked afresh */
+  afresh(): void { this.missed = 0; }
+  get up(): boolean { return this.missed < TRIES; }
 }
 
 /* ------------------------------------------------------------ what the ladder also reads -- */
@@ -499,6 +520,7 @@ function readDevice(): Device {
     deviceMemory: nav.deviceMemory,
     connection: nav.connection,
     gpu,
+    ipad: /^apple gpu$/i.test(gpu ?? '') && navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) >= 700,
   };
 }
 
@@ -518,6 +540,7 @@ class Quality {
   private stalls: StallCounter | null = null;
   private frames = new FrameWindow();
   private signal: { name: string; at: number } | null = null;
+  private keeps = new Keeps();
   private discarded = false;
 
   tier(): Tier { return this.t; }
@@ -546,6 +569,9 @@ class Quality {
   rest(on: boolean): void {
     this.frames.rest(performance.now(), on);
   }
+
+  /** It holds the tier's own rate, or has not been asked long enough: no need to rest (Keeps). */
+  keepsUp(): boolean { return this.keeps.up; }
 
   /** The floor's memory budget in MB for a canvas of `canvasPixels` (budgetFor). */
   budget(canvasPixels: number): number {
@@ -661,11 +687,13 @@ class Quality {
       picture = now;
       const v = this.frames.take(now, took);
       if (!v) return;
+      if (!this.frames.resting) this.keeps.take(v);
       const g = this.g!;
       const before = g.tier;
       const moved = steer(g, v, now);
       if (moved && g.tier !== before) {
         this.signal = { name: signalOf(moved)!, at: now };
+        this.keeps.afresh();
         this.apply(g.tier);
         saveState(this.session, this.local, g, Date.now());
       }

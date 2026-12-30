@@ -19,7 +19,7 @@ import { quality } from '../../lib/quality';
 import { staysUp } from '../designs';
 import { onEngineEnd } from '../engine';
 import { cityOf, type City } from './city';
-import { platesAt, RUNS, stepAt } from './city-plan';
+import { paceAt, platesAt, RUNS, stepAt } from './city-plan';
 import { cut } from './cut';
 import deep from './deep.json';
 import { bobOf, cloudAt, cloudsOf, DRAWN, feetAt, FOOT, LAMPS, LAYS, onRing, PUFF, puffAt, puffsOf, PX, ROWS, SIDES, SPOTLIGHT, THINS, type Lay } from './ring-plan';
@@ -175,7 +175,7 @@ function build(app: Application, soft: Texture, dots: Texture, sheet: Texture): 
       if (stood !== feet) { feet = stood; if (at >= 0) { for (const l of layers) l.hazed(feet); sides[1].draw(at); } }
       if (at < 0) all(t);
       if (still) return;
-      const changed = [false, false], each = DRAWN[tier] * Math.max(1, layers.length), step = stepAt(t, RUNS[tier]);
+      const changed = [false, false], each = DRAWN[tier] * Math.max(1, layers.length), step = stepAt(t, paceAt(tier, dtMs));
       clouds += dtMs;
       if (due(clouds, each)) { clouds = Math.min(clouds - 1000 / each, 1000 / each); if (layers.length) changed[paint(t)] = true; else changed[0] = changed[1] = true; }
       if (riders && (step > rode || t < rode)) { ran++; rode = step; const on = platesAt(rode); sides.forEach((q, i) => { if (q.ridden || on.some((p) => p.before === (i === 1))) changed[i] = true; }); }

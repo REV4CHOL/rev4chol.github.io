@@ -1,6 +1,6 @@
 /** REST (owner, 2026-12-29: "optimise overall performance ... especially for older devices or low-end devices"; of the ways
- *  shown they took "Same look, deeper fix"). A weak device draws thirty pictures a second while nothing is touched and
- *  nothing moves; the first touch, move, wheel, drag, film awake or flight brings the tier's own rate back with the next
+ *  shown they took "Same look, deeper fix"). A weak device THAT DOES NOT KEEP UP (lib/quality.ts Keeps, since 2026-12-31)
+ *  draws thirty pictures a second while nothing is touched and nothing moves; the first touch, move, wheel, drag, film awake or flight brings the tier's own rate back with the next
  *  picture. Everything that lives on the floor goes by time, not by pictures, so it goes on at its own pace. A machine of
  *  the strong class never rests, and at LITE thirty is the cap already.
  *
@@ -14,9 +14,10 @@ export const REST_FPS = 30;
 /** A gap between two ticks as long as this is no slow frame: the floor stood still (THE LIST, a hidden page) and begins again. */
 const STOOD = 500;
 
-/** How often a floor may draw, pictures a second (0: as often as the screen), nothing having stirred for `still` ms. */
-export function restCap(tier: Tier, weak: boolean, still: number): number {
-  return weak && tier > 0 && still >= REST_AFTER ? REST_FPS : maxFpsFor(tier);
+/** How often a floor may draw, pictures a second (0: as often as the screen), nothing having stirred for `still` ms. `tired`: weak, and
+ *  it does not keep up. */
+export function restCap(tier: Tier, tired: boolean, still: number): number {
+  return tired && tier > 0 && still >= REST_AFTER ? REST_FPS : maxFpsFor(tier);
 }
 
 /** Has any of these changed since it was last asked? The first time, yes. */
@@ -47,7 +48,7 @@ export class FloorRest {
     const moved = this.moved(s.x, s.y, s.scale, s.seen?.x, s.seen?.y);
     if (moved || s.busy || now - this.ticked > STOOD) this.stirred = now;
     this.ticked = now;
-    const tier = quality.tier(), cap = restCap(tier, this.weak, now - this.stirred);
+    const tier = quality.tier(), cap = restCap(tier, this.weak && !quality.keepsUp(), now - this.stirred);
     ticker.maxFPS = tickFps(cap);
     quality.rest(cap !== maxFpsFor(tier));
   }
