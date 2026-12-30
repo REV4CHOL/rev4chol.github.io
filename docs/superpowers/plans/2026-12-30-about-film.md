@@ -2,12 +2,12 @@
 
 Spec: `docs/superpowers/specs/2026-12-30-about-film-design.md`. Lane: `lane/about-film`.
 
-- [ ] 1. The bake (by the design folder's own tools, which are not part of the site: they replay the building's drawings, kept outside the repo): the building, the city, the railway and him as one set of small files, `public/content/film/`
-- [ ] 2. The engine (`src/about/film/`: `story.ts` the camera, pure; `shaders.ts`; `stage.ts`), a bench page, frame times by grade
-- [ ] 3. The page (`src/about/film/page.ts`, `film.css`, `about.html`): the scroll, the words, the photo, the signal, who gets it; the old page as it was
-- [ ] 4. The way out (`src/contact/mount.ts`, `src/about/film/mosh.ts`, `handover.ts`): CONTACT mounted in the same document, the datamosh, Back
-- [ ] 5. Together: every stop against its still, the flight, the hand-over, MOTION OFF, no WebGL2, a lost context, a small window, touch untouched
-- [ ] 6. Optimise with numbers; clean up; publish; verify live
+- [x] 1. The bake (by the design folder's own tools, which are not part of the site: they replay the building's drawings, kept outside the repo): the building, the city, the railway and him as one set of small files, `public/content/film/`
+- [x] 2. The engine (`src/about/film/`: `story.ts` the camera, pure; `shaders.ts`; `stage.ts`), a bench page, frame times by grade
+- [x] 3. The page (`src/about/film/page.ts`, `film.css`, `about.html`): the scroll, the words, the photo, the signal, who gets it; the old page as it was
+- [x] 4. The way out (`src/contact/mount.ts`, `src/about/film/mosh.ts`, `handover.ts`): CONTACT mounted in the same document, the datamosh, Back
+- [x] 5. Together: every stop against its still, the flight, the hand-over, MOTION OFF, no WebGL2, a lost context, a small window, touch untouched
+- [x] 6. Optimise with numbers; clean up; publish; verify live
 
 ## The contract between the parts
 
