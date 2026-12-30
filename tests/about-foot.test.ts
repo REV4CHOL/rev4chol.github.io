@@ -15,9 +15,9 @@ describe('ABOUT', () => {
     for (const gone of ['OP-FILE', 'SGN//', 'CAL ▸', 'a-name-plate', 'a-cal-label', 'a-transmit-q', 'a-mail', 'a-social', 'a-eof']) expect(html + page + css, gone).not.toContain(gone);
     expect(html).toContain('class="a-cal-bars"'); // (the colour bars themselves stay)
   });
-  it('the facts: no DELIVERS, and STATUS is ACTIVE alone', () => {
-    expect(about.facts.map((f) => f.k)).toEqual(['BASE', 'BORN', 'ACTIVE SINCE', 'STATUS']);
-    expect(about.facts.at(-1)!.v).toBe('Active');
+  it('the facts: no DELIVERS, and no STATUS anywhere on the page (owner 2026-12-30: "Remove status active")', () => {
+    expect(about.facts.map((f) => f.k)).toEqual(['BASE', 'BORN', 'ACTIVE SINCE']);
+    expect(page).not.toContain("'STATUS'");
   });
   it("the skills: the owner's own words, A to Z from the top, in the file and on the page", () => {
     expect(about.skills.creative).toEqual(['Cinematography', 'Coding', 'Colorist', 'Directing']);

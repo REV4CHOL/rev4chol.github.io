@@ -105,12 +105,11 @@ function render(site: SiteContent, about: AboutContent): void {
   const callouts: [string, string][] = [
     ['ALIAS', site.name.toUpperCase()],
     ['CLASS', caps.join(' / ')],
-    ['STATUS', 'ACTIVE'], // (no arrow: the arrow is the buttons')
   ];
   document.getElementById('a-callouts')!.innerHTML = callouts
     .map(
       ([k, v], i) =>
-        `<div class="a-callout" data-art-keep style="--d:${i * 90}ms"><span class="ac-line"></span><span>${k} :: ${crossedHtml(v)}${k === 'STATUS' ? '<span class="a-caret" aria-hidden="true">▮</span>' : ''}</span></div>`,
+        `<div class="a-callout" data-art-keep style="--d:${i * 90}ms"><span class="ac-line"></span><span>${k} :: ${crossedHtml(v)}</span></div>`,
     )
     .join('');
 
@@ -133,7 +132,6 @@ function render(site: SiteContent, about: AboutContent): void {
     ? about.facts
     : [
         { k: 'CLASS', v: caps.join(' / ') },
-        { k: 'STATUS', v: 'ACTIVE — ACCEPTING PROCEDURES' },
         { k: 'CONTACT', v: site.email || 'SEE BELOW' },
       ];
   document.getElementById('a-facts')!.innerHTML = facts
