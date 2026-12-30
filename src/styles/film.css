@@ -110,7 +110,7 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 3.5
   background: linear-gradient(to top, rgba(var(--f-ink), 0.74), rgba(var(--f-ink), 0.64) 62%, rgba(var(--f-ink), 0.26) 82%, transparent);
   -webkit-mask: linear-gradient(90deg, #000 78%, transparent); mask: linear-gradient(90deg, #000 78%, transparent);
 }
-/* the rail, and its ties, which go by while the camera is on its way; over it the bar the cars are coupled by, seen where a finger's width parts them */
+/* the rail, and its ties, which go by while the camera is on its way; over it the bar the cars are coupled by, seen between the wheels and where a finger's width parts the cars */
 .f-ties { position: absolute; left: 0; right: 0; bottom: 0; height: calc(5 * var(--d)); overflow: hidden; background: linear-gradient(#4A3E7C 0 0) 0 calc(1 * var(--d)) / 100% var(--d) no-repeat, linear-gradient(#7A69BC 0 0) 0 calc(3 * var(--d)) / 100% var(--d) no-repeat; }
 .f-ties::before { content: ''; position: absolute; left: 0; right: calc(-4 * var(--d)); bottom: 0; height: var(--d); background: repeating-linear-gradient(90deg, #4A3E7C 0 calc(2 * var(--d)), transparent 0 calc(4 * var(--d))); }
 .film[data-moving] .f-ties::before { animation: f-ties 0.32s steps(4) infinite; }
