@@ -321,7 +321,7 @@ export function createDen(o: {
   const m = toFloor(o.senses.view.x + o.senses.view.w / 2, o.senses.view.y + o.senses.view.h / 2);
   const places = ground.map((i) => ({ i, p: mid(grid, i) })).filter(({ p }) => roomy(seat, p)).map((q) => ({ ...q, seen: shown(o.senses, q.p) })), most = Math.max(0.01, ...places.map((q) => q.seen));
   for (const { i, p, seen } of places) { // (as well seen as this window allows: near its middle he would stand with his feet cut off, or his ears)
-    const w = (0.002 + (seen / most) ** 10) * (o.opening && !airy({ panes: o.panes, z }, o.opening, p) ? 0.2 : 1) * Math.sqrt(sizes[area[i]]) * (0.7 + 0.6 * o.rand()) / (1 + Math.hypot(p.u - m.u, p.v - m.v) / 2500);
+    const w = (0.0002 + (seen / most) ** 24) * (o.opening && !airy({ panes: o.panes, z }, o.opening, p) ? 0.2 : 1) * Math.sqrt(sizes[area[i]]) * (0.7 + 0.6 * o.rand()) / (1 + Math.hypot(p.u - m.u, p.v - m.v) / 2500);
     if (w > score) { score = w; best = i; }
   }
   if (best < 0) return null; // (a floor with no room for him goes without)

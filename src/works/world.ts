@@ -274,7 +274,7 @@ export class WorksWorld {
 
   /** What the cast can tell of the floor (works/life-plan.ts): the pointer, the film that is awake, what is in view. The teddy (`his`) is
    *  a third of a window tall: down to the foot he has all of it, the readouts and the tabs apart. (The header lies on a shade: where that
-   *  leaves a third of what is under it and less, `SHADE` px, is closed to him.) */
+   *  leaves a third of what is under it and less, `SHADE` px, is closed to him; on a touch screen, where it is deeper, all of it.) */
   private senses(his = false): Senses {
     const s = this.worldC.scale.x || 1;
     const tile = this.hoveredSlug ? this.tiles.get(this.hoveredSlug) : undefined;
@@ -290,7 +290,7 @@ export class WorksWorld {
       awake: tile ? paneBox(tile.x, tile.y, tile.cw, tile.ch, tile.sizeMul) : null,
       view: his ? v : { x: v.x, y: v.y + top, w: v.w, h: Math.max(0, v.h - top - foot) },
       avoid: [
-        { x: v.x, y: v.y, w: v.w, h: his ? SHADE / s : top }, ...(his ? [] : [{ x: v.x, y: v.y + v.h - foot, w: v.w, h: foot }]),
+        { x: v.x, y: v.y, w: v.w, h: his && finePointer() ? SHADE / s : top }, ...(his ? [] : [{ x: v.x, y: v.y + v.h - foot, w: v.w, h: foot }]),
         ...(his ? [...this.words, ...this.readouts] : this.words).map((b) => ({ x: (b.x - 10 - x) / s, y: (b.y - 10 - y) / s, w: (b.w + 20) / s, h: (b.h + 20) / s })),
       ],
     };

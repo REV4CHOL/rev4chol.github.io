@@ -23,8 +23,8 @@ the random roster of animations too."
 A third of a window tall, he has less room beside the films than before. What gave way is where he goes, never his size.
 
 - He is told the window down to its foot, with the page's own words in it (the tabs, the list's button, the two readouts in the
-  foot's corners), not the clear strip above the foot. The header lies on a shade: its dark part, 72 px, stays closed to him, so
-  he does not open there with his ears in the dark.
+  foot's corners), not the clear strip above the foot. The header lies on a shade: its dark part, 72 px (96 on a touch
+  screen), stays closed to him, so he does not open there with his ears in the dark.
 - He opens, and does his turns, where this window shows the most of him. On COLORIST, where the page opens, the whole of him
   has room from 1600 x 900 up. In smaller windows, and on EDITOR up to 1920 x 950, no place shows all of him: his feet or a
   side are past the window's edge there.
