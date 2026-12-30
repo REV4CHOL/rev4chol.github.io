@@ -72,7 +72,7 @@ uniform vec2 uFront; uniform float uFrontK, uCut, uGlow; float before(float d) {
 export const CITYF = `${HEAD}${AIR}${SAYS}${SURFACE}${TONES}
 float comes(vec3 p) { float l = distance(LAMP, p), b = smoothstep(-40.0, 200.0, p.z); l /= 900.0; return 1.82 / (1.0 + 3.0 * l * l) * (1.0 - 0.62 * b * (1.0 - smoothstep(-260.0, 190.0, p.x))); }
 void main() {
-  float dist = dot(vP - uEye, uFwd); if (dist < uCut * (0.94 + 0.12 * bayer(gl_FragCoord.xy))) discard; vec4 s = texelFetch(uSheet, ivec2(vT), 0); if (s.g > 0.99) discard;
+  float dist = dot(vP - uEye, uFwd); if (dist < uCut) discard; vec4 s = texelFetch(uSheet, ivec2(vT), 0); if (s.g > 0.99) discard;
   vec3 ray = normalize(vP - uEye), N = normalize(vN); int k = int(s.g * 255.0 + 0.5), m = k & 15; bool glow = (k & 16) != 0, edge = (k & 32) != 0; float T = texels(true).r * 1.5 - 0.3, near = comes(vP);
   if (glow) T = clamp(T + dot(N, vec3(-0.14142, 0.2227, 0.01427)), 0.6, 0.97);
   else { T += -0.26 + 0.10 * N.y + 0.9 * (near + (max(near, 0.95) - near) * 0.75) * max(0.0, (dot(N, normalize(LAMP - vP)) + 0.18) / 1.18); if (edge) T += 0.06; T = 0.5 + (T - 0.5) * 0.85; if (m == 4) T -= 0.14; if (m == 5 || m == 6) T -= 0.1; }
@@ -83,7 +83,7 @@ void main() {
 export const RAILF = `${HEAD}${AIR}${SAYS}${SURFACE}${TONES}
 uniform sampler2D uShadow; uniform vec4 uLamps[6]; uniform vec3 uMid, uAcross, uOut;
 void main() {
-  float dist = dot(vP - uEye, uFwd); if (dist < uCut * (0.94 + 0.12 * bayer(gl_FragCoord.xy))) discard; vec4 s = texelFetch(uSheet, ivec2(vT), 0);
+  float dist = dot(vP - uEye, uFwd); if (dist < uCut) discard; vec4 s = texelFetch(uSheet, ivec2(vT), 0);
   vec3 ray = normalize(vP - uEye), N = normalize(vN); int k = int(s.g * 255.0 + 0.5), m = k & 15; bool glow = (k & 16) != 0, edge = (k & 32) != 0; float T = texels(true).r * 1.5 - 0.3;
   vec3 r = vP - uMid; float a = atan(dot(r, uOut), dot(r, uAcross)) / 6.2831853, sum = 0.0; vec4 v0 = texture(uShadow, vec2(a, 0.25)), v1 = texture(uShadow, vec2(a, 0.75));
   for (int i = 0; i < 6; i++) { vec3 d = vec3(uLamps[i].x, uLamps[i].y + 170.0, 130.0) - vP; float l = max(length(d), 1.0), on = clamp((dot(N, d / l) + 0.26) / 1.26, 0.0, 1.0) * (i < 4 ? v0[i] : v1[i - 4]); l /= 900.0; sum += uLamps[i].z * on * 4.0 / (1.0 + 3.0 * l * l); }
@@ -110,9 +110,12 @@ export const CLOUDF = `${HEAD}${AIR}
 in vec2 vT; in vec3 vP; flat in vec4 vPic, vLit; flat in vec2 vPx; out vec4 oC; uniform sampler2D uSheet, uDepth, uPal; uniform vec3 uEye, uFwd; uniform vec2 uNF; uniform float uStep;
 void main() {
   float dist = dot(vP - uEye, uFwd), z = texelFetch(uDepth, ivec2(gl_FragCoord.xy * uStep), 0).x, there = uNF.x * uNF.y / (uNF.y - z * (uNF.y - uNF.x)), keep = z >= 1.0 ? 1.0 : clamp((there - dist) / 9.0, 0.0, 1.0); if (keep <= 0.0) discard;
-  vec2 cell = floor(vT / vPx.x), size = vec2(textureSize(uSheet, 0)), at = min((cell + 0.5) * vPx.x, vPic.zw - 0.5); vec4 c = textureLod(uSheet, (vPic.xy + at) / size, log2(vPx.x)); float d = bayer(cell), cover = floor(c.a * 4.0 + 0.5 + (d - 0.5) * 0.4) / 4.0; if (cover <= 0.0) discard;
+  // (how many texels a px of it takes grows with its distance: patch by patch, each at its own moment, never the whole cloud at once)
+  vec2 patch_ = floor(vT / 12.0) + vPic.xy; float n = clamp(floor(vPx.x + fract(sin(dot(patch_, vec2(12.9898, 78.233))) * 43758.5453)), 1.0, 6.0); vec2 cell = floor(vT / n), size = vec2(textureSize(uSheet, 0)), at = min((cell + 0.5) * n, vPic.zw - 0.5); vec4 c = textureLod(uSheet, (vPic.xy + at) / size, log2(n)); float d = bayer(cell), cover = floor(c.a * 4.0 + 0.5 + (d - 0.5) * 0.4) / 4.0; if (cover <= 0.0) discard;
   vec3 t = c.rgb / max(c.a, 0.004) * vLit.xyz; float all = t.r + t.g + t.b, light = clamp(all * 1.12 / (1.0 + 0.36 * all), 0.0, 1.0); int i = clamp(int(floor(light * 7.0 + 0.5 + (d - 0.5) * 0.8)), 0, 7);
   float hole = floor(clamp((t.g + t.b) / max(all, 0.01) * 1.25, 0.0, 1.0) * 6.0 + d) / 6.0; vec3 col = lin(mix(texelFetch(uPal, ivec2(i, 15), 0).rgb, texelFetch(uPal, ivec2(i, 16), 0).rgb, hole)); float l = dot(col, LUMA); col *= 0.80 * mix(1.0, smoothstep(0.02, 0.62, l) * 1.35, 0.9);
+  // (two clouds that pass each other change places patch by patch too)
+  gl_FragDepth = clamp((dist + 14.0 * fract(sin(dot(patch_, vec2(39.346, 11.135))) * 43758.5453)) / 3000.0, 0.0, 1.0);
   float a = cover * keep * vPx.y; oC = vec4(air(col, dist, normalize(vP - uEye), 0.75) * a, a);
 }`;
 

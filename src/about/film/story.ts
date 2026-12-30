@@ -9,8 +9,8 @@ export type V3 = readonly [number, number, number];
 /** All there is to say about one picture. Everything in it can be mixed with another's. */
 export interface Shot {
   eye: V3; yaw: number; pitch: number;
-  /** dots to where it is sharp, and how fast it goes soft away from there */
-  sharp: number; soft: number;
+  /** what it is sharp on, how many dots away that is, and how fast it goes soft from there */
+  aim: V3; sharp: number; soft: number;
   rooms: readonly number[]; dark: readonly [god: number, city: number, tower: number, windows: number];
   sign: number; front: number; cut: number;
   lamp: { at: V3; r: number; c: V3 };
@@ -26,7 +26,8 @@ export interface Shot {
 
 const RAD = Math.PI / 180;
 /** The building's own units (x out, y back along the train, z up; 260 square) in dots from its foot. */
-export const SIZE = 0.118, UP = Math.sqrt(2 / 3), PLINTH = 40;
+export const SIZE = 0.118;
+const UP = Math.sqrt(2 / 3), PLINTH = 40;
 export const inHouse = ([x, y, z]: V3): V3 => [-(y - 130) * SIZE, (z + PLINTH) * UP * SIZE, (x - 130) * SIZE];
 
 const ROOMS = ['grade', 'tank', 'vault', 'cut', 'engine', 'hall', 'cinema', 'coding', 'color', 'video', 'layers', 'dream', 'lamp', 'resolve'] as const;
@@ -39,14 +40,15 @@ export const lookOf = (yaw: number, pitch: number): V3 => {
   const y = yaw * RAD, p = pitch * RAD;
   return [Math.cos(p) * Math.cos(y), Math.sin(p), Math.cos(p) * Math.sin(y)];
 };
-interface Stop extends Omit<Partial<Shot>, 'eye' | 'yaw' | 'pitch' | 'sharp'> { eye: V3; look: V3; focus: V3 | number }
+interface Stop extends Omit<Partial<Shot>, 'eye' | 'yaw' | 'pitch' | 'sharp' | 'aim'> { eye: V3; look: V3; focus: V3 | number }
 const NO_LAMP = { at: [0, 40, 0] as V3, r: 8, c: [0, 0, 0] as V3 };
 const lampAt = (at: V3, r: number, c: V3) => ({ at: inHouse(at), r: r * SIZE, c });
+const awayFrom = (eye: V3, to: readonly number[], aim: V3): number => Math.max(9, to.reduce((s, v, i) => s + v * (aim[i] - eye[i]), 0));
 function stop({ eye, look, focus, ...more }: Stop): Shot {
   const d = [look[0] - eye[0], look[1] - eye[1], look[2] - eye[2]], l = Math.hypot(...d), to = d.map((v) => v / l);
-  const sharp = typeof focus === 'number' ? focus : to.reduce((s, v, i) => s + v * (inHouse(focus)[i] - eye[i]), 0);
+  const aim = typeof focus === 'number' ? (eye.map((v, i) => v + to[i] * focus) as unknown as V3) : inHouse(focus);
   return {
-    eye, yaw: Math.atan2(d[2], d[0]) / RAD, pitch: Math.asin(d[1] / l) / RAD, sharp, soft: 10, rooms: all(1), dark: [0.58, 0.62, 1.45, 0.85], sign: 1, front: 0.1, cut: 0,
+    eye, yaw: Math.atan2(d[2], d[0]) / RAD, pitch: Math.asin(d[1] / l) / RAD, aim, sharp: awayFrom(eye, to, aim), soft: 10, rooms: all(1), dark: [0.58, 0.62, 1.45, 0.85], sign: 1, front: 0.1, cut: 0,
     lamp: NO_LAMP, rim: 1.5, line: 1.2, near: 5, veil: 0.8, light: [1.02, 1, 1], shade: [0.8, 0.82, 1.18], warm: 0.25, wide: Math.tan(35 * RAD), hole: 0.85, left: 0, right: 0, face: 0, facts: 0, signal: 0, ...more,
   };
 }
@@ -90,8 +92,10 @@ export function mixShots(a: Shot, b: Shot, t: number): Shot {
   // (what a stop alone has comes in its last third and is gone in its first)
   const own = (p: number, q: number): number => Math.max(p * (1 - smooth(clamp(t * 3))), q * smooth(clamp(t * 3 - 2))), both = (p: number, q: number): number => (p && q ? mix(p, q, t) : own(p, q));
   const lampA = Math.max(...a.lamp.c), lampB = Math.max(...b.lamp.c), lamp = t < 0.5 ? a.lamp : b.lamp, glow = lampA && lampB ? Math.abs(1 - 2 * t) : lampA ? 1 - smooth(clamp(t * 2)) : smooth(clamp(t * 2 - 1));
+  // (it stays sharp on what it leaves, then on what it comes to, and never on the air between them)
+  const eye = between(a.eye, b.eye, t), yaw = a.yaw + turn * t, pitch = n('pitch'), aim = mixed(a.aim, b.aim, t) as unknown as V3;
   return {
-    eye: between(a.eye, b.eye, t), yaw: a.yaw + turn * t, pitch: n('pitch'), sharp: Math.exp(mix(Math.log(a.sharp), Math.log(b.sharp), t)), soft: n('soft'),
+    eye, yaw, pitch, aim, sharp: awayFrom(eye, lookOf(yaw, pitch), aim), soft: n('soft'),
     rooms: mixed(a.rooms, b.rooms, t), dark: mixed(a.dark, b.dark, t) as unknown as Shot['dark'], sign: n('sign'), front: n('front'), cut: n('cut'),
     lamp: { at: lamp.at, r: lamp.r, c: lamp.c.map((v) => v * glow) as unknown as V3 }, rim: n('rim'), line: n('line'), near: n('near'), veil: n('veil'),
     light: mixed(a.light, b.light, t) as unknown as V3, shade: mixed(a.shade, b.shade, t) as unknown as V3, warm: n('warm'), wide: n('wide'), hole: n('hole'),

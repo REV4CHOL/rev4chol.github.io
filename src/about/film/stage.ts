@@ -9,7 +9,7 @@ import { quality } from '../../lib/quality';
 import type { FilmStage, Mark, OpenStage } from './contract';
 import { CLOUDS, cloudAt, comes, type Place } from './clouds';
 import * as G from './shaders';
-import { FALL, FLIGHT, HOLE, SIZE, STORY, UP, PLINTH, flightAt, goneBy, inHouse, lookOf, shotAt, type Shot, type V3 } from './story';
+import { FALL, FLIGHT, HOLE, SIZE, STORY, flightAt, goneBy, inHouse, lookOf, shotAt, type Shot, type V3 } from './story';
 import { loadWorld, type Picture, type World } from './world';
 
 /** How fine: the picture's width at the film's own shape, samples a px of a solid's edge, taps of the blur and of the beams, the hole's turning, pictures a second, dust. */
@@ -56,7 +56,7 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
   if (!made) throw new Error('no WebGL2');
   const gl = made;
   if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('no float buffers');
-  gl.getExtension('OES_texture_float_linear');
+  if ((gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) < 8192) throw new Error('its pictures are too large for this card');
   const quick = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
   const clockOf = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null;
 
@@ -100,7 +100,7 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
 
   /* ---------------------------------------------------------------- pictures and buffers */
   type Format = [inside: number, format: number, type: number];
-  const RGBA: Format = [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], HALF: Format = [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], LIGHT: Format = [gl.R11F_G11F_B10F, gl.RGB, gl.HALF_FLOAT], FULL: Format = [gl.RGBA32F, gl.RGBA, gl.FLOAT], DEPTH: Format = [gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT];
+  const RGBA: Format = [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], PAIR: Format = [gl.RG8, gl.RG, gl.UNSIGNED_BYTE], HALF: Format = [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], LIGHT: Format = [gl.R11F_G11F_B10F, gl.RGB, gl.HALF_FLOAT], FULL: Format = [gl.RGBA32F, gl.RGBA, gl.FLOAT], DEPTH: Format = [gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT];
   function texture(w: number, h: number, data: ArrayBufferView | ImageBitmap | null, [inside, format, type]: Format = RGBA, smooth = false): WebGLTexture {
     const t = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
@@ -143,7 +143,7 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
   })) as Record<keyof typeof head.meshes, { a: WebGLVertexArrayObject; count: number; solid: number }>;
   const empty = gl.createVertexArray()!;
   const poses = new Int16Array(world.data.slice(head.poses, head.poses + (head.bones.length - head.plates.length) * 64 * 12 * 2));
-  const size = head.vis.size, sheets = Object.fromEntries(Object.entries(world.pictures).map(([n, b]) => { const t = texture(0, 0, b, RGBA, n === 'tower' || n === 'clouds'); b.close(); return [n, t]; })) as Record<Picture, WebGLTexture>;
+  const size = head.vis.size, sheets = Object.fromEntries(Object.entries(world.pictures).map(([n, b]) => { const t = texture(0, 0, b, n === 'city' || n === 'track' ? PAIR : RGBA, n === 'tower' || n === 'clouds'); b.close(); return [n, t]; })) as Record<Picture, WebGLTexture>;
   gl.bindTexture(gl.TEXTURE_2D, sheets.clouds); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4); gl.generateMipmap(gl.TEXTURE_2D);
   const shadow = texture(size[0], size[1], new Uint8Array(world.data, head.vis.at, size[0] * size[1] * 4), RGBA, true), cells = texture(head.cells.size[0], head.cells.size[1], new Uint8Array(world.data, head.cells.at, head.cells.size[0] * head.cells.size[1] * 4)), pal = texture(12, 17, palette());
   gl.bindTexture(gl.TEXTURE_2D, shadow); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
@@ -160,15 +160,13 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
   gl.bindVertexArray(null);
 
   /* ---------------------------------------------------------------- where things are */
-  const { ring, fr, base } = head, T_AT = Math.PI * 96 / 180;
-  void T_AT;
+  const { ring, fr, base } = head;
   /** a place of the train's in the world's dots, and a direction */
   const way = (d: V3 | Vec): Vec => [0, 1, 2].map((i) => fr.ahead[i] * d[0] + fr.up[i] * d[1] + fr.out[i] * d[2]);
   const there = (p: V3 | Vec): Vec => add(base, way(p));
   const holeDir = norm(way(HOLE)), signA = there(inHouse([108, 324, 566])), signB = there(inHouse([108, -36, 566]));
   /** the photo's foot floats over the roof; what throws it, and what throws the words */
   const roof = inHouse([10, 244, 518]), FACE = there([roof[0], roof[1] + 72 * Math.SQRT1_2 * SIZE * 1.42, roof[2]]), THROWS_FACE = there(inHouse([10, 262, 596])), THROWS_SIGNAL = there(inHouse([40, 40, 540]));
-  void UP; void PLINTH;
   const basis = (s: Shot): { fwd: Vec; right: Vec; up: Vec } => { const fwd = norm(way(lookOf(s.yaw, s.pitch))), right = norm(cross(fwd, fr.up)); return { fwd, right, up: cross(right, fwd) }; };
   /** the ray through a place of the film's own frame, 0..1 */
   const through = (s: Shot, x: number, y: number): Vec => { const b = basis(s); return norm(add(add(b.fwd, b.right, (x * 2 - 1) * TALL * SHAPE), b.up, (1 - y * 2) * TALL)); };
@@ -180,8 +178,8 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
     const c = Math.cos(turned), s = Math.sin(turned), u = ring.up, col = (v: Vec): Vec => { const k = dot(u, v) * (1 - c), w = cross(u, v); return [v[0] * c + w[0] * s + u[0] * k, v[1] * c + w[1] * s + u[1] * k, v[2] * c + w[2] * s + u[2] * k]; }, sign = dot(cross(ring.right, ring.out), ring.up) > 0 ? 1 : -1;
     const turn = (v: Vec): Vec => { if (sign > 0) return col(v); const k = dot(u, v) * (1 - c), w = cross(u, v); return [v[0] * c - w[0] * s + u[0] * k, v[1] * c - w[1] * s + u[1] * k, v[2] * c - w[2] * s + u[2] * k]; };
     row(0, turn(X), turn(Y), turn(Z), add(ring.c, turn(ring.c), -1));
-    // what floats about him floats
-    head.god.names.forEach((n, i) => { const p = i * 1.7, f = n === 'ring' ? [0, 1.8, 0.45] : n.startsWith('stray') ? [1.6, 3.4, 0.21] : n.startsWith('cube') ? [0.8, 2.2, 0.27] : [0, 0, 0]; row(B_GOD + i, X, Y, Z, [f[0] * Math.sin(t * f[2] * 0.7 + p), f[1] * Math.sin(t * f[2] + p), 0]); });
+    // what floats about him floats (two of his cubes have eyes, and stand still under them)
+    head.god.names.forEach((n, i) => { const p = i * 1.7, f = n === 'ring' ? [0, 1.8, 0.45] : n.startsWith('stray') ? [1.6, 3.4, 0.21] : n === 'cubeC' || n === 'cubeD' ? [0.8, 2.2, 0.27] : [0, 0, 0]; row(B_GOD + i, X, Y, Z, [f[0] * Math.sin(t * f[2] * 0.7 + p), f[1] * Math.sin(t * f[2] + p), 0]); });
     // the city: the plates, then what moves on them
     head.plates.forEach((q, i) => row(B_CITY + i, q.slice(0, 3), q.slice(3, 6), q.slice(6, 9), q.slice(9)));
     for (let i = plates; i < head.bones.length; i++) {
@@ -209,7 +207,7 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
     let_go();
     skyKey = '';
     const q = (d: number, f: Format): Target => target(W / d, H / d, f);
-    B = { hi: target(W * g.ss, H * g.ss, LIGHT, RGBA, DEPTH), cloud: q(2, HALF), sky: q(1, LIGHT), pic: q(1, HALF), half: q(2, HALF), most: target(W / 32 + 1, H / 32 + 1, HALF), blur: q(2, HALF), out: q(1, LIGHT), q0: q(4, LIGHT), q1: q(4, LIGHT), q2: q(4, LIGHT), e0: q(8, LIGHT), e1: q(8, LIGHT), s0: q(16, LIGHT), s1: q(16, LIGHT), k0: target(W / 16, H / 8, LIGHT), k1: target(W / 16, H / 8, LIGHT), r0: q(4, HALF), r1: q(4, HALF) };
+    B = { hi: target(W * g.ss, H * g.ss, LIGHT, RGBA, DEPTH), cloud: target(W / 2, H / 2, HALF, DEPTH), sky: q(1, LIGHT), pic: q(1, HALF), half: q(2, HALF), most: target(W / 32 + 1, H / 32 + 1, HALF), blur: q(2, HALF), out: q(1, LIGHT), q0: q(4, LIGHT), q1: q(4, LIGHT), q2: q(4, LIGHT), e0: q(8, LIGHT), e1: q(8, LIGHT), s0: q(16, LIGHT), s1: q(16, LIGHT), k0: target(W / 16, H / 8, LIGHT), k1: target(W / 16, H / 8, LIGHT), r0: q(4, HALF), r1: q(4, HALF) };
   }
   const into = (t: Target | null, clear = false): void => { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.f : null); gl.viewport(0, 0, t ? t.w : W, t ? t.h : H); if (clear) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } };
   const paint = (t: Target | null, p: Program, v: Values): void => { into(t); set(p, v); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); };
@@ -263,10 +261,10 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
       if (d < 26) break;
       const cx = ((p[0] - eye[0]) * right[0] + (p[1] - eye[1]) * right[1] + (p[2] - eye[2]) * right[2]) / d, reach = (w * q.k * 0.5) / d;
       if (Math.abs(cx) - reach > tx) continue;
-      const c = 1.05 * comes(p) * 1.25, rt = clamp(0.5 + (300 - p[0]) / 500), cell = Math.min(6, Math.max(1, Math.round((12 * d) / (q.k * PAINTED * (focal * 2 * TALL / boxH))))), o = many++ * EACH;
+      const c = 1.05 * comes(p) * 1.25, rt = clamp(0.5 + (300 - p[0]) / 500), cell = (12 * d) / (q.k * PAINTED * ((focal * 2 * TALL) / boxH)), o = many++ * EACH;
       sky.set(p, o); sky[o + 3] = w * q.k; sky[o + 4] = h * q.k; sky[o + 5] = x; sky[o + 6] = y; sky[o + 7] = w; sky[o + 8] = h; sky[o + 9] = q.lit * 0.58 * 0.55; sky[o + 10] = c * rt; sky[o + 11] = c * (1 - rt); sky[o + 12] = 1; sky[o + 13] = cell; sky[o + 14] = ease((d - 26) / 30);
     }
-    into(B.cloud, true); set(P.cloud, { ...common, uSheet: sheets.clouds, uDepth: HI.t[2], uPal: pal, uNF: [NEAR, FAR], uStep: 2 * g.ss }); gl.bindVertexArray(cloudsA); gl.bindBuffer(gl.ARRAY_BUFFER, cloudsB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, sky, 0, many * EACH); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, many); gl.disable(gl.BLEND);
+    into(B.cloud, true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); set(P.cloud, { ...common, uSheet: sheets.clouds, uDepth: HI.t[2], uPal: pal, uNF: [NEAR, FAR], uStep: 2 * g.ss }); gl.bindVertexArray(cloudsA); gl.bindBuffer(gl.ARRAY_BUFFER, cloudsB); gl.bufferSubData(gl.ARRAY_BUFFER, 0, sky, 0, many * EACH); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, many); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
 
     // ---- the sky: again only when the lens moved or the disc turned by a dot
     const hole = add(eye, holeDir, 1500), hr = norm(cross(holeDir, up)), hu = cross(hr, holeDir), across = 2 * s.wide, HX = hr.map((v) => v * across), HY = hu.map((v) => v * across * (980 / 1300)), h2 = project(hole), disc = calm || !g.fine ? 0 : Math.floor((t / TURN) * 1600) / 1600, key = `${fwd.map((v) => v.toFixed(5))} ${s.wide.toFixed(4)} ${s.hole.toFixed(3)} ${disc} ${W}`;
@@ -285,7 +283,7 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
     paint(B.q0, P.bright, { uA: B.out.t[0], uT: 0.62 }); soften(B.q0, B.q1, B.q2, 1.5 * U); paint(B.e0, P.gauss, { uA: B.q0.t[0], uDir: [1 / B.q0.w, 0], uR: 1.2, uN: 1 }); soften(B.e0, B.e1, B.e0, 3.6 * U); paint(B.s0, P.gauss, { uA: B.e0.t[0], uDir: [1 / B.e0.w, 0], uR: 1.2, uN: 1 }); soften(B.s0, B.s1, B.s0, 5.2 * U);
     paint(B.k0, P.gauss, { uA: B.q0.t[0], uDir: [1 / B.k0.w, 0], uR: 17 * U, uN: Math.ceil(19 * U) }); paint(B.k1, P.gauss, { uA: B.k0.t[0], uDir: [0, 1 / B.k0.h], uR: 1.3, uN: 1 });
     paint(B.r0, P.free, { uSky: B.sky.t[0], uCloud: B.cloud.t[0], uDepth: HI.t[2], uNF: [NEAR, FAR] }); paint(B.r1, P.ray, { uA: B.r0.t[0], uAt: [h2[0], 1 - h2[1]], uAsp: W / H, uDisc: discR, uT: calm ? 0 : t, uN: g.rays }); soften(B.r1, B.r0, B.r1, 1.6);
-    paint(null, P.final, { uA: B.out.t[0], uB1: B.q2.t[0], uB2: B.e0.t[0], uB3: B.s0.t[0], uStreak: B.k1.t[0], uRays: B.r1.t[0], uGlass: [0.01 + 0.03 * glass, 0.01 + 0.03 * glass], uGrade: [0.42, 0.18, 1.12, 1.04], uShade: s.shade, uLight: s.light, uAsp: H / W, uVeil: s.veil, uRayK: 0.7 + 0.5 * glass, uDark: 1 - fallen });
+    paint(null, P.final, { uA: B.out.t[0], uB1: B.q2.t[0], uB2: B.e0.t[0], uB3: B.s0.t[0], uStreak: B.k1.t[0], uRays: B.r1.t[0], uGlass: [0.01 + 0.03 * glass, 0.01 + 0.03 * glass], uGrade: [0.42, 0.18, 1.12, 1.04], uShade: s.shade, uLight: s.light, uAsp: H / W, uVeil: s.veil, uRayK: 0.7 + 0.5 * glass, uDark: 1 - ease(fallen * 1.9) });
     if (fallen > 0) walls(t, fallen);
   }
   function walls(t: number, k: number): void {

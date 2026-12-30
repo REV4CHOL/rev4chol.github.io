@@ -1,4 +1,4 @@
-/** THE FILM'S WORLD, unpacked (scripts/film bakes it): the building, his eyes, him, the rails and the shifting city as one mesh each, the city's moving
+/** THE FILM'S WORLD, unpacked (public/content/film; the design folder's own tools bake it from WORK's city, god and rails and from the building's drawings): the building, his eyes, him, the rails and the shifting city as one mesh each, the city's moving
  *  parts, his shadow on the rails; and the sheets they are painted from. */
 import type { Ring } from './clouds';
 
