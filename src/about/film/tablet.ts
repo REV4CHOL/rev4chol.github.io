@@ -9,10 +9,11 @@ export const SHORT = 744, COLUMN = 640;
 /** Is it a tablet's screen? Its SCREEN's short side: a phone on its side is wide, and a tablet's window is lower than its screen. */
 export const tabletFor = (screenW: number, screenH: number, windowW: number): boolean => Math.min(screenW, screenH) >= SHORT && windowW >= COLUMN;
 
-/** This tablet could not hold the film's lowest grade: for this visit it has the page (page.ts leaves the note, wanted.ts reads it). */
+/** This tablet could not hold the film's lowest grade: for this visit it has the page (page.ts leaves the note, wanted.ts reads it). `tire` is true the
+ *  first time only: where `?film=on` holds the film all the same, the page is not loaded over and over. */
 const TIRED = 'rvl-film-tired';
 export function tired(): boolean { try { return sessionStorage.getItem(TIRED) !== null; } catch { return false; } }
-export function tire(): boolean { try { sessionStorage.setItem(TIRED, '1'); return true; } catch { return false; } }
+export function tire(): boolean { try { const first = !tired(); sessionStorage.setItem(TIRED, '1'); return first; } catch { return false; } }
 
 /* ------------------------------------------------------------------------------------------ how finely it opens -- */
 
