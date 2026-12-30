@@ -2,7 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import city from '../src/works/overseer/city.json';
 import god from '../src/works/overseer/god.json';
-import { LAP, MOMENTS, OF_ONE, partAt, platesAt, REACH, ROOM, roundThem, RUNS, SPEED, turnAt, type Three } from '../src/works/overseer/city-plan';
+import { LAP, MOMENTS, OF_ONE, partAt, platesAt, REACH, ROOM, roundThem, RUNS, SPEED, stepAt, turnAt, type Three } from '../src/works/overseer/city-plan';
 import { onRing, SIDES, STILL } from '../src/works/overseer/ring-plan';
 
 /** THE SHIFTING CITY ON THE GOD'S RAILWAY (owner, 2026-12-30: "carrying a whole shfting city on it", "make it run infinitely
@@ -27,6 +27,14 @@ describe('the way it rides', () => {
     platesAt(STILL + LAP + 3).forEach((p, i) => { const q = platesAt(STILL + 3)[i]; expect([p.x, p.y]).toEqual([q.x, q.y]); });
     expect(SPEED).toBe(50); // (owner, 2026-12-30: "The train need to go x2.5 faster"; it was 20)
     expect(LAP).toBeGreaterThan(60); expect(SPEED / RUNS[2]).toBe(1); expect(SPEED / RUNS[1]).toBe(2); // (whole dots a picture)
+  });
+  it('goes in whole steps, each as long as the last, on a screen of any rate', () => {
+    for (const rate of RUNS) for (const hz of [60, 75, 144]) {
+      const long: number[] = []; let rode = stepAt(STILL, rate);
+      for (let i = 1; i < hz * 4; i++) { const to = stepAt(STILL + i / hz, rate); if (to > rode) { long.push((to - rode) * SPEED); rode = to; } expect(STILL + i / hz - rode).toBeLessThan(1 / rate + 1e-5); }
+      for (const l of long) expect(l).toBeCloseTo(SPEED / rate, 6);
+      expect(Math.abs(long.length - 4 * rate)).toBeLessThanOrEqual(2);
+    }
   });
   it('goes round his raised arm, never through it (owner, 2026-12-30: "wouldnt have to no-clip through the god\'s arm")', () => {
     // (his arm and hand are 209 dots deep behind his middle and 58 before it, as scripts/overseer/bake.py builds them; a plate is 24 dots to each side of the rails)
@@ -108,7 +116,7 @@ describe('its coming', () => {
     expect(ring).toMatch(/ride\(bytes, sheet\) \{\s+if \(riders \|\| ended \|\| !webgl2\) return;/);
   });
   it('is at its own pace: a cloud painted between two of its steps neither moves it nor draws it again', () => {
-    expect(ring).toContain('this.ridden = riders.draw(rode, before, anew);'); expect(ring.match(/rode = t;/g)).toHaveLength(2); // (its own step; the first picture and every one after a loss)
+    expect(ring).toContain('this.ridden = riders.draw(rode, before, anew);'); expect(ring).not.toContain('rode = t;'); expect(ring.match(/rode = step/g)).toHaveLength(2); // (its own step; the first picture and every one after a loss)
     expect(draws).toContain('if (!anew && t === last && before === side) return shown.visible;'); expect(ring).toContain('q.draw(t, true); at = t; };');
   });
 });

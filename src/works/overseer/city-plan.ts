@@ -15,6 +15,10 @@ const [ct, st, cr, sr] = [Math.cos(tilt), Math.sin(tilt), Math.cos(roll), Math.s
 export const SPEED = 50;
 /** It is drawn this often, a second, at LITE, BALANCED and FULL: a dot a picture at FULL, two at BALANCED, five at LITE. */
 export const RUNS = [SPEED / 5, SPEED / 2, SPEED] as const;
+/** The last whole step at or before `t`, s, at `rate` steps a second. The city is drawn at its steps alone and stands where the step
+ *  is, not where the clock is: every step is as long as the last, whatever the screen's own rate (drawn by a clock of its own it went
+ *  1, 0, 1, 1, 0, 2 dots a frame at 60 frames a second). */
+export const stepAt = (t: number, rate: number): number => (rate > 0 ? Math.floor(t * rate + 1e-6) / rate : t);
 /** Where its front is as the floor opens; four seconds on, all of it stands before him. */
 const FRONT = (76 * Math.PI) / 180;
 /** The plates glide this far over the rails. */

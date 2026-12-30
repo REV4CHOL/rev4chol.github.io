@@ -19,7 +19,7 @@ import { quality } from '../../lib/quality';
 import { staysUp } from '../designs';
 import { onEngineEnd } from '../engine';
 import { cityOf, type City } from './city';
-import { platesAt, RUNS } from './city-plan';
+import { platesAt, RUNS, stepAt } from './city-plan';
 import { cut } from './cut';
 import deep from './deep.json';
 import { bobOf, cloudAt, cloudsOf, DRAWN, FOOT, LAMPS, LAYS, onRing, PUFF, puffAt, puffsOf, PX, ROWS, SIDES, SPOTLIGHT, type Lay } from './ring-plan';
@@ -88,8 +88,8 @@ export interface Ring {
   tick(dtMs: number, t: number, still: boolean): void;
   /** the city's solids and their sheet have come: it is on the line from the next picture on (however late they are; once) */
   ride(bytes: ArrayBuffer, sheet: Texture): void;
-  /** its pictures' time, s (-1: not painted), how many layers of cloud have been painted and how often the city has been drawn (the proofs' probe) */
-  state(): { at: number; painted: number; ran: number };
+  /** its pictures' time, s (-1: not painted), how many layers of cloud have been painted, how often the city has been drawn and at which step of its way, s (the proofs' probe) */
+  state(): { at: number; painted: number; ran: number; rode: number };
 }
 
 let made: Ring | null = null;
@@ -144,9 +144,9 @@ function build(app: Application, soft: Texture, dots: Texture, sheet: Texture): 
     };
   }
 
-  let at = -1, rode = 0, painted = 0, ran = 0, next = 0, clouds = 0, runs = 0;
+  let at = -1, rode = 0, painted = 0, ran = 0, next = 0, clouds = 0;
   const paint = (t: number): number => { const i = next; layers[i].paint(t); next = (next + 1) % layers.length; painted++; return LAYS[i].before ? 1 : 0; };
-  const all = (t: number): void => { layers.forEach(() => paint(t)); rode = t; for (const q of sides) q.draw(t, true); at = t; };
+  const all = (t: number): void => { layers.forEach(() => paint(t)); rode = stepAt(t, RUNS[quality.tier()]); for (const q of sides) q.draw(t, true); at = t; };
   /** is it time for the next of `rate` a second? */
   const due = (waited: number, rate: number): boolean => rate > 0 && waited >= 1000 / rate - 1;
   const again = (): void => { at = -1; }; // (a lost graphics context comes back empty)
@@ -162,7 +162,7 @@ function build(app: Application, soft: Texture, dots: Texture, sheet: Texture): 
 
   return {
     back, front,
-    state: () => ({ at, painted, ran }),
+    state: () => ({ at, painted, ran, rode }),
     ride(bytes, sheet) {
       if (riders || ended || !webgl2) return;
       riders = cityOf(app, bytes, sheet);
@@ -172,11 +172,10 @@ function build(app: Application, soft: Texture, dots: Texture, sheet: Texture): 
       const tier = quality.tier(); // (at LITE the clouds stand, the city rides)
       if (at < 0) all(t);
       if (still) return;
-      const changed = [false, false], each = DRAWN[tier] * Math.max(1, layers.length), runner = riders ? RUNS[tier] : 0;
+      const changed = [false, false], each = DRAWN[tier] * Math.max(1, layers.length), step = stepAt(t, RUNS[tier]);
       clouds += dtMs;
-      runs += dtMs;
       if (due(clouds, each)) { clouds = Math.min(clouds - 1000 / each, 1000 / each); if (layers.length) changed[paint(t)] = true; else changed[0] = changed[1] = true; }
-      if (due(runs, runner)) { runs = Math.min(runs - 1000 / runner, 1000 / runner); ran++; rode = t; const on = platesAt(t); sides.forEach((q, i) => { if (q.ridden || on.some((p) => p.before === (i === 1))) changed[i] = true; }); }
+      if (riders && (step > rode || t < rode)) { ran++; rode = step; const on = platesAt(rode); sides.forEach((q, i) => { if (q.ridden || on.some((p) => p.before === (i === 1))) changed[i] = true; }); }
       sides.forEach((q, i) => { if (changed[i]) { q.draw(t); at = t; } });
     },
   };

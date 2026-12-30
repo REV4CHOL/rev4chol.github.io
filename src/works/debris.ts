@@ -31,7 +31,7 @@ export function buildDebris(placed: Berth[], seat: Seat): Container {
   }
   for (const [step, cells] of lit) {
     for (const at of cells) g.poly(at);
-    g.stroke({ color: 0xc8ff00, alpha: 0.02 + 0.0115 * step, width: 1 });
+    g.stroke({ color: 0xc8ff00, alpha: 0.13 + 0.018 * step, width: 1 });
   }
   c.addChild(g);
   return c;
