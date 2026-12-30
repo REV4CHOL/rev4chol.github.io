@@ -19,6 +19,7 @@ export const GRADES = [
   { wide: 1600, ss: 1, taps: 26, rays: 30, fine: true, fps: 60, dust: 140 },
   { wide: 1600, ss: 2, taps: 32, rays: 36, fine: true, fps: 60, dust: 170 },
   { wide: 1920, ss: 2, taps: 40, rays: 40, fine: true, fps: 60, dust: 170 },
+  { wide: 2560, ss: 2, taps: 44, rays: 40, fine: true, fps: 60, dust: 170 },
 ] as const;
 const OPENS = [0, 1, 4] as const;
 /** The film's shape, and the lens: the tangent of half the height it sees (24 mm on a full frame, cut to that shape). */
@@ -195,11 +196,13 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
   const pinned = /[?&]film-grade=(\d)/.exec(location.search);
   if (pinned) grade = ceiling = Math.min(ceiling, +pinned[1]);
   let place = 0, flying = -1, clock = 0, skyKey = '';
+  /** px of the picture a CSS px takes at a grade: never more than the screen has */
+  const finer = (g: number): number => Math.min(window.devicePixelRatio || 1, GRADES[g].wide / SHAPE / (2 * TALL * focal), 4096 / boxW);
   function measure(): void {
     boxW = Math.max(1, canvas.clientWidth); boxH = Math.max(1, canvas.clientHeight);
     // (on the way into the hole the bars open: the picture grows, what it shows keeps its size)
     if (flying < 0 || !focal) focal = boxH / 2 / TALL;
-    const g = GRADES[grade], rows = g.wide / SHAPE, k = Math.min(window.devicePixelRatio || 1, rows / (2 * TALL * focal), 4096 / boxW);
+    const g = GRADES[grade], k = finer(grade);
     const w = Math.max(64, Math.round(boxW * k)), h = Math.max(32, Math.round(boxH * k));
     cssK = w / boxW;
     if (B && w === W && h === H && B.hi.w === w * g.ss) return;
@@ -309,7 +312,7 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
     times.length = 0;
     // (down when it cannot hold 45 a second, two looks in a row; up only where the card itself says it has room for twice as much)
     if (mean > due * 1.34 && now - changed > 1200) { if (++low > 1 && grade > 0) { ceiling = grade - 1; regrade(grade - 1, now); } } else low = 0;
-    if (low === 0 && card > 0 && card < 5.5 && grade < ceiling && now - changed > 5000 && flying < 0) regrade(grade + 1, now);
+    if (low === 0 && card > 0 && card < 5.5 && grade < ceiling && (finer(grade + 1) > finer(grade) || GRADES[grade + 1].ss > GRADES[grade].ss) && now - changed > 5000 && flying < 0) regrade(grade + 1, now);
   }
   function frame(now: number): void {
     raf = going ? requestAnimationFrame(frame) : 0;
