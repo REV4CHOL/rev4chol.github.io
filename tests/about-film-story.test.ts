@@ -31,8 +31,8 @@ describe('the story', () => {
     const half = 130 * 0.118, roof = inHouse([130, 130, 518])[1];
     for (const p of places) { const [x, y, z] = shotAt(p).eye; if (y < roof + 4) expect(Math.max(Math.abs(x), Math.abs(z))).toBeGreaterThan(half + 2); }
   });
-  it('the shot behind the building is sharp on HIM wherever the ride has him in the picture, and on the building when he is not (owner 2026-12-30: "This shot should have focus on GOD instead")', () => {
-    expect(STORY.map((s) => s.his)).toEqual([0, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
+  it('the shot behind the building and the one before the hole are sharp on HIM wherever the ride has him in the picture, and on the building when he is not (owner 2026-12-30: "This shot should have focus on GOD instead", "This shot too")', () => {
+    expect(STORY.map((s) => s.his)).toEqual([0, 0, 0, 0, 0, 1, 0, 0, 1, 0]);
     for (const [x, y] of [[0.5, 0.5], [0.2, 0.4], [0.95, 0.5], [0.4, 0.95]]) expect(onHim(1, x, y, 500), `${x} ${y}`).toBe(1);
     for (const [x, y, far] of [[1.4, 0.5, 500], [-0.4, 0.5, 500], [0.5, 0.5, -300], [0.5, 0.5, 100]]) expect(onHim(1, x, y, far), `${x} ${y} ${far}`).toBe(0);
     // (he goes out of the picture and comes back: the lens turns to him and away without a jump)

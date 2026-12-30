@@ -81,7 +81,7 @@ export const STORY: readonly Shot[] = [
   /* behind him */ stop({ lap: 196, eye: [-128, 70, 128], look: [-22, 112, -120], focus: [130, 130, 300], soft: 7, his: 1, rooms: all(1.3), line: 1.3, front: 0.5, face: 1 }),
   /* CREATIVE */ stop({ ...skills, lap: 238, eye: [-48, 32, 4], look: [-15.3, 14.6, -2.4], focus: [110, 250, 106], rooms: lit(['cinema', 'coding', 'color', 'directing'], 0.22), light: [1.08, 0.99, 0.92] }),
   /* TECHNICAL */ stop({ ...skills, lap: 280, eye: [-8, 31, 52], look: [2.6, 14.8, 15.3], focus: [250, 110, 106], rooms: lit(['effects', 'layers', 'claude', 'resolve'], 0.22) }),
-  /* the facts, in the hole's dark */ stop({ lap: 352, hold: 1, eye: OPEN, look: [-16, 112, 50], focus: 90, soft: 8, hole: 0.55, facts: 1 }),
+  /* the facts, in the hole's dark */ stop({ lap: 352, hold: 1, eye: OPEN, look: [-16, 112, 50], focus: 90, soft: 8, his: 1, hole: 0.55, facts: 1 }),
   /* the long ride */ stop({ lap: 360, hold: 1, eye: TRACKING, look: away(TRACKING, -34, -5), focus: [130, 130, 420], soft: 8, rooms: all(1.35), line: 1.4, hole: 0.6, face: 1, signal: 1 }),
 ];
 /** What a way is bent towards, and how long it takes, s. Between two rooms the camera draws back a little; from the eye it goes out and up as his back
@@ -93,7 +93,7 @@ const WAYS: readonly { secs: number; by?: Shot }[] = [
   { secs: 8, by: stop({ lap: 322, hold: 0.5, eye: [-190, 104, 230], look: [40, 104, -120], focus: [130, 130, 300], soft: 6, rooms: all(1.3), line: 1.4, front: 0.5, hole: 0.75 }) },
   { secs: 4.4 },
 ];
-/** WHERE HE IS THE ONE IN FOCUS (owner, 2026-12-30, of the shot behind the building: "This shot should have focus on GOD instead"): how much the lens leaves the
+/** WHERE HE IS THE ONE IN FOCUS (owner, 2026-12-30, of the shot behind the building: "This shot should have focus on GOD instead"; and before the hole: "This shot too"): how much the lens leaves the
  *  building for him, 0..1, by where his middle stands on the picture (0..1 each way) and how far off he is. The ride takes him out of the picture and back:
  *  the lens lets go of him as his middle passes the edge, and is on the building until he comes again. */
 export function onHim(his: number, x: number, y: number, far: number): number {
