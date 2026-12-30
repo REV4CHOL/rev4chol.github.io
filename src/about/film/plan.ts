@@ -39,7 +39,7 @@ export function filmFrame(w: number, h: number, head: number, k = 1): Frame {
   const H = Math.round(Math.min(Math.max(w / RATIO, 0.46 * h), most));
   const y = Math.round(clamp((h - H) / 2, Math.min(head, h - H), Math.max(head, h - foot - H)));
   const u = Math.min(w / PIC_W, H / PIC_H), facts = Math.max(u, 0.64 * k);
-  return { y, h: H, u, sub, subW, facts, back: Math.max(0, facts - H / PIC_H) * 260 };
+  return { y, h: H, u, sub, subW, facts, back: (facts - u) * 260 };
 }
 
 /* ----------------------------------------------------------------------------------------------- the scroll -- */
