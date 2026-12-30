@@ -28,7 +28,7 @@ describe("a film page's scroll cue", () => {
   it('shows while the first screen is in view and is gone once the visitor has scrolled', () => {
     expect(cueState(false, 0)).toBe('scroll');
     expect(cueState(false, 41)).toBe('hidden');
-    expect(armer).toContain("window.addEventListener('scroll', sync, { passive: true });");
+    expect(armer).toContain("window.addEventListener('scroll', sync, { passive: true, signal: pageSignal() });");
     // (a press on it scrolls a screen on, as ABOUT's does)
     expect(armer).toContain('window.scrollBy({ top: window.innerHeight * 0.85');
   });

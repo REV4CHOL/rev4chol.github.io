@@ -27,6 +27,9 @@ export interface MoshPlan {
   blocks: Float32Array;
 }
 
+/** A block's side on a picture `h` px high: 16 at 1080, the same share of any other. */
+export const blockSize = (h: number): number => Math.max(10, Math.round((16 * h) / 1080));
+
 /** `b` px a block, on a picture of `w` x `h` px. */
 export function moshPlan(w: number, h: number, b: number, seed = 11): MoshPlan {
   const bw = Math.ceil(w / b), bh = Math.ceil(h / b), n = bw * bh, blocks = new Float32Array(n * 4);
@@ -158,7 +161,7 @@ function mosher(glass: HTMLCanvasElement, to: Painted): Mosher | null {
   glass.height = h;
   const gl = glass.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   if (!gl) return null;
-  const block = 16 * Math.max(1, Math.round(h / 1080)), plan = moshPlan(w, h, block);
+  const block = blockSize(h), plan = moshPlan(w, h, block);
 
   const shader = (kind: number, src: string): WebGLShader => {
     const x = gl.createShader(kind)!;

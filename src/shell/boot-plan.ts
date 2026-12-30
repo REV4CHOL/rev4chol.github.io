@@ -63,9 +63,10 @@ export function quickPin(search: string): boolean {
   try { return new URLSearchParams(search).get('boot') === 'quick'; } catch { return false; }
 }
 
-/** THE ONE-TIME QUICK NOTE. Back from CONTACT into ABOUT's film is a fresh load that the browser does not call Back
- *  (shell/address.ts), so that page says it here: its next load, and only that one, passes as Back does. Kept for the
- *  tab, by the address it is for: a load of any other page clears it and takes the whole screen. */
+/** THE ONE-TIME QUICK NOTE. Back or Forward between ABOUT's film and the CONTACT it ended in is a fresh load that the
+ *  browser does not call Back (shell/address.ts), so the page left says it here: the next load, and only that one,
+ *  passes as Back does. Kept for the tab, by the address it is for: a load of any other page clears it and takes the
+ *  whole screen. */
 export const QUICK_KEY = 'rvl-boot-quick';
 interface NoteStore { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
 export function leaveQuickNote(store: () => NoteStore, path: string): void {

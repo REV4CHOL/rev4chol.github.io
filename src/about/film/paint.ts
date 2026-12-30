@@ -153,7 +153,7 @@ function byHand(pen: Pen, el: HTMLElement, r: DOMRect, which: '::before' | '::af
   const { g, dpr, k } = pen, x = r.left * dpr, y = r.top * dpr, w = r.width * dpr, h = r.height * dpr;
   if (which === '::after' && el.id === 'c-meter') {
     g.fillStyle = getComputedStyle(document.body).backgroundColor;
-    for (let i = 1; i <= 8; i++) g.fillRect(x, y + h - (i * h) / 8, w, 2 * k);
+    for (let i = 1; i <= 8; i++) g.fillRect(x, Math.round(y + h - (i * h) / 8), w, Math.max(1, Math.round(2 * k))); // (whole px, as the bars' tops)
   } else if (which === '::after' && el.id === 'c-radar') {
     const t = Math.max(1, Math.round(k)), l = 14 * k, x0 = Math.round(x), y0 = Math.round(y), x1 = Math.round(x + w), y1 = Math.round(y + h);
     g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--signal');
