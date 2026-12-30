@@ -4,12 +4,27 @@ import type { PaintedWords } from './painted';
 
 /** Where something of the building's stands on the picture, CSS px from the stage box's top left, as of the last frame drawn. */
 export interface Mark { x: number; y: number; /** CSS px a dot there */ k: number; /** 0 not there, 1 wholly */ on: number }
+/** What the roof throws into the air: written by the page, read by the stage at every frame; css px of the stage box. */
+export interface Throw { /** 0..1 */ on: number; /** the middle of what it shows */ x: number; y: number; /** the projector */ fromX: number; fromY: number; /** how bright it burns, about 1 */ power: number }
+/** The photo's light (holo.ts), and with it the board's. */
+export interface Glow extends Throw {
+  w: number; /** how the sheet is turned, radians: to the side, back */ lean: [number, number]; /** the photo, 48 x 60: the colours of its light */ small: HTMLCanvasElement | null;
+  /** INITIATE CONTACT?: half its width and height, and the width its cone is measured by */ board: Throw & { hw: number; hh: number; unit: number };
+}
+/** The one light as the photo needs it: written by the stage before `place` is called. */
+export interface Sky {
+  /** the stage box and the lens, css px; the film's second */ w: number; h: number; focal: number; clock: number;
+  /** the hole on the picture and its disc's radius, css px; how far ahead of the lens; which way it is: right, down, ahead */ x: number; y: number; disc: number; ahead: number; toHole: [number, number, number];
+  bright: number; eclipse: number; light: readonly [number, number, number]; shade: readonly [number, number, number];
+}
 export interface FilmStage {
   readonly canvas: HTMLCanvasElement;
   /** face: the middle of the photo's foot; signal: the middle of the words; facts: their top left; roofFace, roofSignal: the projectors on the roof */
   readonly marks: Record<'face' | 'signal' | 'facts' | 'roofFace' | 'roofSignal', Mark>;
   /** where things stand round the lens, for the sound: written anew at every frame drawn */
   readonly heard: Heard;
+  /** the photo's light and the board's, or null for none; `place` is called once a frame when the marks are known, before anything is painted */
+  glow: Glow | null; place: (() => void) | null; readonly sky: Sky;
   /** after every frame drawn */
   onFrame: (() => void) | null;
   /** the graphics are gone for good */

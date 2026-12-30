@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { HAND, HAND_FRAMES, HAND_H, HAND_W, ringDots, ringsAt, TAP } from '../src/about/film/hand';
-import { advance, asked, beamEnds, bioLines, cueAfter, FACE_EDGE, faceLaid, faceShift, faceWidth, signalLaid, filmFrame, HURRY, hurry, LAST, onPicture, resting, secsLeft, setOut, signalSize, SOON, still, stopFor, stopIn, SUB_LINE, turnWheel, VEIL, WHEEL, WHEEL_REST, within, withStop, wordsAt, type Way, type Wheel } from '../src/about/film/plan';
+import { advance, asked, beamEnds, bioLines, BOARD, cueAfter, FACE_EDGE, faceLaid, faceShift, faceWidth, signalLaid, filmFrame, HURRY, hurry, LAST, onPicture, resting, secsLeft, setOut, signalSize, SOON, still, stopFor, stopIn, SUB_LINE, turnWheel, VEIL, WHEEL, WHEEL_REST, within, withStop, wordsAt, type Way, type Wheel } from '../src/about/film/plan';
 import { legSecs } from '../src/about/film/story';
 import { filmFor } from '../src/about/film/wanted';
 import { aToZ, BIO_AT, filmWords } from '../src/about/film/words';
@@ -264,9 +264,12 @@ describe('the photo and the signal', () => {
     expect(faceWidth(12, 5, 1)).toBe(0);
   });
   it('the words keep the still\'s size within a tenth', () => {
-    expect(signalSize(10, 1)).toBe(92);
-    expect([signalSize(1, 1), signalSize(99, 1)]).toEqual([84, 100]);
-    expect(signalSize(10 * 0.5, 0.5)).toBe(46);
+    // (the still's size, 92 px, at 65 % of it since 2026-12-31: "The initiate contact board must be smaller")
+    expect(BOARD).toBe(0.65);
+    expect(signalSize(10, 1)).toBeCloseTo(92 * BOARD, 6);
+    expect(signalSize(1, 1)).toBeCloseTo(84 * BOARD, 6);
+    expect(signalSize(99, 1)).toBeCloseTo(100 * BOARD, 6);
+    expect(signalSize(10 * 0.5, 0.5)).toBeCloseTo(46 * BOARD, 6);
   });
   it('a hologram stays inside the window, in its middle where it cannot fit', () => {
     expect([within(10, 100, 0, 1000), within(500, 100, 0, 1000), within(990, 100, 0, 1000), within(5, 100, 0, 120)]).toEqual([100, 500, 900, 60]);
