@@ -2,7 +2,7 @@
  *
  *  Three things go onto the floor: `space`, he himself (`layer`) between what is behind him and what is before him
  *  (overseer/deep.ts), over the furniture and under everyone else; `shade`, over that alone, which keeps to the window and
- *  lies under the page's words; and `plate`, as large as the wall and right under the films, so that he never shows between
+ *  lies under the page's words; and `plate`, as far as the wall has films and right under them, so that he never shows between
  *  them or through one that stands back. All of it waits for his sheet: without it the floor is as it was. */
 import { Container, Graphics, Rectangle, Sprite, Texture, type Application } from 'pixi.js';
 import gsap from 'gsap';
@@ -71,14 +71,14 @@ function veilOf(): Texture {
   return veil;
 }
 
-/** `wall`: the corners of the films' wall on the floor, world px; `open`: the scale the floor opened at. */
-export function mountOverseer(app: Application, worldC: Container, seat: Seat, wall: Point[], open: () => number): Overseer {
+/** `mid`: the middle of the films' wall, `sheets`: the corners of each box of films on it (layout.ts wallSheets), world px; `open`: the scale the floor opened at. */
+export function mountOverseer(app: Application, worldC: Container, seat: Seat, mid: number, sheets: readonly Point[][], open: () => number): Overseer {
   const space = new Container(), plane = new Container(), layer = new Container(), shade = new Container(), plate = new Graphics();
-  const deep = mountDeep(app, plane, seat, wall.reduce((x, p) => x + p.x / wall.length, 0), open);
+  const deep = mountDeep(app, plane, seat, mid, open);
   plane.addChild(deep.back, layer, deep.front);
   space.addChild(deep.sky, plane);
   space.eventMode = shade.eventMode = plate.eventMode = 'none';
-  plate.poly(wall).fill(VOID);
+  for (const s of sheets) plate.poly(s).fill(VOID);
   plate.visible = layer.visible = shade.visible = false;
   layer.scale.set(DOT * seat.k);
 
@@ -131,7 +131,7 @@ export function mountOverseer(app: Application, worldC: Container, seat: Seat, w
       swell += ((s.dark ? 1 : 0) - swell) * (calm ? 1 : 1 - Math.exp(-dt / 400));
       // WHERE THE FILMS FILL THE WINDOW nothing of him is placed or drawn, as nothing of him is seen. His time goes on, and
       // the picture that shows an edge of the wall again has all of him in his place already.
-      const z = worldC.scale.x || 1, out = plate.visible && hiddenBy(wall, s.view, WELL_IN / z);
+      const z = worldC.scale.x || 1, out = plate.visible && sheets.some((b) => hiddenBy(b, s.view, WELL_IN / z));
       space.visible = shade.visible = !out;
       deep.tick(dtMs, s.view, z, light * rise.v, s.film, out);
       if (out) { away += dt; return; }

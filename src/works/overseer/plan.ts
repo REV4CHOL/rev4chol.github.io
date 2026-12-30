@@ -42,7 +42,7 @@ export function standAt(s: Seat, view: ViewRect): Point {
   return { x: s.x + by * (view.x + view.w / 2 - s.from.x), y: s.y + by * (view.y + view.h / 2 - s.from.y) };
 }
 
-/** Does the plane of the films' wall (`wall`: its corners, one after the other) hold the whole window, `by` world px in from
+/** Does a box of films on the wall (`wall`: its corners, one after the other) hold the whole window, `by` world px in from
  *  its edge? Then the plate under the films hides him altogether, and nothing of him need be drawn. */
 export function hiddenBy(wall: readonly Point[], v: ViewRect, by: number): boolean {
   let least = Infinity, most = -Infinity;

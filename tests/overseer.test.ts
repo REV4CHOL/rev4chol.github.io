@@ -108,7 +108,7 @@ describe('he is left undrawn only where the films fill the window', () => {
   });
   it('his time goes on all the while, and the plate must stand', () => {
     const view = readFileSync('src/works/overseer/view.ts', 'utf8'), at = (s: string): number => { const i = view.indexOf(s); expect(i, s).toBeGreaterThan(0); return i; };
-    expect(view).toContain('out = plate.visible && hiddenBy(wall, s.view, WELL_IN / z);');
+    expect(view).toContain('out = plate.visible && sheets.some((b) => hiddenBy(b, s.view, WELL_IN / z));');
     for (const goesOn of ['clock += dt / 1000;', 'swell += (', 'deep.tick(dtMs,']) expect(at(goesOn), goesOn).toBeLessThan(at('if (out) { away += dt; return; }'));
   });
 });
