@@ -86,6 +86,19 @@
 
     <div class="a-courier" id="a-courier" aria-hidden="true"></div>
     <nav class="a-transmit" id="a-transmit" aria-label="Contact"></nav>
+
+    <!-- ABOUT AS A FILM (src/about/film/): shown instead of the sections above where html says rvl-film. Its words come from
+         site.json and about.json; what stands on the building in the picture is here as text, at its own stop of the scroll -->
+    <section class="film" id="film">
+      <div class="f-box" id="f-box" aria-hidden="true"><canvas id="f-canvas"></canvas></div>
+      <div class="visually-hidden f-at" style="--at:0"><h1 id="f-name"></h1><p id="f-statement"></p></div>
+      <figure class="f-face" id="f-face"></figure>
+      <div id="f-bio"></div>
+      <div class="visually-hidden f-at" style="--at:6"><h2>CREATIVE</h2><ul id="f-creative"></ul></div>
+      <div class="visually-hidden f-at" style="--at:7"><h2>TECHNICAL</h2><ul id="f-technical"></ul></div>
+      <dl class="f-facts" id="f-facts"></dl>
+      <a class="f-signal" id="f-signal" href="/contact.html"><span class="f-word">INITIATE</span> <span class="f-word">CONTACT?</span></a>
+    </section>
   </main>
 
   <script type="module" src="/src/pages/about.ts"></script>

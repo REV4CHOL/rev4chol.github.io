@@ -5,6 +5,7 @@ import { stopScramble } from '../lib/scramble';
 import { armStamps } from '../lib/stamps';
 import type { AboutArt } from '../about/art-contract';
 import { armReveals, playEntrance } from '../about/entrance';
+import { filmWanted } from '../about/film/wanted';
 import { capabilitiesFromTagline } from '../about/operator';
 import { rackKeepsCaps } from '../about/rack';
 import { tickerLine, tickerSets } from '../about/ticker';
@@ -17,12 +18,29 @@ import { hudYields } from '../shell/hud-yield';
 import { startPage } from '../shell/page';
 import '../styles/about.css';
 
+// ABOUT AS A FILM on a computer that can draw it (owner, 2026-12-30: src/about/film/), this page everywhere else. Asked once,
+// before anything is painted; a film that cannot open gives way to this page.
+const film = filmWanted();
+const root = document.documentElement;
+root.classList.toggle('rvl-film', film);
+const filmPage = () => import('../about/film/page');
+
 // the visitor's place after a reload or Back (lib/keep-place.ts): armed before the boot builds the page
 keepPlace();
 
 startPage(
   'about',
   async ({ site }) => {
+    if (film) {
+      try {
+        const about = await loadAbout();
+        await (await filmPage()).mountFilm(site, about);
+        return;
+      } catch (e) {
+        console.warn('[revachol] the film did not open', e);
+        root.classList.remove('rvl-film');
+      }
+    }
     // the page is a fixed 1440px plate — zoom and window width scale it as
     // one poster, they never reflow it (owner decree: benchmark 100% only)
     armPosterLock({ narrow: true });
@@ -47,7 +65,11 @@ startPage(
     preloadTask('PRELOAD PAGE MEDIA', async () => {
       await loadLoopManifest();
       const url = aboutPortrait();
-      return url ? [{ kind: 'image', url, decode: true }] : [];
+      return [
+        ...(url ? [{ kind: 'image', url, decode: true } as const] : []),
+        // (the film opens under the screen too: its pictures and its graphics are ready when the screen goes)
+        ...(film ? [{ kind: 'module', load: () => filmPage().then((m) => m.warmFilm()) } as const] : []),
+      ];
     }),
   ],
 );

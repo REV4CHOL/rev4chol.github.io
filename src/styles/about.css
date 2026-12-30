@@ -15,6 +15,11 @@
 
 .about-main { padding-bottom: 0; }
 
+/* ONE ABOUT IS SHOWN: this one, or the film (html.rvl-film, set before anything is painted: src/pages/about.ts). The film's
+   own sheet (film.css) comes with its code and brings the section in, so it is never seen undressed */
+#film { display: none; }
+html.rvl-film .about-main > :not(#film) { display: none; }
+
 @keyframes a-caret-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 .a-caret { display: inline-block; margin-left: 6px; animation: a-caret-blink 1.1s steps(1) infinite; }
 .rvl-calm .a-caret { animation: none; }
