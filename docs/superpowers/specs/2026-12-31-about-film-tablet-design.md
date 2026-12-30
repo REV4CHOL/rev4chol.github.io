@@ -42,3 +42,12 @@ An iPad opens at the grade its graphics can hold and is measured from there, a b
 ## Proof
 
 Pictures of the ten stops at eight times of the train's lap on 1366x939, 1024x1281, 1180x735, 820x1096, 1280x672, 800x1152: subject, sign and photo whole by numbers (the projected boxes), nothing under the words, nothing cut on the left; taps, swipes, a turn in mid-flight and at rest, the press, CONTACT, Back; phones byte for byte as before. Unproven here: Safari and a real tablet.
+
+## As built (what differs)
+
+- The row of the stops is the city on its rail: its cars are coupled, so there is no gap between the press areas. Each is 44 x 54 px, BACK 90 x 54.
+- Graphics lost in mid-film: the film stands on its last picture and goes on by cuts, as on a PC; it does not go back to today's page. A film that cannot OPEN does (seven ways tried).
+- At the second stop of an upright window the photo hangs lower, or it covered his great eye. His face is whole as the ride opens on it and passes by after, as on a PC.
+- The narrowest window is 640 px: half of a 13-inch iPad has the film, a sliver beside another app the page.
+- A browser with half-float buffers only has the film too; one that is still loading after the loading screen says LOADING.
+- Weight on an iPad, 1366 x 939 at 2: 112 MB on the card at the grade it opens at here, 175 at the finest.
