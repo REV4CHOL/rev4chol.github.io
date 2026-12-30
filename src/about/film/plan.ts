@@ -120,7 +120,7 @@ export function faceWidth(k: number, foot: number, u: number): number {
 
 /** Where the photo hangs from the mark over the roof, dots to the right and down: beside the sign, clear of his eye, and with
  *  the room over it that its size wants. (It is dark between these stops, so it is never seen to go from one to the next.) */
-export const faceShift = (place: number): readonly [number, number] => (place < 3 ? [-17.5, 8.7] : place < 7 ? [15.4, -2.4] : [-0.8, 0]);
+export const faceShift = (place: number): readonly [number, number] => (place < 3 ? [-18.9, 7.6] : place < 7 ? [15.4, -2.4] : [-0.8, 0]);
 
 /** The words' size, px: as the building's distance has it, within a tenth of its size in the approved still. */
 export function signalSize(k: number, u: number): number {

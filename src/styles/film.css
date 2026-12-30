@@ -25,6 +25,14 @@ html.rvl-film .nav::before { display: none; }
 .film.is-lost .f-box canvas { visibility: hidden; }
 .film.is-lost .f-box .f-still { visibility: visible; filter: brightness(0.42); }
 
+/* the way into the hole: with the bars open the header stands on the bright disc, so a shade comes under it and is gone again
+   before the picture is handed over */
+.film.is-leaving::after {
+  content: ''; position: fixed; left: 0; top: 0; width: 100%; height: calc(150px * var(--f-k)); z-index: 1; opacity: 0; pointer-events: none;
+  background: linear-gradient(rgba(6, 6, 6, 0.86), rgba(6, 6, 6, 0.62) 45%, transparent); animation: f-shade 3.2s linear both;
+}
+@keyframes f-shade { 0%, 8% { opacity: 0; } 28%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
 /* ---- the subtitle: one line at a time, in the lower bar, gone before the camera goes ---- */
 .f-sub {
   position: fixed; left: 50%; top: calc(var(--f-y) + var(--f-h) + var(--f-low) / 2); translate: -50% -50%; z-index: 2;

@@ -190,6 +190,8 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   };
   dress();
   film.classList.add('is-live');
+  // (what CONTACT's patterns need of the browser is made now, where a held frame is seen by nobody, not in the flight)
+  if (!calm) void import('./warm').then((m) => m.warmPatterns()).catch(() => {});
 
   /* ---- the window, the tab, the visitor's hands ---- */
   let due = 0;

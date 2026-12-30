@@ -167,11 +167,11 @@ export const openStage: OpenStage = async (canvas, { calm }) => {
   const there = (p: V3 | Vec): Vec => add(base, way(p));
   const holeDir = norm(way(HOLE)), signA = there(inHouse([108, 324, 566])), signB = there(inHouse([108, -36, 566]));
   /** the photo's foot floats over the roof; what throws it, and what throws the words */
-  const roof = inHouse([10, 244, 518]), FACE = there([roof[0], roof[1] + 72 * Math.SQRT1_2 * SIZE * 1.42, roof[2]]), THROWS_FACE = there(inHouse([10, 262, 596])), THROWS_SIGNAL = there(inHouse([40, 40, 540]));
+  const roof = inHouse([10, 244, 518]), FACE = there([roof[0], roof[1] + 72 * Math.SQRT1_2 * SIZE * 1.42, roof[2]]), THROWS_FACE = there(inHouse([10, 262, 518])), THROWS_SIGNAL = there(inHouse([40, 40, 540]));
   const basis = (s: Shot): { fwd: Vec; right: Vec; up: Vec } => { const fwd = norm(way(lookOf(s.yaw, s.pitch))), right = norm(cross(fwd, fr.up)); return { fwd, right, up: cross(right, fwd) }; };
   /** the ray through a place of the film's own frame, 0..1 */
   const through = (s: Shot, x: number, y: number): Vec => { const b = basis(s); return norm(add(add(b.fwd, b.right, (x * 2 - 1) * TALL * SHAPE), b.up, (1 - y * 2) * TALL)); };
-  const last = STORY[9], SIGNAL = add(there(last.eye), through(last, 0.565, 0.235), 128), FACTS = through(STORY[8], 0.588, 0.315);
+  const last = STORY[9], SIGNAL = add(there(last.eye), through(last, 0.575, 0.24), 128), FACTS = through(STORY[8], 0.588, 0.315);
   function row(at: number, x: ArrayLike<number>, y: ArrayLike<number>, z: ArrayLike<number>, p: ArrayLike<number>): void { for (let r = 0; r < 3; r++) { bones[at * 12 + r * 4] = x[r]; bones[at * 12 + r * 4 + 1] = y[r]; bones[at * 12 + r * 4 + 2] = z[r]; bones[at * 12 + r * 4 + 3] = p[r]; } }
   const part = new Float32Array(12), X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], plates = head.plates.length;
   function pose(t: number, turned: number): void {
