@@ -197,7 +197,7 @@ describe('the verdict travels: the session carries the state, the day carries th
   });
 
   it('the session record wins and restores the ceiling and the downs; the day record only sets the opening tier', () => {
-    const s = store({ 'rvl-gfx-session': JSON.stringify({ tier: 0, ceiling: 1, downs: [0, 1, 2] }) });
+    const s = store({ 'rvl-gfx-session-2': JSON.stringify({ tier: 0, ceiling: 1, downs: [0, 1, 2] }) });
     expect(restoreState(s, store(), 1000, 2)).toEqual({ tier: 0, ceiling: 1, downs: [0, 1, 2] });
     const l = store({ 'rvl-gfx': JSON.stringify({ tier: 0, at: 1000 }) });
     expect(restoreState(store(), l, 1000 + DAY_MS - 1, 2)).toEqual({ tier: 0, ceiling: 2, downs: [0, 0, 0] });
@@ -205,8 +205,8 @@ describe('the verdict travels: the session carries the state, the day carries th
   });
 
   it('garbage and throwing storages read as a fresh visit; saving into a throwing storage is quiet', () => {
-    expect(restoreState(store({ 'rvl-gfx-session': '{oops' }), store({ 'rvl-gfx': 'no' }), 0, 2)).toEqual({ tier: 2, ceiling: 2, downs: [0, 0, 0] });
-    expect(restoreState(store({ 'rvl-gfx-session': JSON.stringify({ tier: 7, ceiling: -1, downs: 'x' }) }), null, 0, 2)).toEqual({ tier: 2, ceiling: 2, downs: [0, 0, 0] });
+    expect(restoreState(store({ 'rvl-gfx-session-2': '{oops' }), store({ 'rvl-gfx': 'no' }), 0, 2)).toEqual({ tier: 2, ceiling: 2, downs: [0, 0, 0] });
+    expect(restoreState(store({ 'rvl-gfx-session-2': JSON.stringify({ tier: 7, ceiling: -1, downs: 'x' }) }), null, 0, 2)).toEqual({ tier: 2, ceiling: 2, downs: [0, 0, 0] });
     expect(restoreState(broken, broken, 0, 1)).toEqual({ tier: 1, ceiling: 2, downs: [0, 0, 0] });
     const g: Governor = newGovernor(1, 1, 0);
     expect(() => saveState(broken, broken, g, 5)).not.toThrow();
@@ -217,7 +217,7 @@ describe('the verdict travels: the session carries the state, the day carries th
     const g = newGovernor(2, 2, 0);
     steer(g, judge(frames(60, [16.7, 33.3])), 2500);
     saveState(s, l, g, 9000);
-    expect(JSON.parse(s.m.get('rvl-gfx-session')!)).toEqual({ tier: 1, ceiling: 1, downs: [0, 0, 1] });
+    expect(JSON.parse(s.m.get('rvl-gfx-session-2')!)).toEqual({ tier: 1, ceiling: 1, downs: [0, 0, 1] });
     expect(JSON.parse(l.m.get('rvl-gfx')!)).toEqual({ tier: 1, at: 9000 });
     expect(restoreState(s, l, 9000, 2)).toEqual({ tier: 1, ceiling: 1, downs: [0, 0, 1] });
   });

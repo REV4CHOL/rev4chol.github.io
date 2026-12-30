@@ -337,8 +337,9 @@ export interface KeyStore {
 }
 export interface State { tier: Tier; ceiling: Tier; downs: number[] }
 
-/** sessionStorage: the session's state — tier, ceiling, the downs; the next page opens exactly here. */
-export const SESSION_KEY = 'rvl-gfx-session';
+/** sessionStorage: the session's state — tier, ceiling, the downs; the next page opens exactly here. (`-2` since 2026-12-31: a tab that
+ *  stays open on an iPad remembered the ceiling its threads had given it.) */
+export const SESSION_KEY = 'rvl-gfx-session-2';
 /** localStorage: the tier the last visit settled at, valid a day — the opening tier of a new visit, ceiling FULL. */
 export const DAY_KEY = 'rvl-gfx';
 export const DAY_MS = 86400000;
