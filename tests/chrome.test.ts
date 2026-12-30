@@ -195,8 +195,9 @@ describe('only what can be pressed looks pressable', () => {
     expect(css('about')).not.toContain('.a-bar:hover');
   });
 
-  it('a status line does not end in the arrow the buttons wear', () => {
-    expect(readFileSync('src/pages/about.ts', 'utf8')).toContain("['STATUS', 'ACTIVE'],");
+  it('a line beside the photo does not end in the arrow the buttons wear', () => {
+    const lines = /const callouts[^=]*= \[([\s\S]*?)\n  \];/.exec(readFileSync('src/pages/about.ts', 'utf8').replace(/\r\n/g, '\n'))![1];
+    expect(lines).toContain("['ALIAS',"); expect(lines).not.toContain('▸');
   });
 
   it('the crosshair boxes itself over every link and button, labelled or not', () => {
