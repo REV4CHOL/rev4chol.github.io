@@ -166,7 +166,7 @@ export async function openFacts(kit: Kit, facts: readonly AboutFact[], way: Way,
       flight.set([c.t0, 0.55 / q.wide, w, cell], l * 4); mids.set(mid, l * 3);
       label(l, add(mid, [-wide / 2, h + (c.y > 566 ? 13 : 6.5) * cell, 0]), [1, 0, 0], [0, 1, 0], (16.5 * c.z) / LENS, there);
       if (after > 0) blast(l, times(H, c.z + 4), [1, 0, 0], [0, 1, 0], 20 + 74 * (1 - Math.exp(-after * 1.7)), 1.3 * Math.exp(-after * 1.3), 1.5 + after * 0.9); else blast(l, mid, [1, 0, 0], [0, 1, 0], 1, 0, 1);
-      leaps(l, 3, t, there, cell, true);
+      if (l) leaps(l, 3, t, there, cell, true);
     });
     // THE CAGE: thin lightning from the hole's own ring to the nearest letter, all round, never still; and a charge that runs along the ring
     const k = ease((u - 0.2) / 0.6);
@@ -174,6 +174,8 @@ export async function openFacts(kit: Kit, facts: readonly AboutFact[], way: Way,
       const beat = Math.floor(t * 2.7 + j * 0.23), v = lot(beat * 5 + j * 3); if (v < 0.30) continue;
       const a = ((j + 0.7 * (lot(beat + j * 7) - 0.5)) / 17) * 2 * Math.PI, X = 960 + EYE * Math.cos(a), Yp = 566 + EYE * Math.sin(a); let best = 1e9, hit = -1, side = 1;
       for (let i = 0; i < n; i++) { const c = C[glyphs[i].line] ?? C[2]; if (u < c.t0 + 1.2) continue; for (const s of [-1, 1]) { const o = i * 12, z = bones[o + 11], x = 960 + (bones[o + 3] / z) * LENS, y = 540 - ((bones[o + 7] + (s * c.cap * z) / LENS / 2) / z) * LENS, d = Math.hypot(x - X, y - Yp) + 60 * lot(i + beat); if (d < best) { best = d; hit = i; side = s; } } }
+      if (hit >= 0 && side > 0 && Math.abs(bones[hit * 12 + 3]) < 9) continue; // (the small words stand there)
+      if (best < 95) continue; // (too near for a bolt: it would tie itself in a knot)
       if (hit < 0 || best > 330) { bolt(onRing(a, 150), onRing(a + 0.30 + 0.25 * v, 150), k * 0.8, 4.5, 1, BLUE, onRing(a + 0.2, 150)); continue; }
       bolt(onRing(a, 150), behind(on(hit, 0, (side * CAP) / 2), 1.6), k * (0.35 + 0.65 * v), 7, v > 0.8 ? 1.4 : 1, v > 0.93 ? LIME : v > 0.66 ? BLUE : VIOLET);
     }

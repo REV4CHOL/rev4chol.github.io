@@ -44,6 +44,19 @@ export function dateMark(kind: MarkKind): ReturnType<typeof drawn> {
   return drawn(0.86, -0.12, 1.12, (x, y) => { const m = 0.43 + (y - 0.5) * 0.40, d = Math.abs(x - m); return d > 0.055 && d < 0.205 ? RED : -1; });
 }
 
+/** A round letter reaches a hair over its line, and in cells that hair is a nib of its own under a 0: a short run at the very top or foot, with a row
+ *  three times its width beside it, goes. */
+function noNibs(on: Uint8Array, w: number, h: number): void {
+  const row = (j: number): [number, number] => { let a = -1, b = -1; for (let i = 0; i < w; i++) if (on[j * w + i]) { if (a < 0) a = i; b = i; } return [a, b]; };
+  for (const [from, by] of [[0, 1], [h - 1, -1]] as const) {
+    let j = from; while (j >= 0 && j < h && row(j)[0] < 0) j += by;
+    if (j < 0 || j >= h || j + by < 0 || j + by >= h) continue;
+    const [a, b] = row(j); if (b - a > 3) continue;
+    let l = a, r = b; while (l > 0 && on[(j + by) * w + l - 1]) l--; while (r < w - 1 && on[(j + by) * w + r + 1]) r++;
+    if (r - l + 1 >= 3 * (b - a + 1)) on.fill(0, j * w, (j + 1) * w);
+  }
+}
+
 /** Cuts them all. `air`: cells between two letters over the face's own. */
 export function cutFacts(facts: readonly AboutFact[], mark: MarkKind, air = 1): Cut {
   const g = pen(8, 8), glyphs: Glyph[] = [], lines: Line[] = [];
@@ -63,6 +76,7 @@ export function cutFacts(facts: readonly AboutFact[], mark: MarkKind, air = 1): 
         g.canvas.width = w1; g.canvas.height = h; set(); g.fillStyle = '#fff'; g.fillText(c, left, over);
         const d = g.getImageData(0, 0, w1, h).data, on = new Uint8Array(w1 * h);
         for (let i = 0; i < on.length; i++) on[i] = d[i * 4 + 3] > 122 ? 1 : 0;
+        noNibs(on, w1, h);
         glyphs.push({ line, x: Math.round(x) - left, w: w1, h, under, at: 0, on, stuff: new Uint8Array(w1 * h) });
         x += wide + air;
       }
@@ -128,7 +142,8 @@ export function paintLabels(lines: readonly Line[]): Labels {
   const wide = lines.map((l) => [...l.label].reduce((s, c) => s + g.measureText(c).width + gap, -gap)), cap = g.measureText('H').actualBoundingBoxAscent, h = Math.ceil(cap * 1.35 + 2 * pad), W = Math.ceil(Math.max(...wide) + 2 * pad);
   g.canvas.width = W; g.canvas.height = h * lines.length;
   const write = (): void => lines.forEach((l, i) => { let x = pad; for (const c of l.label) { g.fillText(c, x, i * h + pad + cap * 1.15); x += g.measureText(c).width + gap; } });
-  // (the dark first, soft; then the words)
+  // (the dark first, soft at its edge and close to whole under the letters: they are read over the hole's brightest light too, 4.5 to 1; then the words)
+  g.fillStyle = 'rgba(5,4,14,0.88)'; g.shadowColor = 'rgba(5,4,14,0.9)'; g.shadowBlur = 12; lines.forEach((_, i) => g.fillRect(pad - 9, i * h + pad + cap * 0.15 - 9, wide[i] + 18, cap + 18));
   g.font = font; g.fillStyle = 'rgba(5,4,14,0.9)'; g.shadowColor = 'rgba(5,4,14,1)'; g.shadowBlur = 20; write(); write(); g.shadowBlur = 9; write(); g.shadowBlur = 0; g.shadowColor = 'transparent'; g.fillStyle = '#fff'; write();
   return { canvas: g.canvas, at: lines.map((_, i) => [0, i * h, Math.ceil(wide[i] + 2 * pad), h]), cap, pad };
 }

@@ -81,7 +81,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
 
   /* ---------------------------------------------------------------- the programs: all asked for at once, waited for without holding the page */
   // (PROTOTYPE, only where a bench asks for it: the facts as solid letters, facts.ts)
-  const bench = window as unknown as { FACTS?: 'A' | 'B' | 'C'; FACTS_T?: number; FACTS_MARK?: 1 | 2 | 3 | 4 }, thrown = bench.FACTS ? await import('./facts') : null;
+  const bench = window as unknown as { FACTS?: 'A' | 'B' | 'C'; FACTS_T?: number; FACTS_VAL?: string; FACTS_MARK?: 1 | 2 | 3 | 4 }, thrown = bench.FACTS ? await import('./facts') : null;
   const asked = Object.entries({
     ...thrown?.factPrograms,
     house: [G.solidV(true), G.HOUSEF], city: [G.solidV(false), G.CITYF], rail: [G.solidV(false), G.RAILF], god: [G.GODV, G.GODF], cloud: [G.CLOUDV, G.CLOUDF], mist: [G.QUAD, G.MISTF], sky: [G.QUAD, G.SKYF], ink: [G.QUAD, G.INKF],
@@ -219,7 +219,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   [[3, 0], [2, 3], [4, 5], [4, 9], [2, 13]].forEach(([n, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, EACH * 4, at * 4); gl.vertexAttribDivisor(i, 1); });
   gl.bindVertexArray(null);
 
-  const fx = thrown && bench.FACTS ? await thrown.openFacts({ gl, quads: quadsAt, set: (name, v) => set(P[name], v), table: (rows, data) => texture(3, rows, data, FULL), cells: (w, h, px) => texture(w, h, px), smooth: (c) => texture(0, 0, c, RGBA, true) }, (await (await import('../../lib/content')).loadAbout()).facts, bench.FACTS, bench.FACTS_MARK ?? 1) : null, lensM = new Float32Array(16);
+  const fx = thrown && bench.FACTS ? await thrown.openFacts({ gl, quads: quadsAt, set: (name, v) => set(P[name], v), table: (rows, data) => texture(3, rows, data, FULL), cells: (w, h, px) => texture(w, h, px), smooth: (c) => texture(0, 0, c, RGBA, true) }, (await (await import('../../lib/content')).loadAbout()).facts.map((f, i) => (i === 0 && bench.FACTS_VAL ? { ...f, v: bench.FACTS_VAL } : f)), bench.FACTS, bench.FACTS_MARK ?? 1) : null, lensM = new Float32Array(16);
   if (fx) (window as unknown as { FACTS_COST?: unknown }).FACTS_COST = fx.cost;
 
   /* ---------------------------------------------------------------- where things are */

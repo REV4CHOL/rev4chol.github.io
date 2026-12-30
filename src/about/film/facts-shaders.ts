@@ -49,7 +49,7 @@ void main() {
 export const BLOCKV = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; uniform mat4 uVP, uL; uniform float uT, uDeep, uFlight; uniform vec4 uLine[8]; uniform vec3 uFrom, uMid[8]; uniform float uOrbit; uniform float uLetterLine[48]; ${BONES}${HASH}
-out vec3 vN; out vec2 vQ; out float vZ; out float vHeat; out float vY; flat out ivec3 vI; flat out float vSize, vFly;
+out vec3 vN; out vec2 vQ; out float vZ; out float vHeat; out float vY; flat out ivec3 vI; flat out float vSize;
 mat3 spin(vec3 a, float r) { a = normalize(a); float c = cos(r), s = sin(r), k = 1.0 - c; return mat3(a.x * a.x * k + c, a.x * a.y * k + a.z * s, a.x * a.z * k - a.y * s, a.x * a.y * k - a.z * s, a.y * a.y * k + c, a.y * a.z * k + a.x * s, a.x * a.z * k + a.y * s, a.y * a.z * k - a.x * s, a.z * a.z * k + c); }
 const vec3 FN[5] = vec3[](vec3(0, 0, -1), vec3(1, 0, 0), vec3(-1, 0, 0), vec3(0, 1, 0), vec3(0, -1, 0));
 void main() {
@@ -63,14 +63,14 @@ void main() {
   // (some never lock: they go round their line for ever, behind it over its head and before it under its foot)
   if (aB.z > 1.5) { float on = smoothstep(0.0, 0.6, uT - L.x - 0.6), o = lot * 6.2832 + uOrbit * (0.30 + 0.35 * h1(lot * 5.0)) * (h1(lot * 3.0) > 0.25 ? 1.0 : -1.0); at = uMid[line] + vec3(cos(o) * (L.z * 1.10 + 3.0 + 5.0 * h1(lot * 41.0)), sin(o) * (L.w * 11.0 + 1.6 + 2.6 * h1(lot * 13.0)), sin(o) * (11.0 + 9.0 * h1(lot * 19.0))); R = spin(vec3(h1(lot * 2.0) - 0.5, h1(lot * 17.0) - 0.5, 0.4), uOrbit * (0.6 + lot) + lot * 40.0); l = R * (vec3(p.xy, p.z - 0.5) * size) * on; }
   vec3 w = at + M[0] * l.x + M[1] * l.y + normalize(M[2]) * length(M[0]) * l.z; vN = normalize(M[0] * dot(vec3(R[0].x, R[1].x, R[2].x), n) + M[1] * dot(vec3(R[0].y, R[1].y, R[2].y), n) + M[2] * dot(vec3(R[0].z, R[1].z, R[2].z), n));
-  float since = uT - L.x - aB.w * L.y - lot * 0.42 - uFlight; vHeat = aB.z > 1.5 ? 0.12 : s < 1.0 ? 0.85 - 0.35 * smoothstep(0.8, 1.0, s) : 0.5 * exp(-since * 2.6); vQ = q; vZ = p.z; vY = aA.y; vI = ivec3(b, int(aB.y + 0.5), f * 2 + (aB.z > 0.5 && aB.z < 1.5 ? 1 : 0)); vSize = size; vFly = s < 0.9 && aB.z < 1.5 ? 1.0 : 0.0; gl_Position = uVP * (uL * vec4(w, 1.0)); }`;
+  float since = uT - L.x - aB.w * L.y - lot * 0.42 - uFlight; vHeat = aB.z > 1.5 ? 0.12 : s < 1.0 ? 0.62 - 0.20 * smoothstep(0.8, 1.0, s) : 0.5 * exp(-since * 2.6); vQ = q; vZ = p.z; vY = aA.y; vI = ivec3(b, int(aB.y + 0.5), f * 2 + (aB.z > 0.5 && aB.z < 1.5 ? 1 : 0)); vSize = size; gl_Position = uVP * (uL * vec4(w, 1.0)); }`;
 export const BLOCKF = `${HEAD}${HASH}${STUFF}${SAYS}
-in vec3 vN; in vec2 vQ; in float vZ; in float vHeat; in float vY; flat in ivec3 vI; flat in float vSize, vFly; uniform float uT, uCap; uniform vec3 uSide[4];
+in vec3 vN; in vec2 vQ; in float vZ; in float vHeat; in float vY; flat in ivec3 vI; flat in float vSize; uniform float uT, uCap; uniform vec3 uSide[4];
 void main() { int f = vI.z >> 1; bool rim = (vI.z & 1) == 1; vec3 c; float up = clamp(vY / uCap + 0.5, 0.0, 1.0); vec2 cell = floor(vQ * vSize);
   if (f == 0) { c = stuff(vI.y) * 1.10 * (0.86 + 0.14 * up); vec2 d = min(vQ, 1.0 - vQ) * vSize; float edge = min(d.x, d.y); if (vI.y != 3) { if (edge < 0.32) c = vQ.x * vSize < 0.32 || (1.0 - vQ.y) * vSize < 0.32 ? c * 1.05 + vec3(0.12, 0.10, 0.20) : c * vec3(0.78, 0.73, 0.95); }
     if (rim && vI.y != 3) c = mix(c, vI.y == 0 ? vec3(0.62, 0.62, 1.9) : c * 1.5, 0.06 + 0.60 * step(0.70, n1(uT * 2.3 + float(vI.x) * 3.0 + vY * 0.23, 4.0))); }
   else { float k = floor(vZ * 6.0 + bayer(gl_FragCoord.xy * 0.5)) / 6.0, face = 0.62 + 0.46 * dot(normalize(vN), normalize(vec3(0.35, 0.80, -0.30))); c = (k < 0.34 ? mix(uSide[0], uSide[1], k / 0.34) : k < 0.7 ? mix(uSide[1], uSide[2], (k - 0.34) / 0.36) : mix(uSide[2], uSide[3], (k - 0.7) / 0.3)) * face; if (vI.y == 1) c = mix(c, vec3(1.0, 0.03, 0.13) * (0.14 + 0.9 * k), 0.75); if (vI.y == 2) c = mix(c, vec3(0.30, 0.72, 0.0) * (0.05 + 0.8 * k), 0.92); }
-  c = mix(c, f == 0 ? vec3(1.10, 0.86, 2.1) : vec3(0.46, 0.28, 1.8), clamp(vHeat, 0.0, 1.0)); oC = vec4(c, 1.0); says(${BODY} + vI.x, vFly > 0.5 ? 2 : 8); }`;
+  c = mix(c, f == 0 ? vec3(0.95, 0.72, 2.0) : vec3(0.26, 0.13, 1.35), clamp(vHeat, 0.0, 1.0)); oC = vec4(c, 1.0); says(${BODY} + vI.x, 8); }`;
 
 // ---------------------------------------------------------------- light: what comes after the focus
 /** Something solid may stand before it. And where HE stands before the hole (owner, 2026-12-30: "full focus on GOD"), what runs back to the hole runs
@@ -142,4 +142,4 @@ void main() { float s = seen(vD + 0.8); if (s <= 0.0) discard; float r = vR.y, a
 export const LABELV = `#version 300 es
 precision highp float; uniform mat4 uVP, uL; uniform vec4 uTile[3]; uniform vec3 uAt[3], uLx[3], uLy[3]; uniform vec2 uSheetSize; uniform float uLabelK[3]; out vec2 vT; out float vD; flat out float vK;
 void main() { int i = gl_VertexID / 6, k = gl_VertexID % 6; vec2 q = vec2(k == 1 || k == 2 || k == 4 ? 1.0 : 0.0, k == 2 || k == 4 || k == 5 ? 1.0 : 0.0); vec3 l = uAt[i] + uLx[i] * q.x * uTile[i].z + uLy[i] * q.y * uTile[i].w; vT = vec2(uTile[i].x + q.x * uTile[i].z, uTile[i].y + (1.0 - q.y) * uTile[i].w) / uSheetSize; vD = l.z; vK = uLabelK[i]; gl_Position = vK <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : uVP * (uL * vec4(l, 1.0)); }`;
-export const LABELF = `${HEAD}${DEEP} in vec2 vT; in float vD; flat in float vK; out vec4 oC; uniform sampler2D uSheet; void main() { if (seen(vD - 2.0) <= 0.0) discard; vec4 t = texture(uSheet, vT); float white = clamp((t.r - 0.12) / 0.80, 0.0, 1.0); oC = vec4(vec3(0.62, 1.0, 0.0) * 1.05 * white * vK, t.a * vK); }`;
+export const LABELF = `${HEAD}${DEEP} in vec2 vT; in float vD; flat in float vK; out vec4 oC; uniform sampler2D uSheet; void main() { float z = texelFetch(uDepth, ivec2(gl_FragCoord.xy * uSS), 0).x; if (z < 1.0 && uNF.x * uNF.y / (uNF.y - z * (uNF.y - uNF.x)) < vD - 2.4) discard; vec4 t = texture(uSheet, vT); float white = clamp((t.r - 0.12) / 0.80, 0.0, 1.0); oC = vec4(vec3(0.62, 1.0, 0.0) * 1.05 * white * vK, t.a * vK); }`;
