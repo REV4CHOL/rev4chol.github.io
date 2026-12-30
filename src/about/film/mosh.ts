@@ -153,6 +153,28 @@ export function datamosh(from: HTMLCanvasElement, to: Painted, opts: MoshOptions
   }));
 }
 
+function linked(gl: WebGL2RenderingContext, src: string): WebGLProgram {
+  const p = gl.createProgram()!;
+  for (const [kind, text] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, src]] as const) {
+    const x = gl.createShader(kind)!;
+    gl.shaderSource(x, text);
+    gl.compileShader(x);
+    gl.attachShader(p, x);
+  }
+  gl.linkProgram(p);
+  return p;
+}
+
+/** Has the browser make the glass's three programs ahead of the press, on a glass of its own (it keeps what it has made
+ *  once): made at the press they held one frame of the flight for some 80 ms. Nothing here waits for them. */
+export function warmMosh(): void {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) return;
+  for (const src of [TAKE, STEP, SHOW]) linked(gl, src);
+  gl.flush();
+  setTimeout(() => gl.getExtension('WEBGL_lose_context')?.loseContext(), 3000);
+}
+
 interface Mosher { take(from: TexImageSource): void; step(was: number, now: number): void; show(now: number): void; lost(): boolean; free(): void }
 
 function mosher(glass: HTMLCanvasElement, to: Painted): Mosher | null {
@@ -163,18 +185,8 @@ function mosher(glass: HTMLCanvasElement, to: Painted): Mosher | null {
   if (!gl) return null;
   const block = blockSize(h), plan = moshPlan(w, h, block);
 
-  const shader = (kind: number, src: string): WebGLShader => {
-    const x = gl.createShader(kind)!;
-    gl.shaderSource(x, src);
-    gl.compileShader(x);
-    return x;
-  };
-  const vert = shader(gl.VERTEX_SHADER, VERT);
   const program = (src: string) => {
-    const p = gl.createProgram()!;
-    gl.attachShader(p, vert);
-    gl.attachShader(p, shader(gl.FRAGMENT_SHADER, src));
-    gl.linkProgram(p);
+    const p = linked(gl, src);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? 'no program');
     gl.useProgram(p);
     const at = (n: string) => gl.getUniformLocation(p, n);
