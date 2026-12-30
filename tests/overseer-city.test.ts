@@ -75,7 +75,13 @@ describe('its solids', () => {
       for (let v = p.vertex[0]; v < p.vertex[0] + p.vertex[1]; v++) { const b = all[facing[v * 16 + 11]]; for (let k = 0; k < 3; k++) { const c = corners[v * 8 + k] / city.unit; b[k] = Math.min(b[k], c); b[k + 3] = Math.max(b[k + 3], c); } }
       return all;
     });
-    for (let t = STILL; t < STILL + LAP; t += 1.7) platesAt(t).forEach((p, i) => {
+    // (all the way round, and in the last kept moment before each loop leaps, where a part goes on past what is kept)
+    const when = Array.from({ length: Math.ceil(LAP / 1.7) }, (_, i) => STILL + i * 1.7), leaps = [...new Set(city.plates.flatMap((q) => Array.from({ length: q.parts * MOMENTS }, (_, n) => {
+      const at = (i: number): number => ways[((q.pose + Math.floor(n / MOMENTS)) * MOMENTS + (i % MOMENTS)) * OF_ONE + 9] / city.unit, i = n % MOMENTS;
+      return Math.abs(at(i + 1) - at(i)) > 4 ? i : -1; })).filter((i) => i >= 0))];
+    expect(leaps.length).toBeGreaterThan(2);
+    for (let n = 0; n * city.period < LAP; n++) for (const i of leaps) when.push((Math.ceil(STILL / city.period) + n) * city.period + ((i + 0.98) * city.period) / MOMENTS);
+    for (const t of when) platesAt(t).forEach((p, i) => {
       const { ahead, up, side } = turnAt(p.a), [bx, by, bw, bh] = SIDES[p.before ? 1 : 0], q = city.plates[i];
       for (let k = 0; k < q.parts; k++) partAt(ways, q.pose + k, t, parts, 12 * (k + 1));
       boxes[i].forEach((b, k) => { if (b[0] > b[3]) return; for (let c = 0; c < 8; c++) {

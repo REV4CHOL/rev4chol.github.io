@@ -61,7 +61,8 @@ export const LAP = (TURN * R.rx) / SPEED;
 /** How many moments of a part's way are kept, and the numbers of each: its turn row by row, then its place. */
 export const MOMENTS = 64, OF_ONE = 12;
 /** A part that moves farther than this between two moments (dots), or turns farther (a third of a right angle; as the sum of a turn's cosines), has
- *  jumped back to where it looks the same (a row of people, one place on; a wheel, some spokes on): it holds, and is there. */
+ *  jumped back to where it looks the same (a row of people, one place on; a wheel, some spokes on): it goes on as it went, and is there. (It
+ *  held still until 2026-12-30: every row stopped for a quarter of a second, then leapt.) */
 const JUMP = 8 * R.size, FLIP = 2.7;
 /** How alike two turns are: 3 the same, 1 a right angle apart. */
 function alike(poses: Int16Array, a: number, b: number): number {
@@ -73,8 +74,11 @@ function alike(poses: Int16Array, a: number, b: number): number {
 export function partAt(poses: Int16Array, first: number, t: number, out: Float32Array, to: number): void {
   const u = ((((t / city.period) % 1) + 1) % 1) * MOMENTS, i = Math.floor(u) % MOMENTS;
   const a = (first * MOMENTS + i) * OF_ONE, b = (first * MOMENTS + ((i + 1) % MOMENTS)) * OF_ONE;
-  const far = Math.hypot(poses[b + 9] - poses[a + 9], poses[b + 10] - poses[a + 10], poses[b + 11] - poses[a + 11]) / city.unit, still = far > JUMP || alike(poses, a, b) < FLIP, k = still ? 0 : u - Math.floor(u);
-  const mix = (n: number): number => poses[a + n] * (1 - k) + poses[b + n] * k;
+  const far = Math.hypot(poses[b + 9] - poses[a + 9], poses[b + 10] - poses[a + 10], poses[b + 11] - poses[a + 11]) / city.unit, k = u - Math.floor(u);
+  const o = (first * MOMENTS + ((i + MOMENTS - 1) % MOMENTS)) * OF_ONE, leaps = far > JUMP || alike(poses, a, b) < FLIP;
+  // (from the moment before, if it came from there in no leap of its own)
+  const goes = leaps && alike(poses, o, a) >= FLIP && Math.hypot(poses[a + 9] - poses[o + 9], poses[a + 10] - poses[o + 10], poses[a + 11] - poses[o + 11]) / city.unit <= JUMP;
+  const mix = (n: number): number => (leaps ? poses[a + n] + (goes ? (poses[a + n] - poses[o + n]) * k : 0) : poses[a + n] * (1 - k) + poses[b + n] * k);
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 3; col++) out[to + row * 4 + col] = mix(row * 3 + col) / 16384;
     out[to + row * 4 + 3] = mix(9 + row) / city.unit;
