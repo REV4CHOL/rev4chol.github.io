@@ -175,19 +175,21 @@ describe('what takes the beds down', () => {
 });
 
 describe('what comes by itself', () => {
-  const dice = () => 0.5;
   it('he passes before the hole: once a lap', () => {
     const m = new Moments(), got: number[] = [];
-    for (let t = 0; t < 200; t += 1 / 15) { const lap = t % 66, e = lap > 58.5 && lap < 64.5 ? Math.sin(((lap - 58.5) / 6) * Math.PI) : 0; if (m.next(heard(4, { eclipse: e }), t, dice) === 'eclipse') got.push(lap); }
+    for (let t = 0; t < 200; t += 1 / 15) { const lap = t % 66, e = lap > 58.5 && lap < 64.5 ? Math.sin(((lap - 58.5) / 6) * Math.PI) : 0; if (m.next(heard(4, { eclipse: e }), t) === 'eclipse') got.push(lap); }
     expect(got.length).toBe(3);
     for (const l of got) expect(l).toBeCloseTo(58.6, 0);
   });
-  const said = (stop: number, more: (t: number) => Partial<Heard> = () => ({}), secs = 60) => { const m = new Moments(), out: [string, number][] = []; for (let t = 0; t < secs; t += 1 / 15) { const c = m.next(heard(stop, more(t)), t, () => (t * 7.3) % 1); if (c) out.push([c, t]); } return out; };
-  it('the signal goes out every 5 to 7 s at the last stop, and nowhere else', () => {
-    const calls = said(LAST);
-    expect(calls.every(([c]) => c === 'call')).toBe(true);
-    calls.slice(1).forEach(([, t], i) => { const g = t - calls[i][1]; expect(g).toBeGreaterThan(4.9); expect(g).toBeLessThan(7.2); });
+  const said = (stop: number, more: (t: number) => Partial<Heard> = () => ({}), secs = 60) => { const m = new Moments(), out: [string, number][] = []; for (let t = 0; t < secs; t += 1 / 15) { const c = m.next(heard(stop, more(t)), t); if (c) out.push([c, t]); } return out; };
+  it('the signal rings ONCE at the last stop, as it comes up, and nowhere else; again only for whoever left and came back (owner 2026-12-31: "get rid of the subsequent bell ringing ... only one bell ring at the start is enough")', () => {
+    const calls = said(LAST, () => ({}), 200);
+    expect(calls.length).toBe(1);
+    expect(calls[0][0]).toBe('call'); expect(calls[0][1]).toBeGreaterThan(1.5); expect(calls[0][1]).toBeLessThan(2.5);
     for (let p = 0; p < LAST; p++) expect(said(p)).toEqual([]);
+    const m = new Moments(), got: string[] = [];
+    for (let t = 0; t < 40; t += 1 / 15) { const c = m.next(heard(t > 15 && t < 20 ? LAST - 1 : LAST), t); if (c === 'call') got.push(c); }
+    expect(got.length).toBe(2);
   });
   it('the energy goes through him: once for each front, in the rooms too, never two within 1.5 s', () => {
     for (const stop of [0, 3, 5]) expect(said(stop, (t) => ({ pulse: 4 + Math.floor(t / 4) })).map(([c, t]) => [c, Math.round(t)])).toEqual(Array.from({ length: 14 }, (_, i) => ['pulse', 4 * (i + 1)]));
@@ -203,10 +205,10 @@ describe('what comes by itself', () => {
   });
   it('a hologram that comes up says so once; the one that stood at the start does not', () => {
     const m = new Moments(), got: (Cue | null)[] = [];
-    for (let i = 0; i <= 600; i++) got.push(m.next(heard(0, { place: (i / 600) * 9 }), i / 15, dice));
+    for (let i = 0; i <= 600; i++) got.push(m.next(heard(0, { place: (i / 600) * 9 }), i / 15));
     expect(got.filter((c) => c === 'holo-on').length).toBe(2);
   });
-  it('nothing in the flight', () => { const m = new Moments(); for (let t = 0; t < 60; t++) expect(m.next(heard(9, { flying: t / 10, eclipse: t % 2, pulse: t, turning: t % 2 }), t, dice)).toBe(null); });
+  it('nothing in the flight', () => { const m = new Moments(); for (let t = 0; t < 60; t++) expect(m.next(heard(9, { flying: t / 10, eclipse: t % 2, pulse: t, turning: t % 2 }), t)).toBe(null); });
 });
 
 describe('what is fetched and held', () => {

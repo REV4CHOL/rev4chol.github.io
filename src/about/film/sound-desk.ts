@@ -125,7 +125,7 @@ export class Desk {
     // (a knock's own weight comes a little after its file begins: that is what meets the joint)
     const first = now + this.hitOf('knock-a');
     for (let t = this.rails.next(first, first + AHEAD); t === t; t = this.rails.next(first, first + AHEAD)) if (m.knock > 0.02) this.knock(t, m.knock, 0.3 * h.house.pan);
-    const cue = this.moments.next(h, now, this.dice);
+    const cue = this.moments.next(h, now);
     if (!cue) return;
     const his = cue in HIS;
     this.play(cue, his ? { pan: 0.7 * h.him.pan, dull: m.outCut, gain: (HIS[cue] ?? 1) * (0.45 + 0.55 * Math.min(1, m.outCut / 6000)) } : cue === 'call' ? { pan: 0.15, gain: 0.42 } : { pan: 0.4 * h.house.pan });
