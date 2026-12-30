@@ -481,6 +481,8 @@ function somewhere(d: Den, n: number): P[] {
   }
   return out;
 }
+/** ...and every one he could walk to. */
+const everywhere = (d: Den): P[] => { const home = d.area[nearest(d, d.bear)]; return d.ground.filter((i) => d.area[i] === home).map((i) => mid(d.grid, i)); };
 /** Points a step apart along a film's side, past its corners by none, clear by `off` beyond (or short of) it. */
 interface Edge { i: number; axis: 'u' | 'v'; side: 'far' | 'near'; edge: P; p: P }
 function along(d: Den, axis: 'u' | 'v', side: 'far' | 'near', films = false, hides = false): Edge[] {
@@ -675,8 +677,10 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       return ok();
     }
     default: { // what he can do anywhere
-      const all = here ? [] : somewhere(d, 90).map((p) => ({ p })).filter(({ p }) => Math.hypot(p.u - b.u, p.v - b.v) > cells(d, 4)), high = all.filter(({ p }) => airy(d, act, p) && sees(d, s, p) > STAGE), seen = (high.length ? high : all).filter(({ p }) => sees(d, s, p) > 0.95);
-      const way = pick(d, reachable(d, s, seen)) ?? pick(d, reachable(d, s, high)) ?? pick(d, reachable(d, s, all));
+      // (every place of his ground is looked at, not some of them: where he is seen whole there may be few. What he does flies high: rather there)
+      const all = here ? [] : everywhere(d).filter((p) => Math.hypot(p.u - b.u, p.v - b.v) > cells(d, 4)).map((p) => ({ p, w: sees(d, s, p) })).filter((o) => o.w > STAGE), high = all.filter(({ p }) => airy(d, act, p));
+      const from = (list: typeof all): typeof all => { const most = Math.max(...list.map((o) => o.w)); return list.filter((o) => o.w > most - 0.08); };
+      const way = pick(d, reachable(d, s, from(high))) ?? pick(d, reachable(d, s, from(all))) ?? pick(d, reachable(d, s, all));
       if (!here && (way ? sees(d, s, way.p) : free(d, b) ? sees(d, s, b) : 0) < STAGE) return false; // (he plays where he is seen as well as this window allows, and on free ground)
       if (way) begin(way.legs);
       q.here(WIDE[act] ?? 0);
@@ -814,7 +818,7 @@ const idle = (b: Bear): boolean => { const n = b.queue[0]; return !n || n.k === 
  *  long as he holds nothing, hides behind nothing, and walks or sits quietly where no film lies over more of him than his feet. */
 function loose(d: Den): boolean {
   const b = d.bear, f = b.fx, n = b.queue[0];
-  return idle(b) || ((n.k === 'go' || n.k === 'ring' || /^(rest|wave|look|film|gaze|giggle)/.test(b.clip)) && !f.mask && !f.pane && !f.cord && !f.dark && f.lent < 0 && f.hold < 0 && b.sunk === 0 && (free(d, b) || fits(d, b, 0, -20)));
+  return idle(b) || ((n.k === 'go' || n.k === 'ring' || /^(rest|wave|look|film|gaze|giggle|wobble)/.test(b.clip)) && !f.mask && !f.pane && !f.cord && !f.dark && f.lent < 0 && f.hold < 0 && b.sunk === 0 && (free(d, b) || fits(d, b, 0, -20)));
 }
 
 /** Where on him this point of the world falls: his head, his nose, his tummy, the box he hides in; null beside him. */
