@@ -249,8 +249,8 @@ export const CAB: readonly string[] = [
   '#rBBBbBb#', '#rBBBbBb#', '#rrrrrrr#', 'oooooooo.', '########r', 'rv#..#rv#', 'vb#..#vb#',
 ];
 
-/** The inks, [ahead, been, here]. Ahead all is asleep: the windows are not there at all, and what glows later is a violet
- *  shape; been, they are lit and gold; here, everything burns and the lamp and the deck are lime. */
+/** The inks, [ahead, been, here]. Ahead all is asleep: no windows and no lamp on its mast, and what glows later is a violet
+ *  shape; been, they are there, lit and gold; here, everything burns and the lamp and the deck are lime. */
 const LIME = '#C8FF00', GOLD = '#F0B03A';
 const INK: Readonly<Record<string, readonly [string, string, string]>> = {
   '#': ['#07050F', '#07050F', '#07050F'],
@@ -267,7 +267,7 @@ const INK: Readonly<Record<string, readonly [string, string, string]>> = {
   v: ['#4A3E7C', '#7462BC', '#A08CFF'],
   s: ['#0B0818', '#0B0818', '#0B0818'],
   o: ['#30275B', '#7A66AE', LIME],
-  l: ['#4F437F', GOLD, LIME],
+  l: ['', GOLD, LIME],
 };
 
 /** Every dot of the sheet, one by one: a row a state; the ten buildings, the car under them, the machine house's long side
@@ -275,7 +275,7 @@ const INK: Readonly<Record<string, readonly [string, string, string]>> = {
 export const LONG_W = 120, SHEET_W = CELL_W * (CITY.length + 1) + LONG_W + CAB_W, SHEET_H = CELL_H * STATES.length;
 export function sheetDots(dot: (x: number, y: number, colour: string, a: number) => void): void {
   STATES.forEach((_, s) => {
-    const draw = (rows: readonly string[], x: number, y: number) => rows.forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.') dot(x + i, s * CELL_H + y + j, INK[c][s], 1); }));
+    const draw = (rows: readonly string[], x: number, y: number) => rows.forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.' && INK[c][s]) dot(x + i, s * CELL_H + y + j, INK[c][s], 1); }));
     CITY.forEach((rows, n) => {
       draw(rows, n * CELL_W, TOP);
       // (the lamp's light round it)

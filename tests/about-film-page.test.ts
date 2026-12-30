@@ -238,7 +238,7 @@ describe("the visitor's hands", () => {
     expect(trail).toContain("row.dataset.cursor = '';");
     expect(film).toContain('data-cursor=""');
     expect(css).toMatch(/\.f-box canvas \{[^}]*pointer-events: none/); // (over a canvas the cursor leaves the tag to the canvas: src/shell/cursor.ts)
-    expect(css).toMatch(/\.f-trail button \{[^}]*min-width: calc\(32px \* var\(--f-k\)\); height: calc\(27 \* var\(--d\)\)/); // (54 px of its own dots)
+    expect(css).toMatch(/\.f-trail button \{[^}]*min-width: calc\(32px \* var\(--f-k\)\); height: max\(calc\(27 \* var\(--d\)\), var\(--f-press\)\)/); // (27 of its own dots, and never less than a finger's 44 px)
     expect(css).toContain('.f-trail button:focus-visible {');
     expect(trail).toContain("id('f-signal').before(row);"); // (Tab meets the row first: the signal's focus takes the film to its end)
   });

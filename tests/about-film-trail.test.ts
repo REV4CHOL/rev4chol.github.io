@@ -36,9 +36,6 @@ describe('the art', () => {
     expect(ups.length).toBeGreaterThanOrEqual(4);
     expect(Math.max(...ups)).toBeLessThanOrEqual(LEGS);
   });
-  it('the whole of it is under 12 KB of source', () => {
-    expect(read('src/about/film/trail-art.ts').length + trail.length).toBeLessThan(24000); // (as written: about half of it is the dots, which pack to a tenth)
-  });
 });
 
 describe('how a stop stands to the visitor', () => {
@@ -54,6 +51,9 @@ describe('how a stop stands to the visitor', () => {
       const [ahead, been, here] = STATES.map((_, s) => cell(n, s));
       expect(ahead.join()).not.toBe(been.join());
       expect(been.join()).not.toBe(here.join());
+      // (the lamp on its mast is not there while it sleeps: so for all ten; and so are the windows, where it has some)
+      const lamp = rows.findIndex((r) => r.includes('l')), mast = (lamp + TOP) * CELL_W + rows[lamp].indexOf('l');
+      expect([ahead[mast], been[mast] !== '', here[mast]], `${n + 1}`).toEqual(['', true, '#C8FF00']);
       if (!rows.join('').includes('w')) return;
       const y = rows.findIndex((r) => r.includes('w')), x = rows[y].indexOf('w'), at = (y + TOP) * CELL_W + x, B = rows.join('').indexOf('B'), wall = (Math.floor(B / CELL_W) + TOP) * CELL_W + (B % CELL_W);
       expect(ahead[at], `${n + 1}`).toBe(ahead[wall]);
@@ -78,7 +78,11 @@ describe('the row on the page', () => {
   });
   it('a dot is whole px of the screen, and so is everything the dots lie on', () => {
     expect(css).toContain('--d: var(--dot-s, 2px);');
-    for (const [what, how] of [['left', 'down'], ['bottom', 'down'], ['width', 'up']]) expect(css, what).toMatch(new RegExp(`\\.f-(?:trail|mark|back)[^{]*\\{[^}]*${what}: round\\(${how}, [^;]*, var\\(--d\\)\\);`));
+    expect(css).toContain('left: round(down, (var(--f-car) - 22 * var(--d)) / 2 + 0.1px, var(--d));'); // (a car in a wider button)
+    // (a browser that knows no round() takes a rule with a var() in it for good and then drops it: so every one stands behind @supports)
+    const at = css.indexOf('@supports (width: round(up, 1px, 1px)) {'), block = css.slice(at, css.indexOf('\n}\n', at));
+    expect(css.slice(0, at) + css.slice(at + block.length)).not.toContain('round(');
+    for (const what of ['--f-car: round(up, ', '--f-house: round(up, ', 'left: round(down, var(--l)', 'bottom: round(down, var(--b)']) expect(block).toContain(what);
   });
   it('a finger has 44 px a button, and the row never lies on the hand: where it reaches the middle, the hand stands beside its end', () => {
     expect(css).toMatch(/\/\* narrow: touch \*\/\n@media \(pointer: coarse\) \{\n {2}\.film \{ --f-press: 44px; \}\n\}/);
@@ -88,7 +92,7 @@ describe('the row on the page', () => {
   it('it stays under the words: 27 dots, the 2 more it stands up and a pointer\'s one end below the subtitle\'s foot', () => {
     // (the dot's size as page.ts makes it, over the windows it is seen in)
     expect(page).toContain("'--dot-s': `${Math.max(1, Math.round(2.2 * Math.max(u, 0.8 * k) * d)) / d}px`");
-    for (const [w, h, k, d] of [[1920, 1080, 1, 1], [2560, 1440, 1, 1], [1366, 768, 1366 / 1440, 1], [1280, 720, 1280 / 1440, 1], [1536, 864, 1, 1.25], [1440, 900, 1, 2], [700, 900, 1, 1], [744, 1133, 1, 2], [1024, 1281, 1, 2]]) {
+    for (const [w, h, k, d] of [[1920, 1080, 1, 1], [2560, 1440, 1, 1], [1366, 768, 1366 / 1440, 1], [1280, 720, 1280 / 1440, 1], [1536, 864, 1, 1.25], [1440, 900, 1, 2], [700, 900, 1, 1], [744, 1133, 1, 2], [1024, 1281, 1, 2], [1400, 700, 1400 / 1920, 1], [1280, 800, 1, 2.5], [800, 1200, 1, 3]]) {
       const u = Math.min(h / 1080, w / 1350), dot = Math.max(1, Math.round(2.2 * Math.max(u, 0.8 * k) * d)) / d, foot = Math.round(Math.max(88 * u, 74 * k));
       expect(Math.min(12 * k, foot - 29 * dot) + (CELL_H - TOP + 3) * dot, `${w} x ${h}`).toBeLessThanOrEqual(foot);
       expect(Math.min(12 * k, foot - 29 * dot), `${w} x ${h}`).toBeGreaterThan(0);

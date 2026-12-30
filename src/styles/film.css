@@ -88,12 +88,12 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 3.5
 /* ---- the row of the stops, at the foot's left under the site's name: THE CITY ON ITS RAIL (owner, 2026-12-31: "current one
    looks too generic and simple"). Ten buildings on their cars and the machine house that goes back, one drawn sheet
    (src/about/film/trail-art.ts: 371 x 81 dots; a column of 22 a car, a row of 27 for ahead, been and here). All in whole dots
-   of the hand's own size, so that a dot is a dot (0.1 px less before it is rounded up: 22 dots of 1.6 px must stay 22). Where the row reaches the window's middle (an upright tablet, a narrow
+   of the hand's own size, so that a dot is a dot. Where the row reaches the window's middle (an upright tablet, a narrow
    window) the hand stands beside its end ---- */
 .film {
-  --f-press: calc(32px * var(--f-k)); --f-car: max(calc(22 * var(--dot-s, 2px)), var(--f-press));
+  --f-press: calc(32px * var(--f-k)); --f-wide: max(calc(22 * var(--dot-s, 2px)), var(--f-press)); --f-car: var(--f-wide);
   /* (a letter of its word is 9.9 px wide with the space after it; the house round the word takes 15 dots) */
-  --f-house: max(calc(40 * var(--dot-s, 2px)), calc(15 * var(--dot-s, 2px) + var(--f-letters, 6) * 9.9px * var(--f-k)));
+  --f-long: max(calc(40 * var(--dot-s, 2px)), calc(15 * var(--dot-s, 2px) + var(--f-letters, 6) * 9.9px * var(--f-k))); --f-house: var(--f-long);
   --f-row: calc(22px * var(--f-k) + 10 * var(--f-car) + var(--f-house));
 }
 /* narrow: touch */
@@ -103,28 +103,29 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 3.5
 .f-cue { left: max(50%, calc(var(--f-row) + 20 * var(--dot-s, 2px))); }
 .f-trail {
   --d: var(--dot-s, 2px); position: fixed; z-index: 3; display: flex; cursor: default;
-  left: calc(22px * var(--f-k)); left: round(down, calc(22px * var(--f-k)), var(--d));
-  bottom: min(12px * var(--f-k), var(--f-foot, 88px) - 29 * var(--d)); bottom: round(down, min(12px * var(--f-k), var(--f-foot, 88px) - 29 * var(--d)), var(--d));
+  --l: calc(22px * var(--f-k)); --b: min(12px * var(--f-k), var(--f-foot, 88px) - 29 * var(--d)); left: var(--l); bottom: var(--b);
 }
 .f-trail::before {
   content: ''; position: fixed; z-index: -1; left: 0; bottom: 0; width: calc(var(--f-row) + 150px * var(--f-k)); height: var(--f-foot, 88px); pointer-events: none; /* (it ends under the subtitle, which it would dim) */
   background: linear-gradient(to top, rgba(var(--f-ink), 0.74), rgba(var(--f-ink), 0.64) 62%, rgba(var(--f-ink), 0.26) 82%, transparent);
   -webkit-mask: linear-gradient(90deg, #000 78%, transparent); mask: linear-gradient(90deg, #000 78%, transparent);
 }
-/* the rail, and its ties, which go by while the camera is on its way */
-.f-ties { position: absolute; left: 0; right: 0; bottom: 0; height: calc(2 * var(--d)); overflow: hidden; background: linear-gradient(#7A69BC 0 0) 0 0 / 100% var(--d) no-repeat; }
+/* the rail, and its ties, which go by while the camera is on its way; over it the bar the cars are coupled by, seen where a finger's width parts them */
+.f-ties { position: absolute; left: 0; right: 0; bottom: 0; height: calc(5 * var(--d)); overflow: hidden; background: linear-gradient(#4A3E7C 0 0) 0 calc(1 * var(--d)) / 100% var(--d) no-repeat, linear-gradient(#7A69BC 0 0) 0 calc(3 * var(--d)) / 100% var(--d) no-repeat; }
 .f-ties::before { content: ''; position: absolute; left: 0; right: calc(-4 * var(--d)); bottom: 0; height: var(--d); background: repeating-linear-gradient(90deg, #4A3E7C 0 calc(2 * var(--d)), transparent 0 calc(4 * var(--d))); }
 .film[data-moving] .f-ties::before { animation: f-ties 0.32s steps(4) infinite; }
 @keyframes f-ties { to { translate: calc(-4 * var(--d)); } }
 
-.f-trail button { position: relative; z-index: 0; box-sizing: border-box; min-width: calc(32px * var(--f-k)); height: calc(27 * var(--d)); padding: 0; border: 0; background: none; color: var(--bone); cursor: pointer; }
-.f-trail .f-mark { width: var(--f-car); width: round(up, var(--f-car) - 0.1px, var(--d)); }
+.f-trail button { position: relative; z-index: 0; box-sizing: border-box; min-width: calc(32px * var(--f-k)); height: max(calc(27 * var(--d)), var(--f-press)); padding: 0; border: 0; background: none; color: var(--bone); cursor: pointer; }
+.f-trail .f-mark { width: var(--f-car); }
 .f-trail button::before, .f-trail button::after {
-  --col: 0; content: ''; position: absolute; left: 0; top: 0; width: calc(22 * var(--d)); height: calc(27 * var(--d)); image-rendering: pixelated;
+  --col: 0; content: ''; position: absolute; left: 0; bottom: 0; width: calc(22 * var(--d)); height: calc(27 * var(--d)); image-rendering: pixelated;
   background: var(--city) calc(var(--col) * -1 * var(--d)) calc(var(--is, 0) * -27 * var(--d)) / calc(371 * var(--d)) calc(81 * var(--d)) no-repeat;
 }
 .f-mark[data-is="been"] { --is: 1; }
 .f-mark[data-is="here"] { --is: 2; }
+/* (a button wider than its car has it in its middle, by whole dots) */
+.f-trail .f-mark::before, .f-trail .f-mark::after { left: calc((var(--f-car) - 22 * var(--d)) / 2); }
 /* the car stays on the rail; the building on it stands up on its legs, higher where the film is, a dot for a pointer */
 .f-trail .f-mark::before { --col: 220; }
 .f-trail .f-mark::after { --col: calc(22 * var(--n, 0)); translate: 0 calc(-1 * var(--up, 0) * var(--d)); transition: translate 0.12s steps(2); }
@@ -132,7 +133,7 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 3.5
 
 /* the machine house: asleep at the first stop, where there is no way back */
 .f-trail .f-back {
-  visibility: hidden; pointer-events: none; width: var(--f-house); width: round(up, var(--f-house) - 0.1px, var(--d)); padding: calc(10 * var(--d)) calc(10 * var(--d)) calc(7 * var(--d)) calc(4 * var(--d));
+  visibility: hidden; pointer-events: none; width: var(--f-house); padding: calc(10 * var(--d)) calc(10 * var(--d)) calc(7 * var(--d)) calc(4 * var(--d));
   font: 500 calc(12px * var(--f-k)) / calc(10 * var(--d)) var(--f-micro); letter-spacing: 0.14em; white-space: nowrap; text-align: center;
 }
 .f-trail .f-back.is-there { --is: 1; visibility: visible; pointer-events: auto; }
@@ -148,6 +149,13 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 3.5
 .f-trail .f-mark:active { --up: 0; }
 .f-trail .f-back:active { color: var(--f-lime); }
 .f-trail button:focus-visible { z-index: 1; outline: 2px solid var(--bone); outline-offset: 0; box-shadow: 0 0 0 5px rgba(var(--f-ink), 0.8); }
+/* everything the dots lie on is whole dots too (0.1 px aside: 22 dots of 1.6 px must stay 22, not a hair more and so 23); an old
+   browser that cannot round draws the edges of a dot a little soft */
+@supports (width: round(up, 1px, 1px)) {
+  .film { --f-car: round(up, var(--f-wide) - 0.1px, var(--dot-s, 2px)); --f-house: round(up, var(--f-long) - 0.1px, var(--dot-s, 2px)); }
+  .f-trail { left: round(down, var(--l) + 0.1px, var(--d)); bottom: round(down, var(--b) + 0.1px, var(--d)); }
+  .f-trail .f-mark::before, .f-trail .f-mark::after { left: round(down, (var(--f-car) - 22 * var(--d)) / 2 + 0.1px, var(--d)); }
+}
 /* (no sheet could be drawn: a plain mark a stop) */
 .f-trail.is-bare .f-mark::after { top: 50%; height: calc(2 * var(--d)); left: calc(4 * var(--d)); width: calc(14 * var(--d)); background: var(--bone); }
 .f-trail.is-bare .f-mark[aria-current]::after { background: var(--f-lime); }
