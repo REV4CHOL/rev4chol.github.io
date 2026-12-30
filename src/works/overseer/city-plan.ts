@@ -11,11 +11,11 @@ const { ring: R } = deep, TURN = 2 * Math.PI;
 const tilt = Math.asin(R.ry / R.rx), roll = (R.roll * Math.PI) / 180;
 const [ct, st, cr, sr] = [Math.cos(tilt), Math.sin(tilt), Math.cos(roll), Math.sin(roll)];
 
-/** Dots a second along the rails: slow, as something large is. */
-export const SPEED = 20;
-/** It is drawn this often, a second, at LITE, BALANCED and FULL: a dot a picture at FULL, two at BALANCED, three at LITE. */
-export const RUNS = [SPEED / 3, SPEED / 2, SPEED] as const;
-/** Where its front is as the floor opens; ten seconds on, all of it stands before him. */
+/** Dots a second along the rails (owner, 2026-12-30: "The train need to go x2.5 faster"; it was 20). */
+export const SPEED = 50;
+/** It is drawn this often, a second, at LITE, BALANCED and FULL: a dot a picture at FULL, two at BALANCED, five at LITE. */
+export const RUNS = [SPEED / 5, SPEED / 2, SPEED] as const;
+/** Where its front is as the floor opens; four seconds on, all of it stands before him. */
 const FRONT = (76 * Math.PI) / 180;
 /** The plates glide this far over the rails. */
 const OVER = 2;

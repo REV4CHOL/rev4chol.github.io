@@ -90,7 +90,7 @@ describe('the build writes each file\'s version into every page but the archived
     const meta = dataVersions();
     expect(meta).toBe(`site:${hex8('site.json')},projects:${hex8('projects.json')},about:${hex8('about/about.json')}`);
     expect(readDataVersions(meta)).toEqual({ site: hex8('site.json'), projects: hex8('projects.json'), about: hex8('about/about.json') });
-  });
+  }, 30_000); // (it reads the whole build's config, which takes its time on a busy machine)
 
   it('a Windows checkout (CR LF) and the deploy (LF) write the same versions; about.json, optional, may be absent', async () => {
     const { dataVersions } = await import('../vite.config');

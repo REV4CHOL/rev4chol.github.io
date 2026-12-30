@@ -142,7 +142,7 @@ def tug(n):
     if m<16: stars(P,m,2)
     return P
 def wobble(n): P=card(); w=round(5*sn(n/9)); stand(P,X,G,near=(-3,0),far=(3,6 if (n//3)%2 else 0),sway=w,arms=(150+45*sn(n/7),30+45*sn(n/7)),tilt=2*w,eye='wide',mouth='oh'); return P
-CASTJ=json.load(open(os.path.join(HERE,'../../src/lib/cast.json'),encoding='utf8'))['figures']; CASTP=Image.open(os.path.join(HERE,'../../public/content/figures/cast.png')).convert('RGBA')
+CASTJ=json.load(open(os.path.join(HERE,'../../src/lib/cast.json'),encoding='utf8'))['figures']; CASTP=Image.open(os.path.join(HERE,'../figures/cast.png')).convert('RGBA')
 def robot(name,clip,n): f=CASTJ[name]; q=f['clips'][clip]; q=q[n%len(q)]; im=CASTP.crop((q['x'],q['y'],q['x']+f['w'],q['y']+f['h'])); return im.crop(im.getbbox())
 HEART=['.##.##.','#######','#######','.#####.','..###..','...#...']
 def hug(n):

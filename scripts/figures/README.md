@@ -2,8 +2,10 @@
 
 The site's 3D-pixel figures (the electric sheep and its kin) are real three.js rigs. THE LIST draws its own live
 (`src/works/list-machines.ts`). Everything else plays them as baked sprite frames: `npm run figures` photographs every
-clip of every figure in `rigs/` with THE LIST's own shader and writes one atlas (`public/content/figures/cast.png`)
-and its map (`src/lib/cast.json`). Nothing in this folder ships.
+clip of every figure in `rigs/` with THE LIST's own shader and writes one atlas (`cast.png`, here) and its map
+(`src/lib/cast.json`); `light.mjs` then puts it in the black hole's light, and that is the one the floor shows
+(`public/content/figures/cast.png`). `npm run figures:light` does the second half alone, in seconds. Nothing in this
+folder ships.
 
 ## A figure is one file in `rigs/`
 
@@ -80,7 +82,7 @@ writes `sheet.png` there (every frame at three times on the void, a pink tick at
 `cast-full.png` (the canvas's own full-colour picture, to hold the 8-bit sheet against), `cast.json` and
 `strips/<figure>.<clip>.png`. `--scale 1` bakes at another size (the loader takes its figures at the link card's).
 Read the sheet, change the rig, bake again. `npm run check` must pass. When the cast is right: `npm run figures`,
-and commit the atlas and its map. The whole cast by name, moving: `/scripts/figures/gallery.html` on the dev server.
+and commit both atlases and the map. The whole cast by name, moving: `/scripts/figures/gallery.html` on the dev server.
 
 ## On the floor
 
@@ -96,7 +98,7 @@ has none.
 totem, the flatbed, three loose sets), each marked `loader: true` and naming its still on the card (`card`, a file in
 `scripts/og/art/`). `npm run figures:loader` bakes them alone into `public/content/loader/cast.png` and
 `src/shell/loader/cast.json`; `npm run figures` never reads `loader/` and the loader's bake never writes the floor's
-two files. Commit both after a change there.
+files. Commit both after a change there.
 
 ## The meadow's own cast
 

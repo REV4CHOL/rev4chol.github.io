@@ -14,6 +14,7 @@
     "threads": "node scripts/make-threads.mjs",
     "og": "node scripts/make-og.mjs",
     "figures": "node scripts/make-figures.mjs",
+    "figures:light": "node scripts/figures/light.mjs",
     "figures:loader": "node scripts/make-figures.mjs --loader",
     "meadow": "node scripts/make-meadow.mjs",
     "teddy": "python scripts/teddy/bake.py",

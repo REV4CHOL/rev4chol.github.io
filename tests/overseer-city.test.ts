@@ -25,6 +25,7 @@ describe('the way it rides', () => {
       });
     }
     platesAt(STILL + LAP + 3).forEach((p, i) => { const q = platesAt(STILL + 3)[i]; expect([p.x, p.y]).toEqual([q.x, q.y]); });
+    expect(SPEED).toBe(50); // (owner, 2026-12-30: "The train need to go x2.5 faster"; it was 20)
     expect(LAP).toBeGreaterThan(60); expect(SPEED / RUNS[2]).toBe(1); expect(SPEED / RUNS[1]).toBe(2); // (whole dots a picture)
   });
   it('goes round his raised arm, never through it (owner, 2026-12-30: "wouldnt have to no-clip through the god\'s arm")', () => {
@@ -34,8 +35,8 @@ describe('the way it rides', () => {
     for (let a = 0; a < 2 * Math.PI; a += 0.01) for (const up of [0, 50]) { const inner = onRing(a, -24, up); if (inner.x < 0 && inner.near > -209 && inner.near < 58) expect(inner.x).toBeLessThan(reach - 12); }
     expect(onRing(Math.PI, -24).x).toBeLessThan(reach - 60); // (and there is sky to be seen between them)
   });
-  it('keeps its plates nose to tail, all before him ten seconds after the floor opened', () => {
-    const plates = platesAt(STILL + 10);
+  it('keeps its plates nose to tail, all before him four seconds after the floor opened', () => {
+    const plates = platesAt(STILL + 4);
     for (const p of plates) expect(p.before).toBe(true);
     for (let i = 1; i < plates.length; i++) expect(plates[i].a).toBeGreaterThan(plates[i - 1].a); // (the first is in front)
   });
@@ -113,8 +114,8 @@ describe('its coming', () => {
 });
 
 describe('what it costs', () => {
-  it('is drawn once a dot at FULL, half as often at BALANCED, a third at LITE; one small picture, its far sides left out', () => {
-    expect([...RUNS]).toEqual([SPEED / 3, SPEED / 2, SPEED]);
+  it('is drawn once a dot at FULL, half as often at BALANCED, a fifth at LITE; one small picture, its far sides left out', () => {
+    expect([...RUNS]).toEqual([SPEED / 5, SPEED / 2, SPEED]);
     expect(draws).toContain('mesh.state.culling = true;'); expect(draws).toContain('if (!here.length) return false;');
     expect(draws.match(/RenderTexture\.create/g)).toHaveLength(1); expect(draws).toContain('staysUp(picture);');
     for (const end of ['corners.destroy();', 'target.destroy();', 'picture.destroy(true);', 'quad.destroy();', 'dots.destroy();']) expect(draws).toContain(end);

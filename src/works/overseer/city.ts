@@ -11,7 +11,7 @@ import type { Application, Texture } from 'pixi.js';
 import { staysUp } from '../designs';
 import city from './city.json';
 import { partAt, platesAt, ROOM, roundThem, turnAt } from './city-plan';
-import { CITYLIGHT as L, comes, towards } from './light';
+import { CITYLIGHT as L, onCity, towards } from './light';
 
 /** A plate is lit as its midst is, this many dots over the rails. */
 const MIDST = 24;
@@ -28,6 +28,7 @@ out vec2 vTile;
 out float vLight;
 out float vGlow;
 out float vNear;
+out float vTop;
 flat out float vBody;
 uniform mat3 uProjectionMatrix;
 uniform vec4 uParts[${PARTS * 3}];
@@ -50,6 +51,7 @@ void main() {
   vTile = aTile / 8.0;
   vGlow = dot(f, vec3(-0.14142, 0.2227, 0.01427)); // (a lamp, a window, the sign: the light they were painted for)
   vLight = ${L.air.toFixed(3)} + 0.10 * f.y + uLight.w * max(0.0, (dot(f, uLight.xyz) + ${L.wrap.toFixed(3)}) / ${(1 + L.wrap).toFixed(3)});
+  vTop = smoothstep(6.0, 54.0, q.y); // (how far up from its streets)
   vBody = 1.0 + mod(aPlace.w + uBody, 250.0); // (every plate counts its bodies from 1: no two of them the same where one plate stands before another)
 }`;
 const fragment = `#version 300 es
@@ -57,6 +59,7 @@ in vec2 vTile;
 in float vLight;
 in float vGlow;
 in float vNear;
+in float vTop;
 flat in float vBody;
 out vec4 finalColor;
 uniform sampler2D uSheet;
@@ -64,7 +67,7 @@ void main() {
   vec4 s = texelFetch(uSheet, ivec2(vTile), 0);
   if (s.g > 0.99) discard; // (a hole)
   float light = (int(s.g * 255.0 + 0.5) & 16) != 0 ? vGlow : vLight; // (what glows knows no shade)
-  finalColor = vec4(s.r + light / 1.5, s.g, vBody / 255.0, (1.0 + mod(floor(vNear + 1024.0), 255.0)) / 255.0);
+  finalColor = vec4(s.r + light / 1.5, s.g + floor(vTop * 3.0 + 0.5) * 64.0 / 255.0, vBody / 255.0, (1.0 + mod(floor(vNear + 1024.0), 255.0)) / 255.0);
 }`;
 
 /** The stuffs of the city from their night to their light, in the baker's order. */
@@ -129,19 +132,23 @@ void main() {
     if (max(max(before(me, at + ivec2(1, 0)), before(me, at - ivec2(1, 0))), max(before(me, at + ivec2(0, 1)), before(me, at - ivec2(0, 1)))) > 5.0) { finalColor = INK; return; }
     if (stuff == 8 && edge) { finalColor = vec4(${rgb('5f7fae').slice(5, -1)}, 1.0); return; }
     if (edge) t += 0.06;
-    t = 0.5 + (t - 0.5) * 0.78; // (its small things calmer: less light against less dark)
+    t = 0.5 + (t - 0.5) * 0.85; // (its small things calmer: less light against less dark)
     if (stuff == 4) t -= 0.14; // (lime is the sign's and the lamps')
     if (stuff == 5 || stuff == 6) t -= 0.1;
   }
   float rim = 0.0;
   if (!glows) { // (an edge with the open sky or a far thing over it, or on the hole's side of it, burns)
-    float far = max(past(me, at + ivec2(0, -1)), 0.8 * past(me, at + ivec2(1, 0)));
-    rim = smoothstep(6.0, 22.0, far) * ${L.rim.toFixed(3)} * (0.3 + 0.7 * smoothstep(-330.0, 260.0, vPx.x + uLeft));
+    float up = past(me, at + ivec2(0, -1)), right = past(me, at + ivec2(1, 0));
+    float sky = max(step(90.0, max(up, right)), 0.5 * step(90.0, max(past(me, at + ivec2(0, -2)), past(me, at + ivec2(1, -1)))));
+    rim = max(sky, 0.3 * smoothstep(8.0, 26.0, max(up, 0.8 * right))) * ${L.rim.toFixed(3)} * (0.75 + 0.25 * smoothstep(-330.0, 260.0, vPx.x + uLeft));
     t += rim;
   }
   if (before(me, at + ivec2(1, -2)) > 2.0) t -= 0.07;
   if (glows) t = clamp(t, 0.6, 0.97);
-  finalColor = vec4(mix(TONES[stuff * 12 + clamp(int(floor(t * 12.0)), 1, 11)], vec3(0.90, 0.87, 1.0), floor(rim * 8.0) / 8.0 * 0.9), 1.0);
+  vec3 tone = TONES[stuff * 12 + clamp(int(floor(t * 12.0)), 1, 11)];
+  float wash = float(kind >> 6) / 3.0 * ${L.wash.toFixed(3)}; // (the hole's colour from the roofs down; a window keeps most of its gold)
+  tone = glows ? mix(tone, vec3(0.93, 0.86, 1.0), wash * 0.35) : mix(tone, vec3(0.47, 0.38, 0.98) * (0.42 + 0.85 * clamp(t, 0.0, 1.0)), wash * 0.85);
+  finalColor = vec4(mix(tone, vec3(0.90, 0.87, 1.0), floor(rim * 8.0) / 8.0 * 0.9), 1.0);
 }`;
 
 export interface City {
@@ -215,7 +222,7 @@ export function cityOf(app: Application, bytes: ArrayBuffer, sheet: Texture): Ci
         (q.u.uAt as Float32Array).set([p.x - x, p.y - y, p.near]);
         const to = q.u.uLight as Float32Array;
         to.set(towards(p.x, p.y - MIDST, p.near));
-        to[3] = L.key * comes(p.x, p.y - MIDST, p.near);
+        to[3] = onCity(p.x, p.y - MIDST, p.near);
         for (let k = 0; k < q.n; k++) partAt(ways, q.first + k, t, q.parts, 12 * (k + 1));
       });
       app.renderer.render({ container: stage, target, clear: true, clearColor: [0, 0, 0, 0] });

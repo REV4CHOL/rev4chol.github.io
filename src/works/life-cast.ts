@@ -55,8 +55,10 @@ export interface BakedFigure { w: number; h: number; anchor: number[]; clips: Re
 export type Density = 0 | 1 | 2;
 /** How many take the floor: the few (11), the usual (18: the owner's pick of the three shown, 2026-11-29), a crowd (30). */
 export const FEW: Density = 0, USUAL: Density = 1;
-/** How bright the cast stands against the films: the films lead (and the cast dims with the carpet when one wakes). */
-export const CAST_LIGHT = 0.8;
+/** How bright the cast stands against the films: the films lead (and the cast dims with the carpet when one wakes). `near`:
+ *  where all of the black hole's light comes; `far`: where none does. Between them, by how much of it does (overseer/light.ts). */
+export const CAST_LIGHT = { near: 1, far: 0.45 } as const;
+export const castLight = (comes: number): number => CAST_LIGHT.far + (CAST_LIGHT.near - CAST_LIGHT.far) * comes;
 
 /** The kinds the plan moves, and how many of each: the manners above, sized from the baked pictures at `dot` world units a
  *  pixel (their speeds are their strides, so those go with it). */

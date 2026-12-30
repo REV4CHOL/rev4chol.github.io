@@ -27,8 +27,8 @@ export interface LifeOptions {
   world: WorldRect;
   seed: number;
   density: Density;
-  /** how bright the cast stands against the films: 1, or lower */
-  light: number;
+  /** how bright one of them stands there against the films (world px): 1, or lower */
+  light(x: number, y: number): number;
   senses(): Senses;
   /** how large a pixel of theirs is, world units (life-cast.ts `castDot`), asked once when they take the floor */
   dot(): number;
@@ -92,12 +92,10 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
     const first = o.senses();
     life = createLife(o.panes, o.world, kinds, counts, first.view, o.seed, spotsFor(o.carpet), first.avoid ?? [], o.closed, giant);
     frames = kinds.map((k) => framesOf(k.figure, base));
-    const tint = Math.round(255 * o.light) * 0x010101;
     sprites = life.actors.map((a) => {
       const f = figures[kinds[a.kind].figure];
       const s = new Sprite(frames[a.kind].get('idle')![0]);
       s.anchor.set(f.anchor[0] / f.w, f.anchor[1] / f.h);
-      s.tint = tint;
       layer.addChild(s);
       return s;
     });
@@ -126,6 +124,7 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
       if (settled) sp.position.set((Math.round((ox + w.x * s) * res) / res - ox) / s, (Math.round((oy + w.y * s) * res) / res - oy) / s);
       else sp.position.set(w.x, w.y);
       sp.zIndex = w.y;
+      sp.tint = Math.round(Math.round(32 * o.light(w.x, w.y)) * 7.97) * 0x010101; // (in steps: a walk is not a new colour a frame)
     });
   }
 

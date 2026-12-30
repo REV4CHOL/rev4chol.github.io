@@ -51,7 +51,7 @@ describe("the floor's cast and Pixi's image worker", () => {
       seed: 7,
       density: USUAL,
       dot: () => 4,
-      light: 0.8,
+      light: () => 0.8,
       senses: () => ({ pointer: null, awake: null, view: { x: -960, y: -540, w: 1920, h: 1080 }, avoid: [] }),
     });
 

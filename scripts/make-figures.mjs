@@ -1,28 +1,29 @@
 // THE FIGURES' FRAMES (npm run figures). The site's 3D-pixel figures are real three.js rigs (scripts/figures/rigs/),
 // but the site never runs them where they play as sprites: this photographs every clip of every figure with THE LIST's
 // own shader in a headless Chrome (no window) and writes
-//   public/content/figures/cast.png   every frame, one atlas
+//   scripts/figures/cast.png          every frame, one atlas, as photographed
+//   public/content/figures/cast.png   the same in the black hole's light (scripts/figures/light.mjs): what the floor shows
 //   src/lib/cast.json                 where each frame stands (a figure's box, its ground point, its clips)
-// Commit both. Run it again after any change under scripts/figures/ or to the machines' shader.
-//   npm run figures                                  the whole cast, into the repo's two files
+// Commit all three. Run it again after any change under scripts/figures/ or to the machines' shader.
+//   npm run figures                                  the whole cast, into the repo's files
 //   node scripts/make-figures.mjs --out <folder>     try it elsewhere: cast.png, cast.json, sheet.png (every frame at
 //                                                    three times, to look at) and strips/<figure>.<clip>.png
 //   ... --only sheep,reel                            those figures alone (with --out; the repo's files hold the whole cast)
 //   ... --scale 1                                    every figure at that many picture pixels a rig unit (with --out)
 //   npm run figures:loader                           the loading screen's own small sheet (scripts/figures/loader/):
 //                                                    public/content/loader/cast.png and src/shell/loader/cast.json;
-//                                                    it never touches the floor's two files
+//                                                    it never touches the floor's files
 //   ... --set patchlake                              the figures of scripts/figures/<name>/ instead of rigs/ (with --out)
 //   ... --stage 480                                  a larger stage for a tall figure (with --out)
 // Chrome is found through the CHROME environment variable, else in its usual places.
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 import { createServer } from 'vite';
+import { lightCast, stamp } from './figures/light.mjs';
 
 const LIMIT_MS = 240_000;
 const repo = fileURLToPath(new URL('../', import.meta.url));
@@ -115,7 +116,8 @@ function png8({ palette, data }) {
 }
 const bytes = (result.indexed && png8(result.indexed)) || full;
 if (w !== result.baked.size[0] || h !== result.baked.size[1]) stop(`the atlas is ${w} x ${h}, its map says ${result.baked.size.join(' x ')}.`);
-const map = { file: 'cast.png', v: createHash('sha256').update(bytes).digest('hex').slice(0, 10), ...result.baked };
+const shown = outDir || loader ? bytes : lightCast(bytes, result.baked.figures); // (the floor's cast is lit; the loader's, and a trial, as photographed)
+const map = { file: 'cast.png', v: stamp(shown), ...result.baked };
 const mapText = JSON.stringify(map) + '\n';
 if (outDir) {
   mkdirSync(join(outDir, 'strips'), { recursive: true });
@@ -130,7 +132,8 @@ if (outDir) {
   writeFileSync(join(repo, 'src', 'shell', 'loader', 'cast.json'), mapText);
 } else {
   mkdirSync(join(repo, 'public', 'content', 'figures'), { recursive: true });
-  writeFileSync(join(repo, 'public', 'content', 'figures', 'cast.png'), bytes);
+  writeFileSync(join(repo, 'scripts', 'figures', 'cast.png'), bytes);
+  writeFileSync(join(repo, 'public', 'content', 'figures', 'cast.png'), shown);
   writeFileSync(join(repo, 'src', 'lib', 'cast.json'), mapText);
 }
 console.log(`${outDir ? join(outDir, 'cast.png') : loader ? 'public/content/loader/cast.png' : 'public/content/figures/cast.png'}: ${w} x ${h} px, ${(bytes.length / 1024).toFixed(1)} KB${bytes === full ? ' (full colour: more than 256 colours)' : ' (8-bit)'}`);

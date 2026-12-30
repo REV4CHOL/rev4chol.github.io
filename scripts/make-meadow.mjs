@@ -40,7 +40,7 @@ const take = (png, map, only) => {
   const sheet = readPng(readFileSync(png));
   for (const [name, f] of Object.entries(JSON.parse(readFileSync(map, 'utf8')).figures)) if (!only || only.includes(name)) figures[name] = { ...f, sheet };
 };
-take(join(repo, 'public', 'content', 'figures', 'cast.png'), join(repo, 'src', 'lib', 'cast.json'), ['sheep']);
+take(join(repo, 'scripts', 'figures', 'cast.png'), join(repo, 'src', 'lib', 'cast.json'), ['sheep']);
 for (const set of SETS) take(join(bakes, set, 'cast.png'), join(bakes, set, 'cast.json'));
 
 // 2. the plan, the very file the site reads

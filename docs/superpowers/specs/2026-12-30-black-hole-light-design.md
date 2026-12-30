@@ -33,8 +33,21 @@ A true light behind him would leave every face we see in the dark, so it is brou
 
 - One number: `SIZE` in `scripts/overseer/track.py`. The line is baked at it. The city is drawn at its first size and made smaller by its baker, a texel a dot again: a window that fills a third of a dot lights it, else the stuff there is most of; what is thinner than a dot goes. So it does not shimmer, as a scaled one does.
 - The sign is drawn for the size it is seen at: ten dots high, strokes two dots wide.
-- It goes 20 dots a second (30 before): slow, as something large is.
+- It goes **50 dots a second**, once round in 67 seconds (owner, the same day: "The train need to go x2.5 faster"; it was 20 in that morning's version of this size). It is drawn 50 times a second at FULL, 25 at BALANCED, 10 at LITE: steps of one, two and five dots.
 - It is drawn into a picture of its own size, not of the ring's.
+
+## The train, the critters and the floor's marks (the same day, later)
+
+Owner: "the train should also have our cinema lighting effect too, as well as the critters and our bear around the panes"; of the arrows, the rings, the arcs, the checkerboard, the crosses, the ticks and the grid: "These elements should also get the cinematic lighting treatment". Shown stills of three strengths each beside the page as it was, they picked:
+
+- The train: **B: Cinema**. The critters and the marks: **C: Deep**. The bear: **"Ok i change my mind. Keep current lighting on the bear"**: nothing of his was touched.
+
+How:
+
+- **The train** (`CITYLIGHT`, `onCity()` in `overseer/light.ts`, `overseer/city.ts`): it was lit since that morning and did not read as lit, because he stands between it and the hole where it is nearest. In front of him it now gets most of that light back; its roofs and right edges burn the length of it; its upper floors turn to the hole's colour, its streets stay dark, its windows keep their gold.
+- **The critters** (`scripts/figures/light.mjs`): the light is painted into their sheet, so it costs the page nothing. The sheet as photographed stays in `scripts/figures/cast.png` (the meadow's sheep and the teddy's toys are cut from that one). No outline changes: presses, hitboxes and hands read it. How bright each stands goes by where it walks (`castLight`): three quarters by the meadow, about half at the far left.
+- **The marks** (`works/fields.ts`, `works/debris.ts`): flat shapes became plates a few px thick, with a lit side, a dark side and a burning edge; the arrows are folded along their middle. Colour in the shapes, reckoned once. The grid is drawn in a few steps of strength. Pixi mirrors a gradient that runs down one axis and up the other: these run straight down one.
+- `floorLight()` is the one answer to how much light comes to a place of the floor; all of them ask it.
 
 ## Rules that hold
 

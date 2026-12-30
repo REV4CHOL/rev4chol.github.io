@@ -492,7 +492,8 @@ line a figure. On each line `count: [1, 2, 3]` says how many of it take
 the floor. The middle number is the one in use (18 figures in all); the
 first is used on a weak computer. Set a figure's three numbers to `0` and
 it stays off the floor. `speed` is how fast it goes. In the same file,
-`CAST_LIGHT = 0.8` is how bright they stand against the films (1 is full).
+`CAST_LIGHT` is how bright they stand against the films (1 is full): `near`
+where the black hole's light comes, `far` where it does not.
 
 Their pictures are one sheet, `public/content/figures/cast.png`, made by
 one command from the 3D models in `scripts/figures/rigs/`:
@@ -502,7 +503,11 @@ one command from the 3D models in `scripts/figures/rigs/`:
 It needs Chrome on the computer, opens no window, and takes about two
 minutes. Run it only after a model there has changed, or a new one was
 added (the guide for that is `scripts/figures/README.md`), and publish
-the two files it writes: the sheet and `src/lib/cast.json`. To look at
+the three files it writes: the sheet, `src/lib/cast.json` and
+`scripts/figures/cast.png`, the same sheet before the black hole's light
+is put on it. How strong that light is stands at the top of
+`scripts/figures/light.mjs`; after a change there `npm run figures:light`
+is enough and takes seconds. To look at
 every figure by name, start the site locally and open
 `/scripts/figures/gallery.html`.
 

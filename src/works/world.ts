@@ -34,6 +34,7 @@ import { designsCome, readyDesigns } from './designs';
 import { clearEngine, dropEngine, takeEngine } from './engine';
 import { buildFields, SLAB_LABEL } from './fields';
 import { mountMeadow, type Meadow } from './meadow/view';
+import { floorLight } from './overseer/light';
 import { grey, restsOf, seatOf, type Seat } from './overseer/plan';
 import { mountOverseer, type Overseer, type Sight } from './overseer/view';
 import { mountTeddy, type FloorTeddy } from './teddy/view';
@@ -44,7 +45,7 @@ import { BlankPane } from './blank';
 import { floorLayout, wallBox, type Berth } from './layout';
 
 import { mountLife, type FloorLife } from './life';
-import { castDot, CAST_LIGHT, FEW, USUAL } from './life-cast';
+import { castDot, castLight, FEW, USUAL } from './life-cast';
 import { paneBox, type Senses } from './life-plan';
 import { slabBox, type Carpet } from './slab';
 import { LoopHealth, type HealthReading, type LoopSample } from './loop-health';
@@ -464,11 +465,12 @@ export class WorksWorld {
     const halo = Math.max(WORLD_PAD, (maxX - minX) * 0.3, (maxY - minY) * 0.45);
     minX -= halo; maxX += halo; minY -= halo; maxY += halo;
 
-    w.fieldsC = buildFields(carpet);
-    w.debrisC = buildDebris(placed);
+    const seat = seatOf(carpet);
+    w.fieldsC = buildFields(carpet, seat);
+    w.debrisC = buildDebris(placed, seat);
     w.worldC.addChild(w.fieldsC, w.debrisC, w.tilesLayer, w.fxLayer);
     await breath();
-    w.seat = { carpet, at: seatOf(carpet) };
+    w.seat = { carpet, at: seat };
     /** how far out the wall may go, and the scale this window opens it at (the opening, just below) */
     let openedAt = Infinity, opensAt = 0;
     // full pinch-out on any device reveals what a ~1920px desktop sees —
@@ -563,7 +565,7 @@ export class WorksWorld {
       carpet,
       seed: (Math.random() * 0xffffffff) >>> 0,
       density: quality.tier() > 0 ? USUAL : FEW,
-      light: CAST_LIGHT,
+      light: (x, y) => castLight(floorLight(seat, x, y)),
       senses: () => w.senses(),
       dot: () => castDot(opensAt || 0.5, finePointer()),
     });
