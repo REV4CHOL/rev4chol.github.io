@@ -4,7 +4,7 @@
  *  (overseer/deep.ts), over the furniture and under everyone else; `shade`, over that alone, which keeps to the window and
  *  lies under the page's words; and `plate`, as large as the wall and right under the films, so that he never shows between
  *  them or through one that stands back. All of it waits for his sheet: without it the floor is as it was. */
-import { Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, Texture, type Application } from 'pixi.js';
 import gsap from 'gsap';
 import { reducedMotion } from '../../lib/env';
 import type { ViewRect } from '../priority';
@@ -72,9 +72,9 @@ function veilOf(): Texture {
 }
 
 /** `wall`: the corners of the films' wall on the floor, world px; `open`: the scale the floor opened at. */
-export function mountOverseer(worldC: Container, seat: Seat, wall: Point[], open: () => number): Overseer {
+export function mountOverseer(app: Application, worldC: Container, seat: Seat, wall: Point[], open: () => number): Overseer {
   const space = new Container(), plane = new Container(), layer = new Container(), shade = new Container(), plate = new Graphics();
-  const deep = mountDeep(plane, seat, wall.reduce((x, p) => x + p.x / wall.length, 0), open);
+  const deep = mountDeep(app, plane, seat, wall.reduce((x, p) => x + p.x / wall.length, 0), open);
   plane.addChild(deep.back, layer, deep.front);
   space.addChild(deep.sky, plane);
   space.eventMode = shade.eventMode = plate.eventMode = 'none';

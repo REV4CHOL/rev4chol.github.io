@@ -21,22 +21,14 @@ const mid = (f: (typeof floors)[number]['floor']): number => (f.carpet.minX + f.
 const layer = (pic: string) => LAYERS.find((l) => l.pic === pic)!;
 
 describe('its pictures', () => {
-  it('are the two sheets their map was made with, and light to fetch', () => {
+  it('are the three sheets their map was made with, and light to fetch', () => {
     let all = 0;
-    for (const m of [deep.soft, deep.dots]) { const file = readFileSync(`public/content/overseer/${m.file}`); all += file.length; expect(createHash('sha256').update(file).digest('hex').slice(0, 10)).toBe(m.v); }
+    for (const m of [deep.soft, deep.dots, deep.clouds]) { const file = readFileSync(`public/content/overseer/${m.file}`); all += file.length; expect(createHash('sha256').update(file).digest('hex').slice(0, 10)).toBe(m.v); }
     expect(all).toBeLessThan(200 * 1024);
   });
   it('hold every picture the plan names, each whole inside its sheet', () => {
     for (const l of [...LAYERS, ...lensesOf(1)]) expect(Object.keys(l.dots ? deep.dots.pics : deep.soft.pics), l.pic).toContain(l.pic);
-    for (const m of [deep.soft, deep.dots]) for (const [n, [x, y, w, h]] of Object.entries(m.pics)) { expect(x + w, n).toBeLessThanOrEqual(m.size[0]); expect(y + h, n).toBeLessThanOrEqual(m.size[1]); }
-  });
-  it('have clouds that end in nothing at the sides and at the foot', () => {
-    const png = readPng(readFileSync('public/content/overseer/dots.png')) as { w: number; data: Uint8Array };
-    for (const n of ['bank', 'lap'] as const) {
-      const [x, y, w, h] = deep.dots.pics[n], a = (i: number, j: number): number => png.data[((y + j) * png.w + x + i) * 4 + 3];
-      const most = (at: (i: number) => number, long: number): number => Math.max(...Array.from({ length: long }, (_, i) => at(i)));
-      expect(Math.max(most((i) => a(0, i), h), most((i) => a(w - 1, i), h), most((i) => a(i, h - 1), w)), n).toBeLessThan(40);
-    }
+    for (const m of [deep.soft, deep.dots, deep.clouds]) for (const [n, [x, y, w, h]] of Object.entries(m.pics)) { expect(x + w, n).toBeLessThanOrEqual(m.size[0]); expect(y + h, n).toBeLessThanOrEqual(m.size[1]); }
   });
 });
 
@@ -77,7 +69,7 @@ describe('how deep it is', () => {
 describe('the black hole', () => {
   it('is pixel art: his own dots, one for one, a handful of flat tones, solid or not there but for its thin glow', () => {
     // (owner 2026-12-29: "I want the black hole to be pixelated")
-    expect(layer('hole').dots).toBe(true); expect(layer('hole').size).toBe(layer('bank').size); expect(layer('hole').grows ?? 1).toBe(1);
+    expect(layer('hole').dots).toBe(true); expect(layer('hole').size).toBe(1); expect(layer('hole').grows ?? 1).toBe(1);
     expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain("dots.source.scaleMode = 'nearest';");
     const png = readPng(readFileSync('public/content/overseer/dots.png')) as { w: number; data: Uint8Array }, [x, y, w, h] = deep.dots.pics.hole, tones = new Set<string>(), veils = new Set<number>();
     let solid = 0, glow = 0;
@@ -198,6 +190,6 @@ describe('its place on the floor', () => {
 it('his sheets stay on the card while he is out of sight: he comes back with the first picture that shows an edge of the wall', () => {
   // (Pixi takes away what has not been drawn for a minute, and all of him then went back up in one frame, in the middle of a drag)
   expect(readFileSync('src/works/overseer/view.ts', 'utf8')).toContain('staysUp(sheet);');
-  expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('staysUp(soft, dots);');
+  expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('staysUp(soft, dots, clouds);');
   expect(readFileSync('src/works/designs.ts', 'utf8')).toContain('t.source.autoGarbageCollect = false;');
 });

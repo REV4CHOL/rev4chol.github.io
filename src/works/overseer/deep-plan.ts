@@ -36,13 +36,12 @@ export interface Layer {
   breath?: number;
 }
 
-/** From the farthest to the nearest. */
+/** From the farthest to the nearest. The storm and the railway that ring him (overseer/ring-plan.ts) are as far as he is: behind
+ *  him over the hole, before him over `dark`. */
 export const LAYERS: readonly Layer[] = [
   { pic: 'haze', at: [40, -330], follows: 0.24, size: 4.4, tier: 1, add: true, grows: 0.35 },
   { pic: 'hole', at: [128, -322], follows: 0.44, size: 1, tier: 0, dots: true },
-  { pic: 'bank', at: [20, -134], follows: 0.46, size: 1, tier: 0, dots: true, sway: [14, 0, 120, 0.3] },
   { pic: 'dark', at: [-10, 92], follows: 0.55, size: 4.6, tier: 0, front: true },
-  { pic: 'lap', at: [-10, -66], follows: 0.56, size: 1, tier: 0, dots: true, front: true, sway: [18, 0, 100, 0.6] },
   { pic: 'blockA', at: [-322, -122], follows: 0.7, size: 1.9, tier: 1, front: true, sway: [6, 5, 26, 0] },
   { pic: 'blockC', at: [-640, -400], follows: 0.74, size: 2.4, tier: 1, front: true, sway: [9, 8, 36, 0.62] },
   { pic: 'blockB', at: [292, -138], follows: 0.76, size: 1.7, tier: 1, front: true, sway: [8, 6, 31, 0.31] },

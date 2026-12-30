@@ -31,11 +31,12 @@ export const CAST = `/content/figures/${cast.file}?v=${cast.v}`;
 export const GOD = `/content/overseer/god.png?v=${god.v}`;
 export const LIGHTS = `/content/overseer/${deep.soft.file}?v=${deep.soft.v}`;
 export const DOTS = `/content/overseer/${deep.dots.file}?v=${deep.dots.v}`;
+export const CLOUDS = `/content/overseer/${deep.clouds.file}?v=${deep.clouds.v}`;
 export const MEADOW = (['cast', 'ground', 'light'] as const).map((name) => `/content/meadow/${name}.png?v=${scene.v}`);
 export const BEAR = bear.files.map((file) => `/content/teddy/${file}`);
 
 /** What the floor opens on: the land first, then those who live on it. */
-export const OPENING: readonly string[] = [...MEADOW, GOD, LIGHTS, DOTS, CAST, BEAR[0]];
+export const OPENING: readonly string[] = [...MEADOW, GOD, LIGHTS, DOTS, CLOUDS, CAST, BEAR[0]];
 
 /** A design's sheet: asked for once however many ask, and again if it was cut short. */
 export const design = (address: string): Promise<Texture> =>

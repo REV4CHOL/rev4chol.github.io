@@ -7,14 +7,17 @@ The owner, 2026-12-30: "I want the ring of cloud denser with more volume and haz
 - THE CLOUDS: twelve kinds, each a true little volume (round billows, small ones budding on them), lit through itself by the black hole's light from the right, above and behind; dark in the folds. Four rows ride all the way round, two outside the track and two inside, 128 clouds, sorted by depth; they stand lower than the track at the back, so the black hole stays open, and lower still in front; every sixth of the near outer row stands over the rails. They turn 5 dots a second.
 - THE HAZE: soft puffs between the rows, thinning out dot by dot, violet near the hole, night blue away from it.
 - THE TRACK: his own blocks afloat one after another, pale metal and night, a bed 66 dots wide on them, two bone rails 33 apart on ultramarine ties, a lime lamp every 15 degrees whose light lies on the cloud beside it.
+- FAR LIGHTNING, a call of mine: about every 15 seconds a few clouds light up from within, two soft beats, and are dark again. Never more than two in a second; none under MOTION OFF, at LITE, or while a film is awake.
 - Everything in his dots and whole tones. No grain, no scan lines.
 
-## How it is drawn, and what it costs
-- The ring is drawn ONE DOT TO ONE PIXEL into two pictures of its own (its back half and its front half, about 1.5 MB each on the card), and these are laid on the floor like any other layer. They are drawn again only when time has moved the clouds: 12 times a second at FULL, 8 at BALANCED, once at LITE and under MOTION OFF; never while he is out of sight, never while a film is awake (he and what is round him hold still, as before).
-- LITE and BALANCED show fewer clouds and less haze. The phone fetches none of it, as before.
-- One new sheet, `ring.png`; the two flat strips (`bank`, `lap`) leave `dots.png`. Asked for under the loading screen with the rest of the floor.
-- The two containers drawn from, and their two pictures, live as long as the engine (engine.ts: Pixi keeps a list for each for ever).
-- The train of part 2 will be drawn into the same two pictures, between the rows.
+## How it is drawn, and what it costs (as built)
+- TWO PICTURES, ONE DOT TO ONE PIXEL, what passes behind him and what passes before him, laid on the floor as two plain sprites. Each is put together in three steps: the clouds and haze under the track, and those over it, are painted as light alone (how bright, how thick) into two shared pictures; one shader turns light into his thirteen tones and their dots; the track lies between. A tint would have made a shaded cloud a grey one, and haze over a cloud a second air.
+- One side at a time, 8 times a second each at FULL, 4 at BALANCED (a cloud moves 5 dots in one), once at LITE and under MOTION OFF; never while he is out of sight or a film is awake. The first pictures are painted under the loading screen.
+- (First built with the shader on the screen's own pixels: four layers of the window's size, 11 to 20 ms a frame more on a software renderer. In his dots it is an eighth of the pixels, and only when something has moved.)
+- One new sheet, `clouds.webp` (light and cover alone); the track, its loose stones and the lamps' light in `dots.png`, where the two flat strips (`bank`, `lap`) were. The ring's numbers go from the baker into `deep.json`; the page repeats none of them.
+- The phone fetches none of it, as before. Without WebGL 2 the track stands alone in the dark.
+- One for the engine: it goes from floor to floor, comes back after a lost card, and ends with the engine.
+- What rides the track (part 2, a shifting city since the owner's word of the same day) goes between the layers of the same two pictures.
 
 ## Kept
 He himself, not a dot changed; the comet's line; nothing seen through the black hole; the focus pull; the films, lake, house, cast and teddy over all of it; the shade behind the page's words.

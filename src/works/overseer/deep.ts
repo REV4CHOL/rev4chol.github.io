@@ -3,18 +3,21 @@
  *  `back` lies behind him, `front` before him; the three share one container, which carries THE FOCUS: a blur over all of
  *  them, at FULL alone, while a film is awake or while the visitor is still with the films. Every other softness is baked
  *  into the pictures. `sky`, the stars and the comet, lies under it all and out of the blur, which would leave nothing of a
- *  point one px wide: it only dims while a film is awake. All wait for their two sheets (scripts/overseer/deep.py); without them he is as he was. */
-import { BlurFilter, Container, Rectangle, Sprite, Texture } from 'pixi.js';
+ *  point one px wide: it only dims while a film is awake. All wait for their three sheets (scripts/overseer/deep.py); without them he is as he was. */
+import { BlurFilter, Container, Rectangle, Sprite, Texture, type Application } from 'pixi.js';
 import { dprCap, reducedMotion } from '../../lib/env';
 import { quality } from '../../lib/quality';
 import type { ViewRect } from '../priority';
-import { design, DOTS, LIGHTS, staysUp } from '../designs';
+import { CLOUDS, design, DOTS, LIGHTS, staysUp } from '../designs';
 import { changes } from '../rest';
 import { dropSpare } from '../spare';
+import { cut } from './cut';
 import deep from './deep.json';
 import { fineOf } from './fine';
 import { awayFrom, COMET, cometIn, COUNT, HIS_LIGHT, LAYERS, lensesOf, placeOf, shipAt, SOFT, starAt, starsOf, swayAt, type Layer, type Star } from './deep-plan';
-import { DOT, grey, type Seat } from './plan';
+import { DOT, FOLLOWS, grey, type Seat } from './plan';
+import { ringOf, type Ring } from './ring';
+import { STILL } from './ring-plan';
 
 export interface Deep {
   readonly sky: Container;
@@ -25,11 +28,10 @@ export interface Deep {
   /** `light`: his own, 0..1; `film`: is a film awake; `out`: nothing of it can be seen now, only its time goes on */
   tick(dtMs: number, view: ViewRect, scale: number, light: number, film: boolean, out: boolean): void;
   /** is it there, and the blur in screen px (the proofs' probe) */
-  state(): { there: number; blur: number; comet: boolean };
+  state(): { there: number; blur: number; comet: boolean; ring: ReturnType<Ring['state']> | null };
   destroy(): void;
 }
 
-type Sheet = typeof deep.soft | typeof deep.dots;
 /** How long the focus takes to a film and back, ms. */
 const PULLS = 170;
 /** Under this the blur is not drawn at all, px. */
@@ -47,7 +49,6 @@ const SETTLED = 600;
 let clock = 0;
 /** ...and that of what is round him, which holds still with him while a film is awake (the sky goes on). */
 let round = 0;
-const cuts = new Map<string, Texture>();
 /** THE FOCUS itself: one for the visit, on whichever floor stands. */
 let focus: BlurFilter | null = null;
 const point = (): Texture => Texture.WHITE;
@@ -67,23 +68,14 @@ function crossOf(): Texture {
   cross.source.scaleMode = 'nearest';
   return cross;
 }
-function cut(sheet: Texture, map: Sheet, name: string): Texture {
-  let t = cuts.get(name);
-  if (!t) {
-    const [x, y, w, h] = (map.pics as Record<string, number[]>)[name];
-    t = new Texture({ source: sheet.source, frame: new Rectangle(x, y, w, h) });
-    cuts.set(name, t);
-  }
-  return t;
-}
 
 /** `plane`: what holds him and the deep, and takes the blur; `mid`: the middle of the films, world px; `open`: the scale the floor opened at. */
-export function mountDeep(plane: Container, seat: Seat, mid: number, open: () => number): Deep {
+export function mountDeep(app: Application, plane: Container, seat: Seat, mid: number, open: () => number): Deep {
   const sky = new Container(), back = new Container(), front = new Container(), dot = DOT * seat.k;
   sky.visible = back.visible = front.visible = false;
   const stars: { s: Sprite; q: Star; lit: number }[] = [], things: { s: Sprite; l: Layer }[] = [], ships: Sprite[] = [];
   const area = new Rectangle(), looked = changes(), went = changes();
-  let comet: Sprite | null = null, gone = false, stands = false, there = 0, pulled = 0, blur = 0, twinkled = -1;
+  let ring: Ring | null = null, comet: Sprite | null = null, gone = false, stands = false, there = 0, pulled = 0, blur = 0, twinkled = -1;
   let fineness = 0, idle = 0;
 
   /** The stars a quality shows are made when it first shows them, under the comet. */
@@ -97,7 +89,9 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
     }
   }
 
-  function build(soft: Texture, dots: Texture): void {
+  function build(soft: Texture, dots: Texture, clouds: Texture): void {
+    ring = ringOf(app, soft, dots, clouds);
+    ring.tick(0, STILL + round, reducedMotion()); // (its first picture now, under the loading screen, not in the frame that first shows him)
     comet = new Sprite(cut(soft, deep.soft, 'comet'));
     comet.anchor.set(281 / 300, 0.5);
     comet.blendMode = 'add';
@@ -110,6 +104,8 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
       if (l.colour !== undefined) s.tint = l.colour;
       things.push({ s, l });
       (l.front ? front : back).addChild(s);
+      if (l.pic === 'hole') back.addChild(ring!.back);
+      if (l.pic === 'dark') front.addChild(ring!.front);
     };
     const [haze, ...rest] = LAYERS;
     [haze, ...lensesOf(COUNT.lenses[2]), ...rest].forEach(add);
@@ -121,11 +117,12 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
     }
     stands = sky.visible = back.visible = front.visible = true;
   }
-  void Promise.all([design(LIGHTS), design(DOTS)]).then(([soft, dots]) => {
+  void Promise.all([LIGHTS, DOTS, CLOUDS].map(design)).then(([soft, dots, clouds]) => {
     if (gone) return;
     dots.source.scaleMode = 'nearest';
-    staysUp(soft, dots);
-    build(soft, dots);
+    clouds.source.scaleMode = 'nearest';
+    staysUp(soft, dots, clouds);
+    build(soft, dots, clouds);
   }).catch(() => { /* no deep: he sits in the dark, in his own light */ });
 
   /** What the blur draws at from now on (0: it does not), and what it left behind given back once that has settled. */
@@ -196,6 +193,12 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
         if (l.turn && !calm) s.rotation = (2 * Math.PI * round) / l.turn;
         s.alpha = (l.alpha ?? 1) * (l.breath && !calm ? 1 - l.breath * (0.5 + 0.5 * Math.sin((2 * Math.PI * round) / 9)) : 1);
       }
+      if (moved) for (const c of [ring!.back, ring!.front]) {
+        const p = placeOf(seat, view, scale, at, [0, 0], FOLLOWS);
+        c.position.set(p.x, p.y);
+        c.scale.set(dot);
+      }
+      ring!.tick(dt, STILL + round, calm || film);
       if (moved || drifts) ships.forEach((s, i) => {
         const p = shipAt(i, calm ? 0 : round), q = placeOf(seat, view, scale, at, [p.x, p.y], 0.56);
         s.position.set(q.x, q.y);
@@ -211,7 +214,12 @@ export function mountDeep(plane: Container, seat: Seat, mid: number, open: () =>
       }
       pull(dt, view, scale, false);
     },
-    state: () => ({ there, blur, comet: comet?.visible ?? false }),
-    destroy() { gone = true; stands = false; plane.filters = []; },
+    state: () => ({ there, blur, comet: comet?.visible ?? false, ring: ring?.state() ?? null }),
+    destroy() {
+      gone = true;
+      stands = false;
+      plane.filters = [];
+      if (ring?.back.parent === back) for (const c of [ring.back, ring.front]) c.removeFromParent(); // (the engine's: it goes on to the next floor)
+    },
   };
 }

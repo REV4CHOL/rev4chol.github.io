@@ -31,7 +31,7 @@ const code = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const 
 describe("the floor's designs come before its films", () => {
   it('every picture the floor opens on is on the list, and is a file of the site', async () => {
     const d = await fresh();
-    expect(d.OPENING).toEqual([...d.MEADOW, d.GOD, d.LIGHTS, d.DOTS, d.CAST, d.BEAR[0]]);
+    expect(d.OPENING).toEqual([...d.MEADOW, d.GOD, d.LIGHTS, d.DOTS, d.CLOUDS, d.CAST, d.BEAR[0]]);
     for (const a of [...d.OPENING, ...d.BEAR]) expect(existsSync(`public${a.split('?')[0]}`), a).toBe(true);
   });
 

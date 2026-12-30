@@ -1,12 +1,14 @@
 """THE DEEP round the overseer, baked: npm run overseer:deep (Python with numpy and Pillow).
 
-Two sheets and their map (src/works/overseer/deep.json): soft.webp holds what is out of focus or made of light, small and
-drawn large; dots.png holds what is drawn in his dots: his own
-plane, and the black hole. What is light is added: its strength is its alpha."""
+Three sheets and their map (src/works/overseer/deep.json): soft.webp holds what is out of focus or made of light, small and
+drawn large; dots.png holds what is drawn in his dots: the black hole and the railway round him; clouds.webp holds the
+storm's clouds as light alone (clouds.py). What is light is added: its strength is its alpha."""
 import hashlib, io, json
 from pathlib import Path
 import numpy as np
 from PIL import Image
+import clouds
+import track
 from blocks import NIGHT, Scene, rot
 from hole import black_hole
 
@@ -126,36 +128,12 @@ yy, xx = np.mgrid[0:H, 0:W].astype(float)
 k = np.clip((yy / H - .04) / .24, 0, 1) * np.clip((H - 1 - yy) / (H * .22), 0, 1) * np.clip(np.minimum(xx, W - 1 - xx) / (W * .20), 0, 1)
 solid('dark', np.broadcast_to(hx('#060609'), (H, W, 3)), k * k * (3 - 2 * k) * .86, soft)
 
-# --- the clouds: billows in whole tones and dots, lit from above
-TONES = np.array([hx(c) for c in ('#080812', '#0d0c26', '#141340', '#1d1b5e', '#2a2682', '#3d35a6', '#5a4ec8', '#8272e4', '#b09cf8', '#ddd0ff')])
-
-
-def bank(name, w, h, seed, size, base, lit, n=210, rows=5, foot=.5):
-    q = np.random.RandomState(seed)
-    yy, xx = np.mgrid[0:h, 0:w].astype(float)
-    Z, T = np.full((h, w), -1e9), np.zeros((h, w))
-    X, Y = xx + (fbm(h, w, 22, seed + 41, 4) - .5) * 44, yy + (fbm(h, w, 22, seed + 61, 4) - .5) * 44
-    top = base + h * .26 * (fbm(1, w + 2, w / 4.2, seed + 3, 3)[0] - .5) * 2
-    for row in range(rows):
-        for _ in range(n // rows):
-            px, rad = q.uniform(-10, w + 10), q.uniform(.45, 1) * size * (1 - .10 * row)
-            py = top[int(np.clip(px, 0, w - 1))] + row * size * .55 + q.uniform(-.25, .35) * size
-            d2 = rad * rad - (X - px) ** 2 - ((Y - py) * 1.12) ** 2
-            z = np.sqrt(np.where(d2 > 0, d2, 0))
-            deep = z + row * size * .6
-            t = .30 + .62 * np.clip(-(Y - py) / rad * .86 + (X - px) / rad * .30 + z / rad * .18, -.3, 1) - row * .115
-            hit = (d2 > 0) & (deep > Z)
-            Z[hit], T[hit] = deep[hit], t[hit]
-    full = Z > -1e8
-    T = .35 * T + .65 * gauss(np.where(full, T, 0), 1.6) / np.maximum(gauss(full * 1., 1.6), .05)
-    T = (T + (fbm(h, w, 14, seed + 9, 4) - .5) * .34 + (full & ~np.roll(full, 2, 0)) * .16) * lit
-    d = BAYER[yy.astype(int) % 4, xx.astype(int) % 4]
-    a = np.clip((h - yy) / (h * foot), 0, 1) * np.clip(np.minimum(xx, w - 1 - xx) / (w * .10), 0, 1)
-    solid(name, TONES[np.clip(np.floor(np.clip(T, 0, .999) * 10 + d * .9), 0, 9).astype(int)], np.where(full, np.clip(np.floor(a * 8 + d + .5), 0, 8) / 8, 0), dots)
-
-
-bank('bank', 760, 190, 57, 34, 50, .90)
-bank('lap', 760, 170, 77, 30, 48, 1.04)
+# --- the god's railway, and the haze that lies between its clouds
+corners = {}
+for name, (img, corner) in track.pictures().items():
+    dots[name], corners[name] = img, corner
+for i, v in enumerate(clouds.puffs()):
+    soft[f'puff{i}'] = np.dstack([np.full(v.shape + (3,), 255.), v * 255]).round().astype(np.uint8)
 
 # --- a ship, its light behind it
 ship = np.zeros((5, 34, 4), np.uint8)
@@ -184,14 +162,15 @@ def sheet(pics, w2, gap):
 
 
 for n, q in soft.items():
-    if max(q[0, :, 3].max(), q[-1, :, 3].max(), q[:, 0, 3].max(), q[:, -1, 3].max()) > 1:
+    if not n.startswith('puff') and max(q[0, :, 3].max(), q[-1, :, 3].max(), q[:, 0, 3].max(), q[:, -1, 3].max()) > 1:
         raise SystemExit(f'{n} is cut off at its edge')
+storm = {f'cloud{i}': np.dstack([np.repeat(t[..., None], 3, 2), a]).__mul__(255).round().astype(np.uint8) for i, (t, a) in enumerate(clouds.clouds())}
 made, total = {}, 0
-for name, pics, w2, gap, ext in (('soft', soft, 1100, 4, 'webp'), ('dots', dots, 894, 2, 'png')):
+for name, pics, w2, gap, ext, fine in (('soft', soft, 1100, 4, 'webp', 90), ('dots', dots, 1040, 2, 'png', 0), ('clouds', storm, 780, 2, 'webp', 78)):
     img, spots = sheet(pics, w2, gap)
     buf = io.BytesIO()
     if ext == 'webp':
-        Image.fromarray(img).save(buf, 'WEBP', quality=90, alpha_quality=92, method=6)
+        Image.fromarray(img).save(buf, 'WEBP', quality=fine, alpha_quality=92, method=6)
     else:
         flat = img.reshape(-1, 4)
         colours, index = np.unique(flat, axis=0, return_inverse=True)
@@ -205,4 +184,5 @@ for name, pics, w2, gap, ext in (('soft', soft, 1100, 4, 'webp'), ('dots', dots,
     made[name] = dict(file=f'{name}.{ext}', v=hashlib.sha256(data).hexdigest()[:10], size=[img.shape[1], img.shape[0]], pics=spots)
     total += len(data)
     print(f'{name}.{ext} {img.shape[1]} x {img.shape[0]}, {len(data) // 1024} KB')
+made['ring'] = dict(track.RING, wide=track.WIDE, lamps=track.LAMPS, corners=corners, light=clouds.TOP)
 (ROOT / 'src/works/overseer/deep.json').write_text(json.dumps(made, separators=(',', ':')) + '\n', encoding='utf8')
