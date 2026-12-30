@@ -67,7 +67,7 @@ const WINDOWS = [[1366, 768], [1440, 790], [1920, 1080], [2560, 1300]] as const,
 
 describe('the facts stand whole, whatever they say', () => {
   for (const name of NAMES) it(`${name}: inside the window through the whole lap, and never over his face`, () => {
-    for (const [w, h] of [WINDOWS[0], WINDOWS[3], [1500, 1000], [3440, 1440], [1280, 1300], [960, 1040]] as const) {
+    for (const [w, h] of [...WINDOWS, [1500, 1000], [3440, 1440], [1280, 1300], [960, 1040]] as const) {
       const c = CUTS[name], R = standing(c, 10, w, h), half = wideOf(w, h) * LENS; let edge = 1e9, free = 1e9, words = 1e9, when = '';
       for (let t = 10; t < 10 + LAP_SECS; t += t % LAP_SECS > 50 || t % LAP_SECS < 10 ? 0.05 : 0.5) {
         moment(R, t, 0.05); const H = faces();
