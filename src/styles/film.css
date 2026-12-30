@@ -105,16 +105,15 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 3.5
 }
 .f-trail button:focus-visible { outline: 2px solid var(--bone); outline-offset: 0; box-shadow: 0 0 0 5px rgba(var(--f-ink), 0.8); }
 
-/* ---- the facts: in the hole's black when it stands there, on a shade of their own whatever comes by ---- */
+/* ---- the facts are letters in the picture (src/about/film/facts.ts), and this is their text for a reader. Only where no letters can be
+   made, or the graphics are gone (page.ts), is it seen: at their own stop, on a ground dark enough over whatever comes by ---- */
 .f-facts {
-  position: fixed; left: 0; top: 0; z-index: 2; margin: 0; opacity: 0; pointer-events: none;
-  display: grid; grid-template-columns: auto auto; column-gap: calc(34px * var(--f-t)); row-gap: calc(12px * var(--f-t));
+  position: fixed; left: 50%; top: 50svh; translate: -50% -50%; z-index: 2; box-sizing: border-box; max-width: 90vw; margin: 0; padding: calc(26px * var(--f-u)) calc(34px * var(--f-u));
+  opacity: 0; pointer-events: none; background: rgba(6, 6, 12, 0.88); display: grid; row-gap: calc(14px * var(--f-u));
 }
-.f-facts::before { content: ''; position: absolute; z-index: -1; inset: calc(-4px * var(--f-t)); background: rgba(6, 6, 12, 0.68); box-shadow: 0 0 calc(44px * var(--f-t)) calc(30px * var(--f-t)) rgba(6, 6, 12, 0.68); }
-.f-facts .f-wide { grid-column: 1 / -1; }
-.f-facts dt { font: 500 max(10.5px * var(--f-k), 13px * var(--f-t)) / 1.4 var(--f-micro); letter-spacing: 0.2em; color: color-mix(in srgb, var(--bone) 88%, transparent); white-space: nowrap; }
-.f-facts dd { margin: 0; font: 700 calc(26px * var(--f-t)) / 1.24 var(--f-display); letter-spacing: 0.02em; color: var(--bone); white-space: nowrap; }
-.f-facts :is(dt, dd) { text-shadow: 0 0 6px rgba(6, 6, 12, 0.95), 0 0 18px rgba(6, 6, 12, 0.8); }
+.film[data-stop="8"]:not([data-moving]) .f-facts { opacity: 1; }
+.f-facts dt { font: 500 max(10.5px * var(--f-k), 14px * var(--f-u)) / 1.4 var(--f-micro); letter-spacing: 0.2em; color: color-mix(in srgb, var(--bone) 88%, transparent); }
+.f-facts dd { margin: 0; font: 700 max(17px * var(--f-k), 34px * var(--f-u)) / 1.24 var(--f-display); letter-spacing: 0.02em; color: var(--bone); overflow-wrap: anywhere; }
 
 /* ---- what both holograms are made of: light from the roof, and four corners ---- */
 .f-beams { position: fixed; left: 0; top: 0; width: 100%; height: var(--f-h); z-index: 1; overflow: visible; pointer-events: none; }

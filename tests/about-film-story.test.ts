@@ -55,9 +55,8 @@ describe('the story', () => {
     expect(shaders.INKF).toContain('soft(n / w) * keep'); expect(shaders.INKF).toContain('r * (1.0 - k.a * step(0.2, k.a))');
   });
   it('keeps something sharp in front of the lens all the way', () => { for (const p of places) expect(shotAt(p).sharp).toBeGreaterThanOrEqual(9); });
-  it('shows the photo only outside, the facts and the signal each at its own stop', () => {
+  it('shows the photo only outside, the signal at its own stop', () => {
     expect(STORY.map((s) => s.face)).toEqual([1, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
-    expect(STORY.map((s) => s.facts)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 1, 0]);
     expect(STORY.map((s) => s.signal)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
     expect(shotAt(8.4).signal).toBe(0);
   });
