@@ -96,12 +96,12 @@ describe('the teddy keeps off the films (owner 2026-12-28: "make sure the panes 
   });
 });
 
-describe('he is always as large (owner 2026-12-28: "I want the bear size to always be like photo 1"; 2026-12-29: "since the panes got bigger, the bear should be bigger too", 188 px; 2026-12-30: "Make the bear bigger, about 75% more", 330 px)', () => {
-  it('a dot of his is 2.1 px of the page wherever the floor opened, so he sits 330 px tall on every chapter and window', () => {
-    for (const opened of [0.2, 0.245, 0.289, 0.314, 0.369, 0.411, 0.488, 0.5, 0.745]) expect(dotFor(opened) * opened).toBeCloseTo(2.1, 9);
-    expect(Math.round(157 * 2.1)).toBe(330);
-    expect((157 * 2.1) / (157 * 1.2)).toBeCloseTo(1.75, 9);
-    expect(dotFor(0.1)).toBeCloseTo(K * 2.8, 9); // (on the smallest windows no larger to the films than his plan allows for)
+describe('he is always as large (owner 2026-12-28: "I want the bear size to always be like photo 1"; 2026-12-29: "since the panes got bigger, the bear should be bigger too", 188 px; 2026-12-30: "bear 50% bigger is enough, no more 75%", 283 px)', () => {
+  it('a dot of his is 1.8 px of the page wherever the floor opened, so he sits 283 px tall on every chapter and window', () => {
+    for (const opened of [0.2, 0.245, 0.289, 0.314, 0.369, 0.411, 0.488, 0.5, 0.745]) expect(dotFor(opened) * opened).toBeCloseTo(1.8, 9);
+    expect(Math.round(157 * 1.8)).toBe(283);
+    expect((157 * 1.8) / (157 * 1.2)).toBeCloseTo(1.5, 9);
+    expect(dotFor(0.1)).toBeCloseTo(K * 2.4, 9); // (on the smallest windows no larger to the films than his plan allows for)
   });
   it('nothing of the canvas, its fineness or the tier, has a say in it', () => {
     const view = readFileSync('src/works/teddy/view.ts', 'utf8');

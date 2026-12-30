@@ -29,12 +29,12 @@ import { K } from '../life-cast';
 
 /** His dots are the floor figures' own; he was drawn small and grown by this much (scripts/teddy/bake.py). */
 export const GROWN = 1.5;
-/** HIS SIZE, px of the page a dot of his covers where the floor opened: 2.1, so he sits 330 px tall (owner, 2026-12-30: "Make
- *  the bear bigger, about 75% more"). He was 188 px, 1.2 a dot, since 2026-12-29, and 157 px, 1 a dot, the day before ("I want
+/** HIS SIZE, px of the page a dot of his covers where the floor opened: 1.8, so he sits 283 px tall (owner, 2026-12-30: "Make
+ *  the bear bigger, about 75% more", then, before that was out: "bear 50% bigger is enough, no more 75%"). He was 188 px, 1.2 a dot, since 2026-12-29, and 157 px, 1 a dot, the day before ("I want
  *  the bear size to always be like photo 1"), and that still holds: he is as large in every chapter, window and quality tier;
  *  from there he grows and shrinks with the floor. World px, never past `MOST`.
  *  (Whole pixels of the canvas, the robots' rule, gave him 105 to 314 px: the canvas is finer or coarser by the tier.) */
-const DOT = 2.1, MOST = K * 2.8;
+const DOT = 1.8, MOST = K * 2.4;
 export const dotFor = (opened: number): number => Math.min(MOST, DOT / opened);
 /** World px from a drawn px of his (before the growing), at the size a dot is K. `z` below is his size against that one. */
 const PX = GROWN * K;
@@ -251,7 +251,7 @@ export function shown(s: { view: Senses['view']; avoid?: Senses['avoid']; dot?: 
   return Math.max(0, seen / (2 * half * up));
 }
 
-/** ...and as this window goes: 1 where he is seen as well as anywhere on this floor just now. He is a third of a window tall and more
+/** ...and as this window goes: 1 where he is seen as well as anywhere on this floor just now. He is up to four tenths of a window tall
  *  (owner, 2026-12-30), and the wall of films fills it: a laptop has no place at all where the whole of him shows, feet and all, and he
  *  plays at the best there is. Where next to nothing of his ground is in view (`LEAST_SEEN`) he does not take that for a stage. */
 const LEAST_SEEN = 0.5, LOOKS = 1500;
@@ -272,7 +272,7 @@ export function sees(d: Den, s: BearSenses, p: P, tall?: number): number {
 const sizeOf = (s: BearSenses): number => (s.dot ?? K) / K;
 /** HIS HOME (owner, 2026-12-29, of two pictures: "B: Round the whole wall"): the wall of films and the floor round it, on every
  *  side as near as his picture may stand to it and `BAND` dots beyond: the 192 px of the page they picked, whatever his size. */
-const BAND = 92;
+const BAND = 107;
 export function homeOf(panes: Box[], z: number): Box {
   const r = reach(z), far = r.half / 1.6 + BAND * K * z, near = r.up / 0.8 + BAND * K * z;
   return { u0: Math.min(...panes.map((p) => p.u0)) - far, v0: Math.min(...panes.map((p) => p.v0)) - far, u1: Math.max(...panes.map((p) => p.u1)) + near, v1: Math.max(...panes.map((p) => p.v1)) + near };
@@ -519,7 +519,7 @@ const SHORE = 440;
 /** Is his picture there clear of every film? By his own outline, broad below and his head above, where the grid keeps the
  *  whole box of his widest frame away: for the few places (the ring, the water) that lie closer in than that. (`down` below 0: so many
  *  dots of his feet under a film's far edge.) */
-const fits = (d: Den, p: P, slack = 0, down = 4): boolean => athome(d, p, slack) && clearOf(d.panes, by(d.z, { up: 90 * K, down: down * K, half: 48 * K }), p) && clearOf(d.panes, by(d.z, { up: 165 * K, down: down * K, half: 40 * K }), p);
+const fits = (d: Den, p: P, slack = 0, down = 4): boolean => athome(d, p, slack) && clearOf(d.panes, by(d.z, { up: 90 * K, down: down * K, half: 48 * K }), p) && clearOf(d.panes, by(d.z, { up: 170 * K, down: down * K, half: 40 * K }), p);
 /** The free ground nearest to such a place, when it is near enough to step in from. */
 function door(d: Den, at: P, n: number): P | null {
   const i = nearest(d, at), p = i < 0 ? null : mid(d.grid, i);
@@ -633,7 +633,7 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       if (toy / z > ARMFUL.most || z / toy > ARMFUL.least) return false;
       for (const [i, t] of s.toys.entries()) for (const at of BESIDE) { // (it stands beside him, on either hand, or at his shoulder: any sheep in sight with the room for it)
         if (t.figure !== 'sheep' || !spied(s, t)) continue;
-        const w = toWorld(t.u, t.v), right = at.x < 0, arm = (46 * z + 20 * toy) * K, back = (BACK * K * z) / 0.8, off = toFloor(-arm, -(BACK + 8) * K * z), far = Math.hypot(off.u, off.v);
+        const w = toWorld(t.u, t.v), right = at.x < 0, arm = (47 * z + 20 * toy) * K, back = (BACK * K * z) / 0.8, off = toFloor(-arm, -(BACK + 8) * K * z), far = Math.hypot(off.u, off.v);
         const p = at.y ? { u: t.u + far * at.u + back, v: t.v + far * at.v + back } : toFloor(w.x + at.x * arm, w.y - 8 * K * z), side = Math.sign(p.u - t.u) * cells(d, 2);
         if (sees(d, s, p) < STAGE || !fits(d, p)) continue;
         // (his way out leads past it nowhere: with a film behind it the two stood there, each in the other's way)
@@ -695,7 +695,7 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
     }
   }
 }
-/** His other tightrope: since he is three quarters larger the ring runs too near the films for him, or out of the window, wherever a PC opens.
+/** His other tightrope: since he is half as large again the ring runs too near the films for him, or out of the window, wherever a PC opens.
  *  Then he balances along the films' own line, clear of them: `far` floor units, straight, as he walks the ring. */
 function beam(d: Den, s: BearSenses, q: Script, far: number): boolean {
   const all: { p: P; to: P }[] = [];
@@ -744,7 +744,7 @@ function words(s: BearSenses, p: P): number {
 }
 /** Where the box may land: places a way off with no robot by. Of the other sides the visitor sees him on, the one he has been away
  *  from longest, where it hides the fewest words; else further along on this one; else (`any`: after a while, or when nobody sees him here either) anywhere.
- *  (A side counts from `ASIDE` on: since he is a third of a window tall the wall leaves most windows one side where all of him shows,
+ *  (A side counts from `ASIDE` on: since he is so tall the wall leaves most windows one side where all of him shows,
  *  and on the others he looks up from under the window's foot or stands with his ears at its head. "go around all sides" is their word:
  *  a side where a third of him shows still counts.) */
 const ASIDE = 0.34;

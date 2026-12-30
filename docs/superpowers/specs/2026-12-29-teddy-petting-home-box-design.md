@@ -42,7 +42,7 @@ PC and tablet only. The phone's WORK has no teddy, and waits for the owner's wor
 
 ## Kept
 
-One size (188 px; 330 since 2026-12-30: `2026-12-30-teddy-bigger-roster-design.md`), under every film, solid to the robots, no side view, arms joined, eyes level. MOTION OFF: he sits, no petting.
+One size (188 px; 283 since 2026-12-30: `2026-12-30-teddy-bigger-roster-design.md`), under every film, solid to the robots, no side view, arms joined, eyes level. MOTION OFF: he sits, no petting.
 
 ## Tests
 

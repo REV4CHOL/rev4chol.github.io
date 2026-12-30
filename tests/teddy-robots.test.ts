@@ -84,7 +84,7 @@ describe('he and the robots are solid to each other', () => {
           expect(now, `${key} ${seed} ${k.figure} ${n} step ${steps}`).toBeGreaterThan(air - 12);
           air = now;
         }
-        if (steps < 96) continue; // (eight seconds; six until he was three quarters larger: the slow ones have as much further to go)
+        if (steps < 96) continue; // (eight seconds; six until he was half as large again: the slow ones have as much further to go)
         // (shut in between him and the films, with no free cell beside it further off, it has to wait for him to go)
         const { grid } = life, c = Math.floor((a.u - grid.u0) / 80), r = Math.floor((a.v - grid.v0) / 80);
         const out = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, y]) => !life.blocked[a.kind][(r + y) * grid.cols + c + x] && airTo(g, k, { u: grid.u0 + (c + x + 0.5) * 80, v: grid.v0 + (r + y + 0.5) * 80 }) > air + 5);

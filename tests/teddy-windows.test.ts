@@ -7,14 +7,14 @@ import { opened } from './floor-view';
 import { EDGE, LIFTED, overFilm } from './teddy-outline';
 import { stage } from './teddy-stage';
 
-/** THE TEDDY THREE QUARTERS LARGER, 330 px tall in every window (owner, 2026-12-30: "Make the bear bigger, about 75% more"; and it is ONE
+/** THE TEDDY HALF AS LARGE AGAIN, 283 px tall in every window (owner, 2026-12-30: "bear 50% bigger is enough, no more 75%"; and it is ONE
  *  size: he is never scaled up on a larger window, nor down on a smaller one). What gives way is where he goes. */
 const WINDOWS = [[1366, 657, true], [1600, 789, true], [1600, 900, true], [1707, 830, true], [1920, 950, true], [1920, 1080, true], [2560, 1329, true], [1180, 820, false], [820, 1180, false]] as const;
 describe('at his new size he has a place in every window', () => {
   const did = new Set<string>(), well: number[] = [];
   it.concurrent.each(CHANNELS.flatMap(({ key }) => WINDOWS.map(([w, h, fine]) => [key, w, h, fine] as const)))('%s in a window of %i x %i: a quarter of an hour, never over a film, never in a robot, and to be seen', async (key, w, h, fine) => {
     const s = stage(key, w, h, fine, 90 + w % 7), d = s.bear, at = s.senses(), steps = 10_800, sides = new Set<string>(); let good = 0, freed = -1;
-    expect(157 * K * d.z * opened(chapterFloor(key), w, h, fine).scale, 'px tall').toBeCloseTo(329.7, 6);
+    expect(157 * K * d.z * opened(chapterFloor(key), w, h, fine).scale, 'px tall').toBeCloseTo(282.6, 6);
     for (let i = 0; i < steps; i++) {
       s.step();
       const b = d.bear;

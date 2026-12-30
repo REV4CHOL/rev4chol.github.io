@@ -56,7 +56,7 @@ Owner, with two pictures: "I prefer the bear size like this tho. Other times he 
 
 Measured: the same tab at the same zoom in both; a dot of his was 1.5 screen pixels in photo 1 and 2 in photo 2. His dots were rounded to whole pixels of the canvas, and the canvas is finer or coarser by the quality tier.
 
-- `dotFor(opened)` in `plan.ts`: a dot of his is 1.2 px of the page at the scale the floor opened at (1 px until 2026-12-29). He sits 188 px tall on every tab, window and tier. (SINCE 2026-12-30 2.1 px, 330 px tall: `2026-12-30-teddy-bigger-roster-design.md`.)
+- `dotFor(opened)` in `plan.ts`: a dot of his is 1.2 px of the page at the scale the floor opened at (1 px until 2026-12-29). He sits 188 px tall on every tab, window and tier. (SINCE 2026-12-30 1.8 px, 283 px tall: `2026-12-30-teddy-bigger-roster-design.md`.)
 - Owner, 2026-12-29, after the films grew: "since the panes got bigger, the bear should be bigger too". Shown 157, 188 and 212 px on the page, they chose 188. A zoom takes him along with the floor, with no steps.
 - Everything he does is measured by that size (`Den.z`): his step, his leap, how near a film he stands, where a press finds him.
 - Drawn exactly: where a dot is not a whole number of canvas pixels, his picture is drawn larger first and brought down (`big` in `view.ts`).

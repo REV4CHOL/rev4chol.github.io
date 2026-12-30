@@ -1,14 +1,14 @@
-# The teddy three quarters larger, his petting moves in the roster (2026-12-30)
+# The teddy half as large again, his petting moves in the roster (2026-12-30)
 
 The owner: "Work section: Make the bear bigger, about 75% more. Also I want the animations that play when the bear is pet join
-the random roster of animations too."
+the random roster of animations too." Then, the same evening, before it was out: "ok bear 50% bigger is enough, no more 75%".
 
 ## Size
 
-- He sits 330 px tall (188 before, x 1.75): a dot of his is 2.1 px of the page where the floor opened. One size in every
+- He sits 283 px tall (188 before, x 1.5): a dot of his is 1.8 px of the page where the floor opened. One size in every
   window, tab and quality tier; a tablet's too. The phone's WORK has no teddy. The robots keep their size.
 - His pictures are the approved ones, dot for dot: nothing of him was drawn anew, so his look, face and light are what they
-  were, each dot 1.75 times as large. (Baked at finer dots he looked jagged, and his sheets would have grown threefold.)
+  were, each dot 1.5 times as large. (Baked at finer dots he looked jagged, and his sheets would have grown threefold.)
 - No uneven dots: where a dot is not a whole number of the screen's pixels his picture is first drawn at the whole number
   next to that and laid down from there, as since the last enlargement.
 - What goes with his size, by itself: his body for the robots, his steps, his way round them, how near a hand or the pointer
@@ -16,19 +16,19 @@ the random roster of animations too."
 - How near he may come to a film is reckoned from his outline (his ears against the film's slanting edge), not from his box and
   a third more: 200 dots before a film where it was 265. No part of him is ever over a film: `tests/teddy-outline.ts` reads his
   pictures back from the sheets and holds every step of long runs against it.
-- The band round the wall stays the one the owner picked, 192 px of the page. In his own dots it is 92 (160 before).
+- The band round the wall stays the one the owner picked, 192 px of the page. In his own dots it is 107 (160 before).
 
 ## Where he goes
 
-A third of a window tall, he has less room beside the films than before. What gave way is where he goes, never his size.
+Up to four tenths of a window tall, he has less room beside the films than before. What gave way is where he goes, never his size.
 
 - He is told the window down to its foot, with the page's own words in it (the tabs, the list's button, the two readouts in the
   foot's corners), not the clear strip above the foot. The header lies on a shade: its dark part, 72 px (96 on a touch
   screen), stays closed to him, so he does not open there with his ears in the dark.
 - He opens, and does his turns, where this window shows the most of him. On COLORIST, where the page opens, the whole of him
-  has room from 1600 x 900 up. In smaller windows, and on EDITOR up to 1920 x 950, no place shows all of him: his feet or a
+  has room from 1440 x 790 up, on EDITOR and AI from 1600 x 900. In smaller windows no place shows all of him: his feet or a
   side are past the window's edge there.
-- The lime ring runs too near the films for him in nearly every window. Where no stretch of it has room he walks his tightrope
+- The lime ring runs too near the films for him in many a window. Where no stretch of it has room he walks his tightrope
   along the films' own line.
 - He takes the sheep up from below it too, where a film is too near behind it, and springs at a robot from its side.
 - The box goes round to every side where at least a third of him shows: three or four at 1920 x 1080, two or three in smaller

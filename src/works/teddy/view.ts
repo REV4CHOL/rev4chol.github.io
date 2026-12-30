@@ -8,10 +8,10 @@
  *  THE SHEETS COME AS HE NEEDS THEM: the first (how he gets about) and the opening act's at once, the petting's and the
  *  box's a few seconds on, the others when the plan first asks for one. MOTION OFF: he sits, one picture.
  *
- *  ONE SIZE (`dotFor` in plan.ts), never rounded to the canvas's pixels: at rest a dot of his is two and a tenth of them, or
- *  three and a bit. Then his picture is drawn first with its dots a whole number of pixels large (`big`), the number next to
+ *  ONE SIZE (`dotFor` in plan.ts), never rounded to the canvas's pixels: at rest a dot of his is not quite two of them, or
+ *  not quite three. Then his picture is drawn first with its dots a whole number of pixels large (`big`), the number next to
  *  that, and drawn from there to his size, so every dot keeps its edges and none is wider than its neighbour. A whole dot is
- *  drawn as it is. (Three quarters larger since 2026-12-30, he takes no more memory than before: his sheets are the same,
+ *  drawn as it is. (Half as large again since 2026-12-30, he takes no more memory than before: his sheets are the same,
  *  that larger picture is as small as it can be, `desk`, and only the part of it with him in it is put on the floor.) */
 import { Container, Graphics, Rectangle, RenderTexture, Sprite, Texture } from 'pixi.js';
 import type { Application, Renderer } from 'pixi.js';

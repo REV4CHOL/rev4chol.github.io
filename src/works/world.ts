@@ -273,7 +273,7 @@ export class WorksWorld {
   private refit: (() => void) | null = null;
 
   /** What the cast can tell of the floor (works/life-plan.ts): the pointer, the film that is awake, what is in view. The teddy (`his`) is
-   *  a third of a window tall: down to the foot he has all of it, the readouts and the tabs apart. (The header lies on a shade: where that
+   *  up to four tenths of a window tall: down to the foot he has all of it, the readouts and the tabs apart. (The header lies on a shade: where that
    *  leaves a third of what is under it and less, `SHADE` px, is closed to him; on a touch screen, where it is deeper, all of it.) */
   private senses(his = false): Senses {
     const s = this.worldC.scale.x || 1;
