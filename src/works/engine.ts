@@ -7,9 +7,11 @@
  *  `onEngineEnd` how it goes. NEVER MAKE THE CAMERA A RENDER GROUP (`isRenderGroup`), though panning would then move one matrix
  *  and not every child: the card would round the floor's places instead of the page, and the posters' dots and the hairlines
  *  came out otherwise on 1 pixel in 60 (2026-12-29). */
-import { Application, Container } from 'pixi.js';
+import { Application, Container, type Ticker } from 'pixi.js';
 import { dprCap } from '../lib/env';
+import { Pace } from '../lib/pace';
 import { dropPixiTouchHook } from '../lib/pixi-touch-hook';
+import { tickFps } from '../lib/quality';
 import { dropSpare, minds } from './spare';
 
 export interface Engine { app: Application; camera: Container }
@@ -17,6 +19,16 @@ export interface Engine { app: Application; camera: Container }
 let making: Promise<Engine> | null = null;
 let engine: Engine | null = null;
 let ends: (() => void)[] = [];
+
+/** THE FLOOR'S CLOCK BY THE SCREEN'S (lib/pace.ts): whoever sets `maxFPS` (world.ts, rest.ts) says how many pictures a second it wants,
+ *  0 for all a floor needs, which is 60; the ticker then ticks at every nth refresh, evenly. What is left out goes into the next tick's
+ *  time. A drag, a wheel and a pinch move the floor as they come, and the next picture shows where it is by then. */
+export function paced(ticker: Ticker): void {
+  const pace = new Pace(), tick = ticker.update.bind(ticker);
+  let cap = 0;
+  Object.defineProperty(ticker, 'maxFPS', { configurable: true, get: () => cap, set: (fps: number) => { cap = fps; } });
+  ticker.update = (now = performance.now()) => { if (pace.due(now, cap ? cap / tickFps(1) : 60)) tick(now); };
+}
 
 async function make(host: HTMLElement): Promise<Engine> {
   const app = new Application();
@@ -29,6 +41,7 @@ async function make(host: HTMLElement): Promise<Engine> {
   });
   dropPixiTouchHook(app);
   host.append(app.canvas);
+  paced(app.ticker);
   minds(app.renderer.filter);
   return { app, camera: new Container() };
 }

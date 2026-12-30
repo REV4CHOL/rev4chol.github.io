@@ -7,6 +7,7 @@
  *  The pure parts come first and are tested (tests/quality.test.ts); the live singleton is at the end. The STORY
  *  city keeps its own governor (about/city-governor.ts) and reads this one's tier only to open: the shell samples
  *  nothing there. */
+import { Pace } from './pace';
 
 export type Tier = 0 | 1 | 2;
 export const TIER_LABELS = ['lite', 'balanced', 'full'] as const;
@@ -381,7 +382,8 @@ export function resolutionFor(tier: Tier, dpr: number, phone: boolean): number {
   return Math.min(d, phone ? 1.5 : 2);
 }
 
-/** The Pixi ticker's cap: the display's own rate (0), 60, 30. */
+/** The Pixi ticker's cap: none (0), 60, 30. WORK's floor paints a screen faster than 60 Hz every nth refresh (lib/pace.ts), so
+ *  there none means what a 60 Hz screen gives, or a little more. */
 export function maxFpsFor(tier: Tier): number {
   return [30, 60, 0][tier];
 }
@@ -639,7 +641,9 @@ class Quality {
     this.governed = steering;
     const stalls = new StallCounter(performance.now());
     this.stalls = stalls;
+    const pace = new Pace();
     let last = performance.now();
+    let picture = last;
     let afterHidden = document.hidden;
     document.addEventListener('visibilitychange', () => { if (document.hidden) afterHidden = true; });
     const loop = (now: number) => {
@@ -648,9 +652,14 @@ class Quality {
       last = now;
       stalls.note(now, dt, afterHidden);
       afterHidden = false;
-      if (document.hidden || dt > 250) return;
+      const due = pace.due(now);
+      if (document.hidden || dt > 250) { picture = now; return; }
       if (!steering) return;
-      const v = this.frames.take(now, dt);
+      // (judged from picture to picture: on a 240 Hz screen painted every 4th refresh, one long and two short ones are no slow machine)
+      if (!due) return;
+      const took = now - picture;
+      picture = now;
+      const v = this.frames.take(now, took);
       if (!v) return;
       const g = this.g!;
       const before = g.tier;

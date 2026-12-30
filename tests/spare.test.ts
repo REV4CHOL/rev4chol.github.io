@@ -82,3 +82,38 @@ describe('the buffers Pixi keeps for later (src/works/spare.ts)', () => {
     vi.useRealTimers();
   });
 });
+
+describe('a buffer as large as the window (src/works/spare.ts)', () => {
+  const size = (w: number, h: number, res = 1, of = [w, h]): [number, number] => {
+    minds({ renderer: { screen: { width: of[0], height: of[1] } }, _filterStack: [] } as never);
+    const t = TexturePool.getOptimalTexture(w, h, res, false);
+    TexturePool.returnTexture(t);
+    const { pixelWidth, pixelHeight } = t.source;
+    expect([t.frame.width, t.frame.height, t.source._resolution]).toEqual([w, h, res]);
+    dropSpare(); minds(null);
+    return [pixelWidth, pixelHeight];
+  };
+  it('is no larger than a tile more, on a tablet at FULL and on a Mac', () => {
+    expect(size(1398, 971, 1.5, [1366, 939])).toEqual([2112, 1472]); // (4096 x 2048 before: 2.7 times as much)
+    expect(size(1472, 822, 2, [1440, 790])).toEqual([2944, 1664]);
+    expect(size(2592, 1332, 1, [2560, 1300])).toEqual([2624, 1344]);
+  });
+  it('what covers a part of the window, whose size changes with a drag, and small things take powers of two', () => {
+    expect(size(1300, 939, 1.5, [1366, 939])).toEqual([2048, 2048]);
+    expect(size(300, 200)).toEqual([512, 256]);
+  });
+  it('is handed out again, and goes once the window has another size', () => {
+    vi.useFakeTimers();
+    minds({ renderer: { screen: { width: 1366, height: 939 } }, _filterStack: [] } as never);
+    const a = TexturePool.getOptimalTexture(1398, 971, 1.5, false);
+    TexturePool.returnTexture(a);
+    expect(TexturePool.getOptimalTexture(1398, 971, 1.5, false)).toBe(a);
+    TexturePool.returnTexture(a);
+    a.source._gcLastUsed = performance.now() - 500;
+    const b = TexturePool.getOptimalTexture(1500, 1100, 1.5, false);
+    vi.runAllTimers();
+    expect([a.destroyed, b.destroyed]).toEqual([true, false]);
+    TexturePool.returnTexture(b);
+    dropSpare(); minds(null); vi.useRealTimers();
+  });
+});
