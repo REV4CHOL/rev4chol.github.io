@@ -33,7 +33,7 @@ import { fillCrossed } from '../lib/cross';
 import { softBreaks } from '../lib/escape';
 import { fillTitle, settleLockup } from '../lib/title';
 import { reelReturn, type ReelPlace } from './back-state';
-import { CHANNELS, type ChannelKey, channelProjects } from './channels';
+import { CHANNELS, type ChannelKey, channelProjects, footTabs } from './channels';
 import {
   arrivalOffset, capKeyframes, coast, fingerLands, focusCentres, lanesToRetime, lapProgress, lapSeconds, lapUnits, loopKind, loopsAllowed, loopsPin, offsetForPane, offsetForPlace, offsetFromLap,
   onePlays, oneLineSize, paneInView, paneKeyframes, panePlay, paneTop, PANE_UNITS, places, REEL_WORDS, releaseSpeed,
@@ -142,7 +142,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     const ol = el('ol', 'rl-strip');
     ol.dataset.ch = ch.key;
     ol.hidden = true;
-    ol.setAttribute('aria-label', `${ch.index} ${ch.name}`);
+    ol.setAttribute('aria-label', ch.name);
     // laid for the upright screen, the longer need of the two: a turn of the phone never rebuilds a strip
     const order = stripOrder(films.map(() => PANE_UNITS), screenUnits(false));
     const panes = order.map((f, i) => {
@@ -168,7 +168,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
 
   /* --------------------------------------------------------------- the foot -- */
 
-  const chapterButtons = CHANNELS.map((ch) => {
+  const chapterButtons = footTabs().map((ch) => {
     const b = el('button', 'rl-chap');
     b.type = 'button';
     b.dataset.ch = ch.key;
@@ -193,7 +193,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-pressed', String(on));
       (b.querySelector('.rl-chap-mark') as HTMLElement).textContent = on ? '▸ ' : '';
-      (b.querySelector('.rl-chap-idx') as HTMLElement).textContent = REEL_WORDS.chapterLine(ch.index, channelProjects(projects, ch.key).length);
+      (b.querySelector('.rl-chap-idx') as HTMLElement).textContent = REEL_WORDS.chapterLine(channelProjects(projects, ch.key).length);
     }
   };
 

@@ -345,7 +345,7 @@ startPage(
         mark.textContent = on ? '▸ ' : '';
         // the small line counts the films behind the tab, on every tab (works/index-list.ts)
         const ch = CHANNELS.find((c) => c.key === b.dataset.ch)!;
-        (b.querySelector('.ch-idx') as HTMLElement).textContent = chapterTabLabel(ch.index, channelProjects(projects, ch.key).length);
+        (b.querySelector('.ch-idx') as HTMLElement).textContent = chapterTabLabel(channelProjects(projects, ch.key).length);
       }
     };
     for (const ch of CHANNELS) {
@@ -405,7 +405,7 @@ startPage(
         const base = parseFloat(getComputedStyle(nameEl).fontSize);
         nameEl.style.fontSize = `${Math.floor(base * (fitW / nameEl.scrollWidth) * 98) / 100}px`;
       }
-      void scrambleEl(document.getElementById('ch-ident-idx')!, `${ch.index} ▸ TUNING`, 320);
+      void scrambleEl(document.getElementById('ch-ident-idx')!, '▸ TUNING', 320);
       void scrambleEl(nameEl, ch.name, 480);
       sound.chime();
       staticEl.classList.add('on');

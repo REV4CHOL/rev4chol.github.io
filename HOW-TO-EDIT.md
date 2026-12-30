@@ -277,9 +277,9 @@ build step, no terminal.
 
   | Tab | Who is in it | Its address |
   |---|---|---|
-  | `CH·01 EDITOR` | a `role` with `Editor` in it | `works.html?ch=editor` |
-  | `CH·02 COLORIST` | a `role` with `Colorist` in it, AI films left out | `works.html` |
-  | `CH·03 AI` | `"category": "machine"` | `works.html?ch=machine` |
+  | `EDITOR` | a `role` with `Editor` in it | `works.html?ch=editor` |
+  | `COLORIST` | a `role` with `Colorist` in it, AI films left out | `works.html` |
+  | `AI` | `"category": "machine"` | `works.html?ch=machine` |
 
   `?ch=human` and `?ch=colorist` open COLORIST too, and `?ch=ai` opens AI.
   A link without `?ch=` opens COLORIST.
@@ -298,13 +298,14 @@ build step, no terminal.
   `?ch=filmmaker` or `?ch=director` address opens COLORIST. Directed films still
   say **DIRECTED BY**. To bring the tab back, open `src/works/channels.ts`,
   find the line with `FILMMAKER` and delete `archived: true` from it (or ask
-  Claude). It returns between COLORIST and AI, the CH·NN numbers
-  follow by themselves, and on a phone the four tabs stand two and two. It
+  Claude). It returns between COLORIST and AI, and on a phone the four
+  tabs stand two and two (three stand with AI on top, EDITOR and COLORIST
+  under it). It
   needs a new build, the checks that list the tabs need the new one added, and
   a tablet's row of four is wider than the row of three, so ask Claude to look
   at the tabs on a tablet afterwards.
 
-  A tab's name is always set bigger than its CH·NN label (on a computer 2.4
+  A tab's name is always set bigger than the count over it (on a computer 2.4
   times, `--ch-k` in components.css). Give each category a few `"large"` films
   so every floor gets a featured centre cluster.
 - **On a phone, WORK is a rolling strip** instead of the floor: two films to a

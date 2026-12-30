@@ -79,7 +79,7 @@ export function viewOnLoad(search: string, entry: WorkEntry, remembered: string 
 export const wallByBack = (entry: WorkEntry): boolean => entry.view === 'list' && entry.pushed === true;
 
 /** Where THE LIST opens BY HAND (the review's walkthroughs, an Android tablet: opened from CH·02 it started at CH·01,
- *  the "CH·02 ▪ AI" heading 1 678 px down): from a chapter after the first, the scroll that stands that chapter's
+ *  the AI heading 1 678 px down): from a chapter after the first, the scroll that stands that chapter's
  *  heading where the first chapter's heading stands; from the first chapter, or one the list does not hold, the top.
  *  `heads`: each chapter heading's top in the list's content, in the list's order. A return by Back never comes here:
  *  it restores the place the visitor left (restoredTop). */

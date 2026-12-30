@@ -391,7 +391,7 @@ const films = (n: number) => `${n} ${n === 1 ? 'FILM' : 'FILMS'}`;
 export const REEL_WORDS = {
   all: 'LIST ▸',
   allLabel: (total: number): string => `List all ${total} ${total === 1 ? 'film' : 'films'}`,
-  /** a chapter's small line in the foot: its index and its count */
-  chapterLine: (index: string, count: number): string => `${index} ▪ ${films(count)}`,
+  /** a chapter's small line in the foot: its count */
+  chapterLine: (count: number): string => films(count),
   back: '◂ BACK TO THE REEL',
 };

@@ -10,14 +10,12 @@ export type { ChannelKey };
 
 export interface Channel {
   key: ChannelKey;
-  index: string;
   name: string;
 }
 
 /** Every category in the tabs' order. THE ONE PLACE A TAB IS ARCHIVED OR BROUGHT BACK: `archived` takes a tab off
  *  every screen without deleting it (its films, its floor and its wall code stay). To relight FILMMAKER, delete
- *  `archived: true`; its tab returns between COLORIST and AI, the CH·NN codes follow the order by
- *  themselves, and its old addresses open it again (HOW-TO-EDIT.md, "The categories"). (A fourth tab widens the wall's row: components.css holds the width
+ *  `archived: true`; its tab returns between COLORIST and AI, and its old addresses open it again (HOW-TO-EDIT.md, "The categories"). (A fourth tab widens the wall's row: components.css holds the width
  *  under which the foot readouts leave, measured for three, and a row that fits 641 px only because there are three.) */
 const CATEGORIES: { key: ChannelKey; name: string; archived?: boolean }[] = [
   { key: 'editor', name: 'EDITOR' },
@@ -26,9 +24,16 @@ const CATEGORIES: { key: ChannelKey; name: string; archived?: boolean }[] = [
   { key: 'machine', name: 'AI' },
 ];
 
-/** The tabs on show, coded in their order. */
-export const CHANNELS: Channel[] = CATEGORIES.filter((c) => !c.archived)
-  .map(({ key, name }, i) => ({ key, name, index: `CH·0${i + 1}` }));
+/** The tabs on show, in their order. A NAME AND A COUNT, NO CODE (owner, 2026-12-30: "across all platforms in work section:
+ *  Remove the CH 01 02 03"). */
+export const CHANNELS: Channel[] = CATEGORIES.filter((c) => !c.archived).map(({ key, name }) => ({ key, name }));
+
+/** The tabs as a phone's foot has them, two to a row from the top: with an odd number the last stands alone, and it stands ON
+ *  TOP (owner, 2026-12-30: "EDITOR AND COLORIST SHOULD BE BOTTOM, and AI on top"). They are made in this order, so a
+ *  keyboard and a screen reader meet them as the eye does. */
+export function footTabs(tabs: readonly Channel[] = CHANNELS): Channel[] {
+  return tabs.length % 2 ? [tabs[tabs.length - 1], ...tabs.slice(0, -1)] : [...tabs];
+}
 
 /** THE CATEGORY THE SITE OPENS ON (owner, 2026-12-29: "The default page when open the website for the first time would
  *  be the Colorist section"; it was the first tab, EDITOR, since 2026-12-24). It is WORK's own address and carries no

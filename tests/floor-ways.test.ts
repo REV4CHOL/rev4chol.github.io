@@ -36,7 +36,7 @@ describe('a plain list of every film', () => {
 
   it('every category that holds a film, in the tabs\' order, each under its name and its count, its films A to Z; a film stands in each of its own', () => {
     const groups = listGroups(all);
-    expect(groups.map((g) => g.heading)).toEqual(['CH·01 ▪ EDITOR ▪ 1 FILM', 'CH·02 ▪ COLORIST ▪ 2 FILMS', 'CH·03 ▪ AI ▪ 2 FILMS']);
+    expect(groups.map((g) => g.heading)).toEqual(['EDITOR ▪ 1 FILM', 'COLORIST ▪ 2 FILMS', 'AI ▪ 2 FILMS']);
     // (owner, 2026-11-25: "The film list must follow the alphabetic order"; tests/list-order.test.ts has the rule)
     expect(groups[0].rows.map((r) => r.slug)).toEqual(['katara']);
     expect(groups[1].rows.map((r) => r.slug)).toEqual(['mien-vien', 'philia']);
@@ -119,8 +119,8 @@ describe('the view a visitor chose', () => {
 describe('a chapter tab says how many films stand behind it', () => {
   // ("n MORE FILMS" on the tab not shown until 2026-12-23: false once a film stands in every category it belongs to)
   it('every tab counts its films the same way, shown or not', () => {
-    expect(chapterTabLabel('CH·01', 12)).toBe('CH·01 ▪ 12 FILMS');
-    expect(chapterTabLabel('CH·04', 1)).toBe('CH·04 ▪ 1 FILM');
+    expect(chapterTabLabel(12)).toBe('12 FILMS');
+    expect(chapterTabLabel(1)).toBe('1 FILM');
   });
 
   it('no label stands before the tabs (owner: "Remove this in work section")', () => {
@@ -374,7 +374,7 @@ describe('a phone gets the reel, never the floor (pins)', () => {
     expect(css).toContain('.works-main.is-reel.is-list .reel, .works-main.is-reel.is-list .rl-foot { display: none; }');
   });
 
-  it('a chapter\'s name stands bigger than its CH·NN line in the foot, upright and on its side', () => {
+  it('a chapter\'s name stands bigger than its count in the foot, upright and on its side', () => {
     const idx = size('.rl-chap-idx');
     expect(size('.rl-chap-name')).toBeGreaterThan(idx);
     const side = css.slice(css.indexOf('/* a phone on its side'));
@@ -382,10 +382,11 @@ describe('a phone gets the reel, never the floor (pins)', () => {
   });
 
   // (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.)")
-  // (owner, 2026-12-23: "Go for Editor - Colorist - AI Generalist". One row cannot hold the three and LIST:
-  //  the four come to 500 px on a 430 px phone, measured on the build, with the third tab read as AI since 2026-12-27)
-  it('the foot holds EDITOR and COLORIST, AI under them, and LIST beside, each press area 44 px or more', () => {
-    expect(css).toContain('.rl-chap:nth-child(odd):nth-last-child(2) { grid-column: 1 / span 2; }'); // (an odd last tab only: relit, four make two rows of two)
+  // (owner, 2026-12-30: "EDITOR AND COLORIST SHOULD BE BOTTOM, and AI on top"; the counts "on left aligned")
+  it('the foot holds AI, EDITOR and COLORIST under it, and LIST beside, each press area 44 px or more, each count at the left', () => {
+    expect(css).toContain('.rl-chap:first-child:nth-last-child(even) { grid-column: 1 / span 2; }'); // (three tabs and LIST: relit, four make two rows of two)
+    expect(view).toContain('const chapterButtons = footTabs().map((ch) => {');
+    expect(css).toMatch(/\n\.rl-chap \{\s+display: grid; justify-items: start;[^}]*text-align: left;/);
     expect(css).not.toContain('.rl-chap-name { font-size: 14px; }'); // (never under 15 px: 18 px, 16 under 375 and on its side)
     expect(css).toMatch(/\n\.rl-foot \{[^}]*grid-template-columns: auto auto 1fr; grid-auto-rows: 46px;/);
     expect(css).toMatch(/\n\.rl-chap \{[^}]*min-width: 44px; min-height: 46px;/);
@@ -393,6 +394,8 @@ describe('a phone gets the reel, never the floor (pins)', () => {
     expect(css).toContain('.works-main.is-reel { --reel-foot: 98px; }'); // (the words, the rail and the dark follow it)
     const side = css.slice(css.indexOf('/* a phone on its side'));
     expect(side).toContain('.rl-foot { display: flex; }'); // (on its side one row again, however many tabs there are)
+    expect(side).toContain('.rl-chap:first-child:nth-last-child(even) { order: 1; }'); // (in the tabs' own order there)
+    expect(side).toContain('.rl-foot .rl-allbtn { order: 2; }');
     expect(side).toContain('.rl-chap { flex: none; min-height: 44px; }');
     expect(side).toContain('.rl-foot .rl-allbtn { margin-left: auto; }');
   });

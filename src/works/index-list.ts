@@ -30,10 +30,11 @@ export function searchForView(search: string, view: WorkView): string {
 
 const films = (n: number) => `${n} ${n === 1 ? 'FILM' : 'FILMS'}`;
 
-/** A category tab's small line: its index and how many films stand in it, on every tab. (Until 2026-12-23 the tab not
- *  shown said how many MORE stood behind it; a film stands in every category it belongs to now, so none are "more".) */
-export function chapterTabLabel(index: string, count: number): string {
-  return `${index} ▪ ${films(count)}`;
+/** A category tab's small line: how many films stand in it, on every tab. (Until 2026-12-23 the tab not
+ *  shown said how many MORE stood behind it; a film stands in every category it belongs to now, so none are "more"; until
+ *  2026-12-30 a code stood before it, CH·01 to CH·03.) */
+export function chapterTabLabel(count: number): string {
+  return films(count);
 }
 
 /** The control that changes the view says what it gives (owner, 2026-12-29: "LIST ALL 23 FILMS" is "LIST"); the way back says where it leads — on a phone, the reel
@@ -99,7 +100,7 @@ export function listGroups(projects: Project[]): ListGroup[] {
     const list = [...channelProjects(projects, ch.key)].sort((a, b) => titleOrder(a.title, b.title));
     return {
       key: ch.key,
-      heading: `${ch.index} ▪ ${ch.name} ▪ ${films(list.length)}`,
+      heading: `${ch.name} ▪ ${films(list.length)}`,
       rows: list.map((p) => ({
         slug: p.slug,
         href: `/project.html?p=${encodeURIComponent(p.slug)}`,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../src/lib/content';
 import { readFileSync } from 'node:fs';
-import { CHANNELS, OPENS_ON, channelFromSearch, channelNamed, channelProjects, searchForChannel } from '../src/works/channels';
+import { CHANNELS, OPENS_ON, channelFromSearch, channelNamed, channelProjects, footTabs, searchForChannel } from '../src/works/channels';
 import { pinnedTier } from '../src/lib/quality';
 import { fxOff, statsWanted } from '../src/lib/readout';
 import { winPin } from '../src/lib/window-fit';
@@ -37,10 +37,19 @@ const proj = (slug: string, category: 'human' | 'machine'): Project => ({
 describe('the categories', () => {
   // (owner, 2026-12-23, the morning after four tabs went live: "Also I prefer archiving \"filmmaker\" instead." /
   //  "Go for Editor - Colorist - AI Generalist"; asked, "EDITOR first, as written" and the AI tab "AI GENERALIST"; 2026-12-27: "Rename AI Generalist to AI")
-  it('broadcasts exactly EDITOR, COLORIST and AI, CH·01 to CH·03', () => {
+  // (owner, 2026-12-30: "across all platforms in work section: Remove the CH 01 02 03")
+  it('broadcasts exactly EDITOR, COLORIST and AI, each a name with no code', () => {
     expect(CHANNELS.map((c) => c.key)).toEqual(['editor', 'human', 'machine']);
     expect(CHANNELS.map((c) => c.name)).toEqual(['EDITOR', 'COLORIST', 'AI']);
-    expect(CHANNELS.map((c) => c.index)).toEqual(['CH·01', 'CH·02', 'CH·03']);
+    expect(CHANNELS.flatMap((c) => Object.keys(c))).toEqual(['key', 'name', 'key', 'name', 'key', 'name']);
+    for (const f of ['src/works/channels.ts', 'src/works/index-list.ts', 'src/works/reel.ts', 'src/works/reel-view.ts', 'src/pages/works.ts', 'works.html', 'index.html']) expect(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), f).not.toMatch(/CH·\d|CH·0\$/);
+  });
+
+  // (owner, 2026-12-30, of the phone: "EDITOR AND COLORIST SHOULD BE BOTTOM, and AI on top")
+  it('on a phone AI stands on top, EDITOR and COLORIST under it; four tabs would stand two and two in their order', () => {
+    expect(footTabs().map((c) => c.name)).toEqual(['AI', 'EDITOR', 'COLORIST']);
+    const four = [...CHANNELS, { key: 'filmmaker' as const, name: 'FILMMAKER' }];
+    expect(footTabs(four)).toEqual(four);
   });
 
   it('WORK opens on COLORIST (owner, 2026-12-29: "The default page when open the website for the first time would be the Colorist section"); the tabs keep their order', () => {
@@ -145,9 +154,16 @@ describe('a chapter name reads bigger than its label (owner: "the AI must be big
 
   it('sets the name in the label\'s own type times --ch-k — bigger letters, not a wide-as-the-label giant', () => {
     const k = Number(/--ch-k:\s*([\d.]+)/.exec(blocks('.ch-switch').join(''))?.[1]);
-    expect(k).toBeGreaterThanOrEqual(2.2); // AI's letters stand well over CH·02's (16 px was the owner's fear)
+    expect(k).toBeGreaterThanOrEqual(2.2); // AI's letters stand well over the line above them (16 px was the owner's fear)
     expect(k).toBeLessThanOrEqual(2.8); // …and nowhere near the 4x (40 px) the width rule forced
     expect(blocks('.ch-idx').join('')).toMatch(/font-size:\s*calc\(var\(--t-2xs\) \* var\(--uiz\)\)/);
+  });
+
+  // (owner, 2026-12-30: "On PC and Tablet, it will be in centered aligned text")
+  it('the count stands centred over its name, by its letters: neither counts the air after its last one', () => {
+    expect(blocks('.ch-switch button').join('')).toContain('justify-items: center');
+    for (const sel of ['.ch-idx', '.ch-name']) { const b = blocks(sel).join(''), air = /letter-spacing:\s*([\d.]+)em/.exec(b)?.[1]; expect(b, sel).toContain(`margin-right: -${air}em`); }
+    expect(css).toContain('.ch-mark { position: absolute; right: 100%; white-space: pre; }'); // (the lit one's mark is no part of its name)
   });
 
   it('holds on every screen: one font-size for the name, tied to the label, no phone override, no measured scale', () => {

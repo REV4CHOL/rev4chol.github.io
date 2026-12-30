@@ -432,7 +432,7 @@ describe("the reel's words (controls in plain sentences, the house's codes as th
     expect(REEL_WORDS.back).toBe('◂ BACK TO THE REEL');
     expect(REEL_WORDS.all).toBe('LIST ▸');
     expect(REEL_WORDS.allLabel(17)).toBe('List all 17 films');
-    expect(REEL_WORDS.chapterLine('CH·02', 5)).toBe('CH·02 ▪ 5 FILMS');
+    expect(REEL_WORDS.chapterLine(5)).toBe('5 FILMS');
   });
 });
 
