@@ -2,7 +2,7 @@
 
 Three sheets and their map (src/works/overseer/deep.json): soft.webp holds what is out of focus or made of light, small and
 drawn large; dots.png holds what is drawn in his dots: the black hole and the railway round him; clouds.webp holds the
-storm's clouds as light alone (clouds.py). What is light is added: its strength is its alpha."""
+clouds as light alone, a px every three dots (clouds.py). What is light is added: its strength is its alpha."""
 import hashlib, io, json
 from pathlib import Path
 import numpy as np
@@ -164,13 +164,13 @@ def sheet(pics, w2, gap):
 for n, q in soft.items():
     if not n.startswith('puff') and max(q[0, :, 3].max(), q[-1, :, 3].max(), q[:, 0, 3].max(), q[:, -1, 3].max()) > 1:
         raise SystemExit(f'{n} is cut off at its edge')
-storm = {f'cloud{i}': np.dstack([np.repeat(t[..., None], 3, 2), a]).__mul__(255).round().astype(np.uint8) for i, (t, a) in enumerate(clouds.clouds())}
+sky = {f'cloud{i}': np.dstack([t, t, np.ones_like(t), a]).__mul__(255).round().astype(np.uint8) for i, (t, a) in enumerate(clouds.clouds())}  # (in the blue the page writes how near the black hole's light is)
 made, total = {}, 0
-for name, pics, w2, gap, ext, fine in (('soft', soft, 1100, 4, 'webp', 90), ('dots', dots, 1160, 2, 'png', 0), ('clouds', storm, 780, 2, 'webp', 78)):
+for name, pics, w2, gap, ext, fine in (('soft', soft, 1100, 4, 'webp', 90), ('dots', dots, 1210, 2, 'png', 0), ('clouds', sky, 268, 1, 'webp', 100)):
     img, spots = sheet(pics, w2, gap)
     buf = io.BytesIO()
     if ext == 'webp':
-        Image.fromarray(img).save(buf, 'WEBP', quality=fine, alpha_quality=92, method=6)
+        Image.fromarray(img).save(buf, 'WEBP', quality=fine, alpha_quality=92, method=6, exact=fine == 100, lossless=fine == 100)  # (100: to the last px)
     else:
         flat = img.reshape(-1, 4)
         colours, index = np.unique(flat, axis=0, return_inverse=True)
@@ -184,5 +184,6 @@ for name, pics, w2, gap, ext, fine in (('soft', soft, 1100, 4, 'webp', 90), ('do
     made[name] = dict(file=f'{name}.{ext}', v=hashlib.sha256(data).hexdigest()[:10], size=[img.shape[1], img.shape[0]], pics=spots)
     total += len(data)
     print(f'{name}.{ext} {img.shape[1]} x {img.shape[0]}, {len(data) // 1024} KB')
-made['ring'] = dict(track.RING, wide=track.WIDE, lamps=track.LAMPS, corners=corners, light=clouds.TOP)
+made['ring'] = dict(track.RING, wide=track.WIDE, lamps=track.LAMPS, corners=corners)
+made['clouds']['px'] = clouds.PX
 (ROOT / 'src/works/overseer/deep.json').write_text(json.dumps(made, separators=(',', ':')) + '\n', encoding='utf8')

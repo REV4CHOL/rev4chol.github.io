@@ -147,7 +147,8 @@ describe('a chapter tab says how many films stand behind it', () => {
 
   it('the tab not showing is no longer half ink: it reads as clearly as a menu link', () => {
     const css = readFileSync('src/styles/components.css', 'utf8');
-    expect(css).toMatch(/\n\.ch-switch button:not\(\.is-on\) \.ch-idx \{ color: color-mix\(in srgb, var\(--bone\) 78%, transparent\); \}/);
+    expect(css).toMatch(/\n\.ch-switch button:not\(\.is-on\) \.ch-idx \{ color: var\(--bone\); \}/); // (owner, 2026-12-30: "Clearer film counts")
+    expect(css).toMatch(/\n\.ch-idx::before \{[^}]*background: rgba\(6, 6, 6, 0\.6\);/);
     expect(css).toMatch(/\n\.ch-name \{[^}]*color: color-mix\(in srgb, var\(--bone\) 88%, transparent\);/);
   });
 });

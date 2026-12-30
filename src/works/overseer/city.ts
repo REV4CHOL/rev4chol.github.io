@@ -63,15 +63,15 @@ void main() {
 
 /** The stuffs of the city from their night to their light, in the baker's order. */
 const STUFFS = [
-  '060606 0a0a14 0f0e2b 17164a 221f6b 352f8f 5147b0 7665d6 9a86f0 bba9fb d9cbff f1ebff', // metal
-  '060606 05050f 0a0838 0e0a50 150e7e 1c14b0 2418ff 4a40ff 6f66ff 9a94ff c4c0ff f1ebff', // ultra
-  '060606 0b0b16 151524 212136 32324c 4a4a68 6c6c8a 8a8aa8 a9a9c8 c2c2d4 ddddde ffffff', // steel
-  '060606 1c1c2a 34344a 565670 6e6e86 84849a 9c9cab b0b0ba c6c6c6 d8d8d2 edede6 ffffff', // bone
+  '060606 05080f 080d18 0c1422 111c2e 17263c 1e314b 28405d 375374 4d6b8c 7088a4 a4b6c8', // metal: slate
+  '060606 040a12 06111d 08192a 0a2338 0d2f49 123d5b 1a4e70 286489 427fa2 6ea3be b0d0de', // ultra: petrol
+  '060606 07090f 0d111a 141a26 1d2534 283244 354156 47546b 5d6b83 78869c 9ca8b8 ccd4dc', // steel
+  '060606 0c0f16 171c26 252c39 353e4d 475162 5b6678 727e90 8b97a7 a6b0bd c5ccd4 e8ecef', // bone: concrete at night
   '060606 141c00 233000 3a4d00 4f6800 6c8c00 93c400 a9dc00 c8ff00 d6ff4a efffa6 fbffe6', // lime
   '060606 1e0410 3a081a 5c0c28 8a1238 b01a44 d8285a ff2e63 ff5c85 ff8fa9 ffc6d4 ffeef2', // pink
-  '060606 04101c 08284a 0c3a70 0e4a8c 1a68c0 2e8cff 44a4ff 5cc8f8 8cdcf0 b8f0e4 e8fff8', // sky
-  '060606 14060c 2a0e18 4a1c22 6b2828 8a3a30 a94e3c c96a4a e08a62 f4ac84 ffd0b4 fff0e2', // copper
-  '060606 08080f 0a0a14 0c0b1e 0f0e2b 12103a 17164a 201d66 2c2683 3a329a 4f45b4 7665d6', // night
+  '060606 1a1004 3a2408 63400c 8f5f12 bb811a dfa32a f7c145 ffd566 ffe592 fff2c4 fffbe8', // sky: a window's gold
+  '060606 1a1004 3a2408 63400c 8f5f12 bb811a dfa32a f7c145 ffd566 ffe592 fff2c4 fffbe8', // copper: the same gold
+  '060606 04070d 060a13 080f1b 0b1524 0e1c30 13253d 1a304c 24405f 335475 4e7294 86a4bd', // night
 ];
 const rgb = (h: string): string => `vec3(${[0, 2, 4].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(4)).join(', ')})`;
 const TONES = STUFFS.flatMap((s) => s.split(' ')).map(rgb);
@@ -111,9 +111,12 @@ void main() {
   bool glows = (kind & 16) != 0, edge = (kind & 32) != 0;
   float t = me.r / 170.0 - 0.3;
   if (!glows) {
-    if (max(max(before(me, at + ivec2(1, 0)), before(me, at - ivec2(1, 0))), max(before(me, at + ivec2(0, 1)), before(me, at - ivec2(0, 1)))) > 2.5) { finalColor = INK; return; }
-    if (stuff == 8 && edge) { finalColor = vec4(${rgb('b79cff').slice(5, -1)}, 1.0); return; }
-    if (edge) t += 0.085;
+    if (max(max(before(me, at + ivec2(1, 0)), before(me, at - ivec2(1, 0))), max(before(me, at + ivec2(0, 1)), before(me, at - ivec2(0, 1)))) > 5.0) { finalColor = INK; return; }
+    if (stuff == 8 && edge) { finalColor = vec4(${rgb('5f7fae').slice(5, -1)}, 1.0); return; }
+    if (edge) t += 0.06;
+    t = 0.5 + (t - 0.5) * 0.78; // (its small things calmer: less light against less dark)
+    if (stuff == 4) t -= 0.14; // (lime is the sign's and the lamps')
+    if (stuff == 5 || stuff == 6) t -= 0.1;
   }
   if (before(me, at + ivec2(2, -3)) > 3.5) t -= 0.06;
   if (before(me, at + ivec2(3, -5)) > 3.5) t -= 0.04;

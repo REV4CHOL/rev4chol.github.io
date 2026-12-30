@@ -9,7 +9,7 @@ from blocks import VIEW, rot
 #: buildings wouldnt have to no-clip through the god's arm"; it was 440 wide and ended inside the hand). His arm reaches 497 dots
 #: to the left; the city's inner side passes at 570, and nowhere round the ring do the two share a place.
 RING = dict(x=-100, y=-206, rx=530, ry=110, roll=7)
-WIDE = 1.5
+WIDE = 2.7
 LAMPS = (3, 12)  # the first, and one every so many degrees
 STONE, BED, TIE = 7.5, 2.5, 1.875  # one of his stones, a length of bed and of rail, from tie to tie: degrees
 
@@ -108,7 +108,7 @@ def spot(a, out=0, up=0):
 def slab(a):
     k = int(round(a / STONE - .5))
     q = (k * 7 % 5) / 5
-    return k, q, (22 + 15 * q) * WIDE
+    return k, q, (33 + 22 * q)
 
 
 def track(front):
@@ -128,10 +128,10 @@ def track(front):
     for a in along(BED, BED / 2):  # the bed
         s.box(spot(a, 0, -4), (long(BED) + 1, 4, 44 * WIDE - 6), 'metal', .62, turn(a), part=4)
     for a in along(TIE, TIE / 2):  # the ties
-        s.box(spot(a, 0, -1), (7, 4, 40 * WIDE), 'ultra', .46, turn(a), part=2)
+        s.box(spot(a, 0, -1), (9, 4, 40 * WIDE), 'ultra', .46, turn(a), part=2)
     for out in (-11 * WIDE, 11 * WIDE):  # the rails
         for a in along(BED, BED / 2):
-            s.box(spot(a, out, 2), (long(BED) * (1 + out / R.r) + .8, 4, 5), 'bone', .80, turn(a), part=int(out + 50))
+            s.box(spot(a, out, 2), (long(BED) * (1 + out / R.r) + .8, 5, 8), 'bone', .80, turn(a), part=int(out + 50))
     for a in along(LAMPS[1], LAMPS[0]):
         s.box(spot(a, 22 * WIDE + 2, 6), (3, 9, 3), 'metal', .5, turn(a))
         s.box(spot(a, 22 * WIDE + 2, 12), (5, 4, 5), 'lime', .8, turn(a), glow=True)

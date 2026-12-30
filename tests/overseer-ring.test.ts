@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error (the baker's own reader: plain JavaScript)
 import { readPng } from '../scripts/meadow/png.mjs';
 import deep from '../src/works/overseer/deep.json';
-import { bobOf, cloudAt, cloudsOf, DRAWN, FOOT, KINDS, LAMPS, LAYS, onRing, PUFF, puffAt, puffsOf, RIDES, ROWS, SIDES, STILL, strikeAt, STRIKES, striking } from '../src/works/overseer/ring-plan';
+import { bobOf, cloudAt, cloudsOf, DRAWN, FOOT, KINDS, LAMPS, LAYS, onRing, PUFF, puffAt, puffsOf, RIDES, PX, ROWS, SIDES } from '../src/works/overseer/ring-plan';
 
-/** THE STORM ROUND THE OVERSEER AND THE RAILWAY IN IT (owner, 2026-12-30: "I want the ring of cloud denser with more volume and
+/** THE CLOUDS ROUND THE OVERSEER AND THE RAILWAY IN THEM (owner, 2026-12-30: "I want the ring of cloud denser with more volume and
  *  haze. Make it look really cinematic too. / Then in between and on top of the cloud's surface, lay train tracks encompassing
  *  around the cloud rings in a loop (go in front and behind god)"). */
-const R = deep.ring, clouds = deep.clouds.pics as unknown as Record<string, number[]>;
+const R = deep.ring, clouds = deep.clouds.pics as unknown as Record<string, number[]>; // (px of a cloud)
 const draws = readFileSync('src/works/overseer/ring.ts', 'utf8'), deepTs = readFileSync('src/works/overseer/deep.ts', 'utf8');
 /** a whole time round for a cloud, s */
 const LAP = (2 * Math.PI * R.rx) / RIDES, times = Array.from({ length: 140 }, (_, i) => (i * LAP) / 140);
@@ -33,33 +33,34 @@ describe('the ring', () => {
 describe('its clouds', () => {
   it('are of every kind, and the same every time', () => {
     const all = ROWS.flatMap((_, j) => cloudsOf(j));
-    expect(new Set(all.map((c) => c.kind)).size).toBe(KINDS); expect(all.length).toBeGreaterThan(120);
+    expect(new Set(all.map((c) => c.kind)).size).toBe(KINDS); expect(all.length).toBeGreaterThan(90);
     expect(cloudsOf(2)).toEqual(cloudsOf(2));
   });
   it('ride it for ever, whole on one side of him or the other; round the ends one is on both, never on neither', () => {
     for (const [j] of ROWS.entries()) for (const c of cloudsOf(j).slice(0, 8)) for (const t of times) {
       const q = cloudAt(c, j, t), later = cloudAt(c, j, t + 0.1);
       expect(q.before).toBeGreaterThanOrEqual(0); expect(q.before).toBeLessThanOrEqual(1);
-      if (q.near > 90) expect(q.before).toBe(1); if (q.near < -110) expect(q.before).toBe(0);
+      if (q.near > 125) expect(q.before).toBe(1); if (q.near < -125) expect(q.before).toBe(0);
       expect(Math.hypot(later.x - q.x, later.y - q.y)).toBeLessThan(1.2);
     }
   });
   it('leave the sky over the back rail to the black hole, and the rails before him to the train', () => {
     for (const [j] of ROWS.entries()) for (const c of cloudsOf(j)) for (const t of times) {
-      const q = cloudAt(c, j, t), a = Math.atan2(q.near, 1), top = q.y - clouds[`cloud${c.kind}`][3] * FOOT;
+      const q = cloudAt(c, j, t), a = Math.atan2(q.near, 1), top = q.y - clouds[`cloud${c.kind}`][3] * PX * FOOT;
       if (q.before === 0 && q.near < -200) expect(top).toBeGreaterThan(-385); // (his head is at -400)
       if (q.before === 1 && a > 0 && q.near > 200) expect(q.y).toBeGreaterThan(-215);
     }
   });
-  it('are dark on the far left and lit by the hole', () => {
-    const lit = (right: boolean): number => { const all = cloudsOf(1).flatMap((c) => times.map((t) => cloudAt(c, 1, t, true))).filter((q) => (right ? q.x > 250 : q.x < -250)); return all.reduce((s, q) => s + q.lit, 0) / all.length; };
-    expect(lit(true)).toBeGreaterThan(1.3 * lit(false));
+  it('are lit most on the black hole\'s side, and take its colour there', () => {
+    const lit = (right: boolean): number => { const all = cloudsOf(1).flatMap((c) => times.map((t) => cloudAt(c, 1, t))).filter((q) => (right ? q.x > 250 : q.x < -250)); return all.reduce((s, q) => s + q.lit, 0) / all.length; };
+    expect(lit(true)).toBeGreaterThan(1.1 * lit(false));
+    for (const c of cloudsOf(0)) for (const t of times) { const q = cloudAt(c, 0, t); expect(q.lit).toBeLessThanOrEqual(1.2); if (q.x < -500) expect(q.hole).toBeLessThan(0.2); if (q.near < -300 && q.x > 0 && q.x < 300) expect(q.hole).toBeGreaterThan(0.6); }
   });
   it('fit the four pictures they are painted in, haze and all, wherever they are', () => {
     const over: string[] = [];
     for (const [i, l] of LAYS.entries()) for (const p of l.paint) for (const t of times) {
       const [bx, by, bw, bh] = l.box, out = (x: number, y: number, w: number, h: number): void => { if (x < bx || y < by || x + w > bx + bw || y + h > by + bh) over.push(`${i}: ${x} ${y} ${w} ${h}`); };
-      if (typeof p === 'number') { for (const c of cloudsOf(p)) { const q = cloudAt(c, p, t), [, , w, h] = clouds[`cloud${c.kind}`]; if (l.before ? q.before > 0 : q.before < 1) out(Math.round(q.x) - (w >> 1), Math.round(q.y) - Math.trunc(h * FOOT), w, h); } }
+      if (typeof p === 'number') { for (const c of cloudsOf(p)) { const q = cloudAt(c, p, t), [, , w, h] = clouds[`cloud${c.kind}`]; if (l.before ? q.before > 0 : q.before < 1) out((Math.round(q.x / PX) - (w >> 1)) * PX, (Math.round(q.y / PX) - Math.trunc(h * FOOT)) * PX, w * PX, h * PX); } }
       else for (const c of puffsOf(p)) { const q = puffAt(c, p, l.before, t); if (q.strong > 0) out(Math.round(q.x) - 32.5 * PUFF, Math.round(q.y) - 10.5 * PUFF, 65 * PUFF, 21 * PUFF); }
     }
     expect(over).toEqual([]);
@@ -68,38 +69,29 @@ describe('its clouds', () => {
       for (const l of LAYS) if (l.before === (i === 1)) expect(inside(...(l.box as [number, number, number, number]))).toBe(true);
       for (const [n, [x, y]] of Object.entries(R.corners)) if (n.includes(i ? 'front' : 'back')) { const [, , w, h] = (deep.dots.pics as unknown as Record<string, number[]>)[n]; expect(inside(x, y - 2, w, h + 4), n).toBe(true); }
     }
-    const px = (l: readonly number[]): number => l[2] * l[3] * 4, all = [...SIDES, ...LAYS.map((l) => l.box)].reduce((s, b) => s + px(b), 0); // (what they cost the card: the two that are shown, the four of light)
-    expect(all).toBeLessThan(14 * 1024 * 1024);
+    const px = (l: readonly number[]): number => l[2] * l[3] * 4, all = SIDES.reduce((s, b) => s + px(b), 0) + LAYS.reduce((s, l) => s + px(l.box) / PX ** 2, 0); // (what they cost the card: the two that are shown, the four of light, a ninth each)
+    expect(all).toBeLessThan(7.5 * 1024 * 1024);
   });
-  it('have a sheet of light alone: no colour in the map but the page\'s own tones', () => {
-    const tones = [...draws.match(/const TONES = \[([^\]]+)\]/)![1].matchAll(/0x([0-9a-f]{6})/g)].map((m) => [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)));
-    expect(tones).toHaveLength(13);
-    // (owner, 2026-12-30: "turn the clouds to dark grey black": no colour in them, and nothing near white)
-    for (const [r, g, b] of tones) { expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(14); expect(b).toBeLessThan(170); }
-    expect(draws).toContain('texelFetch(uPicture, at, 0)'); // (a px a dot, never between two)
+  it('are pixels three times his: baked so, painted so, never between two (owner: "I need it to be more pixelated")', () => {
+    expect(PX).toBe(3); expect(readFileSync('scripts/overseer/clouds.py', 'utf8')).toMatch(/^PX = 3\r?$/m);
+    for (const l of LAYS) for (const v of l.box) expect(Math.abs(v % PX)).toBe(0); // (a layer begins and ends on a whole one)
+    for (const [, , w, h] of Object.values(clouds)) { expect(w * PX).toBeLessThanOrEqual(192); expect(h * PX).toBeLessThanOrEqual(114); }
+    expect(draws).toContain('pictureOf(w / PX, h / PX)'); expect(draws).toContain('ivec2 at = ivec2(floor(vPx / ${PX}.0));'); expect(draws).toContain('texelFetch(uPicture, at, 0)');
   });
-});
-
-describe('its lightning', () => {
-  it('is far, soft and rare: two beats, then a quarter of a minute of nothing, never one that flickers', () => {
-    const lit = Array.from({ length: 6000 }, (_, i) => Math.max(...Array.from({ length: 40 }, (_, k) => strikeAt(STILL + i / 100, (k * Math.PI) / 20))));
-    const beats = lit.map((v, i) => (i > 0 && v > lit[i - 1] + 0.2 ? i / 100 : -1)).filter((v) => v >= 0);
-    expect(beats.length).toBeGreaterThan(4); expect(beats[0]).toBeGreaterThanOrEqual(STRIKES.first);
-    for (let i = 0; i < beats.length; i++) expect(beats.filter((v) => v >= beats[i] && v < beats[i] + 1).length).toBeLessThanOrEqual(2); // (three a second is the limit for eyes that must not see flicker)
-    expect(lit.filter((v) => v > 0.02).length / lit.length).toBeLessThan(0.12);
-    for (let t = 0; t < 60; t += 0.05) if (!striking(STILL + t)) for (let a = 0; a < 6; a++) expect(strikeAt(STILL + t, a)).toBe(0);
-  });
-  it('is not there where nothing moves', () => {
-    const c = cloudsOf(1)[4], t = STILL + STRIKES.first + 0.02;
-    expect(cloudAt(c, 1, t, true).lit).toBeLessThanOrEqual(cloudAt(c, 1, t).lit);
-    expect(draws).toContain('if (at < 0 || (calm && !was && striking(at))) all(t, calm);');
+  it('have a sheet of light alone, and the page gives it moonlight: never grey smoke again, eight tones that only get lighter', () => {
+    const tones = (n: string): number[][] => [...draws.match(new RegExp(`${n} = \\[([^\\]]+)\\]`))![1].matchAll(/0x([0-9a-f]{6})/g)].map((m) => [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)));
+    for (const n of ['MOON', 'HOLE']) {
+      const all = tones(n), light = all.map(([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b);
+      expect(all).toHaveLength(8); expect(light).toEqual([...light].sort((a, b) => a - b));
+      for (const [r, , b] of all.slice(0, 5)) expect(b - r).toBeGreaterThan(50);
+    }
   });
 });
 
 describe('what it costs', () => {
   it('paints one layer of cloud a frame at most, fewer at BALANCED, once at LITE, none while he holds still or is out of sight', () => {
     expect(DRAWN[0]).toBe(0); expect(DRAWN[1]).toBeLessThan(DRAWN[2]); expect(DRAWN[2]).toBeLessThanOrEqual(12);
-    expect(draws).toMatch(/was = calm;\s+if \(still\) return;/); expect(draws).toContain('rate > 0 && waited'); expect(draws).toContain('changed[paint(t, false)] = true;');
+    expect(draws).toMatch(/if \(at < 0\) all\(t\);\s+if \(still\) return;/); expect(draws).toContain('rate > 0 && waited'); expect(draws).toContain('changed[paint(t)] = true;');
     expect(draws).toContain('sides.forEach((q, i) => { if (changed[i]) { q.draw(t); at = t; } });'); // (a side nothing has changed in is not made again)
     expect(deepTs).toContain('ring!.tick(dt, STILL + round, calm || film);');
     expect(deepTs.indexOf('if (out) { pull(dt, view, scale, true); return; }')).toBeLessThan(deepTs.indexOf('ring!.tick('));

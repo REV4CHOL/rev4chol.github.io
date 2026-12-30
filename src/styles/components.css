@@ -610,6 +610,13 @@
   font-family: var(--f-micro); font-size: calc(var(--t-2xs) * var(--uiz));
   letter-spacing: 0.18em; color: rgba(237, 237, 230, 0.45); white-space: nowrap;
   margin-right: -0.18em; /* (centred by its letters: the air after the last one is none of them) */
+  position: relative; isolation: isolate;
+}
+/* THE COUNT READS OVER THE WHOLE SCENE (owner, 2026-12-30, of the ways shown: "Clearer film counts"): white cloud and the
+   city's golden windows pass right behind these small words. Each has a soft dark patch of its own on the tabs' shade. */
+.ch-idx::before {
+  content: ''; position: absolute; inset: -3px -4px -3px -7px; z-index: -1; pointer-events: none; border-radius: 999px;
+  background: rgba(6, 6, 6, 0.6); box-shadow: 0 0 8px 5px rgba(6, 6, 6, 0.6);
 }
 /* THE TAB NOT SHOWING IS NO LONGER HALF INK (the review's walkthroughs, 2026-09-30: five of the seventeen films stood behind
    "a near-invisible AI switch"): its name and its count of films read as clearly as a menu link, over any picture */
@@ -621,7 +628,7 @@
 }
 /* (the lit tab's mark hangs before its name: the count stands over the word, and no name moves as the light goes from tab to tab) */
 .ch-mark { position: absolute; right: 100%; white-space: pre; }
-.ch-switch button:not(.is-on) .ch-idx { color: color-mix(in srgb, var(--bone) 78%, transparent); }
+.ch-switch button:not(.is-on) .ch-idx { color: var(--bone); }
 @media (hover: hover) {
   .ch-switch button:hover .ch-name { color: var(--bone); }
   .ch-switch button:hover { animation: rgb-flick 0.32s steps(2) 1; }
