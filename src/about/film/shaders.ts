@@ -56,7 +56,7 @@ vec4 texels(bool some) { vec2 w = vec2(length(vec2(dFdx(vT.x), dFdy(vT.x))), len
 export const HOUSEF = `${HEAD}${AIR}${SAYS}${SURFACE}
 uniform float uRoom[14], uGlass, uSign, uEyeK, uGlow, uFrom; uniform vec3 uS0, uS1, uLampC; uniform vec4 uLamp; flat in ivec4 vOwn;
 vec4 means() {
-  vec2 w = vec2(length(vec2(dFdx(vT.x), dFdy(vT.x))), length(vec2(dFdx(vT.y), dFdy(vT.y)))); if (max(w.x, w.y) < uFrom || vOwn.x < 0) return texelFetch(uSheet, ivec2(vT), 0);
+  vec2 w = vec2(length(vec2(dFdx(vT.x), dFdy(vT.x))), length(vec2(dFdx(vT.y), dFdy(vT.y)))); if (vOwn.x < 0) return texelFetch(uSheet, ivec2(vT), 0); if (max(w.x, w.y) < uFrom) return texelFetch(uSheet, clamp(ivec2(vT), vOwn.xy, vOwn.zw), 0);
   vec2 o = min(w, 12.0) * 0.25; vec4 sum = vec4(0.0); for (int i = 0; i < 4; i++) { vec4 q = texelFetch(uSheet, clamp(ivec2(vT + o * vec2(float(i & 1) * 2.0 - 1.0, float(i >> 1) * 2.0 - 1.0)), vOwn.xy, vOwn.zw), 0); sum += vec4(q.rgb * q.a, q.a) * 0.25; } return vec4(sum.rgb / max(sum.a, 0.004), sum.a);
 }
 void main() {
@@ -139,6 +139,18 @@ void main() {
   oC = vec4(air(c, dist, normalize(vP - uEye), 0.35), 1.0); says(vB.y, glow ? 6 : 4);
 }`;
 
+// ---------------------------------------------------------------- how far everything stands, laid down before it is painted
+/** WHAT STANDS BEHIND ANOTHER THING IS NEVER PAINTED: the building's whole walls, the city, him and the rails first say only how far they are (a hair
+ *  farther than they are, so that the painting itself always goes over it), and the painting then leaves out all that is hidden. The picture is the same. */
+export const WALLV = `#version 300 es
+layout(location=0) in vec3 aP; uniform mat4 uVP, uRide; void main() { gl_Position = uVP * vec4((uRide * vec4(aP, 1.0)).xyz, 1.0); }`;
+export const FARF = `#version 300 es
+void main() {}`;
+/** the city has holes in its pictures, and both leave out what comes too near the lens */
+export const CUTF = (holes: boolean): string => `${HEAD}
+in vec3 vP; in vec2 vT; uniform sampler2D uSheet; uniform vec3 uEye, uFwd; uniform float uCut;
+void main() { if (dot(vP - uEye, uFwd) < uCut) discard;${holes ? ' if (texelFetch(uSheet, ivec2(vT), 0).g > 0.99) discard;' : ''} }`;
+
 // ---------------------------------------------------------------- the clouds, light alone in eight tones of it (works/overseer/ring.ts)
 export const CLOUDV = `#version 300 es
 precision highp float;
@@ -169,12 +181,25 @@ void main() { vec2 q = vQ * 2.0 - 1.0; vec3 r = normalize(uSide == 0 ? vec3(1.0,
   // the river of stars all round the sky, broken by its own dust; and where the great clouds lie, one rose, one teal
   vec3 pole = normalize(vec3(0.34, 0.80, -0.50)); float off = dot(r, pole) + 0.16 * (fbm(r * 2.3 + 20.0) - 0.5), river = exp(-off * off * 34.0) * (0.30 + 1.1 * fbm(r * 5.0 + 31.0)) * mix(0.34, 1.0, smoothstep(0.26, 0.66, fbm(r * 9.0 + 2.0) + 2.4 * abs(off)));
   oC = vec4(fbm(r * 3.1 + 4.0), fbm(r * 7.0 + 11.0), clamp(river, 0.0, 1.0), clamp(fbm(r * 4.3 + 47.0) * 1.5 - 0.32, 0.0, 1.0)); }`;
-export const SKYF = `${HEAD}${NOISE}
-in vec2 vQ; out vec4 oC; uniform highp samplerCube uMist; uniform sampler2D uHole, uTurnT, uCells; uniform vec3 uFwd, uRight, uUp, uHoleDir, uHoleX, uHoleY, uTone[10]; uniform vec2 uLens; uniform float uAt[10], uHoleK, uCell, uTurned, uFine; uniform vec3 uCloudA, uCloudB; uniform vec4 uFar[5], uWorldAt;
+/** THE DISC, one px a cell of it: many px of the screen share a cell, and it turns ten times a second, so it is worked out apart and kept. `uDiscAt` is the
+ *  first cell of the part that can be seen. */
+export const DISCF = `${HEAD}
+out vec4 oC; uniform sampler2D uHole, uTurnT, uCells; uniform vec2 uDiscAt; uniform float uCell, uTurned, uFine;
 float swirl(float o, float w, int n, float rows, float cols) { float a = o * rows, b = fract(w) * cols; vec2 f = vec2(fract(a), fract(b)); f = f * f * (3.0 - 2.0 * f); int i = int(a), j = int(b) % int(cols), k = (j + 1) % int(cols); return mix(mix(texelFetch(uCells, ivec2(j, i), 0)[n], texelFetch(uCells, ivec2(k, i), 0)[n], f.y), mix(texelFetch(uCells, ivec2(j, i + 1), 0)[n], texelFetch(uCells, ivec2(k, i + 1), 0)[n], f.y), f.x); }
 /** how light the hole is at a texel, its streaks gone round so far, and what it hides */
 vec2 holeAt(ivec2 p) { vec3 h = texelFetch(uHole, p, 0).rgb; float g = h.g * 2.0, v = h.r; if (g > 0.004) { ivec3 q = ivec3(texelFetch(uTurnT, p, 0).rgb * 255.0 + 0.5); float o = float(q.x * 16 + (q.z >> 4)) / 4096.0, w = float(q.y * 16 + (q.z & 15)) / 4096.0 - uTurned; float t = 0.42 * swirl(o, w, 0, 26.0, 7.0) + 0.33 * swirl(o, w, 1, 60.0, 11.0) + 0.25 * swirl(o, w, 2, 120.0, 17.0); v += g * pow(max(t - 0.22, 0.0), 1.35); } return vec2(v, h.b); }
+void main() { vec2 at = floor(gl_FragCoord.xy) + uDiscAt, h = vec2(0.0); ivec2 top = textureSize(uHole, 0) - 1;
+  if (uFine > 0.5) { for (int i = 0; i < 4; i++) h += 0.25 * holeAt(clamp(ivec2((at + (vec2(i & 1, i >> 1) + 0.5) * 0.5) * uCell), ivec2(0), top)); } else h = holeAt(clamp(ivec2((at + 0.5) * uCell), ivec2(0), top));
+  oC = vec4(h, 0.0, 1.0); }`;
+export const SKYF = `${HEAD}${NOISE}
+in vec2 vQ; out vec4 oC; uniform highp samplerCube uMist; uniform sampler2D uHole, uDisc; uniform vec2 uDiscAt; uniform vec3 uFwd, uRight, uUp, uHoleDir, uHoleX, uHoleY, uTone[10]; uniform sampler2D uDepth; uniform int uSS; uniform vec2 uLens; uniform float uAt[10], uHoleK, uCell; uniform vec3 uCloudA, uCloudB; uniform vec4 uFar[5], uWorldAt;
+/** nothing of the sky is to be seen here, nor so near that the beams would ask for it */
+bool hidden() { ivec2 at = ivec2(gl_FragCoord.xy) * uSS, S = textureSize(uDepth, 0) - 1; int far = 4 * uSS;
+  for (int i = 0; i < uSS * uSS; i++) if (texelFetch(uDepth, min(at + ivec2(i % uSS, i / uSS), S), 0).x >= 1.0) return false;
+  for (int i = 0; i < 4; i++) if (texelFetch(uDepth, clamp(at + (ivec2(i & 1, i >> 1) * 2 - 1) * far, ivec2(0), S), 0).x >= 1.0) return false;
+  return true; }
 void main() {
+  if (hidden()) { oC = vec4(0.0, 0.0, 0.0, 1.0); return; }
   vec2 q = (vQ * 2.0 - 1.0) * uLens; vec3 r = normalize(uFwd + uRight * q.x + uUp * q.y); float toH = max(0.0, dot(r, uHoleDir)); vec3 c = mix(vec3(0.0016, 0.0016, 0.0052), vec3(0.006, 0.005, 0.026), smoothstep(-0.5, 0.5, r.y));
   vec4 m4 = texture(uMist, r); vec2 m = m4.rg; c += pow(clamp(m.x * 1.7 - 0.52, 0.0, 1.0), 2.0) * vec3(0.05, 0.036, 0.26) + pow(clamp(m.y * 1.6 - 0.62, 0.0, 1.0), 2.0) * vec3(0.16, 0.05, 0.34) * smoothstep(0.35, 0.95, toH); c += pow(toH, 9.0) * vec3(0.06, 0.045, 0.24) + pow(toH, 40.0) * vec3(0.10, 0.08, 0.30);
   // THE UNIVERSE ROUND HIM (owner, 2026-12-30: "the entire universe surrounding us"): behind his back, where the hole does not outshine it
@@ -188,8 +213,7 @@ void main() {
     if (o > 1.32 && o < 2.25 && (front || l > 1.0)) { float gap = step(0.06, abs(o - 1.82)), k = (0.35 + 0.65 * sin(o * 21.0) * sin(o * 21.0)) * gap; c = mix(c, vec3(0.46, 0.40, 0.72), 0.62 * k); } } }
   vec3 g = r * 190.0, id = floor(g); float s = h1(id + 3.0) + 0.012 * m4.b * away; if (s > 0.9915) { vec3 f = abs(fract(g) - 0.5); c += step(max(f.x, max(f.y, f.z)), 0.22 + 0.2 * h1(id + 9.0)) * (0.25 + 1.4 * pow(h1(id + 5.0), 3.0)) * mix(vec3(0.7, 0.62, 1.0), vec3(0.75, 1.0, 0.92), step(0.8, h1(id + 1.0))); }
   float k = dot(r, uHoleDir); if (k > 0.0) { vec3 p = r / k - uHoleDir; vec2 u = vec2(dot(p, uHoleX) / dot(uHoleX, uHoleX), dot(p, uHoleY) / dot(uHoleY, uHoleY)) + 0.5; if (u.x > 0.0 && u.y > 0.0 && u.x < 1.0 && u.y < 1.0) {
-    vec2 Z = vec2(textureSize(uHole, 0)), at = floor(vec2(u.x, 1.0 - u.y) * Z / uCell), h = vec2(0.0); ivec2 top = ivec2(Z) - 1;
-    if (uFine > 0.5) { for (int i = 0; i < 4; i++) h += 0.25 * holeAt(clamp(ivec2((at + (vec2(i & 1, i >> 1) + 0.5) * 0.5) * uCell), ivec2(0), top)); } else h = holeAt(clamp(ivec2((at + 0.5) * uCell), ivec2(0), top));
+    vec2 Z = vec2(textureSize(uHole, 0)), at = floor(vec2(u.x, 1.0 - u.y) * Z / uCell), h = texelFetch(uDisc, ivec2(at - uDiscAt), 0).xy;
     float v = h.x, d = bayer(at), t = 0.0; bool own = h.y > 0.3 + 0.5 * (d - 0.5) * smoothstep(0.82, 0.94, u.x); /* (the disc's far end is blunt: it comes apart there, or it stops at a wall) */ for (int i = 0; i < 9; i++) t += clamp((v - uAt[i]) / (uAt[i + 1] - uAt[i]), 0.0, 1.0); t = floor(t + 0.5 + 0.56 * clamp(t - 1.0, 0.0, 1.0) * (d - 0.5));
     vec3 e = lin(uTone[int(clamp(own ? t : max(t, 1.0), 0.0, 9.0))]); e *= (1.0 + 1.5 * smoothstep(0.35, 1.0, v)) * uHoleK; c = own ? e : mix(c, max(c, e), floor(clamp(v / 0.12, 0.0, 1.0) * 5.0 + d) / 5.0 * 0.8); } }
   oC = vec4(c, 1.0);
@@ -203,17 +227,21 @@ in vec2 vQ; out vec4 oC; uniform sampler2D uC, uB, uDepth, uSky, uCloud; uniform
 float soft(float d) { return min(uMaxR, max(0.0, abs(1.0 / uFocus.x - 1.0 / d) * uFocus.y - uFocus.z)); }
 ivec2 S; int body(vec4 b) { return int(b.x * 255.0 + 0.5) + int(b.y * 255.0 + 0.5) * 256 + int(b.z * 255.0 + 0.5) * 65536; }
 void look(ivec2 p, out float d, out int b) { p = clamp(p, ivec2(0), S); float z = texelFetch(uDepth, p, 0).x; d = z >= 1.0 ? 1e6 : far_(z); b = z >= 1.0 ? -1 : body(texelFetch(uB, p, 0)); }
+/** (whose a px is costs as much to ask as how far it is: it is asked only where the distance leaves the answer open) */
+float farAt(ivec2 p) { float z = texelFetch(uDepth, clamp(p, ivec2(0), S), 0).x; return z >= 1.0 ? 1e6 : far_(z); }
+bool other(ivec2 p, int b) { return body(texelFetch(uB, clamp(p, ivec2(0), S), 0)) != b; }
+bool before(ivec2 p, float d, int b) { return farAt(p) < d && other(p, b); }
 // how open it is towards the light: asked a little to either side too, or an edge that runs with the light is lit at each step of its stair and
 // reads as a row of dots
-float lit(ivec2 p, vec2 to, float d, int b) { float e; int q; look(p + ivec2(floor(to + 0.5)), e, q); float o = e > d + 26.0 ? 1.0 : e > d + uInk.y && q != b ? 0.6 : 0.0;
-  if (o > 0.0) for (int i = 0; i < 2; i++) { float s = i == 0 ? 0.42 : -0.42; vec2 t = (to * 0.9 + vec2(-to.y, to.x) * s) * 1.35; look(p + ivec2(floor(t + 0.5)), e, q); if (e < d + 26.0 && (e < d + uInk.y || q == b)) return 0.0; } return o; }
+float lit(ivec2 p, vec2 to, float d, int b) { ivec2 q = p + ivec2(floor(to + 0.5)); float e = farAt(q), o = e > d + 26.0 ? 1.0 : e > d + uInk.y && other(q, b) ? 0.6 : 0.0;
+  if (o > 0.0) for (int i = 0; i < 2; i++) { float s = i == 0 ? 0.42 : -0.42; vec2 t = (to * 0.9 + vec2(-to.y, to.x) * s) * 1.35; q = p + ivec2(floor(t + 0.5)); e = farAt(q); if (e < d + 26.0 && (e < d + uInk.y || !other(q, b))) return 0.0; } return o; }
 vec3 one(ivec2 p, out float d) {
-  vec3 c = texelFetch(uC, p, 0).rgb; int b, q; look(p, d, b); if (b < 0) return vec3(0.0); int how = b >> 16; float e; his = how == 4 || how == 6; keep = his ? uKeep.y : how == 3 || how == 7 ? uKeep.z : uKeep.x;
+  int b; look(p, d, b); if (b < 0) return vec3(0.0); vec3 c = texelFetch(uC, p, 0).rgb; int how = b >> 16; his = how == 4 || how == 6; keep = his ? uKeep.y : how == 3 || how == 7 ? uKeep.z : uKeep.x;
   if (how > 1 && how < 5) { float wide = max(1.0, uInk.x * (how == 4 ? 1.2 : how == 3 ? 0.85 : 1.0)), step_ = (how == 4 ? 2.0 : how == 3 ? mix(0.35, 1.2, smoothstep(200.0, 400.0, d)) : 0.35) * (0.6 + d * 0.004), ink = 0.0, open = 0.0; int w = int(wide + 0.5); vec2 to = normalize(uHoleAt - vec2(p));
-    look(p + ivec2(w, 0), e, q); if (q >= 0 && q != b && e < d - step_) ink = 1.0; look(p + ivec2(-w, 0), e, q); if (q >= 0 && q != b && e < d - step_) ink = 1.0; look(p + ivec2(0, w), e, q); if (q >= 0 && q != b && e < d - step_) ink = 1.0; look(p + ivec2(0, -w), e, q); if (q >= 0 && q != b && e < d - step_) ink = 1.0;
+    if (before(p + ivec2(w, 0), d - step_, b) || before(p + ivec2(-w, 0), d - step_, b) || before(p + ivec2(0, w), d - step_, b) || before(p + ivec2(0, -w), d - step_, b)) ink = 1.0;
     open = max(lit(p, to * wide * 1.6, d, b), 0.78 * lit(p, vec2(0.0, wide * 1.6), d, b));
     float far = how == 3 ? 1.0 - smoothstep(45.0, 115.0, d) : 1.0; ink *= far; open *= far; c = mix(c, vec3(0.0023) + c * 0.04, ink * uInk.z) + (1.0 - ink) * open * uInk.w * vec3(0.78, 0.68, 1.12);
-  } else if (how == 1 && (b & 65535) == 5000) { look(p + ivec2(normalize(uHoleAt - vec2(p)) * uInk.x * 1.3), e, q); if (e > d + 40.0) c += uInk.w * 0.75 * vec3(0.62, 0.52, 1.0); }
+  } else if (how == 1 && (b & 65535) == 5000) { if (farAt(p + ivec2(normalize(uHoleAt - vec2(p)) * uInk.x * 1.3)) > d + 40.0) c += uInk.w * 0.75 * vec3(0.62, 0.52, 1.0); }
   return c; }
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy); S = textureSize(uDepth, 0) - 1; vec3 c = vec3(0.0); float d, w = 0.0, n = 0.0;
@@ -229,8 +257,8 @@ export const HALFF = `${HEAD}in vec2 vQ; out vec4 oC; uniform sampler2D uA; void
 export const MOSTF = `${HEAD}out vec4 oC; uniform sampler2D uA; void main() { ivec2 p = ivec2(gl_FragCoord.xy) * 16 - 16, top = textureSize(uA, 0) - 1; float m = 0.0; for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) m = max(m, abs(texelFetch(uA, clamp(p + ivec2(x, y) * 6 + 3, ivec2(0), top), 0).a)); oC = vec4(m); }`;
 /** an old anamorphic: the discs of its lights are tall ovals, cut by the barrel towards the picture's edge */
 export const BLURF = `${HEAD}in vec2 vQ; out vec4 oC; uniform sampler2D uA; uniform sampler2D uMost; uniform float uCat; uniform int uN;
-void main() { vec2 size = vec2(textureSize(uA, 0)), px = 1.0 / size, off = (vQ - 0.5) * vec2(size.x / size.y, 1.0); vec4 me = textureLod(uA, vQ, 0.0); vec3 s = vec3(0.0); float w = 0.0, over = 0.0, reach = max(0.6, texelFetch(uMost, ivec2(gl_FragCoord.xy) >> 4, 0).x * 0.5), n = float(uN), spin = bayer(gl_FragCoord.xy) * 6.2831853;
-  for (int i = 0; i < uN; i++) { float f = sqrt((float(i) + 0.5) / n), a = float(i) * 2.39996323 + spin; vec2 u = f * vec2(cos(a), sin(a)), cut = u + off * uCat; if (dot(cut, cut) > 1.0) continue; vec4 c = textureLod(uA, vQ + vec2(u.x * 0.74, u.y) * reach * px, 0.0); float r = abs(c.a) * 0.5, l = f * reach;
+void main() { vec2 size = vec2(textureSize(uA, 0)), px = 1.0 / size, off = (vQ - 0.5) * vec2(size.x / size.y, 1.0); vec4 me = textureLod(uA, vQ, 0.0); float most = texelFetch(uMost, ivec2(gl_FragCoord.xy) >> 4, 0).x; if (max(most, abs(me.a)) < 0.7) { oC = vec4(me.rgb, abs(me.a)); return; } vec3 s = vec3(0.0); float w = 0.0, over = 0.0, reach = max(0.6, most * 0.5); int many = min(uN, int(12.0 + reach * reach * 2.4)); float n = float(many), spin = bayer(gl_FragCoord.xy) * 6.2831853;
+  for (int i = 0; i < many; i++) { float f = sqrt((float(i) + 0.5) / n), a = float(i) * 2.39996323 + spin; vec2 u = f * vec2(cos(a), sin(a)), cut = u + off * uCat; if (dot(cut, cut) > 1.0) continue; vec4 c = textureLod(uA, vQ + vec2(u.x * 0.74, u.y) * reach * px, 0.0); float r = abs(c.a) * 0.5, l = f * reach;
     float k = clamp(r - l + 1.0, 0.0, 1.0) / max(r * r, 0.45); if (c.a >= 0.0 && abs(me.a) < r) k *= clamp(1.0 - (r - abs(me.a)) * 0.6, 0.02, 1.0); k *= 1.0 + 1.6 * smoothstep(0.7, 2.5, max(c.r, max(c.g, c.b))); s += c.rgb * k; w += k; if (c.a < 0.0) over += clamp(r - l + 1.0, 0.0, 1.0) * step(1.0, r); }
   oC = vec4(w > 1e-5 ? s / w : me.rgb, max(abs(me.a), over / n * reach * 2.4)); }`;
 /** the grain the turned samples leave, taken out again; and the sharp picture where it is sharp */
@@ -255,7 +283,7 @@ export const DUSTF = `${HEAD}in vec3 vC; flat in float vR; out vec4 oC; void mai
 /** the glass and the print: colours apart and soft towards the edge, halation, the streak, the beams, a dark corner, the grade */
 export const FINALF = `${HEAD}
 in vec2 vQ; out vec4 oC; uniform sampler2D uA, uB1, uB2, uB3, uStreak, uRays; uniform vec2 uGlass; uniform vec4 uGrade; uniform vec3 uShade, uLight; uniform float uAsp, uVeil, uRayK, uDark;
-vec3 at(vec2 q) { vec2 c = q - 0.5; float r = dot(c * vec2(1.0, uAsp), c * vec2(1.0, uAsp)), soft = uGlass.y * smoothstep(0.10, 0.30, r); vec2 dir = c * uGlass.x * r; if (soft < 0.0004 && r < 0.02) return textureLod(uA, q, 0.0).rgb; vec3 s = vec3(0.0); for (int i = 0; i < 5; i++) { vec2 o = q + c * (float(i) * 0.5 - 1.0) * soft; s += vec3(textureLod(uA, o + dir, 0.0).r, textureLod(uA, o, 0.0).g, textureLod(uA, o - dir, 0.0).b); } return s * 0.2; }
+vec3 at(vec2 q) { vec2 c = q - 0.5; float r = dot(c * vec2(1.0, uAsp), c * vec2(1.0, uAsp)), soft = uGlass.y * smoothstep(0.10, 0.30, r); vec2 dir = c * uGlass.x * r; if (soft < 0.0004 && r < 0.02) return textureLod(uA, q, 0.0).rgb; if (soft <= 0.0) return vec3(textureLod(uA, q + dir, 0.0).r, textureLod(uA, q, 0.0).g, textureLod(uA, q - dir, 0.0).b); vec3 s = vec3(0.0); for (int i = 0; i < 5; i++) { vec2 o = q + c * (float(i) * 0.5 - 1.0) * soft; s += vec3(textureLod(uA, o + dir, 0.0).r, textureLod(uA, o, 0.0).g, textureLod(uA, o - dir, 0.0).b); } return s * 0.2; }
 vec3 film(vec3 x) { x = max(x, vec3(0.0)); return mix(x, 0.62 + 0.38 * (1.0 - exp(-(x - 0.62) / 0.38 * 0.72)), step(0.62, x)); }
 void main() { vec2 c = (vQ - 0.5) * vec2(1.0, uAsp); float r2 = dot(c, c); vec3 x = at(vQ), b1 = textureLod(uB1, vQ, 0.0).rgb, b2 = textureLod(uB2, vQ, 0.0).rgb, b3 = textureLod(uB3, vQ, 0.0).rgb; vec4 rays = textureLod(uRays, vQ, 0.0);
   x += (b1 * 0.30 + b2 * 0.42 + b3 * 0.75) * uGrade.x + b2 * vec3(1.0, 0.22, 0.10) * 0.16 * uGrade.x + textureLod(uStreak, vQ, 0.0).rgb * vec3(0.42, 0.44, 1.0) * uGrade.y + rays.rgb * vec3(0.62, 0.52, 1.25) * uRayK * (1.0 - uVeil * clamp(rays.a, 0.0, 1.0));
