@@ -54,7 +54,7 @@ vec4 texels(bool some) { vec2 w = vec2(length(vec2(dFdx(vT.x), dFdy(vT.x))), len
   vec2 o = min(w, 12.0) * 0.25; return 0.25 * (texelFetch(uSheet, ivec2(vT + o), 0) + texelFetch(uSheet, ivec2(vT - o), 0) + texelFetch(uSheet, ivec2(vT + vec2(o.x, -o.y)), 0) + texelFetch(uSheet, ivec2(vT + vec2(-o.x, o.y)), 0)); }`;
 
 export const HOUSEF = `${HEAD}${AIR}${SAYS}${SURFACE}
-uniform float uRoom[14], uGlass, uSign, uEyeK, uGlow, uFrom; uniform vec3 uS0, uS1, uLampC; uniform vec4 uLamp; flat in ivec4 vOwn;
+uniform float uRoom[14], uGlass, uSign, uEyeK, uGlow, uFrom, uHis; uniform vec3 uS0, uS1, uLampC; uniform vec4 uLamp; flat in ivec4 vOwn;
 vec4 means() {
   vec2 w = vec2(length(vec2(dFdx(vT.x), dFdy(vT.x))), length(vec2(dFdx(vT.y), dFdy(vT.y)))); if (vOwn.x < 0) return texelFetch(uSheet, ivec2(vT), 0); if (max(w.x, w.y) < uFrom) return texelFetch(uSheet, clamp(ivec2(vT), vOwn.xy, vOwn.zw), 0);
   vec2 o = min(w, 12.0) * 0.25; vec4 sum = vec4(0.0); for (int i = 0; i < 4; i++) { vec4 q = texelFetch(uSheet, clamp(ivec2(vT + o * vec2(float(i & 1) * 2.0 - 1.0, float(i >> 1) * 2.0 - 1.0)), vOwn.xy, vOwn.zw), 0); sum += vec4(q.rgb * q.a, q.a) * 0.25; } return vec4(sum.rgb / max(sum.a, 0.004), sum.a);
@@ -72,7 +72,7 @@ void main() {
   if (vB.y > 5080) { float w = min(c.r, min(c.g, c.b)); c = mix(c, vec3(0.42, 0.36, 0.72) * w, 0.55 * smoothstep(0.15, 0.7, w)) * uEyeK; }
   else if (vB.y > 5009) c *= uRoom[vB.y - 5010];
   else if (vB.x > 0) c *= uSign;
-  oC = vec4(air(c, dist, ray, 0.6) * t.a, t.a); says(vB.x == 0 ? 5000 : 5001, 1);
+  oC = vec4(air(c, dist, ray, 0.6) * t.a, t.a); says(vB.x == 0 ? 5000 : 5001, uHis > 0.5 ? 6 : 1); // (his eyes are painted here too, and are his)
 }`;
 
 const TONES = `uniform sampler2D uPal; vec3 tone(int row, int i) { return texelFetch(uPal, ivec2(i, row), 0).rgb; }
