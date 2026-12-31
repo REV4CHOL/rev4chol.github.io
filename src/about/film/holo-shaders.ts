@@ -102,15 +102,17 @@ void main() { float cy = cos(uLean.x), sy = sin(uLean.x), cp = cos(uLean.y), sp 
  *  uFace: where the face is in the photo and how large (0..1): there the photo has its own colours, all of its drawing, and nothing that breaks the picture. */
 export const SHEETF = `#version 300 es
 precision highp float; precision highp int; flat in vec3 R, D, N; out vec4 oC;
-uniform sampler2D uPhoto, uWho; uniform vec2 uCan, uFrom; uniform vec4 uAt, uHole, uG, uH, uFace; uniform vec3 uLens, uHaze, uDark, uLight; uniform float uT, uPow, uOwn, uVig, uBack, uSeed, uCell, uRow, uDrawn;
+uniform sampler2D uPhoto; uniform vec2 uCan, uFrom; uniform vec4 uAt, uHole, uG, uH, uFace; uniform vec3 uLens, uHaze, uDark, uLight; uniform float uT, uPow, uOwn, uVig, uBack, uSeed, uCell, uRow;
 ${CHANCE}
 ${PALE}
 const vec3 LUMA = vec3(0.3, 0.55, 0.15), RIM = vec3(0.80, 0.68, 1.28); const float SPREAD = ${SPREAD}, DEEP = ${DEEP};
 vec3 lin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
 /** 0 on the face, 1 well away from it: nothing that breaks the picture ever breaks it there */
 float away(vec2 uv) { vec2 e = abs(uv - uFace.xy) / uFace.zw; return smoothstep(1.16, 1.55, max(e.x, e.y)); }
-/** ... 1 on the face and the head: their own colours. The room round them has the scene's light, and the neck goes over into the shoulders' without a line to be seen */
-float mine(vec2 uv, float w) { return w * (1.0 - smoothstep(1.08, 1.85, length((uv - uFace.xy) / uFace.zw))); }
+/** ... 1 on the face, softly less round it: its own colours, and the air clear. NOTHING HERE KNOWS WHERE THE PERSON ENDS AND THE ROOM BEGINS (owner, 2026-12-31: "Why
+ *  does I feel like its a mask around me? FIX!"): until then the room's dots, a line of light, the haze, how much shows through and how far it stands off all changed along
+ *  one drawn outline, and that is what a cut-out looks like. The photo is one picture, and every light on it goes by place and by the picture's own drawing. */
+float mine(vec2 uv) { return 1.0 - smoothstep(0.95, 2.4, length((uv - uFace.xy) / uFace.zw)); }
 /** ... and the same, wider, for the air that lies before it */
 float quiet(vec2 uv) { vec2 e = (uv - uFace.xy) / (uFace.zw * 1.75); return exp(-dot(e, e) * 1.6); }
 /** the sheet stands in the film's own space, a little turned: where the ray through this px meets the plane \`z\` widths behind it */
@@ -118,7 +120,6 @@ vec3 ray; vec2 plane(float z) { vec3 p = ray * ((dot(uLens, N) + z) / dot(ray, N
 vec2 uvOf(vec2 a) { return vec2(a.x, a.y * 0.8) + 0.5; }
 vec3 crisp(vec2 uv) { vec2 o = vec2(1.0, 0.8) / uAt.z; return 0.25 * (textureLod(uPhoto, uv + o * vec2(0.125, 0.375), 0.0).rgb + textureLod(uPhoto, uv + o * vec2(-0.375, 0.125), 0.0).rgb + textureLod(uPhoto, uv + o * vec2(-0.125, -0.375), 0.0).rgb + textureLod(uPhoto, uv + o * vec2(0.375, -0.125), 0.0).rgb); }
 float inside(vec2 a) { vec2 e = vec2(0.5, 0.625) - abs(a); return min(e.x, e.y); }
-float who(vec2 uv, float soft) { return textureLod(uWho, uv, soft).r; }
 /** the film's own print, but for its deepening curve: the photo keeps its own light (FINALF of shaders.ts) */
 vec3 print(vec3 x) { x *= uVig; float l = dot(x, LUMA); x = mix(vec3(l), x, 1.03) * mix(uDark, uLight, smoothstep(0.0, 0.34, l)); x = mix(x, 0.70 + 0.30 * (1.0 - exp(-(x - 0.70) / 0.30)), step(0.70, x)); return pow(clamp(x, 0.0, 1.0), vec3(1.0 / 2.2)); }
 void main() {
@@ -141,39 +142,31 @@ void main() {
   if (there > 0.0) {
     // blocks that come late: they still show where it was a moment ago, in the coarse squares it is sent in
     vec2 grid = vec2(9.0, 11.0), cell = floor(uv0 * grid); float late = uG.z > 0.0 ? step(1.0 - 0.36 * uG.z, h2(cell + uSeed * 0.37)) * step(0.99, away((cell + 0.5) / grid)) : 0.0;
-    // the person stands a little before the room behind
-    vec2 at = plane(mix(0.6, -0.5, who(uv0, 3.5)) * SPREAD); at.x -= go; vec2 uv = uvOf(at); if (late > 0.0) uv += (vec2(h2(cell + 7.0 + uSeed), h2(cell + 13.0 + uSeed)) - 0.5) * vec2(0.13, 0.05);
+    vec2 uv = uv0; if (late > 0.0) uv += (vec2(h2(cell + 7.0 + uSeed), h2(cell + 13.0 + uSeed)) - 0.5) * vec2(0.13, 0.05);
     vec3 c = late > 0.0 ? textureLod(uPhoto, (floor(uv * vec2(72.0, 90.0)) + 0.5) / vec2(72.0, 90.0), 2.0).rgb : crisp(uv); float split = 0.016 * uG.y * free; if (split > 0.0006) { c.r = crisp(uv + vec2(split, 0.0)).r; c.b = crisp(uv - vec2(split, 0.0)).b; }
-    vec3 x = lin(c), his = x; float lum = dot(x, LUMA), w = who(uv, 0.0), own = mine(uv, who(uv, 1.2)), hush = quiet(uv); if (late > 0.0) x = x * 1.25 + 0.012 * PALE;
+    vec3 x = lin(c), his = x; float lum = dot(x, LUMA), own = mine(uv), hush = quiet(uv); if (late > 0.0) x = x * 1.25 + 0.012 * PALE;
 
     if (own < 1.0) {
-      // the room behind, in points of light
-      float some = (1.0 - w) * (1.0 - hush) * smoothstep(0.16, 0.42, length((uv - vec2(0.54, 0.42)) * vec2(1.0, 1.2))) * 0.85;
+      // towards its edges the light comes apart into the points it is made of, before it goes to pieces there
+      float some = (1.0 - hush) * smoothstep(0.17, 0.02, e) * 0.85;
       if (some > 0.0) { vec2 g = vec2(uAt.z / uCell) * vec2(1.0, 1.25), id = floor(uv * g), f = abs(fract(uv * g) - 0.5); x = mix(x, lin(textureLod(uPhoto, (id + 0.5) / g, 1.6).rgb) * 1.5 * smoothstep(0.56, 0.40, max(f.x, f.y)), some); lum = dot(x, LUMA); }
       x *= mix(1.34, 1.02, smoothstep(0.08, 0.50, lum)); // (its middle tones burn brighter, its lights stay its own)
-    }
-    // ---- the one light: the hole's, on the side of the person that is turned to it, and round the whole of them where it stands behind
-    vec3 rim = vec3(0.0);
-    if (uDrawn > 0.0 && w > 0.02) {
-      vec2 to = dir * vec2(1.0, 0.8); float t1 = clamp(w - who(uv + to * 0.007, 0.0), 0.0, 1.0), t2 = clamp(w - who(uv + to * 0.017, 0.0), 0.0, 1.0), t3 = clamp(w - who(uv + to * 0.036, 1.5), 0.0, 1.0), front = smoothstep(0.44, 0.56, uv.x) * smoothstep(0.27, 0.33, uv.y) * smoothstep(0.51, 0.47, uv.y), thin = (0.50 * t1 + 0.24 * t2 + 0.10 * t3) * (1.0 - 0.93 * front), wide = clamp(w - who(uv + to * 0.055, 2.5), 0.0, 1.0), round_ = clamp(w - who(uv, 2.6), 0.0, 1.0) * 1.3;
-      float rough = (0.35 + 1.1 * no(uv * vec2(70.0, 88.0))) * (0.25 + 0.95 * smoothstep(0.25, 0.7, no(uv * vec2(9.0, 11.0) + 3.0))) * smoothstep(0.86, 0.50, uv.y);
-      rim = RIM * hole * 0.7 * (rough * (0.95 * thin + 0.30 * (1.0 - side) * round_ * (1.0 - front)) + 0.09 * (1.0 - own) * wide * wide * (0.12 * (1.0 - front) + 5.0 * lum) * smoothstep(0.95, 0.45, uv.y)); x += rim;
-    }
-    if (own < 1.0) {
+      // ---- the one light, the hole's: what is light in the photo takes it, more and more towards the side that is turned to it
+      float toward = clamp(dot(a / vec2(0.5, 0.625), dir) * 0.5 + 0.5, 0.0, 1.0); x += x * RIM * hole * 0.8 * (toward * toward * side + 0.25 * (1.0 - side));
       // ---- its own glow, the lens's halation in it
       vec3 g2 = lin(textureLod(uPhoto, uv, 4.6).rgb); x += lin(textureLod(uPhoto, uv, 3.0).rgb) * 0.04 + g2 * vec3(0.136, 0.0923, 0.0856);
       // ---- the air it stands in: haze between it and the lens, thickest towards the hole, the hole's shafts; and the projector's light on its way through
-      float toward = clamp(dot(a / vec2(0.5, 0.625), dir) * 0.5 + 0.5, 0.0, 1.0), smoke = 0.55 * no(a * 3.1 + vec2(uT * 0.05, uT * 0.11)) + 0.45 * no(a * 7.3 + vec2(-uT * 0.07, uT * 0.17) + 9.0), hushed = 1.0 - 0.75 * hush, across = dot(a, vec2(-dir.y, dir.x)) / (1.0 - 0.16 * dot(a, dir));
-      vec3 veil = uHaze * hushed * (0.75 * (0.035 + 0.62 * toward * toward * toward * side + 0.10 * (1.0 - side)) * (0.25 + 1.5 * smoke) * (1.0 - 0.45 * w)
-        + 0.25 * hole * side * (smoothstep(0.42, 0.85, no(vec2(across * 5.0 + 3.0, uT * 0.05))) * 0.7 + 0.5 * smoothstep(0.5, 0.9, no(vec2(across * 17.0, 7.0 - uT * 0.08)))) * (0.10 + 0.26 * toward) * (1.0 - 0.35 * w));
+      float smoke = 0.55 * no(a * 3.1 + vec2(uT * 0.05, uT * 0.11)) + 0.45 * no(a * 7.3 + vec2(-uT * 0.07, uT * 0.17) + 9.0), hushed = 1.0 - 0.75 * hush, across = dot(a, vec2(-dir.y, dir.x)) / (1.0 - 0.16 * dot(a, dir));
+      vec3 veil = uHaze * hushed * (0.75 * (0.035 + 0.62 * toward * toward * toward * side + 0.10 * (1.0 - side)) * (0.25 + 1.5 * smoke) * 0.75
+        + 0.25 * hole * side * (smoothstep(0.42, 0.85, no(vec2(across * 5.0 + 3.0, uT * 0.05))) * 0.7 + 0.5 * smoothstep(0.5, 0.9, no(vec2(across * 17.0, 7.0 - uT * 0.08)))) * (0.10 + 0.26 * toward) * 0.8);
       vec2 v = a - uFrom; float ang = atan(v.x, -v.y), shaft = smoothstep(0.35, 0.9, no(vec2(ang * 26.0, uT * 0.12))) * 0.6 + 0.4 * smoothstep(0.4, 0.95, no(vec2(ang * 71.0, 4.0 - uT * 0.2)));
-      x += PALE * hushed * shaft * 0.040 * exp(-length(v) * 0.9) * (1.0 - 0.6 * w) * (1.0 - smoothstep(0.2, 0.7, lum));
+      x += PALE * hushed * shaft * 0.040 * exp(-length(v) * 0.9) * 0.65 * (1.0 - smoothstep(0.2, 0.7, lum));
       // ---- its rows, in whole px of the screen; a band that goes up through it slowly, and the line of a glitch fast
       float open = 1.0 - own, bandy = uv0.y - 1.35 + fract(uT * 0.13) * 1.7; x *= (1.0 - 0.16 * mix(0.35, 1.0, away(uv)) * open * step(0.5, mod(floor(P.y + floor(uT * 9.0)), uRow) / uRow) * (1.0 + uG.y)) * (1.0 + 0.016 * open * (step(0.5, fract(P.x / uRow)) - 0.5)) * (1.0 + 0.42 * open * exp(-bandy * bandy * 260.0));
       x = (x + PALE * exp(-roll * roll * 26000.0) * 0.55 * free) * (1.0 - 0.35 * free * smoothstep(0.0, 0.004, roll) * (1.0 - smoothstep(0.004, 0.11, roll))) + veil;
     }
-    body = mix(print(x * uPow * (1.0 + 0.4 * uH.y)), pow(clamp(his * mix(1.0, uOwn, 0.5) + rim * 0.8, 0.0, 1.0), vec3(1.0 / 2.2)), own); // (uOwn: the light's strength without a glitch's dip and flash)
-    A = there * mix(mix(mix(0.74 + 0.20 * smoothstep(0.0, 0.22, lum), 0.95, w), 0.985, max(uBack, hush)), 1.0, own);
+    body = mix(print(x * uPow * (1.0 + 0.4 * uH.y)), pow(clamp(his * mix(1.0, uOwn, 0.5), 0.0, 1.0), vec3(1.0 / 2.2)), own); // (uOwn: the light's strength without a glitch's dip and flash)
+    A = there * mix(mix(0.94, 0.985, max(uBack, hush)), 1.0, own); // (as much of the world shows through it here as there)
   }
 
   vec3 add = vec3(0.0);

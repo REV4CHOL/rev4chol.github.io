@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CAB, CAB_W, CAP, CAP_W, CAR, CELL_H, CELL_W, CITY, LEGS, LONG_W, PLATE, SHEET_H, SHEET_W, sheetDots, STATES, TOP } from '../src/about/film/trail-art';
+import { CAB, CAB_W, CAP, CAP_W, CAR, CAR_H, CARS_Y, CELL_H, CELL_W, CITY, LEGS, LONG_W, PLATE, PLATE_H, PLATE_W, plateOf, SHEET_H, SHEET_W, sheetDots, STATES, TOP } from '../src/about/film/trail-art';
 import { LAST } from '../src/about/film/plan';
 import { stateOf } from '../src/about/film/trail';
 
@@ -38,6 +38,31 @@ describe('the art', () => {
   });
 });
 
+describe('every scene has its number', () => {
+  // (owner, 2026-12-31: "This one should indicate numbers for each shot too")
+  const figures = Array.from({ length: CITY.length }, (_, n) => plateOf(n + 1));
+  it('1 to 10, each other than the rest, in the middle of a plate of one size', () => {
+    expect(new Set(figures.map((p) => p.join())).size).toBe(LAST + 1);
+    for (const p of figures) {
+      expect(p).toHaveLength(PLATE_H);
+      for (const r of p) expect(r).toHaveLength(PLATE_W);
+      const at = p.flatMap((r) => [...r].flatMap((c, x) => (c === 'd' ? [x] : []))), left = Math.min(...at) - 1, right = PLATE_W - 2 - Math.max(...at);
+      expect(left, p.join('/')).toBeGreaterThanOrEqual(0);
+      expect(Math.abs(left - right), p.join('/')).toBeLessThanOrEqual(1);
+    }
+  });
+  it('it is drawn whole on every car in every state, and read on its own dark ground: 4.5 to 1 at the least, asleep too', () => {
+    const light = (c: string): number => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    STATES.forEach((_, s) => figures.forEach((p, n) => {
+      const x0 = n * CELL_W + Math.ceil((CELL_W - PLATE_W) / 2), y0 = CARS_Y + s * CAR_H + CAR_H - PLATE_H, ink = new Map<string, Set<string>>();
+      p.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') ink.set(c, (ink.get(c) ?? new Set()).add(sheet.get(x0 + x + (y0 + y) * SHEET_W) ?? '')); }));
+      for (const c of ['d', 's', 'q']) expect(ink.get(c)?.size, `${n + 1} ${c}`).toBe(1);
+      const [figure, ground] = ['d', 's'].map((c) => light([...ink.get(c)!][0]));
+      expect((figure + 0.05) / (ground + 0.05), `${n + 1}`).toBeGreaterThan(4.5);
+    }));
+  });
+});
+
 describe('how a stop stands to the visitor', () => {
   it('here, been where this visit has really been, and ahead: a scene the camera flew past is still asleep', () => {
     const row = (at: number, ...seen: number[]) => Array.from({ length: 10 }, (_, n) => stateOf(n, at, new Set(seen))).join(' ');
@@ -62,7 +87,7 @@ describe('how a stop stands to the visitor', () => {
     expect(css).toContain('.f-mark[aria-current] { --up: 2; }');
   });
   it('the lime of the site\'s lights is only where the visitor is: the lamp and the deck', () => {
-    const lime = (s: number) => cell(CITY.length, s).filter((c) => c === '#C8FF00').length;
+    const lime = (s: number) => [...sheet].filter(([i, c]) => c === '#C8FF00' && i % SHEET_W < CELL_W && Math.floor(Math.floor(i / SHEET_W - CARS_Y) / CAR_H) === s && i >= CARS_Y * SHEET_W).length;
     expect([lime(0), lime(1)]).toEqual([0, 0]);
     expect(lime(2)).toBeGreaterThan(CELL_W - 4);
   });
@@ -71,9 +96,9 @@ describe('how a stop stands to the visitor', () => {
 describe('the row on the page', () => {
   it('the sheet is read by the measures it is drawn with', () => {
     expect(css).toContain(`calc(${SHEET_W} * var(--d)) calc(${SHEET_H} * var(--d)) no-repeat;`);
-    expect(css).toContain(`.f-trail .f-mark::before { --col: ${CITY.length * CELL_W}; }`);
-    expect(css).toContain(`.f-trail .f-back::before { --col: ${(CITY.length + 1) * CELL_W}; width: calc(100% - ${CAB_W} * var(--d)); }`);
-    expect(css).toContain(`.f-trail .f-back::after { --col: ${(CITY.length + 1) * CELL_W + LONG_W}; left: auto; right: 0; width: calc(${CAB_W} * var(--d)); }`);
+    expect(css).toContain(`.f-trail .f-mark::before { --col: calc(${CELL_W} * var(--n, 0)); bottom: calc(-${CAR_H - CELL_H} * var(--d)); height: calc(${CAR_H} * var(--d)); background-position-y: calc((-${CARS_Y} - ${CAR_H} * var(--is, 0)) * var(--d)); }`);
+    expect(css).toContain(`.f-trail .f-back::before { --col: ${CITY.length * CELL_W}; width: calc(100% - ${CAB_W} * var(--d)); }`);
+    expect(css).toContain(`.f-trail .f-back::after { --col: ${CITY.length * CELL_W + LONG_W}; left: auto; right: 0; width: calc(${CAB_W} * var(--d)); }`);
     expect(css).toContain(`width: calc(${CELL_W} * var(--d)); height: calc(${CELL_H} * var(--d)); image-rendering: pixelated;`);
   });
   it('a dot is whole px of the screen, and so is everything the dots lie on', () => {
@@ -95,7 +120,7 @@ describe('the row on the page', () => {
     for (const [w, h, k, d] of [[1920, 1080, 1, 1], [2560, 1440, 1, 1], [1366, 768, 1366 / 1440, 1], [1280, 720, 1280 / 1440, 1], [1536, 864, 1, 1.25], [1440, 900, 1, 2], [700, 900, 1, 1], [744, 1133, 1, 2], [1024, 1281, 1, 2], [1400, 700, 1400 / 1920, 1], [1280, 800, 1, 2.5], [800, 1200, 1, 3]]) {
       const u = Math.min(h / 1080, w / 1350), dot = Math.max(1, Math.round(2.2 * Math.max(u, 0.8 * k) * d)) / d, foot = Math.round(Math.max(88 * u, 74 * k));
       expect(Math.min(12 * k, foot - 29 * dot) + (CELL_H - TOP + 3) * dot, `${w} x ${h}`).toBeLessThanOrEqual(foot);
-      expect(Math.min(12 * k, foot - 29 * dot), `${w} x ${h}`).toBeGreaterThan(0);
+      expect(Math.min(12 * k, foot - 29 * dot), `${w} x ${h}`).toBeGreaterThanOrEqual((CAR_H - CELL_H) * dot); // (the numbers' plates hang so far under it)
     }
   });
   it('with motion off nothing of it moves', () => {

@@ -94,7 +94,8 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 3.5
 
 /* ---- the row of the stops, at the foot's left under the site's name: THE CITY ON ITS RAIL (owner, 2026-12-31: "current one
    looks too generic and simple"). Ten buildings on their cars and the machine house that goes back, one drawn sheet
-   (src/about/film/trail-art.ts: 371 x 81 dots; a column of 22 a car, a row of 27 for ahead, been and here). All in whole dots
+   (src/about/film/trail-art.ts: 349 x 168 dots; a column of 22 a building, a row of 27 for ahead, been and here; under them the cars with
+   their numbers, rows of 29). All in whole dots
    of the hand's own size, so that a dot is a dot. Where the row reaches the window's middle (an upright tablet, a narrow
    window) the hand stands beside its end ---- */
 .film {
@@ -127,14 +128,14 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 3.5
 .f-trail .f-mark { width: var(--f-car); }
 .f-trail button::before, .f-trail button::after {
   --col: 0; content: ''; position: absolute; left: 0; bottom: 0; width: calc(22 * var(--d)); height: calc(27 * var(--d)); image-rendering: pixelated;
-  background: var(--city) calc(var(--col) * -1 * var(--d)) calc(var(--is, 0) * -27 * var(--d)) / calc(371 * var(--d)) calc(81 * var(--d)) no-repeat;
+  background: var(--city) calc(var(--col) * -1 * var(--d)) calc(var(--is, 0) * -27 * var(--d)) / calc(349 * var(--d)) calc(168 * var(--d)) no-repeat;
 }
 .f-mark[data-is="been"] { --is: 1; }
 .f-mark[data-is="here"] { --is: 2; }
 /* (a button wider than its car has it in its middle, by whole dots) */
 .f-trail .f-mark::before, .f-trail .f-mark::after { left: calc((var(--f-car) - 22 * var(--d)) / 2); }
-/* the car stays on the rail; the building on it stands up on its legs, higher where the film is, a dot for a pointer */
-.f-trail .f-mark::before { --col: 220; }
+/* the car stays on the rail, its number hung before the wheels, two dots under the rail's foot; the building on it stands up on its legs, higher where the film is, a dot for a pointer */
+.f-trail .f-mark::before { --col: calc(22 * var(--n, 0)); bottom: calc(-2 * var(--d)); height: calc(29 * var(--d)); background-position-y: calc((-81 - 29 * var(--is, 0)) * var(--d)); }
 .f-trail .f-mark::after { --col: calc(22 * var(--n, 0)); translate: 0 calc(-1 * var(--up, 0) * var(--d)); transition: translate 0.12s steps(2); }
 .f-mark[aria-current] { --up: 2; }
 
@@ -145,8 +146,8 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 3.5
 }
 .f-trail .f-back.is-there { --is: 1; visibility: visible; pointer-events: auto; }
 .f-trail .f-back::before, .f-trail .f-back::after { z-index: -1; visibility: visible; }
-.f-trail .f-back::before { --col: 242; width: calc(100% - 9 * var(--d)); }
-.f-trail .f-back::after { --col: 362; left: auto; right: 0; width: calc(9 * var(--d)); }
+.f-trail .f-back::before { --col: 220; width: calc(100% - 9 * var(--d)); }
+.f-trail .f-back::after { --col: 340; left: auto; right: 0; width: calc(9 * var(--d)); }
 @media (hover: hover) {
   .f-mark:hover { --up: 1; }
   .f-mark[aria-current]:hover { --up: 3; }
@@ -163,7 +164,8 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 3.5
   .f-trail { left: round(down, var(--l) + 0.1px, var(--d)); bottom: round(down, var(--b) + 0.1px, var(--d)); }
   .f-trail .f-mark::before, .f-trail .f-mark::after { left: round(down, (var(--f-car) - 22 * var(--d)) / 2 + 0.1px, var(--d)); }
 }
-/* (no sheet could be drawn: a plain mark a stop) */
+/* (no sheet could be drawn: a plain mark and its number a stop) */
+.f-trail.is-bare .f-mark { font: 500 calc(12px * var(--f-k)) / 1 var(--f-micro); }
 .f-trail.is-bare .f-mark::after { top: 50%; height: calc(2 * var(--d)); left: calc(4 * var(--d)); width: calc(14 * var(--d)); background: var(--bone); }
 .f-trail.is-bare .f-mark[aria-current]::after { background: var(--f-lime); }
 .rvl-calm .f-trail .f-mark::after { transition: none; }

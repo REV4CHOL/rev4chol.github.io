@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cover, FACE, FIT_SECS, fitAt, fitOf, fitStarts, isDrawn, lightOf, OUTLINE, powerOf, PRINT, printOf, PRINT_AT, REST, riser, sheetOf, SMALL } from '../src/about/film/holo';
+import { cover, FACE, FIT_SECS, fitAt, fitOf, fitStarts, isKnown, lightOf, powerOf, PRINT, printOf, PRINT_AT, REST, riser, sheetOf, SMALL } from '../src/about/film/holo';
 import { SHEETF, TILE, tile } from '../src/about/film/holo-shaders';
 import { footRests } from '../src/about/film/plan';
 
@@ -10,26 +10,26 @@ import { footRests } from '../src/about/film/plan';
 const read = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
 const page = read('src/about/film/page.ts'), holo = read('src/about/film/holo.ts');
 
-describe('the outline belongs to one photo', () => {
+describe('the face is known in one photo', () => {
   const [nx, ny] = PRINT_AT, rows = Array.from({ length: ny }, (_, y) => PRINT.slice(y * nx, y * nx + nx));
-  it('knows the photo it was drawn over: as it is, a little lighter or darker, saved anew', () => {
+  it('knows that photo: as it is, a little lighter or darker, saved anew', () => {
     expect(PRINT).toHaveLength(nx * ny);
-    expect(isDrawn(PRINT)).toBe(true);
-    for (const k of [0.8, 1.25]) expect(isDrawn(PRINT.map((v) => v * k)), String(k)).toBe(true);
-    expect(isDrawn(PRINT.map((v, i) => Math.max(0, v + (i % 2 ? 2 : -2))))).toBe(true);
+    expect(isKnown(PRINT)).toBe(true);
+    for (const k of [0.8, 1.25]) expect(isKnown(PRINT.map((v) => v * k)), String(k)).toBe(true);
+    expect(isKnown(PRINT.map((v, i) => Math.max(0, v + (i % 2 ? 2 : -2))))).toBe(true);
   });
   it('knows no other: mirrored, cut another way, one tone, light, black', () => {
-    expect(isDrawn(rows.flatMap((r) => [...r].reverse())), 'mirrored').toBe(false);
-    expect(isDrawn([...rows.slice(1), rows[ny - 1]].flat()), 'a row lower').toBe(false);
-    expect(isDrawn(rows.flatMap((r) => [r[0], ...r.slice(0, -1)])), 'a square to the side').toBe(false);
-    expect(isDrawn(PRINT.map((v) => 255 - v)), 'a light one').toBe(false);
-    for (const v of [0, 38, 255]) expect(isDrawn(PRINT.map(() => v)), `all ${v}`).toBe(false);
+    expect(isKnown(rows.flatMap((r) => [...r].reverse())), 'mirrored').toBe(false);
+    expect(isKnown([...rows.slice(1), rows[ny - 1]].flat()), 'a row lower').toBe(false);
+    expect(isKnown(rows.flatMap((r) => [r[0], ...r.slice(0, -1)])), 'a square to the side').toBe(false);
+    expect(isKnown(PRINT.map((v) => 255 - v)), 'a light one').toBe(false);
+    for (const v of [0, 38, 255]) expect(isKnown(PRINT.map(() => v)), `all ${v}`).toBe(false);
   });
   it('reads the print off the picture itself', () => {
     const [w, h] = SMALL, px = new Uint8ClampedArray(w * h * 4);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px.fill(PRINT[Math.floor((y / h) * ny) * nx + Math.floor((x / w) * nx)], (y * w + x) * 4, (y * w + x) * 4 + 3);
     printOf(px).forEach((v, i) => expect(v).toBeCloseTo(PRINT[i], 5));
-    expect(isDrawn(printOf(px))).toBe(true);
+    expect(isKnown(printOf(px))).toBe(true);
   });
   it('a photo of any shape fills the frame of 4 : 5 from its middle', () => {
     expect(cover(1440, 1800)).toEqual([0, 0, 1440, 1800]);
@@ -68,14 +68,27 @@ describe('the glitches', () => {
   });
   it('none crosses the face: all of the head lies where nothing slips, falls out or comes late', () => {
     // (away(uv) of the shader: 0 as far as this many times the face's half size)
-    const [, still] = /float away\(vec2 uv\) \{[^}]*smoothstep\(([\d.]+),/.exec(SHEETF)!, head = [];
-    for (let i = 0; i < OUTLINE.length; i += 2) if (OUTLINE[i + 1] < 870) head.push([OUTLINE[i] / 1440, OUTLINE[i + 1] / 1800]);
-    expect(head.length).toBeGreaterThan(20);
+    const [, still] = /float away\(vec2 uv\) \{[^}]*smoothstep\(([\d.]+),/.exec(SHEETF)!, head = [592, 946].flatMap((x) => [512, 870].map((y) => [x / 1440, y / 1800])); // (the head in the file, px)
     for (const [x, y] of head) expect(Math.max(Math.abs(x - FACE[0]) / FACE[2], Math.abs(y - FACE[1]) / FACE[3]), `${x} ${y}`).toBeLessThan(Number(still));
     // (and its flash and its dip leave the face as it is: the board's light is the same one, without a glitch)
     expect(SHEETF).toContain('his * mix(1.0, uOwn, 0.5)');
     expect(holo).toContain("gl.uniform1f(u('uOwn'), glow.board.power);");
     for (const line of ['go *= free;', 'float split = 0.016 * uG.y * free;', 'step(0.99, away((cell + 0.5) / grid))']) expect(SHEETF).toContain(line);
+  });
+});
+
+describe('the person is never cut out of the room', () => {
+  // (owner, 2026-12-31: "Why does I feel like its a mask around me? FIX!")
+  it('no part of it knows where the person ends: no outline, no second picture, one sheet', () => {
+    expect(SHEETF.match(/uniform sampler2D [^;]*;/g)?.join(' ')).toMatch(/uPhoto; .*uTile;|uTile; .*uPhoto;/);
+    expect(SHEETF).not.toMatch(/uWho|who\(/);
+    expect(holo).not.toMatch(/OUTLINE|quadraticCurveTo/);
+    expect(SHEETF).toContain('vec2 uv = uv0;'); // (the person and the room behind lie in one plane: nothing slides against the other)
+  });
+  it('as much of the world shows through the room as through the coat', () => { expect(SHEETF).toContain('A = there * mix(mix(0.94, 0.985, max(uBack, hush)), 1.0, own);'); });
+  it('the face\'s own colours go over into the scene\'s over more than a head\'s width, not along a line', () => {
+    const [, from, to] = /float mine\(vec2 uv\) \{ return 1\.0 - smoothstep\(([\d.]+), ([\d.]+),/.exec(SHEETF)!;
+    expect((Number(to) - Number(from)) * FACE[2]).toBeGreaterThan(0.2);
   });
 });
 
