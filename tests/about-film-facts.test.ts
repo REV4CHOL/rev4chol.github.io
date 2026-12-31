@@ -86,8 +86,8 @@ describe('the facts stand whole, whatever they say', () => {
 const tall = (R: Ride, i: number): number => (Math.hypot(R.bones[i * 16 + 1], R.bones[i * 16 + 5], R.bones[i * 16 + 9]) * CAP * LENS) / R.bones[i * 16 + 11];
 
 describe('on a phone, whose small words are written larger (framing.ts, saysFor)', () => {
-  for (const [w, h, top, ends] of [[390, 664, 132, 0], [430, 739, 132, 0], [360, 620, 132, 0], [375, 548, 132, 0], [320, 548, 132, 0], [844, 342, 52, 59], [780, 320, 52, 0], [667, 325, 52, 0]] as const) it(`${w} x ${h}: each line and its small word inside the window and clear of the others, and never over his face`, () => {
-    const f = handFrame(w, h, top, { ends, bar: 0 }), fits = fitsFor(w, h, f, [w < h ? 88 : 0]), focal = h / 2 / HALF / fits[FACTS_AT].wide, says = saysFor(fits, f, FACTS_AT), c = CUTS.today, R = openRide(c.lines, c.glyphs), half = w / 2 / focal; expect(says).toBeGreaterThan(1); R.fit(half, says, fits[FACTS_AT].wide);
+  for (const [w, h, top, ends] of [[390, 664, 132, 0], [430, 739, 132, 0], [360, 620, 132, 0], [375, 548, 132, 0], [320, 548, 132, 0], [844, 342, 52, 59], [780, 320, 52, 0], [667, 325, 52, 0], [673, 760, 110, 0], [960, 520, 52, 0]] as const) it(`${w} x ${h}: each line and its small word inside the window and clear of the others, and never over his face`, () => {
+    const f = handFrame(w, h, top, true, { ends, bar: 0 }), fits = fitsFor(w, h, f, [w < h ? 88 : 0]), focal = h / 2 / HALF / fits[FACTS_AT].wide, says = saysFor(fits, f, FACTS_AT), c = CUTS.today, R = openRide(c.lines, c.glyphs), half = w / 2 / focal; expect(says).toBeGreaterThan(1); R.fit(half, says, fits[FACTS_AT].wide);
     // (px from the middle of the window, through the lens as it is swung for it)
     const to = [...lookOf(S.yaw + fits[FACTS_AT].yaw, S.pitch + fits[FACTS_AT].pitch)], over = norm(cross(to, [0, 1, 0])), rise = cross(over, to), on = (p: ArrayLike<number>): V => { const d = AXES.map((i) => right[i] * p[0] + up[i] * p[1] + ahead[i] * p[2]), z = dot(d, to); return [(dot(d, over) / z) * focal, -(dot(d, rise) / z) * focal]; };
     for (let i = 9; i > 0; i--) moment(R, 10 - i * 0.05, 1);

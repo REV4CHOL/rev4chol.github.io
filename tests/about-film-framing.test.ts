@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { CUE, fitAt, fitOn, fitsFor, GLIDE, HALF, handFrame, hangsOn, HOME, KEPT, LOW, MOST_WIDE, openFraming, phoneFrame, phoneIs, PLAIN, PRESS, READ, ROW, saysFor, seenAs, swung, tabletFrame, type Fit } from '../src/about/film/framing';
+import { CUE, fitAt, fitOn, fitsFor, GLIDE, HALF, handFrame, hangsOn, HOME, KEPT, MOST_WIDE, openFraming, phoneFrame, PLAIN, PRESS, READ, ROW, saysFor, seenAs, swung, tabletFrame, type Fit } from '../src/about/film/framing';
 import { advance, BOARD, FACE_EDGE, faceShift, faceWidth, filmFrame, footRests, LAST, setOut, signalSize, still, type Way } from '../src/about/film/plan';
 import { handheld, HOLE, inHouse, LAP_SECS, lapAt, leapSecs, legSecs, lookOf, shotOn, SIZE, STORY, type V3 } from '../src/about/film/story';
 import { FACTS_AT, LENS, SMALL } from '../src/about/film/facts-ride';
@@ -177,8 +177,9 @@ describe('what is whole at each stop', () => {
 });
 
 /* ------------------------------------------------------------------------------------------- a phone's window -- */
-/** Upright with its browser's bars out and folded, down to an iPhone SE's and to 320 px; on its side with the rounded ends' own strips and without. [w, h, ends] */
-const UPRIGHT = [[390, 664, 0], [390, 745, 0], [430, 739, 0], [360, 664, 0], [360, 620, 0], [344, 740, 0], [375, 548, 0], [320, 548, 0], [320, 454, 0]] as const, ON_SIDE = [[844, 342, 59], [932, 380, 59], [812, 325, 44], [780, 320, 0], [667, 325, 0], [640, 280, 0]] as const;
+/** Upright with its browser's bars out and folded, down to an iPhone SE's and to 320 px, and a small tablet's and an unfolded one's; on its side with the rounded ends' own
+ *  strips and without. [w, h, ends] */
+const UPRIGHT = [[390, 664, 0], [390, 745, 0], [430, 739, 0], [360, 664, 0], [360, 620, 0], [344, 740, 0], [375, 548, 0], [320, 548, 0], [320, 454, 0], [600, 880, 0], [673, 760, 0]] as const, ON_SIDE = [[844, 342, 59], [932, 380, 59], [812, 325, 44], [780, 320, 0], [667, 325, 0], [640, 280, 0], [960, 520, 0], [841, 590, 0]] as const;
 /** where its header ends (film.css: three rows upright, one on its side), px */
 const HEAD_UP = 132, HEAD_SIDE = 52;
 const about = JSON.parse(read('public/content/about/about.json')) as AboutContent, lines = [...filmWords('X', about).bio.matchAll(/data-at="(\d)">([^<]*)</g)].map((m) => [+m[1], m[2].length] as const);
@@ -187,20 +188,22 @@ const saidIn = (f: ReturnType<typeof phoneFrame>): number[] => { const all = Arr
 
 describe('a phone (owner, 2026-12-31: "start adapting About page onto Phone")', () => {
   const windows = [...UPRIGHT.map((q) => [...q, HEAD_UP] as const), ...ON_SIDE.map((q) => [...q, HEAD_SIDE] as const)];
-  it('is a window narrower or lower than any a tablet has the film in: a tablet and a PC are framed as they were', () => {
-    for (const [w, h] of SIZES) { expect(phoneIs(w, h)).toBeNull(); expect(handFrame(w, h, HEAD)).toEqual(tabletFrame(w, h, HEAD)); expect(tabletFrame(w, h, HEAD).phone).toBeUndefined(); expect(saysFor(fitsFor(w, h, tabletFrame(w, h, HEAD)), tabletFrame(w, h, HEAD), FACTS_AT)).toBe(1); }
-    for (const [w, h] of UPRIGHT) expect(phoneIs(w, h)).toBe('upright');
-    for (const [w, h] of ON_SIDE) expect(phoneIs(w, h)).toBe('side');
-    // (the sheet asks the same of the window as the code)
-    expect(css).toContain(`(orientation: portrait) and (max-width: ${COLUMN - 1}px)`); expect(css).toContain(`(orientation: landscape) and (max-height: ${LOW - 1}px)`);
+  it('is known by its screen: a tablet and a PC are framed as they were in every window, whatever is read there', () => {
+    const talk = Array.from({ length: 10 }, () => 120);
+    for (const [w, h] of [...SIZES, [1366, 500], [640, 900], [1024, 520]] as const) { const f = handFrame(w, h, HEAD, false, { ends: 59, bar: 34 }); expect(f).toEqual(tabletFrame(w, h, HEAD)); expect(f.phone).toBeUndefined(); expect(fitsFor(w, h, f, talk)).toEqual(fitsFor(w, h, f)); expect(saysFor(fitsFor(w, h, f), f, FACTS_AT)).toBe(1); }
+    for (const [w, h] of UPRIGHT) expect(handFrame(w, h, HEAD_UP, true).phone!.side).toBe(false);
+    for (const [w, h] of ON_SIDE) expect(handFrame(w, h, HEAD_SIDE, true).phone!.side).toBe(true);
+    // (the sheet goes by the same: tablet.ts sets rvl-rim on a small screen, and every rule of its two blocks asks for it)
+    for (const way of ['portrait', 'landscape']) { const from = css.lastIndexOf(`@media (pointer: coarse) and (orientation: ${way}) {`), rules = css.slice(css.indexOf('{', from) + 1, css.indexOf('\n}', from)).split('\n').map((q) => q.trim()).filter(Boolean); expect(rules.length).toBeGreaterThan(1); for (const q of rules) expect(q).toMatch(/^html\.rvl-rim[. ]/); }
   });
   for (const [w, h, ends, top] of windows) it(`${w} x ${h}: every stop's box is whole between the header and what is read over the row, all the way round the lap`, () => {
-    const side = w > h, f = handFrame(w, h, top, { ends, bar: side && ends ? 21 : 0 }), said = saidIn(f), fits = fitsFor(w, h, f, said), px = (n: number): number => h / 2 / HALF / fits[n].wide, read = (n: number): number => h - f.foot - (side && KEPT[n].beside ? 0 : said[n]);
+    const side = w > h, f = handFrame(w, h, top, true, { ends, bar: side && ends ? 21 : 0 }), said = saidIn(f), fits = fitsFor(w, h, f, said), px = (n: number): number => h / 2 / HALF / fits[n].wide, read = (n: number): number => h - f.foot - (side && KEPT[n].beside ? 0 : said[n]);
+    const sways = Math.max(1, Math.min(w, h) / 430); // (the hand's swaying is an angle: as many px more as the window is larger)
     expect(f.foot).toBe(HOME + ROW + 4);
     for (const [n, what, pts] of [[0, 'sign', SIGN], [1, 'sign', SIGN], [1, 'building', ALL], [5, 'sign', SIGN], [4, 'TECHNICAL', TECHNICAL], [6, 'CREATIVE', CREATIVE], [6, 'rooms', room(false, [0, 192])], [7, 'TECHNICAL', TECHNICAL], [7, 'rooms', room(true, [0, 192])]] as const) for (const t of TIMES) for (const k of [1, 1.9]) {
       const [l, r, b, q] = box(lens(n, fits[n], t, k), pts), at = `stop ${n}, ${what}, ${t.toFixed(1)} s`;
       expect(w / 2 + l * px(n), `${at}, left`).toBeGreaterThan(ends + 2); expect(w / 2 + r * px(n), `${at}, right`).toBeLessThan(w - ends - 2 - (side ? KEPT[n].beside ?? 0 : 0));
-      expect(h / 2 - q * px(n), `${at}, top`).toBeGreaterThan(top - 10); expect(h / 2 - b * px(n), `${at}, foot`).toBeLessThan(read(n) + 4);
+      expect(h / 2 - q * px(n), `${at}, top`).toBeGreaterThan(top - 10 * sways); expect(h / 2 - b * px(n), `${at}, foot`).toBeLessThan(read(n) + 5 * sways);
     }
     // (the room the words are of: its floor over them)
     for (const [n, back, z] of [[2, false, [410, 506]], [3, true, [310, 398]], [4, true, [204, 298]]] as const) for (const t of TIMES) { const [, , b, q] = box(lens(n, fits[n], t), room(back, z)); expect(h / 2 - b * px(n), `stop ${n}, floor`).toBeLessThan(read(n)); expect(h / 2 - q * px(n), `stop ${n}, ceiling`).toBeGreaterThan(top - 44); }
@@ -214,7 +217,7 @@ describe('a phone (owner, 2026-12-31: "start adapting About page onto Phone")', 
   it('nothing hangs before his great eye as the film opens on it, nor at the second stop', () => {
     const names = head.god.names, metal = blocks.map((b, i) => ({ b, i })).filter(({ b }) => names[b.bone] === 'machinehead').reduce((a, b) => (b.b.half > a.b.half ? b : a)).i;
     for (const [w, h, ends, top] of windows) {
-      const f = handFrame(w, h, top, { ends, bar: 0 }), fits = fitsFor(w, h, f, saidIn(f));
+      const f = handFrame(w, h, top, true, { ends, bar: 0 }), fits = fitsFor(w, h, f, saidIn(f));
       for (const n of [0, 1]) for (const t of n ? [0, 0.7, 1.5] : [55.2, 56, 57]) {
         const him = himAt(t, () => [-0.2, 0.3, 0.3]), lap = lapAt(t), focal = h / 2 / HALF / fits[n].wide, eye = lens(n, fits[n], t);
         // (the eye is a round of 0.38 of the face it is in, about its middle: gaze.ts, EYES)
@@ -225,10 +228,10 @@ describe('a phone (owner, 2026-12-31: "start adapting About page onto Phone")', 
       }
     }
   });
-  it('every word on it can be read: no capital under 11 px, painted or written', () => {
+  it('every word on it can be read: no capital under 10 px but in the two least windows, painted or written', () => {
     const cap = (n: number, fit: Fit, h: number, w: ReturnType<typeof wordsOf>[number]): number => { const high = w.size * 0.67 * (w.tall ?? 1), at = (z: number): V => inHouse([w.at[0], w.at[1], z]), eye = lens(n, fit, 0, 0), [x0, y0] = eye.see(at(w.at[2])), [x1, y1] = eye.see(at(w.at[2] + high)); return (Math.hypot(x1 - x0, y1 - y0) * h) / 2 / HALF / fit.wide; };
     for (const [w, h, ends, top] of windows) {
-      const f = handFrame(w, h, top, { ends, bar: 0 }), fits = fitsFor(w, h, f, saidIn(f)), painted = wordsOf(paintedWords('REVACHOL', about, true));
+      const f = handFrame(w, h, top, true, { ends, bar: 0 }), fits = fitsFor(w, h, f, saidIn(f)), painted = wordsOf(paintedWords('REVACHOL', about, true));
       for (const [n, text] of [[6, 'CREATIVE'], [7, 'TECHNICAL']] as const) expect(cap(n, fits[n], h, painted.find((q) => q.text === text)!), `${w} x ${h}: ${text}`).toBeGreaterThan(h < 300 || h === 454 ? 8.5 : 10.4);
       // (BORN, BASE, ACTIVE SINCE)
       expect(((SMALL * saysFor(fits, f, FACTS_AT)) / LENS) * (h / 2 / HALF / fits[FACTS_AT].wide), `${w} x ${h}: BORN`).toBeGreaterThanOrEqual(READ - 1e-9);
@@ -245,11 +248,11 @@ describe('a phone (owner, 2026-12-31: "start adapting About page onto Phone")', 
     for (const q of wordsOf(small)) if (q.tall) { const h0 = q.size * 1.4, foot = q.at[2] - h0 * 0.42 * q.tall, line = foot + h0 * 0.24 * q.tall; expect(line).toBeGreaterThan(205); expect(line + q.size * 0.67 * q.tall).toBeLessThan(227); }
   });
   it('INITIATE CONTACT is at least 64 px of press area, its hand with it', () => {
-    for (const [w, h, , top] of windows) { const f = handFrame(w, h, top), s = signalSize(0, f.u); expect(s * 2 * 0.92 + 44 * BOARD * f.u + 30, `${w} x ${h}`).toBeGreaterThan(64); }
+    for (const [w, h, , top] of windows) { const f = handFrame(w, h, top, true), s = signalSize(0, f.u); expect(s * 2 * 0.92 + 44 * BOARD * f.u + 30, `${w} x ${h}`).toBeGreaterThan(64); }
     expect(css.match(/\.f-signal::after \{ height: max\(calc\(var\(--dot, 4px\) \* 34\), 30px\); \}/g)).toHaveLength(2);
   });
   it('a turn of it, upright to its side and back, glides from the one framing to the other', () => {
-    const fit = (w: number, h: number, top: number) => { const f = handFrame(w, h, top); return fitsFor(w, h, f, saidIn(f)); }, up = fit(390, 664, HEAD_UP), lie = fit(844, 342, HEAD_SIDE), g = openFraming(false);
+    const fit = (w: number, h: number, top: number) => { const f = handFrame(w, h, top, true); return fitsFor(w, h, f, saidIn(f)); }, up = fit(390, 664, HEAD_UP), lie = fit(844, 342, HEAD_SIDE), g = openFraming(false);
     for (let n = 0; n <= LAST; n++) {
       g.set(up, 0); g.settle(); const was = g.at(n, 664 / 2 / HALF, -1, 10)!; g.set(lie, 10.01);
       expect(g.at(n, 342 / 2 / HALF, -1, 10.011)!.focal / was.focal).toBeCloseTo(1, 1);

@@ -71,7 +71,7 @@ function layout(): boolean {
   if (small) de.style.setProperty('--f-links', `${Math.ceil(document.querySelector('.nav-links')?.getBoundingClientRect().width ?? 0)}px`);
   const row = document.querySelector('.hud-tr')?.getBoundingClientRect();
   const head = row && row.height > 0 ? row.bottom + 8 * k : 100 * k;
-  frame = tablet ? handFrame(w, h, head, rim(film)) : filmFrame(w, h, head, k);
+  frame = tablet ? handFrame(w, h, head, small, rim(film)) : filmFrame(w, h, head, k);
   const u = frame.u;
   const vars: Record<string, string> = {
     '--f-w': `${w}px`, '--f-h': `${h}px`, '--f-head': `${frame.head.toFixed(2)}px`, '--f-foot': `${frame.foot}px`, '--f-u': u.toFixed(4), '--f-k': k.toFixed(4), '--f-b': (BOARD * u).toFixed(4),

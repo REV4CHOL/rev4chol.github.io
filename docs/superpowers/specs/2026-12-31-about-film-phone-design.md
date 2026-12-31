@@ -12,7 +12,7 @@ Owner, 2026-12-31: "start adapting About page onto Phone". The film, its stops, 
 
 A coarse pointer, WebGL 2 on real graphics and not `tired`, as on a tablet, and a screen whose short side is under 744 CSS px. The window must be the phone's own: three quarters of the screen that way up or more, and at least 320 x 440 upright or 440 x 280 on its side, read as it is unzoomed. A sliver beside another app keeps the page. `?film=on|off` still pins it, and the page as it was is what stands when the film cannot open.
 
-A window is a PHONE'S when it is upright and under 640 px wide, or on its side and under 500 px high. No tablet's and no PC's window with the film crosses either line, so their framing is the same to the last digit.
+What follows goes by the SCREEN, short side under 744: a phone's, an unfolded one's, a seven-inch tablet's. A tablet and a PC never take any of it, whatever window they have the film in, so their framing is the same to the last digit.
 
 ## Upright
 
@@ -34,4 +34,4 @@ As on a tablet. INITIATE CONTACT? has its hand in its press area, 64 px high or 
 
 ## Proof
 
-By numbers, all the way round the lap, in nine windows upright (320 x 454 to 430 x 739) and six on their side (640 x 280 to 932 x 380): sign, building, boards, rooms, photo and hole whole, between the header and the words; nothing before his great eye as the film opens; no capital under 10 px but in the two least windows; the facts clear of his face and of each other. By pictures of the ten stops, and by taps, swipes, a turn at rest and on the way, the press, CONTACT and Back. Unproven here: Safari, a real phone, its notch and its home bar.
+By numbers, all the way round the lap, in eleven windows upright (320 x 454 to 673 x 760) and eight on their side (640 x 280 to 960 x 520): sign, building, boards, rooms, photo and hole whole, between the header and the words; nothing before his great eye as the film opens; no capital under 10 px but in the two least windows; the facts clear of his face and of each other. By pictures of the ten stops, and by taps, swipes, a turn at rest and on the way, the press, CONTACT and Back. Unproven here: Safari, a real phone, its notch and its home bar.

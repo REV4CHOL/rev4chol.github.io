@@ -380,13 +380,13 @@ describe('one ABOUT is shown', () => {
     expect(css).toContain('html.rvl-film #film { display: block; }');
     // every rule of the film's sheet is on the film's own names, or on a page that is the film
     for (const m of css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '').matchAll(/([^{};]+)\{[^{}]*\}/g))
-      for (const sel of m[1].trim().split(/,(?![^(]*\))/)) expect(sel.trim()).toMatch(/^(html\.rvl-film( |$)|html\.rvl-rim:not\(\.rvl-film\) |\.film\b|\.f-|\.rvl-(calm|lite) )/); // (rvl-rim: CONTACT, come to out of the film on a phone; tablet.ts, toTheRim)
+      for (const sel of m[1].trim().split(/,(?![^(]*\))/)) expect(sel.trim()).toMatch(/^(html\.rvl-film( |$)|html\.rvl-rim[.: ]|\.film\b|\.f-|\.rvl-(calm|lite) )/); // (rvl-rim: a phone that got the film, and CONTACT come to out of it; tablet.ts, toTheRim)
   });
   it('a film that does not open gives way to it', () => {
     const at = entry.indexOf('if (film) {'), block = entry.slice(at, entry.indexOf('armPosterLock(', at));
     expect(block).toMatch(/try \{[\s\S]*mountFilm\(site, about\);\s*return;\s*\} catch \(e\) \{[\s\S]*classList\.remove\('rvl-film'\)/);
   });
-  it("five pointer-gated blocks: a tablet's three (the finger's width of the row's buttons, its hands, where the invitation stands on its side) and a phone's two, upright and on its side (about-film-framing.test.ts)", () => expect(css.match(/\(pointer:[^{]*/g)!.map((s) => s.trim())).toEqual(['(pointer: coarse)', '(pointer: coarse)', '(pointer: coarse) and (orientation: landscape)', '(pointer: coarse) and (orientation: portrait) and (max-width: 639px)', '(pointer: coarse) and (orientation: landscape) and (max-height: 499px)']));
+  it("five pointer-gated blocks: a tablet's three (the finger's width of the row's buttons, its hands, where the invitation stands on its side) and a phone's two, upright and on its side (about-film-framing.test.ts)", () => expect(css.match(/\(pointer:[^{]*/g)!.map((s) => s.trim())).toEqual(['(pointer: coarse)', '(pointer: coarse)', '(pointer: coarse) and (orientation: landscape)', '(pointer: coarse) and (orientation: portrait)', '(pointer: coarse) and (orientation: landscape)']));
 });
 
 describe('the two holograms are laid out seldom', () => {
