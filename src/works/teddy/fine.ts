@@ -1,8 +1,9 @@
-/** THE TEDDY ON A TABLET, HIS OUTLINES DRAWN FINER (owner, 2026-12-31: "the teddy bear on Tablet also looks not HD enough. Fix"). There a dot of his is about two
+/** THE TEDDY'S OUTLINES DRAWN FINER (owner, 2026-12-31: "the teddy bear on Tablet also looks not HD enough. Fix"; since he is as small beside the films on their PC,
+ *  the same day, there too, and so on every screen). A dot of his is about two
  *  of the screen's pixels and never quite two: laid down as squares and drawn to his size he came out soft, his curves in steps. Here every dot is cut in
  *  four each way and its corners are filled in from its neighbours where an outline runs across them (twice the old rule for doubling pixel art): the same
  *  picture, his own colours and no others, with the curves as fine as the glass can show. Drawn onto his desk (view.ts, `big`) when his picture changes, twelve times a
- *  second at the most, and from there to his size. No sheet more. WebGL 2 only; elsewhere, and on a PC, he is drawn as he was. */
+ *  second at the most, and from there to his size. No sheet more. WebGL 2 only; elsewhere he is drawn dot by dot. */
 import { Container, Geometry, GlProgram, Mesh, RendererType, Shader, Texture, UniformGroup, type Renderer, type WebGLRenderer } from 'pixi.js';
 
 const vertex = `#version 300 es

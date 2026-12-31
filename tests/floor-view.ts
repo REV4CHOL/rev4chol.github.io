@@ -22,5 +22,5 @@ export function opened(f: ReturnType<typeof chapterFloor>, w = 1920, h = 950, fi
   const top = 96, foot = 40, x = -w / 2 - at.x, y = -h / 2 - at.y;
   const word = (b: Chrome): Rect => ({ x: (x + b.x - 10) / s, y: (y + b.y - 10) / s, w: (b.w + 20) / s, h: (b.h + 20) / s }), avoid = chromeOf(w, h, false).map(word);
   const his = { view: { x: x / s, y: y / s, w: w / s, h: h / s }, avoid: [{ x: x / s, y: y / s, w: w / s, h: (fine ? 72 : top) / s }, ...avoid, ...[{ x: 28, y: h - 36, w: 130, h: 14 }, { x: w - 246, y: h - 36, w: 218, h: 14 }].map(word)] };
-  return { scale: s, home: atHome(panes), view: { x: x / s, y: (y + top) / s, w: w / s, h: (h - top - foot) / s }, avoid, his, dot: dotFor(atHome(panes), s), toyDot: Math.max(1, Math.round(castDot(s, fine) * s)) / s, castDot: castDot(s, fine) };
+  return { scale: s, home: atHome(panes), view: { x: x / s, y: (y + top) / s, w: w / s, h: (h - top - foot) / s }, avoid, his, dot: dotFor(atHome(panes)), toyDot: Math.max(1, Math.round(castDot(s, fine) * s)) / s, castDot: castDot(s, fine) };
 }

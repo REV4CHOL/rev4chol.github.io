@@ -30,18 +30,14 @@ import { K } from '../life-cast';
 /** His dots are the floor figures' own; he was drawn small and grown by this much (scripts/teddy/bake.py). */
 export const GROWN = 1.5;
 /** HIS SIZE, MEASURED BESIDE THE FILMS AS THEY STAND ON THE OWNER'S OWN PC (owner, 2026-12-31, of a MacBook: "the bear was too large too, same problem as
- *  tablet. We need to develop some ways to ensure all bear's size, taking my PC as benchmark, to look the same"). There a dot of his is 1.8 px of the page, so he sits
- *  283 px tall in every chapter (2026-12-30: "bear 50% bigger is enough, no more 75%"; 188 px before). `home` is the scale this very wall would open at on
- *  that PC (opening.ts, `atHome`), whatever window it is in now: his size is a part of the floor, like a film's, and there is no other number to keep right
- *  for a new screen. ON A LAPTOP, A MACBOOK AND A TABLET A QUARTER LESS THAN THAT (the same day, seeing it there: "still have the bear looking too large for my
- *  taste. Maybe shrink the size about 25%", "even Tablet too"): where this window's films (`opened`) are three quarters as large as on that PC, or smaller; from nine
- *  tenths up he is whole, and between the two it goes over evenly, so no window makes him jump. It comes to 121 px on a MacBook Air, 142 on a 16-inch, 112 on an iPad Pro.
- *  (Px of the window, the same for all, were 1.4 to 2 times too many beside a laptop's smaller films; before them whole pixels of the canvas, which is
- *  finer or coarser by the quality tier.) World px, never past `MOST`. */
-const DOT = 1.8, MOST = K * 2.4;
-const LESS = 0.75, SMALL = 0.75, WHOLE = 0.9;
-export const trimOf = (films: number): number => LESS + (1 - LESS) * Math.max(0, Math.min(1, (films - SMALL) / (WHOLE - SMALL)));
-export const dotFor = (home: number, opened = home): number => Math.min(MOST, (DOT * trimOf(opened / home)) / home);
+ *  tablet. We need to develop some ways to ensure all bear's size, taking my PC as benchmark, to look the same"). There a dot of his is 1.35 px of the page, so he sits
+ *  212 px tall in every chapter. `home` is the scale this very wall would open at on that PC (opening.ts, `atHome`), whatever window it is in now: his size is a part
+ *  of the floor, like a film's, and there is no other number to keep right for a new screen. It comes to 121 px on a MacBook Air, 142 on a 16-inch, 112 on an iPad Pro.
+ *  (It was a third more, 283 px, from 2026-12-30: "bear 50% bigger is enough, no more 75%". Then laptops and tablets had a quarter less, "still have the bear looking
+ *  too large for my taste. Maybe shrink the size about 25%", and an hour later: "Actually, I want my bear on PC to also be shrink like the others too". One size to
+ *  the films, then, on every screen there is.) World px, never past `MOST`. */
+const DOT = 1.35, MOST = K * 2.4;
+export const dotFor = (home: number): number => Math.min(MOST, DOT / home);
 /** World px from a drawn px of his (before the growing), at the size a dot is K. `z` below is his size against that one. */
 const PX = GROWN * K;
 /** Floor units covered by one drawn px along the floor's grain. */
@@ -278,7 +274,7 @@ export function sees(d: Den, s: BearSenses, p: P, tall?: number): number {
 const sizeOf = (s: BearSenses): number => (s.dot ?? K) / K;
 /** HIS HOME (owner, 2026-12-29, of two pictures: "B: Round the whole wall"): the wall of films and the floor round it, on every
  *  side as near as his picture may stand to it and `BAND` dots beyond: the 192 px of the page they picked, on their PC. */
-const BAND = 107;
+const BAND = 142;
 export function homeOf(panes: Box[], z: number): Box {
   const r = reach(z), far = r.half / 1.6 + BAND * K * z, near = r.up / 0.8 + BAND * K * z;
   return { u0: Math.min(...panes.map((p) => p.u0)) - far, v0: Math.min(...panes.map((p) => p.v0)) - far, u1: Math.max(...panes.map((p) => p.u1)) + near, v1: Math.max(...panes.map((p) => p.v1)) + near };
@@ -531,6 +527,11 @@ function door(d: Den, at: P, n: number): P | null {
   const i = nearest(d, at), p = i < 0 ? null : mid(d.grid, i);
   return p && Math.hypot(p.u - at.u, p.v - at.v) < cells(d, n) ? p : null;
 }
+/** Is he clear of every film all the way along such a step off the grid, not only at its ends? (2026-12-31: on his way round a corner to a robot, and back off his
+ *  tightrope, a film stood in the bend, and he walked over it.) */
+const clean = (d: Den, ...at: P[]): boolean => at.slice(1).every((b, i) => { const a = at[i], n = Math.max(1, Math.ceil(Math.hypot(b.u - a.u, b.v - a.v) / (CELL / 2))); return Array.from({ length: n + 1 }, (_, k) => k / n).every((t) => fits(d, { u: a.u + (b.u - a.u) * t, v: a.v + (b.v - a.v) * t })); });
+/** ...and where he turns on it, along the grain: by the one corner, or by the other. */
+const corner = (d: Den, a: P, b: P): P | null => [{ u: b.u, v: a.v }, { u: a.u, v: b.v }].find((c) => clean(d, a, c, b)) ?? null;
 const both = (d: Den, side: 'far' | 'near', films = false, hides = false): Edge[] => [...along(d, 'u', side, films, hides), ...along(d, 'v', side, films, hides)];
 /** A point `far` floor units beyond a film's edge, under the film (or before it, below 0). */
 const past = (e: Edge, far: number): P => { const by = e.side === 'near' ? -far : far; return e.axis === 'v' ? { u: e.edge.u, v: e.edge.v + by } : { u: e.edge.u + by, v: e.edge.v }; };
@@ -611,27 +612,26 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
     }
     case 'line': { // the lime ring is his tightrope
       const r = d.ring, on = (a: number): P => ({ u: r.u + Math.cos(a) * r.r, v: r.v + Math.sin(a) * r.r }), span = (56 * PACE.tight * U * z) / r.r;
-      const starts: { a: number; p: P; on: P }[] = [];
+      const starts: { a: number; p: P; on: P; turn: P; off: [P, P] }[] = [];
       for (let i = 0; i < 48; i++) {
         const a = (i / 48) * Math.PI * 2;
         for (const to of [a + span, a - span]) {
           if (sees(d, s, on(to)) < 0.4 || ![0, 0.2, 0.4, 0.6, 0.8, 1].every((t) => fits(d, on(a + (to - a) * t)))) continue;
           if (nearestToy(d, [stretch(d, on(a), on((a + to) / 2)), stretch(d, on((a + to) / 2), on(to))]).air < 0) continue; // (a robot stands on it)
-          const p = door(d, on(a), 6);
-          if (p && door(d, on(to), 6)) starts.push({ a: to > a ? a : -a - 1e-9, p, on: on(a) });
+          const p = door(d, on(a), 6), off = door(d, on(to), 6), turn = p && corner(d, p, on(a)), last = off && corner(d, off, on(to));
+          if (p && off && turn && last) starts.push({ a: to > a ? a : -a - 1e-9, p, on: on(a), turn, off: [last, off] });
         }
       }
       const way = pick(d, reachable(d, s, starts));
       if (!way) return beam(d, s, q, 0.6 * span * r.r) && ok(); // (no stretch of the ring has room for him and is in sight)
       const back = way.a < 0, a = back ? -way.a - 1e-9 : way.a, to = back ? a - span : a + span, half = (a + to) / 2;
       begin(way.legs);
-      q.go('waddle', [{ u: way.on.u, v: way.p.v }, way.on], false).to('stand');
+      q.go('waddle', [way.turn, way.on], false).to('stand');
       q.beats.push({ k: 'ring', from: a, to: half });
       q.play('wobble').beats.push({ k: 'ring', from: half, to });
       for (let i = 0; i < 6; i++) q.claims.push(stretch(d, on(a + ((to - a) * i) / 6), on(a + ((to - a) * (i + 1)) / 6)));
       q.p = on(to);
-      const off = door(d, on(to), 6) ?? on(to);
-      q.play('giggle').go('waddle', [{ u: q.p.u, v: off.v }, off], false).to('sit');
+      q.play('giggle').go('waddle', way.off, false).to('sit');
       return ok();
     }
     case 'hug': { // a robot in his arms, squeezed, let go
@@ -646,7 +646,7 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
         const near = (a: P, c: P): number => airTo(solid(d, [stretch(d, a, c)]), kindOf(t), t), clear = near(p, p) - 0.01;
         const ways = [p, { u: p.u + side, v: p.v - side }, { u: p.u + side, v: p.v }, { u: p.u, v: p.v - side }].flatMap((o) => { const from = door(d, o, 10); return from ? [{ from, turn: { u: p.u, v: from.v } }, { from, turn: { u: from.u, v: p.v } }] : []; });
         // (and his way there goes round it: it waits for him)
-        const way = ways.filter((o) => Math.min(near(p, o.turn), near(o.turn, o.from)) >= clear).find((o) => route(d, b, o.from, i)), legs = way && route(d, b, way.from, i);
+        const way = ways.filter((o) => Math.min(near(p, o.turn), near(o.turn, o.from)) >= clear && clean(d, o.from, o.turn, p)).find((o) => route(d, b, o.from, i)), legs = way && route(d, b, way.from, i);
         if (!way || !legs || length(b, legs) > cells(d, 60)) continue;
         q.fx({ hold: i });
         begin(legs);
@@ -659,8 +659,8 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
     case 'lake': { // at the water's edge, his back to us: along the slab's front, or round its corner as far as the lake goes
       const c = d.closed[0];
       if (!c) return false;
-      const all: { p: P; at: P; flip: boolean }[] = [];
-      const seat = (at: P, flip: boolean): void => { const p = sees(d, s, at) > 0.6 && fits(d, at) ? door(d, at, 12) : null; if (p) all.push({ p, at, flip }); };
+      const all: { p: P; at: P; turn: P; flip: boolean }[] = [];
+      const seat = (at: P, flip: boolean): void => { const p = sees(d, s, at) > 0.6 && fits(d, at) ? door(d, at, 12) : null, turn = p && corner(d, p, at); if (p && turn) all.push({ p, at, turn, flip }); };
       for (const off of [320 * z, SHORE * z]) {
         for (let u = c.u0 + 200; u < c.u1; u += CELL) seat({ u, v: c.v1 + off }, false);
         for (let v = c.v1; v > (c.v0 + c.v1) / 2; v -= CELL) seat({ u: c.u1 + off, v }, true);
@@ -668,7 +668,7 @@ export function perform(d: Den, s: BearSenses, act: Act, here = false): boolean 
       const way = pick(d, reachable(d, s, all));
       if (!way) return false;
       begin(way.legs);
-      q.go('waddle', [{ u: way.at.u, v: way.p.v }, way.at], false).to('sit').play('lake', { flip: way.flip }).go('waddle', [{ u: way.at.u, v: way.p.v }, way.p], false).to('sit');
+      q.go('waddle', [way.turn, way.at], false).to('sit').play('lake', { flip: way.flip }).go('waddle', [way.turn, way.p], false).to('sit');
       return ok();
     }
     case 'box': { // he hides in a cardboard box, is gone, and it lands on another side of the wall

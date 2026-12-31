@@ -13,7 +13,7 @@
  *  that, and drawn from there to his size, so every dot keeps its edges and none is wider than its neighbour. A whole dot is
  *  drawn as it is. (Half as large again since 2026-12-30, he takes no more memory than before: his sheets are the same,
  *  that larger picture is as small as it can be, `desk`, and only the part of it with him in it is put on the floor.)
- *  A TABLET, and a laptop whose films are smaller than the owner's, draws his outlines finer there (fine.ts), always at the same number of pixels a dot. */
+ *  His outlines are drawn finer there (fine.ts), always at the same number of pixels a dot. */
 import { Container, Graphics, Rectangle, RenderTexture, Sprite, Texture } from 'pixi.js';
 import type { Application, Renderer } from 'pixi.js';
 import { reducedMotion } from '../../lib/env';
@@ -49,10 +49,6 @@ export interface TeddyOptions {
   lights(on: boolean): void;
   /** the scale this wall opens at on the owner's PC: his size is measured there (plan.ts, `dotFor`) */
   home: number;
-  /** ...and the scale this window opens it at */
-  opened(): number;
-  /** a touch screen, or films much smaller than on that PC, and he with them: his outlines drawn finer (fine.ts) */
-  fine: boolean;
 }
 export interface FloorTeddy {
   /** over the meadow, under the films */
@@ -165,7 +161,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       .catch(() => { /* no sheet: what is on it is left out; without the first there is no teddy, and the floor is whole */ });
   };
   const ready = (clip: string): boolean => { const i = sheetOf(clip); fetchSheet(i); return bases.has(i); };
-  const senses = (): BearSenses => ({ ...o.senses(), hand: o.hand(), toys: o.life.toys(), dot: dotFor(o.home, o.opened()), toyDot: o.life.dot() });
+  const senses = (): BearSenses => ({ ...o.senses(), hand: o.hand(), toys: o.life.toys(), dot: dotFor(o.home), toyDot: o.life.dot() });
   /** A frame of his, cut from its sheet once. */
   function cutOf(i: number): Texture | null {
     const f = frames[i], base = bases.get(f[0]);
@@ -174,7 +170,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
     return base ? t! : null;
   }
   /** His picture with dots of `n` pixels, in the corner of the desk; `toy`: a dot of the robot's in his arms against one of his. */
-  const fine = o.fine && canFine(app.renderer), desk = deskOf(app.renderer, fine);
+  const fine = canFine(app.renderer), desk = deskOf(app.renderer, fine);
   function big(layers: Layer[], n: number, toy: number): Texture {
     const w = ROOM.w * n, h = ROOM.h * n, { pens } = desk;
     const large = desk.large && !desk.lost && desk.large.width === w && desk.large.height === h ? desk.large : sheetFor(desk, w, h);
@@ -288,7 +284,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       const s = worldC.scale.x || 1;
       if (s !== zoomWas) { zoomWas = s; moving = SETTLE_MS; } else if (moving > 0) moving -= dtMs;
       if (reducedMotion()) {
-        if (sized(den, dotFor(o.home, o.opened()))) touch();
+        if (sized(den, dotFor(o.home))) touch();
         if (den.bear.clip !== 'rest' || den.bear.frame) { calm(den); touch(); }
       } else {
         clock += Math.min(dtMs, 250);
