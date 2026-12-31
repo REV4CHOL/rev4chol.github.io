@@ -33,7 +33,7 @@ const CONTACT = '/contact.html';
 /** the engine has this long to come and open, and this long for its first frame, before the other page is put up */
 const OPEN_MS = 15000, FIRST_MS = 6000;
 /** the longest the flight and the way into CONTACT are waited for */
-const FLY_MS = 9000, WAY_MS = 5000;
+const FLY_MS = 13000, WAY_MS = 5000;
 /** from this place on CONTACT is fetched, so that the press waits for nothing; and from this one on the press is a flight */
 const NEAR_END = 7.9, IN_SIGHT = LAST - 0.35;
 

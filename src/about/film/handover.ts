@@ -10,13 +10,12 @@ import { leaveTo } from '../../lib/transitions';
 import { showPage } from '../../shell/address';
 import { lightNav } from '../../shell/shell';
 import type { FilmStage } from './contract';
-import { datamosh } from './mosh';
+import { datamosh, prepareMosh } from './mosh';
 import { filmSound } from './sound';
 import { paintPage } from './paint';
 import { warmPatterns } from './warm';
 
 const CONTACT = '/contact.html';
-const MOSH_MS = 1500;
 /** the longest the hole is flown through while CONTACT's pictures come in under it */
 const READY_MS = 1200;
 /** CONTACT's own things have this long to come once the camera is in the hole; then the visitor goes there by the loading screen */
@@ -31,7 +30,7 @@ function contactKit(): Promise<Kit> {
 
 /** Everything CONTACT needs, fetched and held, so that nothing is waited for after the press. The page calls it as the
  *  visitor reaches the last stop. Never rejects: what did not come is asked for again at the press. */
-export const prepareContact = (): Promise<void> => contactKit().then(warmPatterns).catch(() => undefined);
+export const prepareContact = (): Promise<void> => contactKit().then(warmPatterns).catch(() => undefined).then(prepareMosh);
 
 async function load(): Promise<Kit> {
   // a chunk that does not come must not reload the film under the visitor (the self-heal of shell/page.ts): it goes by the
@@ -83,7 +82,7 @@ export async function handOver(stage: FilmStage, site: SiteContent): Promise<voi
     await Promise.race([page.ready, wait(READY_MS)]);
     await frame();
     await frame(); // (its pictures are drawn, its fixed pieces laid)
-    await datamosh(stage.canvas, paintPage(document.body), { ms: MOSH_MS, when: (take) => atFrame(stage, () => { filmSound()?.mosh(); take(); }, cover) });
+    await datamosh(stage.canvas, paintPage(document.body), { when: (take) => atFrame(stage, () => { filmSound()?.mosh(); take(); }, cover) });
   } catch (e) {
     console.warn('hand-over', e);
     if (!document.getElementById('c-freq')?.textContent) leaveTo(CONTACT); // (the page did not come up: load it)

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { CLOUDS, cloudAt } from '../src/about/film/clouds';
 import { STOPS } from '../src/about/film/contract';
 import * as shaders from '../src/about/film/shaders';
-import { FLIGHT, HOLE, STORY, beamsAt, between, flightAt, goneBy, inHouse, lookOf, shotAt, sideOf, onHim } from '../src/about/film/story';
+import { FALL, FLIGHT, HOLE, STORY, WALLS_AT, beamsAt, between, flightAt, goneBy, inHouse, lookOf, pullAt, shotAt, sideOf, onHim } from '../src/about/film/story';
 import { read } from '../src/about/film/world';
 import { LAP, SPEED } from '../src/works/overseer/city-plan';
 
@@ -76,7 +76,12 @@ describe('the way into the hole', () => {
   it('opens it faster and faster', () => {
     const wide = Array.from({ length: 21 }, (_, i) => flightAt(STORY[9], i / 20).wide);
     for (let i = 2; i < wide.length; i++) expect(wide[i] - wide[i - 1]).toBeGreaterThan(wide[i - 1] - wide[i - 2] - 1e-9);
-    expect(FLIGHT).toBeLessThanOrEqual(3);
+    // (the clock the film's sound keeps too: through the ring at 4.2 s, nothing left outside at 4.8, CONTACT from 5.2 on)
+    expect([FLIGHT, FALL, WALLS_AT + FALL]).toEqual([4.2, 1, 4.8]);
+    // (and no stretch of it stands still: from the first second on it is seen to grow, by more in every half second than in the one before)
+    const grows = [1, 1.5, 2, 2.5, 3, 3.5, 4].map((s) => pullAt((s + 0.2) / FLIGHT) / pullAt(s / FLIGHT));
+    expect(grows[0]).toBeGreaterThan(1.04);
+    for (let i = 1; i < grows.length; i++) expect(grows[i]).toBeGreaterThan(grows[i - 1]);
   });
 });
 

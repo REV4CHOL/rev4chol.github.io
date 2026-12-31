@@ -164,21 +164,27 @@ export function leapSecs(a: Shot, b: Shot, lap: number): number {
   return clamp(1.9 + far / 180, 2, 3.4);
 }
 
-/** THE WAY INTO THE HOLE: this long from the press to its ring, s; and this much longer until only its walls are seen. */
-export const FLIGHT = 2.7, FALL = 0.9;
+/** THE WAY INTO THE HOLE: this long from the press to its ring, s; and this much longer until CONTACT may come. From STREAMS on its light streams
+ *  past; from WALLS_AT on all else goes, and a second later (4.8) there are only its walls of light. The film's sound keeps the same clock (owner, 2026-12-31: "have more of a build-up way before, like just after
+ *  pressing initiate contact"). */
+export const FLIGHT = 4.2, FALL = 1, WALLS_AT = 3.8, STREAMS = 2.9;
 /** How much higher the way is, dots, by where the train is: he may stand before the hole, and the camera then goes up over his shoulder and his head. */
 export function overHim(lap: number): number {
   const l = ((lap % 360) + 360) % 360, up = (a: number, b: number): number => smooth(clamp((l - a) / (b - a)));
-  return 325 * up(245, 256) - 135 * up(299, 312) - 190 * up(350, 359);
+  return 325 * up(238, 249) - 135 * up(299, 312) - 190 * up(350, 359);
 }
+/** A pull that is felt from the first moment and never lets go: 0 to 1, each moment stronger than the one before by the same share. */
+const tide = (t: number, k: number): number => (Math.exp(k * t) - 1) / (Math.exp(k) - 1);
+/** how much larger the hole is seen at `u` of the way than from where it began: it grows from the first second on, and faster and faster */
+export const pullAt = (u: number): number => Math.exp(3.4 * Math.pow(clamp(u), 2.2));
 /** `u` 0..1 from the press to the ring. First off the train and over its roofs, then straight on; the hole opens faster and faster. */
 export function flightAt(from: Shot, u: number, lap = 0): Shot {
-  const t = clamp(u), off = smooth(clamp(t / 0.62)), on = t * t * t, d = HOLE;
+  const t = clamp(u), off = smooth(clamp(t / 0.6)), on = tide(t, 4.4), d = HOLE;
   const over = between(from.eye, [-10, 118, 20], off), to = [Math.atan2(d[2], d[0]) / RAD, Math.asin(d[1]) / RAD], turn = smooth(clamp(t / 0.5));
   return {
     ...from, eye: [over[0] + d[0] * 520 * on, over[1] + d[1] * 520 * on + overHim(lap) * smooth(clamp(t / 0.85)), over[2] + d[2] * 520 * on], yaw: mix(from.yaw, to[0], turn), pitch: mix(from.pitch, to[1], turn),
     sharp: Math.exp(mix(Math.log(from.sharp), Math.log(500), smooth(clamp(t * 1.6)))), front: mix(from.front, 1, off), deep: from.deep * (1 - smooth(clamp(t * 2))),
-    wide: from.wide * Math.exp(3.4 * Math.pow(t, 2.6)), hole: mix(from.hole, 1, t), face: from.face * (1 - smooth(clamp(t * 5))), signal: from.signal * (1 - smooth(clamp(t * 5))),
+    wide: from.wide * pullAt(t), hole: mix(from.hole, 1, t), face: from.face * (1 - smooth(clamp(t * 5))), signal: from.signal * (1 - smooth(clamp(t * 5))),
   };
 }
 
