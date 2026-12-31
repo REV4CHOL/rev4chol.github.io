@@ -20,7 +20,7 @@ import { CLOUDS, cloudAt, comes, type Place } from './clouds';
 import { factPrograms, openFacts } from './facts';
 import { FACTS_AT } from './facts-ride';
 import { openFraming, swung, type Fit, type Lens } from './framing';
-import { crawled, CRAWLS, opensAt } from './tablet';
+import { crawled, CRAWLS, opensAt, phoneFor } from './tablet';
 import { EYES, openGaze } from './gaze';
 import { MOST as BREAKS_MOST, TORN, tell } from './breaks';
 import { blocksOf, carrierOf, faceBoxes, middles, openRig, swell, turningAt } from './rig';
@@ -349,7 +349,8 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   // (graphics that are part of the processor open two steps lower, whatever the rest of the machine is)
   const named = gl.getExtension('WEBGL_debug_renderer_info'), chip = named ? String(gl.getParameter(named.UNMASKED_RENDERER_WEBGL)) : undefined;
   let grade: number = OPENS[Math.min(quality.tier(), startTier({ coarse: false, gpu: chip }))], ceiling: number = GRADES.length - 1, W = 0, H = 0, focal = 0, composed = 0, cssK = 1, boxW = 1, boxH = 1, B!: Record<'hi' | 'cloud' | 'sky' | 'pic' | 'half' | 'most' | 'blur' | 'out' | 'q0' | 'q1' | 'q2' | 'e0' | 'e1' | 's0' | 's1' | 'k0' | 'k1' | 'r0' | 'r1', Target>;
-  if (tablet) ({ grade, ceiling } = opensAt(quality.tier(), hardwareCeiling(navigator as unknown as Device) < 2, chip));
+  const phone = tablet && phoneFor(screen.width, screen.height);
+  if (tablet) ({ grade, ceiling } = opensAt(quality.tier(), hardwareCeiling(navigator as unknown as Device) < 2, chip, phone));
   /** the lens as a tablet's window has it (framing.ts); a PC's is as composed */
   const framing = openFraming(calm);
   let fit: Lens | null = null;
@@ -359,8 +360,9 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   if (pinned) ceiling = grade;
   let place = 0, bound = 0, leaping: Shot | null = null, leapt: Fit | null = null, flying = -1, clock = STARTS, skyKey = '';
   /** px of the picture a CSS px takes at a grade: never more than the screen has. (A tablet's grade is the px of its window's short side: as many of them
-   *  upright as on its side, so that a turn changes nothing of the load) */
-  const finer = (g: number): number => Math.min(window.devicePixelRatio || 1, GRADES[g].wide / SHAPE / (tablet ? Math.min(boxW, boxH) : 2 * TALL * composed), 4096 / boxW);
+   *  upright as on its side, so that a turn changes nothing of the load; a phone's of its SCREEN's: on its side the browser's bars leave a window so low that
+   *  its rows alone would ask for half as many px again) */
+  const finer = (g: number): number => Math.min(window.devicePixelRatio || 1, GRADES[g].wide / SHAPE / (phone ? Math.min(screen.width, screen.height) : tablet ? Math.min(boxW, boxH) : 2 * TALL * composed), 4096 / boxW);
   /** Sets the picture's size; true when it is another than before (the canvas is then empty). */
   function measure(): boolean {
     boxW = Math.max(1, canvas.clientWidth); boxH = Math.max(1, canvas.clientHeight);
@@ -645,14 +647,20 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     if (now < changed) return;
     times.push(dt);
     const mean = times.reduce((s, v) => s + v, 0) / times.length, due = dueAt(GRADES[grade].fps, slowed);
-    // (frames late, and the card's own clock says why: at once to the grade it has time for)
-    if (times.length >= 14 && readings > 2 && card > 12.5 && mean > due * 1.2 && grade > 0) { let to = grade - 1; while (to > 0 && costs(to) > 11) to--; ceiling = grade - 1; regrade(to, now); return; }
+    // (frames late, and the card's own clock says why: at once to the grade it has time for. A card that is busy for less than most of that time may be a slowed screen's, which
+    // lets it run slowly too: then the screen is asked first)
+    if (times.length >= 14 && readings > 2 && card > 12.5 && mean > due * 1.2 && grade > 0) {
+      const fall = (at: number): void => { let to = grade - 1; while (to > 0 && costs(to) > 11) to--; ceiling = grade - 1; regrade(to, at); };
+      if (card > 0.6 * mean) fall(now); else blame(mean, fall, now);
+      return;
+    }
     if (times.length < 45) return;
     times.length = 0;
     // (a browser without that clock: down when it cannot hold 45 a second, two looks in a row, two steps where it is far off; up only where the
     // card itself says it has the room)
     if (tablet && !clockOf) { const was = grade; tryNext(mean, due, now); if (ask || grade !== was) return; }
-    if (mean > due * 1.34) { const far = mean > due * 1.9; if ((++low > 1 || far) && grade > 0) { blame(mean, (at) => { ceiling = grade - 1; regrade(Math.max(0, grade - (far ? 2 : 1)), at); }, now); return; } } else low = 0;
+    // (one refresh late at every picture is one step for a phone, whose next grade is a third less; two for any other)
+    if (mean > due * 1.34) { const far = mean > due * (phone ? 2.1 : 1.9); if ((++low > 1 || far) && grade > 0) { blame(mean, (at) => { ceiling = grade - 1; regrade(Math.max(0, grade - (far ? 2 : 1)), at); }, now); return; } } else low = 0;
     if (low === 0 && !(tablet && slowed) && readings > 2 && grade < ceiling && costs(grade + 1) < 8.5 && (finer(grade + 1) > finer(grade) || GRADES[grade + 1].ss > GRADES[grade].ss) && now - changed > 5000 && flying < 0) regrade(grade + 1, now);
   }
   function frame(now: number): void {
