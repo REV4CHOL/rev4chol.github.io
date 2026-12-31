@@ -103,16 +103,26 @@ describe('he is always as large (owner 2026-12-28: "I want the bear size to alwa
     expect((157 * 1.8) / (157 * 1.2)).toBeCloseTo(1.5, 9);
     expect(dotFor(0.1)).toBeCloseTo(K * 2.4, 9); // (on the smallest windows no larger to the films than his plan allows for)
   });
-  it('on a tablet he is as much of the window as on the owner\'s PC, one size in every chapter and either way up (owner 2026-12-31: "The bear look too big, bigger than PC sizing")', () => {
-    const part = (w: number, h: number, fine: boolean): number => (157 * 1.8 * shareOf(w, h, fine)) / Math.sqrt(w * h), pc = part(2560, 1300, true);
-    for (const [w, h] of [[1366, 939], [1024, 1281], [1180, 736], [820, 1096], [1133, 660], [1280, 672], [800, 1152]] as const) {
-      expect(part(w, h, false), `${w} x ${h}`).toBeCloseTo(pc, 9);
-      expect(157 * 1.8 * shareOf(w, h, false), `${w} x ${h}: still large enough to pet`).toBeGreaterThan(130);
+  it('on a tablet he is as large beside the films as on the owner\'s PC, one size in every chapter (owner 2026-12-31: "The bear look too big, bigger than PC sizing", then "The teddy still too big, not like PC/Mac")', () => {
+    const tall = (w: number, h: number, fine: boolean): number => 157 * 1.8 * shareOf(w, h, fine), sets = ['editor', 'human', 'machine'].filter((k) => CHANNELS.some((c) => c.key === k));
+    const beside = (w: number, h: number, fine: boolean): number => sets.reduce((a, k) => a + tall(w, h, fine) / openedAt(chapterFloor(k as Parameters<typeof chapterFloor>[0]), w, h, fine).scale, 0) / sets.length;
+    const pc = beside(2560, 1300, true);
+    expect(sets.length).toBeGreaterThan(1);
+    for (const [w, h] of [[1366, 939], [1024, 1281], [1194, 749], [1180, 736], [834, 1108], [820, 1096], [1133, 660]] as const) {
+      expect(beside(w, h, false) / pc, `${w} x ${h}`).toBeGreaterThan(0.8); expect(beside(w, h, false) / pc, `${w} x ${h}`).toBeLessThan(1.15);
+      expect(tall(w, h, false), `${w} x ${h}: still large enough to pet`).toBeGreaterThan(88);
     }
-    expect(Math.round(157 * 1.8 * shareOf(1366, 939, false))).toBe(175);
-    expect(shareOf(1366, 939, false) / shareOf(1024, 1281, false)).toBeCloseTo(1, 1);
-    for (const [w, h] of [[1280, 900], [1600, 900], [1920, 1080], [2560, 1300]] as const) expect(shareOf(w, h, true), 'a PC as before').toBe(1);
+    expect(([[1366, 939], [1024, 1281], [1194, 749]] as const).map(([w, h]) => Math.round(tall(w, h, false)))).toEqual([149, 113, 119]); // (an iPad Pro 12.9 on its side, and upright; an 11)
+    for (const w of [1280, 1600, 1920, 2560]) expect(shareOf(w, 789, true), 'a PC as before').toBe(1);
     expect(shareOf(2732, 2048, false)).toBe(1);
+  });
+  it('a tablet draws his outlines finer, and a PC as it did (owner 2026-12-31: "the teddy bear on Tablet also looks not HD enough")', () => {
+    const view = readFileSync('src/works/teddy/view.ts', 'utf8'), pen = readFileSync('src/works/teddy/fine.ts', 'utf8');
+    expect(readFileSync('src/works/world.ts', 'utf8')).toMatch(/fine: !finePointer\(\),/);
+    expect(view).toContain('n = fine ? (px > 1.05 ? 4 : 2) : drawnAt(px);');
+    expect(view).toContain('fine && !toy ? new FinePen() : new PlainPen()');
+    // his own colours and no others: every px of it is one of his dots', never a mix
+    expect(pen).not.toMatch(/mix\(|texture\(/);
   });
   it('nothing of the canvas, its fineness or the tier, has a say in it', () => {
     const view = readFileSync('src/works/teddy/view.ts', 'utf8');
