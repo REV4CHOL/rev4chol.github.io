@@ -7,27 +7,46 @@ bear no-clip pls".
 
 ## What it is
 
-- His own pictures from WORK, frame for frame (`scripts/teddy/film.py` packs them): nothing of him is drawn anew. One sheet of colour
-  numbers, 190 KB, and 39 colours.
+- His own pictures from WORK, frame for frame, and six acts for this roof alone (`scripts/teddy/roof.py`); `scripts/teddy/film.py` packs them all. One sheet of
+  colour numbers, 1024 x 2047, 430 KB, and 53 colours; what is said of it (`teddy-sheet.json`) is 17 KB packed.
 - He sits 26 dots tall (`TALL`), about a third of the mast: 32 to 80 px in a window 900 px high.
 - A flat figure in the 3D scene: upright on the roof of the metal head, turned to the lens by his feet. The mast can stand before him as
   he walks behind it. The head's sway carries him.
 
 ## His round
 
-One lap of the train (66 s), and another for the next lap (`teddy-plan.ts`): bats at a little cube, giggles, waves, runs to the mast, peek-a-boo beside
-it, walks behind it and out on its other side, hugs his little cube there, naps, rolls. No act twice in a row. The round is tied to the lap
-because most cameras see the roof from below and its edge hides whoever stands far back on it: he is at the edge the train sees.
+One lap of the train (66 s), three of them by turns (`teddy-plan.ts`). No act twice in a row. The round is tied to the lap because most cameras see the roof
+from below and its edge hides whoever stands far back on it: he is at the edge the train sees.
+
+1. Catches a spark of the god as the film opens and lets it go; hops as an astronaut before the mast; plays little god past it; flies his kite at the back
+   edge; hugs his little cube; bats at another.
+2. Toasts a bit of cloud at the hole; listens to the mast in his headphones; peek-a-boo and a giggle; waves; rolls; bats; giggles.
+3. Flies his kite; bats; hugs his little cube at the mast's foot, walks behind it and naps on its other side; plays little god.
+
+## The six acts for this roof (the same afternoon)
+
+"give the bear some 3 special cute animations inside About page"; of six shown as stills they ticked all six. What he plays with is of this world: the god's
+metal and eyes, the black hole, the clouds, the mast.
+
+- Each frame is up to three cards, from behind to the front (what is behind him, he, what he holds, his arms), each painted a hair (`HAIR`) before the last.
+- Six whole acts would need three sheets. So `film.py` takes every frame apart into its separate shapes and keeps each look once: he is the same in many frames while
+  a small thing moves. Shapes more than 5 dots apart never share a px, so the acts from WORK are
+  painted from the same dots as before (a look's new place on the sheet moves a few px at his edges by a rounding). Long thin things (a string, a ring) are cut into
+  shorter ones that overlap by 3 dots. He himself is never cut. The kite holds each picture for two frames; he does not.
+- The black line burns in the hole's light only where it stands against the air: where an arm lies over his tummy it is another number of the same black.
+- A px is his where he has half of it; of his things a fifth will do (`uLeast`), or the kite's string would break up at his size.
+- They are wide, up to a whole one of him to a side: he does them at the edge, or at `OUT1` and `OUT2` by the mast with 25 dots of room and more.
 
 ## He never goes into the mast
 
 - What was wrong: a flat picture that turns to the lens needs half its width free on every side, and he hugged the mast, played peek-a-boo at it and
   napped against it from closer than that, so it stood through his tummy.
 - `clear(at)` is the room between his feet and the mast's nearest side. The test asks for more than half his picture's width, hearts and "z z" and all,
-  at every picture of both laps, on every way, and with MOTION OFF.
+  at every picture of all laps, on every way, and with MOTION OFF. A second test asks the same of the black head and the cubes that float about him.
 - He cannot put his arms round the mast: they are too short, and nothing thinner stands on the roof. He hugs a little cube (`HELD`), painted
   between his tummy and his paws. His three layers are pushed towards the lens by less than there is between him and the mast (`HUGS`).
-- In an act the mast stands beside him, not straight behind his head, where it seemed to grow out of him. He only runs across that line.
+- In an act the mast stands beside him, not straight behind his head, where it seemed to grow out of him. He only runs across that line. (That is why the film
+  opens on him at `l` 26 of the front edge, and why the kite and the wave of the back edge are done at `LEADS`, before he runs on to `TRAILS`.)
 
 Best seen in scenes 1, 6, 9 and 10. In scene 10 the board covers him for a moment at about 62 s on a PC.
 
@@ -41,4 +60,4 @@ Best seen in scenes 1, 6, 9 and 10. In scene 10 the board covers him for a momen
   two, and he would lose his outline. Raise `?v=` in `teddy.ts` when it is made again.
 - His arrival holds the card for a moment, under the loading screen: that is no measure of the machine (`stage.ts`).
 
-Cost: at most 0.2 ms a picture on built-in graphics, 1.4 MB on the card.
+Cost: at most twelve small draws a picture, 2 MB on the card.

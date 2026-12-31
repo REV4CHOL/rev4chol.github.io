@@ -4,7 +4,7 @@
  *  burns along his outline there. What he does is teddy-plan.ts. Without his file the film goes on without him. */
 import sheet from './teddy-sheet.json';
 import { BEARV, BEARF, BEARSHADEF, BEARSHADEV } from './teddy-shaders';
-import { HELD, ROOF, SITS, TALL, calmAt, heldAt, sceneAt, toyAt, turnOf, type At, type Scene } from './teddy-plan';
+import { HELD, ROOF, SITS, STANDS, TALL, calmAt, heldAt, sceneAt, toyAt, turnOf, type At, type Scene } from './teddy-plan';
 import { BEGINS, LAP_SECS } from './story';
 import type { Move } from './rig';
 import type { Head } from './world';
@@ -14,13 +14,31 @@ type Vec = number[];
 type Values = Record<string, number | ArrayLike<number> | WebGLTexture>;
 /** the head's three ways and the middle of its roof, as they are baked */
 const AHEAD: Vec = [-0.70711, -0.35355, 0.61237], ALONG: Vec = [0.70711, -0.35355, 0.61237], UP: Vec = [0, 0.86603, 0.5], TOP: Vec = [31.6, 357.2, 267.8];
-const PICS = sheet.pics as readonly (readonly number[])[], CLIPS = sheet.clips as unknown as Record<string, readonly (number | readonly number[])[]>;
+const CLIPS = sheet.clips as unknown as Record<string, readonly (number | readonly number[])[]>;
+/** Every separate shape of one of his frames: on which of its cards it lies (from behind to the front), where its look is on the sheet and where it goes, dots from his feet. The shapes of
+ *  one card never lie over each other (a thin thing cut in two has the same dots where the two meet), so that their order is nothing. `thing`: it is not he, but what he plays with on the
+ *  roof. */
+export function eachShape(name: string, frame: number, on: (card: number, x: number, y: number, w: number, h: number, ox: number, oy: number, thing: boolean) => void): void {
+  const f = CLIPS[name][frame], { looks, pics } = sheet;
+  let card = 0;
+  for (const i of typeof f === 'number' ? [f] : f) {
+    if (i < 0) { card++; continue; }
+    const q = pics[i * 3] * 4;
+    on(card, looks[q], looks[q + 1], looks[q + 2], looks[q + 3], pics[i * 3 + 1], pics[i * 3 + 2], pics[i * 3] >= sheet.things);
+  }
+}
 /** the hug's three layers, by how much nearer to us each is painted than he stands, in his own height: himself, then his head and his arms, both before the little cube. Never as much
  *  as there is between him and the mast, or he would be painted over it from behind (the test holds it) */
 export const HUGS = [0, 0.37, 0.376] as const;
+/** ...and the cards of the acts he has for the roof alone (scripts/teddy/roof.py): what is behind him, he, what he holds, his arms over it, each a hair before the last, in his own height. Half a
+ *  dot of the world: a dozen steps of the depth where he is farthest off, and next to nothing beside the room he has at the mast */
+export const HAIR = 0.02;
+/** how much of a px has to be a thing's for it to be painted there; his own is a half (teddy-shaders.ts) */
+const LEAST = 0.2;
+export const pushOf = (clip: string, card: number): number => (clip === 'hug' ? HUGS[card] : card * HAIR);
 const dot = (a: ArrayLike<number>, b: ArrayLike<number>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-export const askBear = (): Promise<ImageBitmap | null> => fetch('/content/film/teddy.png?v=2').then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).catch((e: unknown) => { console.warn('[revachol] the film goes on without the bear', e); return null; });
+export const askBear = (): Promise<ImageBitmap | null> => fetch('/content/film/teddy.png?v=3').then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).catch((e: unknown) => { console.warn('[revachol] the film goes on without the bear', e); return null; });
 
 /** his colours, a px each, by their numbers on the sheet */
 export function inksOf(): Uint8Array {
@@ -103,16 +121,13 @@ export function openBear(paint: (program: 'bear' | 'bearShade', v: Values) => vo
       there = w > 8 && Math.abs(on(0, 0)) < w * 1.25 + size && Math.abs(on(1, 0)) < w * 1.7 + size;
       if (!there) return;
       seen[0] = 0.5 + on(0, 0) / w / 2; seen[1] = 0.5 - on(1, 0) / w / 2; seen[2] = w > 4 ? on(1, size) / on(3, size) / 2 - on(1, 0) / w / 2 : 0;
-      const f = CLIPS[name][now.frame], layers = typeof f === 'number' ? [f] : f;
-      layers.forEach((i, n) => {
-        if (i < 0) return;
-        const [x, y, w, h, ox, oy] = PICS[i];
-        paint('bear', { ...common, uSheet: pic, uInks: ink, uAt: foot, uX: X, uY: Y, uK: k, uBox: [flip ? -ox - w : ox, oy, w, h], uPic: [x, y, w, h], uFlip: flip ? 1 : 0, uPush: layers.length > 1 ? HUGS[n] * size : 0, uLit: lit });
-      });
+      // (what all his shapes share is told once, with the first)
+      let shared: Values | null = { ...common, uSheet: pic, uInks: ink, uAt: foot, uX: X, uY: Y, uK: k, uFlip: flip ? 1 : 0, uLit: lit };
+      eachShape(name, now.frame, (card, x, y, w, h, ox, oy, thing) => { paint('bear', { ...shared, uBox: [flip ? -ox - w : ox, oy, w, h], uPic: [x, y, w, h], uPush: pushOf(now.clip, card) * size, uLeast: thing ? LEAST : 0.5 }); shared = null; });
     },
     shade(common) {
       if (!there) return;
-      const walks = !!now.heads || now.clip === 'reach' || now.clip === 'giggle', wide = (walks ? 25 : now.clip === 'roll' ? 44 : 36) * k;
+      const wide = (now.heads || STANDS.has(now.clip) ? 25 : now.clip === 'roll' ? 44 : 36) * k;
       paint('bearShade', { ...common, uAt: shadeAt, uX: X, uY: [ways.u[1] * X[2] - ways.u[2] * X[1], ways.u[2] * X[0] - ways.u[0] * X[2], ways.u[0] * X[1] - ways.u[1] * X[0]], uBox: [wide, wide * 0.52], uK: k });
     },
   };
