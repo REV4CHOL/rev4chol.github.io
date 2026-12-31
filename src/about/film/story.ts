@@ -83,7 +83,7 @@ const STARTS_LAP = Math.round(lapAt(STARTS)) - 360;
  *  the entire universe surrounding us"). */
 export const STORY: readonly Shot[] = [
   /* up to him: the film opens here */ stop({ lap: STARTS_LAP, eye: [-98, 78, 104], look: [-6, 98, -46], focus: [130, 130, 520], soft: 8, rooms: all(1.35), face: 1 }),
-  /* the whole building */ stop({ lap: 0, eye: ROOFS, look: [14, 48, -30], focus: [150, 150, 380], soft: 9, rooms: all(1.35), line: 1.4, face: 1 }),
+  /* the whole building */ stop({ lap: 0, eye: ROOFS, look: [14, 48, -30], focus: [150, 150, 380], soft: 9, deep: 1, rooms: all(1.35), line: 1.4, face: 1 }),
   /* the dark room */ stop({ ...inside, lap: 44, eye: inHouse([196, 462, 462]), look: inHouse([134, 216, 438]), focus: [110, 236, 455], rooms: lit(['grade'], 0.22), lamp: lampAt([96, 226, 462], 70, [2.6, 0.95, 0.42]), light: [1.12, 0.98, 0.86], shade: [0.95, 0.85, 1.1] }),
   /* the cutting room */ stop({ ...inside, lap: 82, eye: inHouse([486, 250, 376]), look: inHouse([230, 118, 350]), focus: [250, 110, 350], rooms: lit(['cut'], 0.2), lamp: lampAt([236, 104, 356], 80, [0.95, 0.5, 0.22]), light: [1.08, 0.99, 0.9], shade: [0.9, 0.88, 1.1] }),
   /* the eye */ stop({ ...inside, lap: 112, eye: inHouse([500, 236, 290]), look: inHouse([230, 112, 262]), focus: [250, 110, 262], rooms: lit(['hall'], 0.22), lamp: lampAt([236, 104, 266], 70, [0.28, 0.95, 1.35]), light: [0.92, 1.03, 1.08], shade: [0.75, 0.95, 1.12], warm: 0.25 }),

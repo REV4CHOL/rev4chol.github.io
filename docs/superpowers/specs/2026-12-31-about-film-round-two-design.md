@@ -42,3 +42,8 @@ library".
 
 Rooms, A to Z on both walls: CREATIVE: Cinematography, Coding, Colorist, Directing. TECHNICAL: Adobe After Effects, Adobe Photoshop, Claude,
 DaVinci Resolve. No company's mark, no words inside a room's art.
+
+## Shot 2 in deep focus (late the same afternoon)
+
+"Shot 2: This part of train should also be in focus", of the city beside and before the building. The stop has the last shot's `deep: 1`: everything there is sharp, only outer space a little softer; on the way
+in and out it goes over evenly. The first shot keeps its lens.
