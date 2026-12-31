@@ -10,7 +10,7 @@ vec3 lin(vec3 c) { return pow(max(c, vec3(0.0)), vec3(2.2)); }
 float bayer(vec2 p) { ivec2 q = ivec2(floor(p)) & 3; int B[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5); return (float(B[q.y * 4 + q.x]) + 0.5) / 16.0; }
 const vec3 LUMA = vec3(0.3, 0.55, 0.15), LAMP = vec3(300.0, 550.0, 130.0);
 `;
-const AIR = `
+export const AIR = `
 uniform vec3 uHoleDir;
 const vec4 FOG = vec4(80.0, 520.0, 0.36, 7.0);
 vec3 air(vec3 c, float d, vec3 ray, float k) {
@@ -42,7 +42,7 @@ ${house ? `
   if (push > 0.0) { vec4 g = uVP * vec4(p - normalize(p - uEye) * push, 1.0); gl_Position.z = g.z / g.w * gl_Position.w; }
 }`;
 /** What a px of a solid says of itself: its body, how the ink takes it (1 the building, 2 a thing, 3 the rails, 4 him, 5 a light, 6 a light of his, 7 of the rails), whole. */
-const SAYS = `
+export const SAYS = `
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oB;
 void says(int body, int how) { oB = vec4(float(body & 255), float((body >> 8) & 255), float(how), 255.0) / 255.0; }`;
 const SURFACE = `

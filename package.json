@@ -18,6 +18,7 @@
     "figures:loader": "node scripts/make-figures.mjs --loader",
     "meadow": "node scripts/make-meadow.mjs",
     "teddy": "python scripts/teddy/bake.py",
+    "teddy:film": "python scripts/teddy/film.py",
     "overseer": "python scripts/overseer/bake.py",
     "overseer:deep": "python scripts/overseer/deep.py",
     "overseer:disc": "python scripts/overseer/disc.py",

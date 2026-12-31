@@ -69,7 +69,8 @@ const away = (from: V3, yaw: number, pitch: number): V3 => { const d = lookOf(ya
 /** THE TRAIN RUNS BY ITSELF (owner, 2026-12-30: "I want our cutscene stops to just keep playing, while the train just keep running on its own, never
  *  waiting for any cutscenes"): WORK's own speed, for ever, whatever stop the visitor is at. A lap takes 66 s: up to his face, along his side, behind his
  *  back, through the eclipse (he stands before the hole at about 325 degrees), and again. */
-const ROUND = 527, BEGINS = -16;
+export const BEGINS = -16;
+const ROUND = 527;
 export const LAP_SECS = (2 * Math.PI * ROUND) / SPEED;
 export const lapAt = (t: number): number => BEGINS + (360 * t) / LAP_SECS;
 /** WHERE THE TRAIN IS AS THE PAGE BOOTS, by the film's clock, s (owner, 2026-12-31, with a picture of it: "I want About page to start from this angle first, like the train
