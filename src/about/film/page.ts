@@ -101,12 +101,13 @@ const unlight = (): void => { holo?.end(); holo = null; };
 export function warmFilm(): Promise<FilmStage> {
   return (opening ??= (async () => {
     layout();
-    let late = false, drawn: FilmStage | null = null;
-    // (its sound is made ready under the loading screen too, beside the picture: it is there as the film appears)
-    const heard = openSound(() => (drawn && drawn.heard.rooms.length && (stands || drawn.heard.place === opensAt()) ? drawn.heard : null), { calm: reducedMotion(), light: tablet, at: opensAt() });
+    let late = false, drawn: FilmStage | null = null, seen: () => void = () => {};
+    const pictures = new Promise<void>((ok) => { seen = ok; });
+    // (its sound is made ready under the loading screen too, as soon as its pictures have come: it is there as the film appears)
+    const heard = openSound(() => (drawn && (stands || (drawn.heard.rooms.length && drawn.heard.place === opensAt())) ? drawn.heard : null), { calm: reducedMotion(), light: tablet, at: opensAt(), after: pictures });
     void loadLoopManifest().then(() => { if (!late && !gone) holo ??= hologram(() => relit()); }, () => {}); // (it names the photo)
     const came = Promise.all([import('./stage'), loadSite(), loadAbout()])
-      .then(([m, site, about]) => m.openStage(id<HTMLCanvasElement>('f-canvas'), { calm: reducedMotion(), words: paintedWords(site.name, about, small), facts: about.facts, tablet }));
+      .then(([m, site, about]) => m.openStage(id<HTMLCanvasElement>('f-canvas'), { calm: reducedMotion(), words: paintedWords(site.name, about, small), facts: about.facts, tablet, pictured: seen }));
     void came.then((s) => { if (late) s.destroy(); }, () => {});
     try {
       const stage = await inTime(came, OPEN_MS, 'the film');

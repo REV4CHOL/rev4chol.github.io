@@ -52,5 +52,5 @@ export interface FilmStage {
   fly(): Promise<void>;
   destroy(): void;
 }
-export type OpenStage = (canvas: HTMLCanvasElement, opts: { calm: boolean; /** what is written on the building (paintedWords() of painted.ts); nothing without it */ words?: PaintedWords; /** the facts that come out of the hole (about.json) */ facts?: readonly AboutFact[]; /** opened, measured and drawn as a tablet's (tablet.ts) */ tablet?: boolean }) => Promise<FilmStage>;
+export type OpenStage = (canvas: HTMLCanvasElement, opts: { calm: boolean; /** what is written on the building (paintedWords() of painted.ts); nothing without it */ words?: PaintedWords; /** the facts that come out of the hole (about.json) */ facts?: readonly AboutFact[]; /** opened, measured and drawn as a tablet's (tablet.ts) */ tablet?: boolean; /** called as its pictures have come: the line is free for the sound */ pictured?: () => void }) => Promise<FilmStage>;
 export const STOPS = 10;

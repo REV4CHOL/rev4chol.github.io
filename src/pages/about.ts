@@ -70,7 +70,7 @@ startPage(
       const url = aboutPortrait();
       return [
         ...(url ? [{ kind: 'image', url, decode: true } as const] : []),
-        // (the film opens under the screen too: its pictures, its graphics and its first sounds are ready when the screen goes; owner, 2026-12-31:
+        // (the film opens under the screen too: its pictures, its graphics and then its first sounds are ready when the screen goes; owner, 2026-12-31:
         // "the moment our About page spring up, i want SFX playing immediately")
         ...(film ? [{ kind: 'module', load: () => filmPage().then((m) => m.warmFilm()) } as const, { kind: 'module', load: () => filmPage().then((m) => m.warmHearing()) } as const] : []),
       ];

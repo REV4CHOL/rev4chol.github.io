@@ -44,6 +44,8 @@ const FROM = '/content/film/sound/';
 /** how often the mix follows the picture, ms, and how often while the camera travels: things go by us then; and how often it only looks whether SFX is on
  *  again */
 const TICK = 66, FAST = 33, LOOK = 300;
+/** so many files at once of what the film opens with: soon there on a quick line, and on a slow one the first of them is heard long before the last has come */
+const TOGETHER = 4;
 /** how long it takes to come up, s: as long as the loading screen takes to fade */
 const RISE = 0.3;
 /** hidden, or switched off, this long it lets the unpacked sound go, ms */
@@ -59,7 +61,7 @@ const saves = (): boolean => dataSaver({ connection: (navigator as Partial<Pick<
 type Device = Parameters<typeof dataSaver>[0];
 
 /** Opened under the loading screen, before the film itself; not heard before `lift`. `heard`: null for as long as nothing is drawn; `at`: the stop the film opens at. */
-export function openSound(heard: () => Heard | null, { calm, light = false, at = 0 }: { calm: boolean; /** a tablet: unpacked as on a weak machine */ light?: boolean; at?: number }): FilmSound {
+export function openSound(heard: () => Heard | null, { calm, light = false, at = 0, after }: { calm: boolean; /** a tablet: unpacked as on a weak machine */ light?: boolean; at?: number; /** the film's own pictures have come: no sound is asked for before that */ after?: Promise<void> }): FilmSound {
   now?.destroy();
   let read: (() => Heard | null) | null = heard, desk: Desk | null = null, ended = false, hushed = false, away = false, left = 0, tail = 0, goes = 0;
   let timer = 0, pace = 0, unplugs = 0, frees = 0, goneBy = 0, to = at;
@@ -93,7 +95,15 @@ export function openSound(heard: () => Heard | null, { calm, light = false, at =
     void (async () => {
       // (what is to be heard at once comes all together, and waits for no free moment. The site's sound context first, asleep: a long task, about 200 ms on a
       //  slowed machine, and made in the first click it would hold the picture)
-      if (first) { first = false; sound.warm(); lay(); await Promise.all(opensWith(read?.()?.place ?? to, coarse, plain).filter((n) => !settled(n)).map((n) => bring(n, false))); settle(); }
+      if (first) {
+        first = false; sound.warm(); lay();
+        // THE PICTURE COMES FIRST here too: on a slow line the sounds beside it held it up, on the slowest until the film was given up (2026-12-31)
+        await after;
+        if (!ended && !mayLoad(asks())) { first = true; return; }
+        const all = opensWith(read?.()?.place ?? to, coarse, plain).filter((n) => !settled(n));
+        await Promise.all(Array.from({ length: TOGETHER }, async () => { for (let n = all.shift(); n && !ended; n = all.shift()) if (!(await bring(n, false))) return; }));
+        settle();
+      }
       for (let next = wanted(); next && !ended && mayLoad(asks()); next = wanted()) if (!(await bring(next, true))) return;
     })().finally(() => { loading = false; settle(); });
   }

@@ -23,10 +23,10 @@ vi.mock('../src/about/film/sound-desk', () => ({
 const settle = async () => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
 let ctx: { state: string; dispatchEvent(e: Event): boolean } | null = null, opens = 'running';
 const node = () => ({ gain: { value: 1 }, fftSize: 0, connect: (n: unknown) => n, disconnect() {} });
-async function open(at = 0) {
+async function open(at = 0, after?: Promise<void>) {
   const { openSound } = await import('../src/about/film/sound'), { sound } = await import('../src/lib/sound');
   let drawn: ReturnType<typeof openEars> | null = null;
-  const heard = openSound(() => drawn, { calm: false, at });
+  const heard = openSound(() => drawn, { calm: false, at, after });
   return { heard, sound, draw: () => { drawn = { ...openEars(), place: at }; } };
 }
 beforeEach(() => {
@@ -58,15 +58,23 @@ describe('what the film opens with', () => {
 });
 
 describe('under the loading screen', () => {
-  it('all of it is asked for at once, unpacked and given to a desk that is laid out, and nothing is heard', async () => {
+  it('all of it is asked for in one go, unpacked and given to a desk that is laid out, and nothing is heard', async () => {
     const { heard } = await open();
     expect(told).toEqual(['made']);
-    expect(asked).toEqual(opensWith(0, false));
     await settle(); await heard.ready;
+    expect(asked.slice(0, 13)).toEqual(opensWith(0, false));
     expect(given.sort()).toEqual([...opensWith(0, false)].sort());
     await vi.advanceTimersByTimeAsync(3000);
     expect(told).toEqual(['made']); // (the rest of the files comes meanwhile, one after the other)
     expect(asked.length).toBeGreaterThan(opensWith(0, false).length);
+  });
+  it('THE PICTURE COMES FIRST: not a sound is asked for before its pictures have come (on a slow line they held the film up until it was given up), then four at a time', async () => {
+    let come = (): void => {};
+    vi.stubGlobal('fetch', (u: string) => { asked.push(/sound\/(.+)\.m4a/.exec(u)![1]); return new Promise(() => {}); });
+    await open(0, new Promise<void>((ok) => { come = ok; })); await settle();
+    expect(told).toEqual(['made']); expect(asked).toEqual([]);
+    come(); await settle();
+    expect(asked).toEqual(opensWith(0, false).slice(0, 4));
   });
   it('the film appears: heard in that same moment, up within a third of a second, not after a timer', async () => {
     const { heard, draw } = await open();
@@ -82,8 +90,8 @@ describe('under the loading screen', () => {
     expect(told.slice(0, 2)).toEqual(['made', 'start 0.3']);
   });
   it('it opens where the visitor left it: the sounds of that stop', async () => {
-    await open(3);
-    expect(asked).toEqual(opensWith(3, false));
+    await (await open(3)).heard.ready;
+    expect(asked.slice(0, opensWith(3, false).length)).toEqual(opensWith(3, false));
     expect(asked).toContain('r-cut');
   });
   it('a file that does not come, or none: the screen is not held, the rest is heard', async () => {
@@ -100,8 +108,8 @@ describe('under the loading screen', () => {
   });
   it('a machine that the site calls weak has the plain desk, though the page\'s level is not read yet', async () => {
     weak = true;
-    await open();
-    expect(told).toEqual(['made plain']); expect(asked).toEqual(opensWith(0, true, true));
+    await (await open()).heard.ready;
+    expect(told).toEqual(['made plain']); expect(asked.slice(0, opensWith(0, true, true).length)).toEqual(opensWith(0, true, true));
   });
   it('opened in a tab nobody looks at: nothing is fetched or waited for; looked at, it is all there at once', async () => {
     (document as unknown as { hidden: boolean }).hidden = true;
@@ -109,8 +117,8 @@ describe('under the loading screen', () => {
     await heard.ready; draw(); heard.lift(); await vi.advanceTimersByTimeAsync(1000);
     expect(asked).toEqual([]); expect(told.filter((t) => /start/.test(t))).toEqual([]);
     (document as unknown as { hidden: boolean }).hidden = false; document.dispatchEvent(new Event('visibilitychange'));
-    expect(asked).toEqual(opensWith(0, false));
-    await vi.advanceTimersByTimeAsync(70);
+    await vi.advanceTimersByTimeAsync(140);
+    expect(asked.slice(0, 13)).toEqual(opensWith(0, false));
     expect(heard.awake).toBe(true);
   });
   it('the film does not open after all: everything is let go, and nobody waits', async () => {

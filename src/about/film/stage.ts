@@ -81,17 +81,17 @@ interface Program { p: WebGLProgram; u: Told[] }
 interface Target { f: WebGLFramebuffer; t: WebGLTexture[]; w: number; h: number }
 type Values = Record<string, number | ArrayLike<number> | WebGLTexture>;
 
-export const openStage: OpenStage = async (canvas, { calm, words, facts, tablet = false }) => {
+export const openStage: OpenStage = async (canvas, { calm, words, facts, tablet = false, pictured }) => {
   const made = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   if (!made) throw new Error('no WebGL2');
   // (a film that cannot open leaves nothing on the card for the page that is put up instead)
-  try { return await build(made, canvas, calm, words, facts, tablet); } catch (e) { made.getExtension('WEBGL_lose_context')?.loseContext(); throw e; }
+  try { return await build(made, canvas, calm, words, facts, tablet, pictured); } catch (e) { made.getExtension('WEBGL_lose_context')?.loseContext(); throw e; }
 };
 
 /** IT IS MADE IN STEPS, with a moment for the loading screen between them: in one go the page stood still for up to a tenth of a second, half a second on a slow laptop. */
 const breath = (): Promise<void> => new Promise((r) => setTimeout(r));
 
-async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm: boolean, words?: PaintedWords, facts?: readonly AboutFact[], tablet = false): Promise<FilmStage> {
+async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm: boolean, words?: PaintedWords, facts?: readonly AboutFact[], tablet = false, pictured?: () => void): Promise<FilmStage> {
   // (light is kept in 4 bytes a px where a browser can draw into that; one that has half floats only, as some tablets' may, keeps it in 8)
   const slim = !!gl.getExtension('EXT_color_buffer_float');
   if (!slim && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no float buffers');
@@ -112,7 +112,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     gl.linkProgram(p);
     return { name, p, shaders: made_ };
   });
-  const [world, painted]: [World, ReturnType<typeof paintWords> | null] = await Promise.all([loadWorld(), words ? facesFor(words) : null]).then(async ([w]) => { await breath(); return [w, words ? paintWords(w.head, words) : null]; }), { head } = world;
+  const [world, painted]: [World, ReturnType<typeof paintWords> | null] = await Promise.all([loadWorld(), words ? facesFor(words) : null]).then(async ([w]) => { pictured?.(); await breath(); return [w, words ? paintWords(w.head, words) : null]; }), { head } = world;
   if (quick) for (let i = 0; i < 600 && !asked.every(({ p }) => gl.isContextLost() || gl.getProgramParameter(p, quick.COMPLETION_STATUS_KHR)); i++) await new Promise((r) => setTimeout(r, 30));
   const P = {} as Record<string, Program>;
   for (const { name, p, shaders } of asked) {

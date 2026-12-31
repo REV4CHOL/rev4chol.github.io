@@ -16,7 +16,8 @@ And a click made during the loading screen was lost, because nothing listened ye
 ## What it does now
 
 - **Under the loading screen**: the sounds the film opens with (`opensWith`: every bed heard at the stop it opens at,
-  and the wheels) are fetched together, unpacked, and laid out on the desk. The loading screen waits for them the way it
+  and the wheels) are fetched, four at a time, unpacked, and laid out on the desk. They are asked for once the film's own
+  pictures have come, never beside them: on a line of 2 Mbit/s the two together held the film up until it was given up. The loading screen waits for them the way it
   waits for the pictures, never longer than its own limit of 10 seconds.
 - **At the film's first picture** (`lift`): heard at once. After a silence every level, place and cut-off stands where it
   belongs, and the film's own rise (0.3 s) is the only fade.
