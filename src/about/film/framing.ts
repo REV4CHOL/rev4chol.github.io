@@ -108,14 +108,17 @@ export function swung(s: Shot, yaw: number, pitch: number): Shot {
 }
 
 /** WHERE THE PHOTO HANGS (plan.ts, shiftOn): never before his great eye, which looks straight at the camera as the film opens.
- *   - A window wider than high: in the open sky on the sign's other side, over the roof it comes from.
- *   - An upright one has no room there: at the first stop it hangs lower, beside the building and under the eye (on a phone, where it is larger beside the eye, a little
+ *   - A window wider than high: in the open sky on the sign's other side, over the roof it comes from; the nearer to the sign, and the higher over its last letters, the narrower the window: so both are whole.
+ *   - An upright one (or one hardly wider than high, on a PC too) has no room there: at the first stop it hangs lower, beside the building and under the eye (on a phone, where it is larger beside the eye, a little
  *     lower still), and goes up on the way to the second. */
-const LOWER = 14.5, LOWER_YET = 22, /** and so much of that a phone keeps at the second stop, clear of his eye there */ STAYS = 0.3, /** on the other side: so far from the mark over the roof; and on a phone, whose header is near, so much lower at the second stop */ ACROSS = 33.5, SINKS = 10;
-const across = (sinks: number) => (place: number): readonly [number, number, number] => (place < 3 ? [ACROSS, -2 + sinks * smooth(clamp(place)), 1] : faceShift(place));
+const LOWER = 14.5, LOWER_YET = 22, /** and so much of that a phone keeps at the second stop, clear of his eye there */ STAYS = 0.3, /** on the other side: so far from the mark over the roof; and on a phone, whose header is near, so much lower at the second stop */ ACROSS = 33.5, SINKS = 10, /** and so much nearer in the least wide window */ NEARER_BY = 7;
+const across = (sinks: number, near: number) => (place: number): readonly [number, number, number] => (place < 3 ? [ACROSS - near, -2 - near + sinks * smooth(clamp(place)), 1] : faceShift(place));
 const lowered = (w: Way, stays: number): number => (w.leap ? mix(lowered(w.leap.from, stays), lowered({ ...w, at: w.to, leap: null }, stays), smooth(w.leap.t)) : w.at < 1 ? mix(stays, 1, smooth(1 - clamp(w.at))) : stays * smooth(1 - clamp(w.at - 1)));
-export function hangsOn(w: Way, upright: boolean, phone?: Frame['phone']): readonly [number, number, number] {
-  if (!upright) return shiftOn(w, across(phone ? SINKS : 0));
+/** a window less wide than so many times its height is an upright one to the photo */
+export const TALL = 1.13;
+/** (`wide`: the window's width over its height) */
+export function hangsOn(w: Way, upright: boolean, phone?: Frame['phone'], wide = 2): readonly [number, number, number] {
+  if (!upright) return shiftOn(w, across(phone ? SINKS : 0, NEARER_BY * clamp((1.6 - wide) / (1.6 - TALL))));
   const [right, down, end] = shiftOn(w);
   return [right, down + (phone ? LOWER_YET : LOWER) * lowered(w, phone ? STAYS : 0), end];
 }

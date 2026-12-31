@@ -20,7 +20,7 @@ import { FILM_AT_KEY } from '../../shell/address';
 import { setCursorLabel } from '../../shell/cursor';
 import type { FilmStage } from './contract';
 import { FACTS_AT } from './facts-ride';
-import { CUE, fitOn, fitsFor, handFrame, hangsOn, rowOf, saysFor, type Fit, type Rim } from './framing';
+import { CUE, fitOn, fitsFor, handFrame, hangsOn, TALL, rowOf, saysFor, type Fit, type Rim } from './framing';
 import { beams, cue, hologram, photo, restMarks, signal, type Holograms, type Stand } from './lights';
 import { paintedWords } from './painted';
 import { advance, asked, BOARD, cueAfter, FACE_EDGE, FACE_MOST, faceWidth, filmFrame, footRests, hurry, LAST, leftAt, LONGEST, resting, secsLeft, setOut, signalSize, SOON, still, stopFor, stopIn, turnWheel, WHEEL, within, withStop, wordsAt, type Ask, type Frame, type Way } from './plan';
@@ -231,7 +231,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
    *  their light is where they are. */
   const stand: Stand & { foot: number; half: number } = { x: 0, y: 0, w: 0, foot: 0, half: 0, bx: 0, by: 0, bw: 0, bh: 0 };
   const place = (m: FilmStage['marks']) => {
-    const u = frame.u, W = de.clientWidth, ends = frame.phone?.ends ?? 0, top = frame.top, low = frame.h - frame.low, f = m.face, g = m.signal, [right, down, end] = hangsOn(way, !!tablet && W < frame.h, frame.phone), edge = FACE_EDGE * u;
+    const u = frame.u, W = de.clientWidth, ends = frame.phone?.ends ?? 0, top = frame.top, low = frame.h - frame.low, f = m.face, g = m.signal, [right, down, end] = hangsOn(way, W < TALL * frame.h, frame.phone, W / frame.h), edge = FACE_EDGE * u;
     const foot = footRests(f.y + down * f.k, low - edge, 40 * u), w = faceWidth(f.k, foot - top, u, frame.phone?.dots), half = w / 2 + edge, x = within(f.x + right * f.k + end * half, half, ends, W - ends), box = call.size(signalSize(g.k, u), u);
     stand.x = x; stand.y = foot - w * 0.625; stand.w = w; stand.foot = foot; stand.half = half; stand.bw = box.w; stand.bh = box.h;
     stand.bx = within(Math.max(g.x, f.on > 0 ? x + half + 22 * u + box.w / 2 : 0), box.w / 2, ends + (small ? 10 : 10 * u), W - ends - (small ? 10 : 10 * u)); stand.by = within(g.y, box.h / 2, top, low);

@@ -134,7 +134,7 @@ describe('what is whole at each stop', () => {
       if (what !== 'building') expect(h / 2 - b * focal, `${at}, foot`).toBeLessThan(h - (w < h ? f.foot : 0)); else expect(h / 2 - b * focal, `${at}, foot`).toBeLessThan(h - f.foot - f.sub * 2);
     }
     for (const n of [0, 1, 5, 9]) for (let i = 0; i < (n === 9 ? 180 : 24); i++) {
-      const t = n === 9 ? (i * LAP_SECS) / 180 : TIMES[i], [l, r, b, q] = photo(lens(n, fits[n], t, 1), w, h, h / 2 / HALF / fits[n].wide, f.u, hangsOn(still(n), w < h), 150, h - f.low), at = `stop ${n}, photo, ${t.toFixed(1)} s`;
+      const t = n === 9 ? (i * LAP_SECS) / 180 : TIMES[i], [l, r, b, q] = photo(lens(n, fits[n], t, 1), w, h, h / 2 / HALF / fits[n].wide, f.u, hangsOn(still(n), w < h, undefined, w / h), 150, h - f.low), at = `stop ${n}, photo, ${t.toFixed(1)} s`;
       expect(l, `${at}, left`).toBeGreaterThanOrEqual(24); expect(r, `${at}, right`).toBeLessThanOrEqual(w - 24); expect(q, `${at}, top`).toBeGreaterThan(HEAD);
       if (w < h) expect(b, `${at}, foot`).toBeLessThan(h - f.foot);
     }
@@ -213,7 +213,7 @@ describe('a phone (owner, 2026-12-31: "start adapting About page onto Phone")', 
     // (the hole's black)
     for (const n of [8, 9]) for (const t of TIMES) { const [x, y] = lens(n, fits[n], t).see(HOLE, true), r = 0.165 * 2 * STORY[n].wide; const all = 2 * r * px(n); expect(w / 2 + (x + r) * px(n), `stop ${n}, the hole, right`).toBeLessThan(w + all / 7); expect(w / 2 + (x - r) * px(n), `stop ${n}, the hole, left`).toBeGreaterThan(-all / 7); expect(h / 2 - (y + r) * px(n), `stop ${n}, the hole, top`).toBeGreaterThan(-all / 4); }
     for (const n of [0, 1, 5, 9]) for (let i = 0; i < (n === 9 ? 90 : 24); i++) {
-      const t = n === 9 ? (i * LAP_SECS) / 90 : TIMES[i], [l, r, b, q] = photo(lens(n, fits[n], t, 1), w, h, px(n), f.u, hangsOn(still(n), w < h, f.phone), f.top, h - f.low, f.phone!.dots), at = `stop ${n}, photo, ${t.toFixed(1)} s`;
+      const t = n === 9 ? (i * LAP_SECS) / 90 : TIMES[i], [l, r, b, q] = photo(lens(n, fits[n], t, 1), w, h, px(n), f.u, hangsOn(still(n), w < h, f.phone, w / h), f.top, h - f.low, f.phone!.dots), at = `stop ${n}, photo, ${t.toFixed(1)} s`;
       expect(r - l, `${at}, wide`).toBeGreaterThan(h < 300 || (!side && h < 460) ? 43 : 57); /* (the two least windows there are) */ expect(l, `${at}, left`).toBeGreaterThan(ends + 2); expect(r, `${at}, right`).toBeLessThan(w - ends - 2); expect(q, `${at}, top`).toBeGreaterThan(top - 2); expect(b, `${at}, foot`).toBeLessThan(read(n) + 2);
     }
   });
@@ -227,7 +227,7 @@ describe('a phone (owner, 2026-12-31: "start adapting About page onto Phone")', 
         const faces = Array.from({ length: 6 }, (_, q) => [0, 1, 2].map((c) => Array.from({ length: 6 }, (_, i) => him.T[metal * 108 + (q * 6 + i) * 3 + c]).reduce((a, v) => a + v / 6, 0))), at = faces.reduce((a, b) => (Math.hypot(...b.map((v, c) => v - great.at[c])) < Math.hypot(...a.map((v, c) => v - great.at[c])) ? b : a));
         const [x, y, z] = eye.see(fromTrain(at, lap)), mid = [w / 2 + x * focal, h / 2 - y * focal], iris = (great.rx * 0.6 * focal) / z;
         if (z < 4 || mid[0] < -iris) continue;
-        const [pl, pr, pb, pt] = photo(eye, w, h, focal, f.u, hangsOn(still(n), w < h, f.phone), f.top, h - f.low, f.phone!.dots);
+        const [pl, pr, pb, pt] = photo(eye, w, h, focal, f.u, hangsOn(still(n), w < h, f.phone, w / h), f.top, h - f.low, f.phone!.dots);
         const dx = Math.max(pl - mid[0], mid[0] - pr, 0), dy = Math.max(pt - mid[1], mid[1] - pb, 0);
         expect(Math.hypot(dx, dy), `${w} x ${h}, stop ${n}, ${(t - STARTS).toFixed(1)} s: his eye ${mid.map(Math.round)}, the photo ${[pl, pt, pr, pb].map(Math.round)}`).toBeGreaterThan(iris * 0.2);
       }
@@ -276,7 +276,7 @@ describe('the lens on its way', () => {
     expect(openFraming(false).at(3, 1280, -1, 5)).toBeNull();
     expect(stage).toContain('focal = fit?.focal ?? composed;');
     expect(page.match(/stage\.frame\(/g)).toHaveLength(1);
-    expect(page).toContain('if (tablet) stage.frame('); expect(page).toContain('hangsOn(way, !!tablet && W < frame.h, frame.phone)');
+    expect(page).toContain('if (tablet) stage.frame('); expect(page).toContain('hangsOn(way, W < TALL * frame.h, frame.phone, W / frame.h)');
   });
   it('goes from stop to stop without a jump, and stands exactly at each', () => {
     for (let n = 0; n <= LAST; n++) expect(fitAt(fits, n).wide).toBeCloseTo(fits[n].wide, 12);

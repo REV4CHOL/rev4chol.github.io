@@ -132,12 +132,12 @@ describe('what he does', () => {
   });
 
   // (owner, 2026-12-31: "About page: Randomise the bear's animation")
-  it('is dealt anew for every lap and every visit: few alike, each act about as often as another, and the film may open on any of his six', () => {
+  it('is dealt anew for every lap and every visit: hardly two alike, each act about as often as another, and the film may open on any of his six', () => {
     const said = (r: readonly Timed[]): string => acts(r).map((b) => b.clip + b.to).join(), firsts = new Map<Clip, number>(), often = new Map<Clip, number>();
-    expect(new Set(VISITS.map(said)).size / VISITS.length).toBeGreaterThan(0.45); expect(new Set(BEATS.map(said)).size).toBeGreaterThan(48);
+    expect(new Set(VISITS.map(said)).size / VISITS.length).toBeGreaterThan(0.8); expect(new Set(BEATS.map(said)).size).toBeGreaterThan(55);
     VISITS.forEach((r, i) => { const a = acts(r); if (i % 4 === 0) { const c = sceneAt(STARTS + 0.3, TALL, openLaps(Math.floor(i / 4) * 7919 + 5)).clip; firsts.set(c, (firsts.get(c) ?? 0) + 1); } for (const b of a) often.set(b.clip, (often.get(b.clip) ?? 0) + 1); });
-    for (const c of SIX) expect(firsts.get(c), c).toBeGreaterThan(10);
-    expect([...often.keys()].sort()).toEqual([...SIX, ...PLAIN].sort()); expect(Math.max(...often.values()) / Math.min(...often.values())).toBeLessThan(5);
+    for (const c of SIX) expect(firsts.get(c), c).toBeGreaterThan(20);
+    expect([...often.keys()].sort()).toEqual([...SIX, ...PLAIN].sort()); expect(Math.max(...often.values()) / Math.min(...often.values())).toBeLessThan(4);
     // the same visit has the same laps, asked in any order; the page rolls a number of its own, the checks do not
     const one = openLaps(77), two = openLaps(77); one(9); one(2); expect(one(5)).toEqual(two(5));
     expect(readFileSync('src/about/film/stage.ts', 'utf8')).toContain('pinned ? undefined : openLaps((Math.random() * 2 ** 32) >>> 0)');

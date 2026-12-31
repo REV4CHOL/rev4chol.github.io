@@ -44,6 +44,6 @@ describe('a leap', () => {
     }
   });
   it('begins and ends as the scenes themselves are', () => {
-    for (const a of STORY) for (const b of STORY) { const s = leapShot(a, b, 1); expect(s.pitch).toBeCloseTo(b.pitch, 9); s.eye.forEach((v, i) => expect(v).toBeCloseTo(b.eye[i], 9)); expect(Math.cos(((s.yaw - b.yaw) * Math.PI) / 180)).toBeCloseTo(1, 9); }
+    for (const a of STORY) for (const b of STORY) { const s = leapShot(a, b, 1), o = leapShot(a, b, 0); expect(o.lean).toBeCloseTo(a.lean, 9); expect(s.lean).toBeCloseTo(b.lean, 9); for (let i = 1; i <= 60; i++) expect(Math.abs(leapShot(a, b, i / 60).lean - leapShot(a, b, (i - 1) / 60).lean)).toBeLessThan(0.05); expect(s.pitch).toBeCloseTo(b.pitch, 9); s.eye.forEach((v, i) => expect(v).toBeCloseTo(b.eye[i], 9)); expect(Math.cos(((s.yaw - b.yaw) * Math.PI) / 180)).toBeCloseTo(1, 9); }
   });
 });

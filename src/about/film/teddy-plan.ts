@@ -55,8 +55,6 @@ const BEHIND: At = [-8, 11.5], HOME: readonly At[] = [[-25, 14], [-8, 9.5], [16,
 /** THE SIX FOR THIS ROOF ALONE, and those he has on WORK too */
 export const SIX: readonly Clip[] = ['catch', 'little', 'kite', 'moon', 'music', 'toast'];
 export const PLAIN: readonly Clip[] = ['peek', 'wave', 'roll', 'doze', 'reach', 'giggle', 'hug'];
-/** a lap ends with one of these and begins with none of them: so never the same act twice running */
-const LAST: readonly Clip[] = ['roll', 'doze', 'giggle'];
 /** how far each reaches to a side, dots of the world, all he plays with in it: he does it only where the mast is farther off than that */
 export const REACHES: Partial<Record<Clip, number>> = { peek: 9.3, wave: 9.8, roll: 15.2, doze: 12.7, reach: 8.6, giggle: 8.4, hug: 10.8, catch: 26.1, little: 13.7, kite: 24.2, moon: 10.8, music: 14.7, toast: 22.9 };
 /** the edges where his little cube can come in from outside, for him to bat at */
@@ -77,8 +75,9 @@ function die(seed: number): () => number {
 }
 /** ONE LAP, DEALT. What is fixed is where he has to be when: at the front edge as the film opens, before the mast as the lens comes by it, over to its other side as the lens passes, at
  *  the edge behind before the lens is round and across it after. What he does in each of these times, and whether he plays out by the mast or at its foot, the die says; no act twice.
- *  Null: the acts it dealt do not fill the times. */
-function deal(dice: () => number, six: readonly Clip[]): Timed[] | null {
+ *  It begins with the little act `lead`, and ends with none that is `next`, the one the lap after it begins with: so never the same act twice running.
+ *  By the mast he does `mast` (null: whatever fits; left to that it would be the shortest act most of the time). Null: the acts it dealt do not fill the times. */
+function deal(dice: () => number, six: readonly Clip[], lead: Clip, next: Clip, mast: Clip | null): Timed[] | null {
   const all: Timed[] = [], left = new Set<Clip>([...six, ...PLAIN]);
   let at = 0, p = START;
   const add = (b: Beat, long: number): void => { const to = b.way?.at(-1) ?? p; all.push({ ...b, at, long, from: p, to }); at += long; p = to; };
@@ -88,6 +87,7 @@ function deal(dice: () => number, six: readonly Clip[]): Timed[] | null {
     add(clip === 'reach' || clip === 'hug' ? { clip, toy: true } : { clip }, clip === 'reach' ? 40 : LONG[clip]);
     if (!STANDS.has(clip)) add({ clip: 'up' }, 5);
   };
+  const last = (): Clip => all.filter((b) => !b.way && b.clip !== 'up').at(-1)!.clip;
   /** he plays here till some time between the two; `of`: only these */
   const stay = (from: number, till: number, of?: readonly Clip[]): boolean => {
     for (;;) {
@@ -102,22 +102,26 @@ function deal(dice: () => number, six: readonly Clip[]): Timed[] | null {
   /** there by then: he runs, or toddles if there is time for it */
   const go = (by: number, ...way: At[]): void => { const slow = takes('waddle', p, way), clip = at + slow <= by && dice() < 0.4 ? 'waddle' : 'run'; add({ clip, way }, takes(clip, p, way)); };
   const far = dice() < 0.55, on = far ? [OUT1] : [[24, 4] as At, BESIDE], there = when(8);
-  // the front edge, and along it now and then: a little thing first, and one of the six as the film opens on him
+  // the front edge, and along it now and then: a little thing or two first, and the film opens on him in the middle of one of the six
   { const along = dice(); if (along < 0.62) go(0, along < 0.31 ? FRONT : HALF); }
-  const till = there - takes('run', p, on) - 96 - LOW; // (each of the six is 96 long, and is whole before he has to run)
-  if (!stay(till - 1.7 * RATE, till, PLAIN.filter((c) => !LAST.includes(c)))) return null;
+  const off = Math.min(when(71), there - takes('run', p, on)), till = off - 96 - LOW; // (each of the six is 96 long, and is whole before he has to run)
+  if (!may(lead, p) || at + lasts(lead) > till) return null;
+  act(lead);
+  if (!stay(till - 4.5 * RATE, till, PLAIN)) return null;
   const first = six.filter((c) => may(c, p));
   act(first[Math.floor(dice() * first.length)]);
+  // (he is at the edge for the film's first seconds, whatever he does there)
+  if (at < when(67) && !stay(when(67), off, PLAIN)) return null;
   // by the mast, on this side of it and on that
-  go(there, ...on);
-  if (!(far ? stay(when(9.2), when(11.6)) : stay(when(12.2), when(13.9)))) return null;
+  go(there - 3 * RATE, ...on);
+  if (!(far ? stay(when(9.2), when(11.6)) : stay(when(12.2), when(13.9))) || (mast && last() !== mast)) return null;
   if (far) go(when(14), OUT2); else go(when(17.6), BEHIND, BEYOND);
   if (!stay(when(19), when(28))) return null;
   // the edge behind
   go(when(28.6), LEADS);
   if (!stay(when(29.8), when(33.2))) return null;
   go(when(33.6), TRAILS);
-  if (!stay(when(42.4), when(45.4)) || !LAST.includes(all.filter((b) => !b.way && b.clip !== 'up').at(-1)!.clip)) return null;
+  if (!stay(when(42.4), when(45.4)) || !PLAIN.includes(last()) || last() === next) return null;
   // out of sight behind the black head, and home: the last run takes what time is left
   add({ clip: 'run', way: [AWAY] }, takes('run', p, [AWAY]));
   const own = takes('run', p, HOME), rest = LAP_SECS * RATE - at;
@@ -128,15 +132,19 @@ function deal(dice: () => number, six: readonly Clip[]): Timed[] | null {
 /** WHAT HE DOES IN EACH LAP OF ONE VISIT, by the visit's own number: the same number, the same laps. Of the six he has three to choose from in one lap and the other three in the next, so
  *  that none of them comes round again at once. */
 export type Laps = (lap: number) => readonly Timed[];
+/** what a lap can begin with: what fits before the film opens on him, at the front edge */
+const LEAD: readonly Clip[] = ['peek', 'wave', 'giggle', 'hug'];
 export function openLaps(seed: number): Laps {
   let known = NaN, round: readonly Timed[] = [];
+  const lead = (lap: number): Clip => LEAD[Math.floor(die(seed ^ Math.imul(lap + 1, 0x2545f491))() * LEAD.length)];
   return (lap) => {
     if (lap === known) return round;
     const pair = Math.floor(lap / 2), cut = die(seed ^ Math.imul(pair + 1, 0x9e3779b1)), six = [...SIX];
     for (let i = 5; i > 0; i--) { const j = Math.floor(cut() * (i + 1)); [six[i], six[j]] = [six[j], six[i]]; }
     const dice = die(seed ^ Math.imul(lap + 1, 0x85ebca6b)), own = lap === pair * 2 ? six.slice(0, 3) : six.slice(3);
+    const first = lead(lap), mast = LEAD.filter((c) => c !== first)[Math.floor(cut() * (LEAD.length - 1))];
     let dealt: Timed[] | null = null;
-    while (!dealt) dealt = deal(dice, own);
+    for (let i = 0; !dealt; i++) dealt = deal(dice, own, first, lead(lap + 1), i < 2000 ? mast : null);
     known = lap;
     return (round = dealt);
   };
