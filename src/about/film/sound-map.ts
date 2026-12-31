@@ -11,7 +11,7 @@ export interface Sounding {
   ch: 1 | 2;
 }
 /** The set's own mark: a file that changed is fetched anew. */
-export const SET = '0c48c413';
+export const SET = 'b9ec7b10';
 export const SOUNDS: Partial<Record<Loop | Cue, Sounding>> = {
   'aura': { secs: 11.7, loop: [0.166937, 11.666937], db: -13.3, hit: 0, rate: 24000, ch: 2 },
   'back': { secs: 1.5, db: -8.9, hit: 0.194, rate: 24000, ch: 1 },
@@ -28,9 +28,9 @@ export const SOUNDS: Partial<Record<Loop | Cue, Sounding>> = {
   'grip': { secs: 10, db: -5, hit: 2.4, takes: [[0, 5], [5, 5]], rate: 24000, ch: 1 },
   'gusts': { secs: 13.6, loop: [0.147583, 13.547583], db: -8.1, hit: 0, rate: 16000, ch: 2 },
   'heave': { secs: 10.8, db: -5.5, hit: 0.9, takes: [[0, 3.6], [3.6, 3.6], [7.2, 3.6]], rate: 24000, ch: 1 },
-  'him': { secs: 16.2, loop: [0.142479, 16.142479], db: -13.6, hit: 0, rate: 24000, ch: 2 },
+  'him': { secs: 16.2, loop: [0.167271, 16.167271], db: -13.4, hit: 0, rate: 24000, ch: 2 },
   'hole': { secs: 18.2, loop: [0.139604, 18.139604], db: -9.9, hit: 0, rate: 24000, ch: 2 },
-  'hole-deep': { secs: 14.2, loop: [0.160708, 14.160708], db: -15.1, hit: 0, rate: 16000, ch: 1 },
+  'hole-deep': { secs: 14.2, loop: [0.098562, 14.098562], db: -15.1, hit: 0, rate: 16000, ch: 1 },
   'holo': { secs: 9.2, loop: [0.1, 9.1], db: -19, hit: 0, rate: 24000, ch: 2 },
   'holo-on': { secs: 2.1, db: -11.1, hit: 0.447, rate: 24000, ch: 2 },
   'house': { secs: 12.7, loop: [0.062792, 12.562792], db: -13, hit: 0, rate: 24000, ch: 1 },
@@ -41,11 +41,11 @@ export const SOUNDS: Partial<Record<Loop | Cue, Sounding>> = {
   'line-back': { secs: 1.2, db: -7.8, hit: 0.5, rate: 32000, ch: 1 },
   'line-fly': { secs: 6.6, db: -7.1, hit: 1.29, takes: [[0, 1.6], [1.65, 1.6], [3.3, 1.6], [4.95, 1.6]], rate: 32000, ch: 1 },
   'line-land': { secs: 18.3, db: -6.4, hit: 0.05, takes: [[0, 3], [3.05, 3], [6.1, 3], [9.15, 3], [12.2, 3], [15.25, 3]], rate: 32000, ch: 1 },
-  'mass': { secs: 12.4, loop: [0.169771, 12.369771], db: -5.4, hit: 0, rate: 24000, ch: 1 },
+  'mass': { secs: 12.4, loop: [0.088875, 12.288875], db: -5.3, hit: 0, rate: 24000, ch: 1 },
   'mosh': { secs: 4.6, db: -0.3, hit: 2.2, rate: 32000, ch: 2 },
   'press': { secs: 2.4, db: 0, hit: 0.06, rate: 32000, ch: 2 },
   'pulse': { secs: 22.4, db: -2.9, hit: 1, takes: [[0, 5.6], [5.6, 5.6], [11.2, 5.6], [16.8, 5.6]], rate: 32000, ch: 1 },
-  'pulse-near': { secs: 22.4, db: -2, hit: 1, takes: [[0, 5.6], [5.6, 5.6], [11.2, 5.6], [16.8, 5.6]], rate: 32000, ch: 1 },
+  'pulse-near': { secs: 22.4, db: -2.1, hit: 1, takes: [[0, 5.6], [5.6, 5.6], [11.2, 5.6], [16.8, 5.6]], rate: 32000, ch: 1 },
   'r-creative': { secs: 13.2, loop: [0.097896, 13.097896], db: -9.9, hit: 0, rate: 24000, ch: 1 },
   'r-cut': { secs: 12.7, loop: [0.166875, 12.666875], db: -9.9, hit: 0, rate: 24000, ch: 1 },
   'r-grade': { secs: 12.2, loop: [0.127021, 12.127021], db: -10, hit: 0, rate: 24000, ch: 1 },
