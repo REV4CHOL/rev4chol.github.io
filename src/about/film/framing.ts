@@ -9,7 +9,6 @@
 import { SMALL, LENS } from './facts-ride';
 import { eased as smooth, FACE_DOTS, filmFrame, shiftOn, SUB_LINE, type Frame, type Way } from './plan';
 import { lookOf, STORY, type Shot, type V3 } from './story';
-import { COLUMN } from './tablet';
 
 /** The tangent of half the height the film's lens sees (stage.ts, TALL). */
 export const HALF = 0.421875;
@@ -66,11 +65,12 @@ function room(q: Kept, w: number, h: number, f: Frame): Box {
   return [-side, side, -(h / 2 - (q.words ? f.low : q.cue ? f.foot + 5 * f.sub : f.foot)) * px, (h / 2 - f.head) * px];
 }
 /** The same in a phone's window: off its rounded ends, under its header, over the row and over all that is read at that stop, `said` px of it (a bio of five lines where
- *  a tablet has two). The hand's sway is a third of a tablet's there, and so is the air for it. */
+ *  a tablet has two). The hand's sway is a third of a tablet's there, and so is the air for it; it is an angle, so in a
+ *  window larger than a phone's (a seven-inch tablet's, an unfolded one's) it takes as many px more. */
 const AIR = 0.42, OVER_WORDS = 10, OVER_ROW = 6;
 function roomIn(q: Kept, w: number, h: number, f: Frame, said: number): Box {
-  const px = (2 * HALF) / h, { side, ends } = f.phone!, edge = Math.max(8, q.edge * AIR, ends + 4);
-  return [-(w / 2 - edge) * px, (w / 2 - edge - (side && q.beside ? q.beside : 0)) * px, -(h / 2 - f.foot - (said && !(side && q.beside) ? said + OVER_WORDS : OVER_ROW)) * px, (h / 2 - f.head) * px];
+  const px = (2 * HALF) / h, { side, ends } = f.phone!, more = Math.max(1, Math.min(w, h) / 430), edge = Math.max(8 * more, q.edge * AIR * more, ends + 4);
+  return [-(w / 2 - edge) * px, (w / 2 - edge - (side && q.beside ? q.beside : 0)) * px, -(h / 2 - f.foot - (said && !(side && q.beside) ? said + OVER_WORDS * more : OVER_ROW * more)) * px, (h / 2 - f.head) * px];
 }
 /** The lens for stop `n` in a window of w x h: as little wider as will do, then as small a swing. (`said`: the height of what is read there, a phone's only) */
 export function fitFor(n: number, w: number, h: number, f: Frame, said = 0): Fit {
@@ -172,9 +172,6 @@ export function tabletFrame(w: number, h: number, head: number): Frame {
   return { ...f, sub, subW: Math.min(w * 0.9, sub * 42), foot, low: foot + 2 * SUB_LINE * sub };
 }
 
-/** A PHONE'S WINDOW: upright narrower than the narrowest a tablet has the film in, on its side lower than this, px (film.css and components.css say the same). */
-export const LOW = 500;
-export const phoneIs = (w: number, h: number): 'upright' | 'side' | null => (w < h ? (w < COLUMN ? 'upright' : null) : h < LOW ? 'side' : null);
 /** what the glass takes of the window: its rounded ends at either side, the home bar's strip at the foot, px */
 export interface Rim { ends: number; bar: number }
 /** It is held nearer than a tablet: what is measured by the picture's scale (the photo, its corners, the board, the hand) is so much larger than that scale has it. */
@@ -190,11 +187,9 @@ export function phoneFrame(w: number, h: number, head: number, side: boolean, ri
   const f = filmFrame(w, h, head), u = f.u * NEARER, sub = side ? clamp(0.05 * h, 15, 18) : clamp(0.047 * w, 16.5, 20), foot = Math.round(Math.max(HOME, rim.bar) + ROW + 4), ends = side ? rim.ends : 0;
   return { h, head: Math.min(head, 0.34 * h), top: side ? Math.min(head + SHADE, 0.34 * h) : Math.min(Math.max(head, f.top), 0.34 * h), u, sub, subW: Math.min(w - 2 * Math.max(18, ends + 12), sub * 42), foot, low: foot + 6, phone: { side, ends, dots: side ? SIDE_DOTS : FACE_DOTS } };
 }
-/** the frame of any touch screen's window */
-export function handFrame(w: number, h: number, head: number, rim?: Rim): Frame {
-  const as = phoneIs(w, h);
-  return as ? phoneFrame(w, h, head, as === 'side', rim) : tabletFrame(w, h, head);
-}
+/** The frame of any touch screen's window. `small`: the screen is less than a tablet's (tablet.ts, smallScreen; html.rvl-rim in film.css), a phone's, a folding one's or a
+ *  seven-inch tablet's. It goes by the screen and not by the window, so that a tablet's is framed as it was in every window it has the film in. */
+export const handFrame = (w: number, h: number, head: number, small: boolean, rim?: Rim): Frame => (small ? phoneFrame(w, h, head, w >= h, rim) : tabletFrame(w, h, head));
 
 /** THE LEAST THAT IS READ ON A PHONE: capitals of so many px. The small words over the facts (BORN, BASE) would have 5; they are made so much larger there. */
 export const READ = 11.5;
