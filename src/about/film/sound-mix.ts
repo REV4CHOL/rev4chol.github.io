@@ -66,8 +66,8 @@ export function holoAt(place: number): number {
   return a && b ? a + (b - a) * t : Math.max(a * (1 - smooth(t * 3)), b * smooth(t * 3 - 2));
 }
 /** THE FLIGHT TAKES EVERYTHING DOWN and leads alone: from the press on the world is drawn down, slowly at first, and goes on past us as it sinks; at TAKEN
- *  s, a little after the hole's ring, where the flight's own sound is cut to a vacuum, there is nothing left of it (sound-desk.ts cuts it there by the
- *  sound's own clock). */
+ *  s, a little after the hole's ring, there is nothing left of it (sound-desk.ts lets the last of it go there by the sound's own clock). The flight's own river
+ *  comes up as much as this goes down, so that the two together stand still. */
 export const TAKEN = FLIES + 0.6;
 export const ledBy = (flying: number): number => (flying < 0 ? 1 : 1 - smooth(flying / TAKEN));
 

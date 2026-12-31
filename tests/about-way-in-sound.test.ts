@@ -17,7 +17,15 @@ const level = (x: Float32Array, t: number, w = 0.4): number => { let e = 0, n = 
 const over = (x: Float32Array, a: number, b: number, step = 0.1, w = 0.4): number[] => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => level(x, a + i * step, w));
 const spread = (l: number[]): number => Math.max(...l) - Math.min(...l);
 
+/** as an ear hears it, LUFS, at the level it plays at */
+const loud = (name: 'fly' | 'mosh', to: number): number => Number(/I:\s+(-?[\d.]+) LUFS/.exec(spawnSync('ffmpeg', ['-nostats', '-i', `public/content/film/sound/${name}.m4a`, '-t', String(to), '-af', `volume=${SOUNDS[name]!.db}dB,ebur128`, '-f', 'null', '-']).stderr.toString().split('Summary').at(-1)!)![1]);
+
 describe.skipIf(!has)('the way into CONTACT is one river', () => {
+  // (the desk's chain adds 2.7 dB: -23.5 LUFS in the film's mix, measured on renders with the press at a quiet and at a loud moment of the lap, CONTACT four seconds late, and on a weak machine's
+  //  desk. The train shot, the owner's measure of what is loud enough, stands at -26 there; the last scene at -19 to -26.5. At -22 the press stepped 4 dB over a quiet moment)
+  it('it is as loud as the scenes are, never louder', () => {
+    for (const [n, to] of [['fly', SOUNDS.fly!.loop![1]], ['mosh', STANDS]] as const) { const l = loud(n, to); expect(l, n).toBeLessThan(-25.2); expect(l, n).toBeGreaterThan(-28); }
+  });
   const fly = heard('fly'), mosh = heard('mosh'), [a, z] = SOUNDS.fly!.loop!;
   it('the flight stands still in level once it has taken over from the world, and goes round for as long as the page needs', () => {
     expect(spread(over(fly, 3, z)), 'from 3 s to the end of its round').toBeLessThan(3);

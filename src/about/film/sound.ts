@@ -179,7 +179,7 @@ export function openSound(heard: () => Heard | null, { calm, light = false, at =
   }
   function tick(): void {
     if (covered) return;
-    if (isLeaving()) { if (tail) hush(); else if (secs() >= goes) parts(); }
+    if (isLeaving() !== leaves) { leaves = !leaves; if (leaves) { if (tail) hush(); else parts(); } } // (once, as it begins: under the wipe, not when the page is already going)
     if (tail || left) {
       if (!sound.enabled) hush();
       if (tail ? secs() > tail : secs() - left > WAITS) { letGo(); return; }
@@ -204,7 +204,7 @@ export function openSound(heard: () => Heard | null, { calm, light = false, at =
     desk.tick(h);
     if (++ticks % 15 === 0) { tidy(h.place); load(); }
   }
-  let ticks = 0, awake = false;
+  let ticks = 0, awake = false, leaves = false;
   /** The last sound goes now, softly, and all of it a moment later. */
   function hush(): void { if (!desk) return; desk.stop(0.3); tail = Math.min(tail || Infinity, secs() + 0.5); }
   /** now, not at the next look, if it is looked at all */
