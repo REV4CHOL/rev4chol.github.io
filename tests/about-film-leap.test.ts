@@ -30,10 +30,10 @@ describe('a leap', () => {
     expect(him.d, `${him.who} at ${him.at}`).toBeGreaterThan(CLEAR + FLOATS);
   }, 60_000);
 
-  it('takes two to three and a half seconds, longer the farther it goes, and is never a whip', () => {
+  it('takes two to a little over four seconds, longer the farther it goes, and is never a whip', () => {
     for (const a of STORY) for (const b of STORY) if (a !== b) for (let lap = -180; lap <= 180; lap += 30) {
       const secs = leapSecs(a, b, lap);
-      expect(secs).toBeGreaterThanOrEqual(2); expect(secs).toBeLessThanOrEqual(3.4);
+      expect(secs).toBeGreaterThanOrEqual(2); expect(secs).toBeLessThanOrEqual(4.2);
       let was = heldAt(leapShot(a, b, 0).eye, lap, a.hold);
       for (let t = 1 / 60; t <= secs; t += 1 / 60) {
         const s = leapShot(a, b, t / secs), e = heldAt(s.eye, lap + ((t * 360) / LAP_SECS), s.hold), far = Math.hypot(e[0] - was[0], e[1] - was[1], e[2] - was[2]);

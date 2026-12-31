@@ -38,13 +38,13 @@ const LONG: Record<Clip, number> = { waddle: 10, run: 6, down: 6, up: 5, peek: 5
 /** the acts he does on his feet; for all the others he sits down */
 export const STANDS: ReadonlySet<Clip> = new Set<Clip>(['reach', 'giggle', 'moon', 'kite']);
 export const PACE: Partial<Record<Clip, number>> = { waddle: 2, run: 5 };
-/** the round begins at this second of the lap: the film opens on it */
+/** the round begins at this second of the lap; the film opens (story.ts, STARTS) in the middle of what he does after his first little thing */
 export const FROM = 55;
 /** HIS PLACES. The lens goes round the mast once a lap, and in an act the mast is to be beside him, not straight behind his head, where it looks as if it grew out of him: so
  *  each place is a good way off the line from the mast to the lens while he is at it, and he crosses that line between two of them.
  *  The front edge, where the film opens on him from below, and farther along it, well away from the black head, on which he never plays; the edge behind, once before the lens
  *  has come round and once after; and by the mast's far side, where he is out of every lens while the black head goes by before him */
-const START: At = [68.7, 26], FRONT: At = [68, -19.5], LEADS: At = [-64, -19], TRAILS: At = [-67, 16], AWAY: At = [-30, 32];
+const START: At = [68.7, 26], HALF: At = [68.4, 4], FRONT: At = [68, -19.5], LEADS: At = [-64, -19], TRAILS: At = [-67, 16], AWAY: At = [-30, 32];
 /** at the mast's foot, each with room for him all round: beside it as the train comes, and beyond it as it goes */
 const BESIDE: At = [3, 13.5], BEYOND: At = [-22, 15];
 /** by the mast for the wide acts: before it and past it, with twice that room and more */
@@ -55,13 +55,15 @@ const BEHIND: At = [-8, 11.5], HOME: readonly At[] = [[-25, 14], [-8, 9.5], [16,
 /** THE SIX FOR THIS ROOF ALONE, and those he has on WORK too */
 export const SIX: readonly Clip[] = ['catch', 'little', 'kite', 'moon', 'music', 'toast'];
 export const PLAIN: readonly Clip[] = ['peek', 'wave', 'roll', 'doze', 'reach', 'giggle', 'hug'];
+/** a lap ends with one of these and begins with none of them: so never the same act twice running */
+const LAST: readonly Clip[] = ['roll', 'doze', 'giggle'];
 /** how far each reaches to a side, dots of the world, all he plays with in it: he does it only where the mast is farther off than that */
 export const REACHES: Partial<Record<Clip, number>> = { peek: 9.3, wave: 9.8, roll: 15.2, doze: 12.7, reach: 8.6, giggle: 8.4, hug: 10.8, catch: 26.1, little: 13.7, kite: 24.2, moon: 10.8, music: 14.7, toast: 22.9 };
 /** the edges where his little cube can come in from outside, for him to bat at */
 const BATS: readonly At[] = [FRONT, TRAILS];
 export const may = (clip: Clip, at: At): boolean => REACHES[clip]! + 0.4 <= clear(at) && (clip !== 'reach' || BATS.includes(at));
 /** every place he plays at */
-export const PLACES: readonly At[] = [START, FRONT, OUT1, OUT2, BESIDE, BEYOND, LEADS, TRAILS];
+export const PLACES: readonly At[] = [START, HALF, FRONT, OUT1, OUT2, BESIDE, BEYOND, LEADS, TRAILS];
 const steps = (from: At, way: readonly At[]): number => way.reduce<[number, At]>(([d, p], q) => [d + Math.hypot(q[0] - p[0], q[1] - p[1]), q], [0, from])[0];
 export interface Timed extends Beat { at: number; long: number; from: At; to: At }
 /** how long he is at an act, sitting down for it and getting up with it; and how long a way takes him */
@@ -100,24 +102,26 @@ function deal(dice: () => number, six: readonly Clip[]): Timed[] | null {
   /** there by then: he runs, or toddles if there is time for it */
   const go = (by: number, ...way: At[]): void => { const slow = takes('waddle', p, way), clip = at + slow <= by && dice() < 0.4 ? 'waddle' : 'run'; add({ clip, way }, takes(clip, p, way)); };
   const far = dice() < 0.55, on = far ? [OUT1] : [[24, 4] as At, BESIDE], there = when(8);
-  // the front edge, and along it now and then
+  // the front edge, and along it now and then: a little thing first, and one of the six as the film opens on him
+  { const along = dice(); if (along < 0.62) go(0, along < 0.31 ? FRONT : HALF); }
+  const till = there - takes('run', p, on) - 96 - LOW; // (each of the six is 96 long, and is whole before he has to run)
+  if (!stay(till - 1.7 * RATE, till, PLAIN.filter((c) => !LAST.includes(c)))) return null;
   const first = six.filter((c) => may(c, p));
   act(first[Math.floor(dice() * first.length)]);
-  if (dice() < 0.4) { go(when(1), FRONT); if (!stay(at + 1, there - takes('run', p, on))) return null; } else if (!stay(when(63), there - takes('run', p, on))) return null;
   // by the mast, on this side of it and on that
   go(there, ...on);
   if (!(far ? stay(when(9.2), when(11.6)) : stay(when(12.2), when(13.9)))) return null;
   if (far) go(when(14), OUT2); else go(when(17.6), BEHIND, BEYOND);
   if (!stay(when(19), when(28))) return null;
-  // the edge behind; the last thing he does there is none of the six, and a lap begins with one of them: so never the same twice running
+  // the edge behind
   go(when(28.6), LEADS);
   if (!stay(when(29.8), when(33.2))) return null;
   go(when(33.6), TRAILS);
-  if (!stay(when(42.4), when(45.4)) || SIX.includes(all.filter((b) => !b.way && b.clip !== 'up').at(-1)!.clip)) return null;
+  if (!stay(when(42.4), when(45.4)) || !LAST.includes(all.filter((b) => !b.way && b.clip !== 'up').at(-1)!.clip)) return null;
   // out of sight behind the black head, and home: the last run takes what time is left
   add({ clip: 'run', way: [AWAY] }, takes('run', p, [AWAY]));
   const own = takes('run', p, HOME), rest = LAP_SECS * RATE - at;
-  if (rest < own * 0.86 || rest > own * 1.24 || all.filter((b) => SIX.includes(b.clip)).length < 2) return null;
+  if (rest < own * 0.88 || rest > own * 1.24 || all.filter((b) => SIX.includes(b.clip)).length < 2) return null;
   add({ clip: 'run', way: HOME }, rest);
   return all;
 }

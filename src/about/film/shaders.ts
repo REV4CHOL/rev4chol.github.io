@@ -181,6 +181,11 @@ void main() { vec2 q = vQ * 2.0 - 1.0; vec3 r = normalize(uSide == 0 ? vec3(1.0,
   // the river of stars all round the sky, broken by its own dust; and where the great clouds lie, one rose, one teal
   vec3 pole = normalize(vec3(0.34, 0.80, -0.50)); float off = dot(r, pole) + 0.16 * (fbm(r * 2.3 + 20.0) - 0.5), river = exp(-off * off * 34.0) * (0.30 + 1.1 * fbm(r * 5.0 + 31.0)) * mix(0.34, 1.0, smoothstep(0.26, 0.66, fbm(r * 9.0 + 2.0) + 2.4 * abs(off)));
   oC = vec4(fbm(r * 3.1 + 4.0), fbm(r * 7.0 + 11.0), clamp(river, 0.0, 1.0), clamp(fbm(r * 4.3 + 47.0) * 1.5 - 0.32, 0.0, 1.0)); }`;
+/** THE HOLE'S LIGHT SPREAD OUT (owner, 2026-12-31: "Give it some diffusion ethereal blur too for black hole lighting"): once, small, from its own picture: r close round it, g far out. It covers twice
+ *  the picture's width and height, the picture in its middle. */
+export const HALOF = `${HEAD}in vec2 vQ; out vec4 oC; uniform sampler2D uHole; void main() { vec2 at = vQ * 2.0 - 0.5, size = vec2(textureSize(uHole, 0)), one = vec2(1.0, size.x / size.y), s = vec2(0.0), w = vec2(0.0);
+  for (int y = -20; y <= 20; y++) for (int x = -20; x <= 20; x++) { vec2 o = vec2(x, y) * 0.019, q = at + o * one; float l = dot(o, o); vec2 k = exp(-l / vec2(0.0042, 0.034)); w += k; if (q.x <= 0.0 || q.y <= 0.0 || q.x >= 1.0 || q.y >= 1.0) continue; vec3 h = texelFetch(uHole, ivec2(q * size), 0).rgb; s += k * (h.r + 0.3 * h.g); }
+  vec2 e = smoothstep(vec2(0.0), vec2(0.16), min(vQ, 1.0 - vQ)); oC = vec4(s / w * e.x * e.y, 0.0, 1.0); }`;
 /** THE DISC, one px a cell of it: many px of the screen share a cell, and it turns ten times a second, so it is worked out apart and kept. `uDiscAt` is the
  *  first cell of the part that can be seen. */
 export const DISCF = `${HEAD}
@@ -192,7 +197,7 @@ void main() { vec2 at = floor(gl_FragCoord.xy) + uDiscAt, h = vec2(0.0); ivec2 t
   if (uFine > 0.5) { for (int i = 0; i < 4; i++) h += 0.25 * holeAt(clamp(ivec2((at + (vec2(i & 1, i >> 1) + 0.5) * 0.5) * uCell), ivec2(0), top)); } else h = holeAt(clamp(ivec2((at + 0.5) * uCell), ivec2(0), top));
   oC = vec4(h, 0.0, 1.0); }`;
 export const SKYF = `${HEAD}${NOISE}
-in vec2 vQ; out vec4 oC; uniform highp samplerCube uMist; uniform sampler2D uHole, uDisc; uniform vec2 uDiscAt; uniform vec3 uFwd, uRight, uUp, uHoleDir, uHoleX, uHoleY, uTone[10]; uniform sampler2D uDepth; uniform int uSS; uniform vec2 uLens; uniform float uAt[10], uHoleK, uCell; uniform vec3 uCloudA, uCloudB; uniform vec4 uFar[5], uWorldAt;
+in vec2 vQ; out vec4 oC; uniform highp samplerCube uMist; uniform sampler2D uHole, uDisc; uniform vec2 uDiscAt; uniform vec3 uFwd, uRight, uUp, uHoleDir, uHoleX, uHoleY, uTone[10]; uniform sampler2D uDepth; uniform int uSS; uniform vec2 uLens; uniform float uAt[10], uHoleK, uCell, uNight; uniform sampler2D uHalo; uniform vec3 uCloudA, uCloudB; uniform vec4 uFar[5], uWorldAt;
 /** nothing of the sky is to be seen here, nor so near that the beams would ask for it */
 bool hidden() { ivec2 at = ivec2(gl_FragCoord.xy) * uSS, S = textureSize(uDepth, 0) - 1; int far = 4 * uSS;
   for (int i = 0; i < uSS * uSS; i++) if (texelFetch(uDepth, min(at + ivec2(i % uSS, i / uSS), S), 0).x >= 1.0) return false;
@@ -201,21 +206,30 @@ bool hidden() { ivec2 at = ivec2(gl_FragCoord.xy) * uSS, S = textureSize(uDepth,
 void main() {
   if (hidden()) { oC = vec4(0.0, 0.0, 0.0, 1.0); return; }
   vec2 q = (vQ * 2.0 - 1.0) * uLens; vec3 r = normalize(uFwd + uRight * q.x + uUp * q.y); float toH = max(0.0, dot(r, uHoleDir)); vec3 c = mix(vec3(0.0016, 0.0016, 0.0052), vec3(0.006, 0.005, 0.026), smoothstep(-0.5, 0.5, r.y));
-  vec4 m4 = texture(uMist, r); vec2 m = m4.rg; c += pow(clamp(m.x * 1.7 - 0.52, 0.0, 1.0), 2.0) * vec3(0.05, 0.036, 0.26) + pow(clamp(m.y * 1.6 - 0.62, 0.0, 1.0), 2.0) * vec3(0.16, 0.05, 0.34) * smoothstep(0.35, 0.95, toH); c += pow(toH, 9.0) * vec3(0.06, 0.045, 0.24) + pow(toH, 40.0) * vec3(0.10, 0.08, 0.30);
+  vec4 m4 = texture(uMist, r); vec2 m = m4.rg; float day = 1.0 - uNight * (1.0 - smoothstep(-0.1, 0.85, dot(r, uHoleDir))); c *= day; c += day * pow(clamp(m.x * 1.7 - 0.52, 0.0, 1.0), 2.0) * vec3(0.05, 0.036, 0.26) + pow(clamp(m.y * 1.6 - 0.62, 0.0, 1.0), 2.0) * vec3(0.16, 0.05, 0.34) * smoothstep(0.35, 0.95, toH); c += pow(toH, 9.0) * vec3(0.06, 0.045, 0.24) + pow(toH, 40.0) * vec3(0.10, 0.08, 0.30);
   // THE UNIVERSE ROUND HIM (owner, 2026-12-30: "the entire universe surrounding us"): behind his back, where the hole does not outshine it
   float away = 1.0 - 0.75 * smoothstep(0.1, 0.8, toH), river = floor(m4.b * 6.0 + bayer(gl_FragCoord.xy / max(1.0, uCell * 0.0 + 2.0))) / 6.0;
-  c += away * (river * river * vec3(0.30, 0.26, 0.62) + river * vec3(0.020, 0.018, 0.062));
+  c += away * mix(1.0, day, 0.6) * (river * river * vec3(0.30, 0.26, 0.62) + river * vec3(0.020, 0.018, 0.062));
   for (int i = 0; i < 2; i++) { vec3 at = i == 0 ? uCloudA : uCloudB; float n = smoothstep(0.55, 0.98, dot(r, at) + 0.16 * (m.x - 0.5)), k = floor(n * m4.a * 7.0 + bayer(gl_FragCoord.xy * 0.5)) / 7.0; c += away * k * (i == 0 ? vec3(0.34, 0.050, 0.20) : vec3(0.036, 0.20, 0.28)) * (0.10 + 2.2 * m.y * m.y + 0.9 * smoothstep(0.62, 0.86, m4.a)); }
+  vec3 haze = c;
   for (int i = 0; i < 5; i++) { vec4 q4 = uFar[i]; float d3 = dot(r, q4.xyz); if (d3 < 0.985) continue; vec3 a = normalize(cross(q4.xyz, vec3(0.31, 0.9, 0.2 + float(i) * 0.37))), b2 = cross(q4.xyz, a), p3 = r / d3 - q4.xyz; vec2 u = vec2(dot(p3, a), dot(p3, b2) * (2.0 + 0.5 * float(i % 3))) / q4.w; u = floor(u * 34.0 + 0.5) / 34.0; float l = length(u); if (l > 1.0) continue;
     float arm = 0.5 + 0.5 * cos(2.0 * atan(u.y, u.x) - 9.0 * log(l + 0.06) + float(i)), v = pow(1.0 - l, 1.7) * (0.25 + 0.75 * arm) + exp(-l * l * 70.0); c += floor(v * 8.0 + bayer(floor(u * 34.0))) / 8.0 * mix(i % 2 == 0 ? vec3(0.34, 0.30, 0.95) : vec3(0.80, 0.36, 0.62), vec3(1.0, 0.92, 0.86), exp(-l * l * 40.0)) * 0.75; }
   { float d3 = dot(r, uWorldAt.xyz); if (d3 > 0.97) { vec3 a = normalize(cross(uWorldAt.xyz, vec3(0.25, 0.96, 0.1))), b2 = cross(a, uWorldAt.xyz), p3 = r / d3 - uWorldAt.xyz; vec2 u = floor(vec2(dot(p3, a), dot(p3, b2)) / uWorldAt.w * 40.0 + 0.5) / 40.0; float l = length(u); vec2 ring = vec2(u.x * 0.94 + u.y * 0.34, (u.y * 0.94 - u.x * 0.34) * 4.4); float o = length(ring); bool front = ring.y < 0.0;
     if (l < 1.0) { vec3 nn = vec3(u, sqrt(1.0 - l * l)); float lit = clamp(dot(nn, normalize(vec3(-0.72, 0.22, 0.42))), 0.0, 1.0), band = 0.75 + 0.25 * sin(u.y * 19.0 + 1.5 * sin(u.x * 3.0)); c = mix(vec3(0.004, 0.004, 0.014), vec3(0.20, 0.42, 0.52) * band, floor(lit * 6.0 + bayer(floor(u * 40.0))) / 6.0) + vec3(0.10, 0.16, 0.34) * pow(l, 9.0) * lit; }
     if (o > 1.32 && o < 2.25 && (front || l > 1.0)) { float gap = step(0.06, abs(o - 1.82)), k = (0.35 + 0.65 * sin(o * 21.0) * sin(o * 21.0)) * gap; c = mix(c, vec3(0.46, 0.40, 0.72), 0.62 * k); } } }
   vec3 g = r * 190.0, id = floor(g); float s = h1(id + 3.0) + 0.012 * m4.b * away; if (s > 0.9915) { vec3 f = abs(fract(g) - 0.5); c += step(max(f.x, max(f.y, f.z)), 0.22 + 0.2 * h1(id + 9.0)) * (0.25 + 1.4 * pow(h1(id + 5.0), 3.0)) * mix(vec3(0.7, 0.62, 1.0), vec3(0.75, 1.0, 0.92), step(0.8, h1(id + 1.0))); }
-  float k = dot(r, uHoleDir); if (k > 0.0) { vec3 p = r / k - uHoleDir; vec2 u = vec2(dot(p, uHoleX) / dot(uHoleX, uHoleX), dot(p, uHoleY) / dot(uHoleY, uHoleY)) + 0.5; if (u.x > 0.0 && u.y > 0.0 && u.x < 1.0 && u.y < 1.0) {
+  float k = dot(r, uHoleDir); if (k > 0.0) { vec3 p = r / k - uHoleDir; vec2 u = vec2(dot(p, uHoleX) / dot(uHoleX, uHoleX), dot(p, uHoleY) / dot(uHoleY, uHoleY)) + 0.5;
+    // (its light spread out round it, as by a veil before the lens: from its own picture, HALOF; in its shadow there is none)
+    vec2 z = vec2(u.x - 0.5, (u.y - 0.5) * 0.7539); float shadow = 1.0 - smoothstep(0.180, 0.226, length(z)); vec2 veil = textureLod(uHalo, vec2(u.x, 1.0 - u.y) * 0.5 + 0.25, 0.0).rg; vec3 glow = (veil.x * vec3(0.105, 0.070, 0.44) + veil.y * vec3(0.085, 0.060, 0.40)) * uHoleK * (1.0 - 0.92 * shadow); c += glow; haze += glow;
+    if (u.x > 0.0 && u.y > 0.0 && u.x < 1.0 && u.y < 1.0) {
     vec2 Z = vec2(textureSize(uHole, 0)), at = floor(vec2(u.x, 1.0 - u.y) * Z / uCell), h = texelFetch(uDisc, ivec2(at - uDiscAt), 0).xy;
-    float v = h.x, d = bayer(at), t = 0.0; bool own = h.y > 0.3 + 0.5 * (d - 0.5) * smoothstep(0.82, 0.94, u.x); /* (the disc's far end is blunt: it comes apart there, or it stops at a wall) */ for (int i = 0; i < 9; i++) t += clamp((v - uAt[i]) / (uAt[i + 1] - uAt[i]), 0.0, 1.0); t = floor(t + 0.5 + 0.56 * clamp(t - 1.0, 0.0, 1.0) * (d - 0.5));
-    vec3 e = lin(uTone[int(clamp(own ? t : max(t, 1.0), 0.0, 9.0))]); e *= (1.0 + 1.5 * smoothstep(0.35, 1.0, v)) * uHoleK; c = own ? e : mix(c, max(c, e), floor(clamp(v / 0.12, 0.0, 1.0) * 5.0 + d) / 5.0 * 0.8); } }
+    // (the side that turns away from us is the dark one: brought up, all its streaks with it; owner, 2026-12-31: "also brighten that black hole's edge from that dark side too")
+    float v = h.x, d = bayer(at), t = 0.0; v = mix(v, 0.98 * pow(v, 0.6), smoothstep(0.62, 0.2, u.x) * (1.0 - shadow)); bool own = h.y > 0.3 + 0.5 * (d - 0.5) * smoothstep(0.82, 0.94, u.x); /* (the disc's far end is blunt: it comes apart there, or it stops at a wall) */ for (int i = 0; i < 9; i++) t += clamp((v - uAt[i]) / (uAt[i + 1] - uAt[i]), 0.0, 1.0); t = floor(t + 0.5 + 0.56 * clamp(t - 1.0, 0.0, 1.0) * (d - 0.5));
+    vec3 e = lin(uTone[int(clamp(own ? t : max(t, 1.0), 0.0, 9.0))]); e *= (1.0 + 1.5 * smoothstep(0.35, 1.0, v)) * uHoleK;
+    // ITS BORDER IS LIGHT THAT DIES AWAY, NEVER AN EDGE (owner, 2026-12-31: "Black hole's border must blend seamlessly into the universe. For example on the left side of black hole, I can literally see a black seam
+    // line"): its picture hid the sky as far as its outline, long after its own light had gone. Outside its shadow the disc now lies on the sky as light does, and no star shines through it
+    float on = smoothstep(0.0, 0.17, v + 0.05 * (d - 0.5) * step(0.004, v)); vec3 under = mix(c, haze, smoothstep(0.0, 0.45, h.y)), light = under * (1.0 - 0.85 * smoothstep(0.06, 0.42, v)) + e * on;
+    c = mix(light, own ? e : light, shadow); } }
   oC = vec4(c, 1.0);
 }`;
 

@@ -16,7 +16,7 @@ import type { Pieces } from './life/pieces';
 import { earAt, eclipseOf, HIS_CLOSE, HIS_FAR, nearestOf, openEars } from './heard';
 import { openTurns } from './his-moves';
 import { facesFor, paintWords, type PaintedWords } from './painted';
-import { CLOUDS, cloudAt, comes, type Place } from './clouds';
+import { CLOUDS, cloudAt, comes, NIGHT, type Place } from './clouds';
 import { factPrograms, openFacts } from './facts';
 import { FACTS_AT } from './facts-ride';
 import { openFraming, swung, type Fit, type Lens } from './framing';
@@ -25,7 +25,8 @@ import { EYES, openGaze } from './gaze';
 import { MOST as BREAKS_MOST, TORN, tell } from './breaks';
 import { blocksOf, carrierOf, faceBoxes, middles, openRig, swell, turningAt } from './rig';
 import * as G from './shaders';
-import { FALL, FLIGHT, HOLE, SIZE, STORY, STREAMS, WALLS_AT, beamsAt, flightAt, goneBy, handheld, inHouse, lapAt, lookOf, onHim, pullAt, shotAt, sideOf, SOFT_ON_HIM, STARTS, type Shot, type V3 } from './story';
+import { FASTF, LONGEST, OPEN, opened, SWEEPF, type Stand } from './shutter';
+import { FALL, FLIGHT, HOLE, SIZE, STORY, STREAMS, WALLS_AT, beamsAt, flightAt, goneBy, handheld, inHouse, lapAt, leanOf, lookOf, onHim, pullAt, rolled, shotAt, sideOf, SOFT_ON_HIM, STARTS, type Shot, type V3 } from './story';
 import { loadWorld, UNIT, type Picture, type World } from './world';
 import { dueAt, everyNth, HELD, middle, ownRate, SLOWED } from './pace';
 import { askBear, bearPrograms, inksOf, openBear, openToy, type Bear } from './teddy';
@@ -104,8 +105,8 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     ...bearPrograms,
     ...(facts?.length ? factPrograms : null),
     ...lightPrograms,
-    house: [G.solidV(true), G.HOUSEF], wallFar: [G.WALLV, G.FARF], cityFar: [G.solidV(false), G.CUTF(true)], railFar: [G.solidV(false), G.CUTF(false)], godFar: [G.GODV, G.FARF], city: [G.solidV(false), G.CITYF], rail: [G.solidV(false), G.RAILF], god: [G.GODV, G.GODF], cloud: [G.CLOUDV, G.CLOUDF], mist: [G.QUAD, G.MISTF], sky: [G.QUAD, G.SKYF], disc: [G.QUAD, G.DISCF], ink: [G.QUAD, G.INKF],
-    half: [G.QUAD, G.HALFF], most: [G.QUAD, G.MOSTF], blur: [G.QUAD, G.BLURF], settle: [G.QUAD, G.SETTLEF], bright: [G.QUAD, G.BRIGHTF], gauss: [G.QUAD, G.GAUSSF], free: [G.QUAD, G.FREEF], ray: [G.QUAD, G.RAYF], dust: [G.DUSTV, G.DUSTF], final: [G.QUAD, G.finalF()], finalTorn: [G.QUAD, G.finalF(TORN)], walls: [G.QUAD, G.wallsF(TORN)],
+    house: [G.solidV(true), G.HOUSEF], wallFar: [G.WALLV, G.FARF], cityFar: [G.solidV(false), G.CUTF(true)], railFar: [G.solidV(false), G.CUTF(false)], godFar: [G.GODV, G.FARF], city: [G.solidV(false), G.CITYF], rail: [G.solidV(false), G.RAILF], god: [G.GODV, G.GODF], cloud: [G.CLOUDV, G.CLOUDF], mist: [G.QUAD, G.MISTF], sky: [G.QUAD, G.SKYF], disc: [G.QUAD, G.DISCF], halo: [G.QUAD, G.HALOF], ink: [G.QUAD, G.INKF],
+    half: [G.QUAD, G.HALFF], most: [G.QUAD, G.MOSTF], blur: [G.QUAD, G.BLURF], settle: [G.QUAD, G.SETTLEF], fast: [G.QUAD, FASTF], sweep: [G.QUAD, SWEEPF], bright: [G.QUAD, G.BRIGHTF], gauss: [G.QUAD, G.GAUSSF], free: [G.QUAD, G.FREEF], ray: [G.QUAD, G.RAYF], dust: [G.DUSTV, G.DUSTF], final: [G.QUAD, G.finalF()], finalTorn: [G.QUAD, G.finalF(TORN)], walls: [G.QUAD, G.wallsF(TORN)],
   }).map(([name, sources]) => {
     const p = gl.createProgram()!, made_ = sources.map((s, i) => { const q = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER)!; gl.shaderSource(q, s); gl.compileShader(q); gl.attachShader(p, q); return q; });
     gl.linkProgram(p);
@@ -141,6 +142,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
         case gl.FLOAT_VEC2: gl.uniform2fv(q.at, list); break;
         case gl.FLOAT_VEC3: gl.uniform3fv(q.at, list); break;
         case gl.FLOAT_VEC4: gl.uniform4fv(q.at, list); break;
+        case gl.FLOAT_MAT3: gl.uniformMatrix3fv(q.at, false, list); break;
         case gl.FLOAT_MAT4: gl.uniformMatrix4fv(q.at, false, list); break;
       }
     }
@@ -282,10 +284,10 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   /** the photo's foot floats over the roof; what throws it, and what throws the words */
   const roof = inHouse([10, 244, 518]), FACE: V3 = [roof[0], roof[1] + 72 * Math.SQRT1_2 * SIZE * 1.42, roof[2]], THROWS_FACE = inHouse([10, 262, 518]), THROWS_SIGNAL = inHouse([40, 40, 540]);
   /** the camera's own three ways: the train's while it rides, the world's while it is held */
-  let lensed = fr0;
-  const lens = (a: number): void => { const r = a * FORTH; lensed = { ahead: about(fr0.ahead, r), up: about(fr0.up, r), out: about(fr0.out, r) }; };
+  let lensed = fr0, turnedBy = 0;
+  const lens = (a: number): void => { const r = a * FORTH; turnedBy = (a * 180) / Math.PI; lensed = { ahead: about(fr0.ahead, r), up: about(fr0.up, r), out: about(fr0.out, r) }; };
   const seen = (d: V3 | Vec): Vec => [0, 1, 2].map((i) => lensed.ahead[i] * d[0] + lensed.up[i] * d[1] + lensed.out[i] * d[2]);
-  const basis = (s: Shot): { fwd: Vec; right: Vec; up: Vec } => { const fwd = norm(seen(lookOf(s.yaw, s.pitch))), right = norm(cross(fwd, fr.up)); return { fwd, right, up: cross(right, fwd) }; };
+  const basis = (s: Pick<Shot, 'yaw' | 'pitch' | 'lean'>, by = 0): { fwd: Vec; right: Vec; up: Vec } => { const fwd = norm(seen(lookOf(s.yaw, s.pitch))), flat = norm(cross(fwd, fr.up)), [right, up] = rolled(flat, cross(flat, fwd), by - s.lean * leanOf(s.yaw, s.pitch, turnedBy)) as [Vec, Vec]; return { fwd, right, up }; };
   /** the ray through a place of the film's own frame, 0..1 */
   const through = (s: Shot, x: number, y: number): Vec => { const b = basis(s); return norm(add(add(b.fwd, b.right, (x * 2 - 1) * TALL * SHAPE), b.up, (1 - y * 2) * TALL)); };
   const last = STORY[9], CROWN = head.god.names.indexOf('crown');
@@ -402,7 +404,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   let drawnTurn = -1, over: Shot | null = null, still = false;
   /** THE FACTS stand in the space of their own stop, which rides with the train and keeps its heading in the world: its three ways, and where it is from the
    *  train's foot; the lens, and his face, as seen from there */
-  const factsAt = STORY[FACTS_AT], home = (d: V3 | Vec): Vec => [0, 1, 2].map((i) => fr0.ahead[i] * d[0] + fr0.up[i] * d[1] + fr0.out[i] * d[2]), factsWays = (() => { const f = norm(home(lookOf(factsAt.yaw, factsAt.pitch))), r = norm(cross(f, [...fr0.up])); return [r, cross(r, f), f]; })(), factsFrom = home(factsAt.eye);
+  const factsAt = STORY[FACTS_AT], home = (d: V3 | Vec): Vec => [0, 1, 2].map((i) => fr0.ahead[i] * d[0] + fr0.up[i] * d[1] + fr0.out[i] * d[2]), factsWays = (() => { const f = norm(home(lookOf(factsAt.yaw, factsAt.pitch))), r = norm(cross(f, [...fr0.up])); return [...rolled(r, cross(r, f), -factsAt.lean * leanOf(factsAt.yaw, factsAt.pitch, 0)), f] as Vec[]; })(), factsFrom = home(factsAt.eye);
   const factsL = new Float32Array(16), factsEye = new Float32Array(3), box = faceBoxes(head.god.names, body.blocks, his), faceNow = new Float32Array(48), factsOrigin = factsL.subarray(12, 15);
   factsWays.forEach((v, i) => factsL.set(v, i * 4)); factsL[15] = 1;
   let wide = 0, was = 0, saysBy = 1, laidBy = 1;
@@ -430,6 +432,8 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   }
   /** how much of the camera's haste is in the hand now, 0..1, and for how long still, s; the whole rounds the train has gone, as a held camera counts them */
   let rush = 0, moved = 0, rounds = 0, pressed = 0;
+  /** where the camera stood at the last picture, and how long the shutter stands open (shutter.ts) */
+  let stood_: Stand | null = null, open = OPEN;
   function hasten(dt: number): void { moved = Math.max(0, moved - dt); rush += ((moved > 0 ? 1 : 0) - rush) * (1 - Math.exp(-dt * 2.6)); }
   /** the picture coming apart on the way into the hole (breaks.ts), as this moment has it: round the hole's middle on the glass (0..1 from the bottom left) */
   const broken = new Float32Array(BREAKS_MOST * 8), tears = (x: number, y: number): Values => { const cell = Math.max(4, Math.round((16 * H) / 1080)); return { uBreaks: tell(flying, (s) => pullAt(s / FLIGHT), broken), uBreak: broken, uTears: [W / cell, H / cell], uMid: [x, y] }; };
@@ -446,9 +450,15 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     const lap = calm || still ? s.lap : lapAt(t);
     if (flying <= 0) pressed = lap;
     if (s.hold <= 0 || s.hold >= 1) rounds = Math.round(lap / 360);
-    ride((lap * Math.PI) / 180); lens(((lap - s.hold * (lap - 360 * rounds)) * Math.PI) / 180);
-    const eye = add(base, seen(add(s.eye, h.move)));
-    const flat = basis({ ...s, yaw: s.yaw + h.yaw, pitch: s.pitch + h.pitch }), { fwd } = flat, cr = Math.cos(h.roll), sr = Math.sin(h.roll), right = add(flat.right.map((v) => v * cr), flat.up, sr), up = add(flat.up.map((v) => v * cr), flat.right, -sr);
+    const aims = (q: { eye: V3 | readonly number[]; yaw: number; pitch: number; hold: number; lean: number }): { eye: Vec; fwd: Vec; right: Vec; up: Vec } => {
+      lens(((lap - q.hold * (lap - 360 * rounds)) * Math.PI) / 180);
+      return { eye: add(base, seen(add(q.eye as Vec, h.move))), ...basis({ yaw: q.yaw + h.yaw, pitch: q.pitch + h.pitch, lean: q.lean }, h.roll) };
+    };
+    ride((lap * Math.PI) / 180);
+    // (where the lens was as the shutter opened, by the camera's own going alone; the lens of now comes after it, for all that asks for it below)
+    const stands: Stand = { eye: s.eye, yaw: s.yaw, pitch: s.pitch, hold: s.hold, lean: s.lean, focal, t }, since_ = calm ? null : opened(stands, stood_, open), then = since_ && aims(since_);
+    stood_ = stands;
+    const { eye, fwd, right, up } = aims(s);
     const tx = W / 2 / px, ty = H / 2 / px, a = -(FAR + NEAR) / (FAR - NEAR), b = (-2 * FAR * NEAR) / (FAR - NEAR);
     for (let c = 0; c < 4; c++) { const x = c < 3 ? right[c] : -dot(right, eye), y = c < 3 ? up[c] : -dot(up, eye), z = c < 3 ? -fwd[c] : dot(fwd, eye); VP[c * 4] = x / tx; VP[c * 4 + 1] = y / ty; VP[c * 4 + 2] = a * z + (c === 3 ? b : 0); VP[c * 4 + 3] = -z; }
     const project = (p: Vec): [number, number, number] => { const d = add(p, eye, -1), z = dot(d, fwd); return [(dot(d, right) / z / tx) * 0.5 + 0.5, 0.5 - (dot(d, up) / z / ty) * 0.5, z]; };
@@ -537,7 +547,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
       skyKey = key; drawnTurn = disc;
       const cell = Math.max(0.73, (5 * U * 650) / (across * px));
       discFor(cell, disc % 1, g.fine, fwd, right, up, tx, ty, HX, HY);
-      paint(B.sky, P.sky, { ...common, uDepth: HI.t[2], uSS: g.ss, uMist: mist, uHole: sheets.hole, uDisc: turned_.t[0], uDiscAt: [cellsAt[0], cellsAt[1]], uHoleX: HX, uHoleY: HY, uTone: head.tone, uAt: head.at, uLens: [tx, ty], uHoleK: s.hole, uCell: cell, ...UNIVERSE });
+      paint(B.sky, P.sky, { ...common, uDepth: HI.t[2], uSS: g.ss, uMist: mist, uHole: sheets.hole, uDisc: turned_.t[0], uDiscAt: [cellsAt[0], cellsAt[1]], uHoleX: HX, uHoleY: HY, uTone: head.tone, uAt: head.at, uLens: [tx, ty], uHoleK: s.hole, uNight: NIGHT, uHalo: halo.t[0], uCell: cell, ...UNIVERSE });
     }
 
     // ---- all of it in one, inked; then out of focus
@@ -554,20 +564,30 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
 
     told?.light(HI.t[2], NEAR, FAR, g.ss, calm);
 
+    // ---- the shutter: only while the camera goes (`pic` is done with by now, `most` too)
+    let shot = B.out;
+    if (then && since_) {
+      const gone = add(eye, then.eye, -1), T = [then.right, then.up, then.fwd], turned = [right, up, fwd].flatMap((v) => T.map((q) => dot(q, v))), was = since_.focal * cssK;
+      const by: Values = { uDepth: HI.t[2], uCloud: B.cloud.t[0], uCloudZ: B.cloud.t[1], uNF: [NEAR, FAR], uLens: [tx, ty], uWas: [W / 2 / was, H / 2 / was], uSize: [W, H], uTurn: new Float32Array(turned), uGone: T.map((q) => dot(q, gone)), uLongest: LONGEST * W };
+      paint(B.most, P.fast, by); paint(B.pic, P.sweep, { ...by, uA: B.out.t[0], uMost: B.most.t[0], uN: Math.ceil(g.taps * 0.4) }); shot = B.pic;
+    }
+
     // ---- the glass: what glows spreads, the hole streams
     const soften = (from: Target, by: Target, to: Target, r: number): void => { const n = Math.min(10, Math.ceil(r * 1.25 + 0.5)); paint(by, P.gauss, { uA: from.t[0], uDir: [1 / from.w, 0], uR: r, uN: n }); paint(to, P.gauss, { uA: by.t[0], uDir: [0, 1 / by.h], uR: r, uN: n }); };
-    paint(B.q0, P.bright, { uA: B.out.t[0], uT: 0.62 }); soften(B.q0, B.q1, B.q2, 1.5 * U); paint(B.e0, P.gauss, { uA: B.q0.t[0], uDir: [1 / B.q0.w, 0], uR: 1.2, uN: 1 }); soften(B.e0, B.e1, B.e0, 3.6 * U); paint(B.s0, P.gauss, { uA: B.e0.t[0], uDir: [1 / B.e0.w, 0], uR: 1.2, uN: 1 }); soften(B.s0, B.s1, B.s0, 5.2 * U);
+    paint(B.q0, P.bright, { uA: shot.t[0], uT: 0.62 }); soften(B.q0, B.q1, B.q2, 1.5 * U); paint(B.e0, P.gauss, { uA: B.q0.t[0], uDir: [1 / B.q0.w, 0], uR: 1.2, uN: 1 }); soften(B.e0, B.e1, B.e0, 3.6 * U); paint(B.s0, P.gauss, { uA: B.e0.t[0], uDir: [1 / B.e0.w, 0], uR: 1.2, uN: 1 }); soften(B.s0, B.s1, B.s0, 5.2 * U);
     paint(B.k0, P.gauss, { uA: B.q0.t[0], uDir: [1 / B.k0.w, 0], uR: 17 * U, uN: Math.ceil(19 * U) }); paint(B.k1, P.gauss, { uA: B.k0.t[0], uDir: [0, 1 / B.k0.h], uR: 1.3, uN: 1 });
     // (the beams only where the hole is before the lens)
     if (beams > 0) { paint(B.r0, P.free, { uSky: B.sky.t[0], uCloud: B.cloud.t[0], uDepth: HI.t[2], uNF: [NEAR, FAR] }); paint(B.r1, P.ray, { uA: B.r0.t[0], uAt: [h2[0], 1 - h2[1]], uAsp: W / H, uDisc: discR, uT: calm ? 0 : t, uN: g.rays }); soften(B.r1, B.r0, B.r1, 1.6); }
-    paint(null, u < 0 ? P.final : P.finalTorn, { ...(u < 0 ? null : tears(h2[0], 1 - h2[1])), uA: B.out.t[0], uB1: B.q2.t[0], uB2: B.e0.t[0], uB3: B.s0.t[0], uStreak: B.k1.t[0], uRays: B.r1.t[0], uGlass: [(0.01 + 0.03 * glass) * (0.35 + 0.65 * rim), (0.01 + 0.03 * glass) * rim], uGrade: [0.42, 0.18, 1.12, 1.04], uShade: s.shade, uLight: s.light, uAsp: H / W, uVeil: s.veil, uRayK: (0.7 + 0.5 * glass) * beams, uDark: 1 - ease(fallen * 1.9) });
+    paint(null, u < 0 ? P.final : P.finalTorn, { ...(u < 0 ? null : tears(h2[0], 1 - h2[1])), uA: shot.t[0], uB1: B.q2.t[0], uB2: B.e0.t[0], uB3: B.s0.t[0], uStreak: B.k1.t[0], uRays: B.r1.t[0], uGlass: [(0.01 + 0.03 * glass) * (0.35 + 0.65 * rim), (0.01 + 0.03 * glass) * rim], uGrade: [0.42, 0.18, 1.12, 1.04], uShade: s.shade, uLight: s.light, uAsp: H / W, uVeil: s.veil, uRayK: (0.7 + 0.5 * glass) * beams, uDark: 1 - ease(fallen * 1.9) });
     // (the disc's light begins to stream past before the ring is reached: the hole itself is black, and most of the picture with it by then)
     if (flying > STREAMS) walls(t, fallen, ease((flying - STREAMS) / 1.6));
   }
   /** THE DISC'S CELLS, kept until it turns by a dot, the lens draws it larger or shows a part of it that is not there yet: which cells can be seen is
    *  asked of the picture's four corners, with some to spare for the sway of the hand. */
   let turned_ = target(1, 1, TWO), cellsAt = [0, 0, 0, 0], discKey = '';
-  targets.pop(); // (it is not one of the picture's own: a new size of the picture leaves it)
+  const halo = target(66, 50, HALF);
+  targets.pop(); targets.pop(); // (they are not the picture's own: a new size of the picture leaves them)
+  paint(halo, P.halo, { uHole: sheets.hole });
   function discFor(cell: number, turn: number, fine: boolean, fwd: Vec, right: Vec, up: Vec, tx: number, ty: number, HX: Vec, HY: Vec): void {
     const all = [Math.ceil(holeSize[0] / cell) + 1, Math.ceil(holeSize[1] / cell) + 1], lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
     for (const [x, y] of [[-tx, -ty], [tx, -ty], [-tx, ty], [tx, ty]]) {
@@ -712,7 +732,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   };
   measure();
   // (the flight's own two programs are used once now: the first use of one can hold a frame, and there it would be seen)
-  { const dot_ = target(1, 1, RGBA); gl.bindTexture(gl.TEXTURE_2D, null); for (const p of [P.finalTorn, P.walls]) paint(dot_, p, { uSize: [1, 1], uCell: 1 }); targets.pop(); gl.deleteFramebuffer(dot_.f); gl.deleteTexture(dot_.t[0]); }
+  { const dot_ = target(1, 1, RGBA); gl.bindTexture(gl.TEXTURE_2D, null); for (const p of [P.finalTorn, P.walls, P.fast, P.sweep]) paint(dot_, p, { uSize: [1, 1], uCell: 1 }); targets.pop(); gl.deleteFramebuffer(dot_.f); gl.deleteTexture(dot_.t[0]); }
   void bearComes.then((b) => {
     if (b && P.bear && P.bearShade && !ended && !gl.isContextLost()) {
       bear = openBear((name, v) => { set(P[name], v); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }, texture(0, 0, b, ONE), texture(64, 1, inksOf()), pinned ? undefined : openLaps((Math.random() * 2 ** 32) >>> 0));
@@ -725,6 +745,6 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   });
   gl.getError();
   // (for the checks, as rvlWorld is for the floor)
-  (window as unknown as { rvlFilm?: unknown }).rvlFilm = { stage, state: () => ({ grade, slowed, w: W, h: H, facts: fx ? fx.ride.u : null, card: +card.toFixed(2), shown, place, flying, error: gl.getError(), disc: drawnTurn, lens: fit, bear: bear?.now }), get bear() { return bear; }, at: (t: number, p?: number, f = -1, as: Shot | null = null) => { stage.run(false); framing.settle(); over = as; still = !!as; rush = 0; clock = t; flying = f; if (p !== undefined) { place = p; bound = Math.round(p); } paintOne(); }, still: () => { paintOne(); return canvas.toDataURL('image/png'); } };
+  (window as unknown as { rvlFilm?: unknown }).rvlFilm = { stage, state: () => ({ grade, slowed, w: W, h: H, facts: fx ? fx.ride.u : null, card: +card.toFixed(2), shown, place, flying, error: gl.getError(), disc: drawnTurn, lens: fit, bear: bear?.now }), get bear() { return bear; }, set open(v: number) { open = v; }, at: (t: number, p?: number, f = -1, as: Shot | null = null) => { stage.run(false); framing.settle(); over = as; still = !!as; rush = 0; clock = t; flying = f; if (p !== undefined) { place = p; bound = Math.round(p); } paintOne(); }, still: () => { paintOne(); return canvas.toDataURL('image/png'); } };
   return stage;
 }

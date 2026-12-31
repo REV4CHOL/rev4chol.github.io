@@ -180,9 +180,9 @@ export function faceWidth(k: number, room: number, u: number, dots = FACE_DOTS):
  *  these stops, so it is never seen to go from one to the next.) */
 export const faceShift = (place: number): readonly [number, number, number] => (place < 3 ? [-8.8, 7.6, -1] : place < 7 ? [15.4, -2.4, 0] : [-0.8, 0, 0]);
 /** The same on any way: on a leap from one scene that has the photo to another it glides from its one place to the other. */
-export function shiftOn(w: Way): readonly [number, number, number] {
-  if (!w.leap) return faceShift(w.at);
-  const a = shiftOn(w.leap.from), b = faceShift(w.to), k = eased(w.leap.t);
+export function shiftOn(w: Way, shift = faceShift): readonly [number, number, number] {
+  if (!w.leap) return shift(w.at);
+  const a = shiftOn(w.leap.from, shift), b = shift(w.to), k = eased(w.leap.t);
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 }
 

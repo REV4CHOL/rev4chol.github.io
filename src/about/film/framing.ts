@@ -7,7 +7,7 @@
  *  tablet's window, on its side lower: there the header and the row of the stops take half of its height, so the boxes are kept between those two as well.
  *  Pure; no DOM. */
 import { SMALL, LENS } from './facts-ride';
-import { eased as smooth, FACE_DOTS, filmFrame, shiftOn, SUB_LINE, type Frame, type Way } from './plan';
+import { eased as smooth, FACE_DOTS, faceShift, filmFrame, shiftOn, SUB_LINE, type Frame, type Way } from './plan';
 import { lookOf, STORY, type Shot, type V3 } from './story';
 
 /** The tangent of half the height the film's lens sees (stage.ts, TALL). */
@@ -26,12 +26,12 @@ interface Kept { box: Box; edge: number; words?: true; cue?: true; ahead?: true;
 /** WHAT IS WHOLE AT EACH STOP. Measured from the building, him and the hole themselves; tests/about-film-framing.test.ts looks that the things named are in
  *  their boxes, and the boxes in every window, all the way round the lap. */
 export const KEPT: readonly Kept[] = [
-  /* his face as the film opens on it, the photo, the sign */ { box: [-0.41, 0.3, -0.4, 0.143], edge: 36, cue: true, upright: [-0.41, 0.3, -0.445, 0.143], side: [-0.41, 0.61, -0.3, 0.143] },
-  /* the building down to its foot, its sign, the photo, his great eye over them */ { box: [-0.361, 0.181, -0.417, 0.39], edge: 40, cue: true, upright: [-0.361, 0.181, -0.417, 0.47], side: [-0.361, 0.181, -0.417, 0.29] },
+  /* his face as the film opens on it, the photo, the sign */ { box: [-0.41, 0.356, -0.42, 0.143], edge: 36, cue: true, upright: [-0.41, 0.332, -0.462, 0.143], side: [-0.41, 0.64, -0.316, 0.143] },
+  /* the building down to its foot, its sign, the photo, his great eye over them */ { box: [-0.361, 0.236, -0.417, 0.39], edge: 40, cue: true, upright: [-0.361, 0.215, -0.417, 0.47], side: [-0.361, 0.236, -0.417, 0.29] },
   /* the dark room, from the long picture to the wall's end */ { box: [-0.42, 0.335, -0.154, 0.29], edge: 20, words: true, roof: 0.335 },
   /* the cutting room */ { box: [-0.373, 0.39, -0.188, 0.197], edge: 20, words: true },
   /* the hall of the eye, and the board under it */ { box: [-0.373, 0.385, -0.229, 0.136], edge: 20, words: true },
-  /* his face, the photo, the sign */ { box: [-0.246, 0.486, -0.375, 0.1], edge: 40, words: true, side: [-0.246, 0.486, -0.27, 0.1] },
+  /* his face, the photo, the sign */ { box: [-0.246, 0.53, -0.432, 0.1], edge: 40, words: true, side: [-0.246, 0.53, -0.322, 0.1] },
   /* CREATIVE and its four rooms */ { box: [-0.379, 0.372, -0.27, 0.32], edge: 36 },
   /* TECHNICAL and its four rooms */ { box: [-0.334, 0.314, -0.274, 0.286], edge: 36 },
   /* the hole's black and the ring round it, the facts on its disc before it (they are laid out for the lens it has here: facts-ride.ts) */ { box: [-0.2, 0.462, -0.28, 0.33], edge: 8, ahead: true, side: [-0.2, 0.462, -0.32, 0.33] },
@@ -107,15 +107,17 @@ export function swung(s: Shot, yaw: number, pitch: number): Shot {
   return { ...s, yaw: s.yaw + yaw, pitch: s.pitch + pitch, sharp: (s.sharp * away(s.yaw + yaw, s.pitch + pitch)) / away(s.yaw, s.pitch) };
 }
 
-/** WHERE THE PHOTO HANGS (plan.ts, shiftOn) in an upright window: at the first stop the film opens on his great eye, and the photo hangs lower, beside the
- *  building instead of before the eye; it goes up on the way to the second. On an upright phone, where it is larger beside the eye, a little lower still; on a phone on its
- *  side there is no lower: there it hangs in the open sky on the sign's other side, over the roof it comes from, and goes over to its own on the way to the second. */
-const LOWER = 14.5, LOWER_YET = 22, ACROSS: readonly [number, number, number] = [36, -2, 1];
-const lowered = (w: Way): number => (w.leap ? mix(lowered(w.leap.from), lowered({ ...w, at: w.to, leap: null }), smooth(w.leap.t)) : w.at < 1 ? smooth(1 - clamp(w.at)) : 0);
+/** WHERE THE PHOTO HANGS (plan.ts, shiftOn): never before his great eye, which looks straight at the camera as the film opens.
+ *   - A window wider than high: in the open sky on the sign's other side, over the roof it comes from.
+ *   - An upright one has no room there: at the first stop it hangs lower, beside the building and under the eye (on a phone, where it is larger beside the eye, a little
+ *     lower still), and goes up on the way to the second. */
+const LOWER = 14.5, LOWER_YET = 22, /** and so much of that a phone keeps at the second stop, clear of his eye there */ STAYS = 0.3, /** on the other side: so far from the mark over the roof; and on a phone, whose header is near, so much lower at the second stop */ ACROSS = 33.5, SINKS = 10;
+const across = (sinks: number) => (place: number): readonly [number, number, number] => (place < 3 ? [ACROSS, -2 + sinks * smooth(clamp(place)), 1] : faceShift(place));
+const lowered = (w: Way, stays: number): number => (w.leap ? mix(lowered(w.leap.from, stays), lowered({ ...w, at: w.to, leap: null }, stays), smooth(w.leap.t)) : w.at < 1 ? mix(stays, 1, smooth(1 - clamp(w.at))) : stays * smooth(1 - clamp(w.at - 1)));
 export function hangsOn(w: Way, upright: boolean, phone?: Frame['phone']): readonly [number, number, number] {
-  const [right, down, end] = shiftOn(w), k = lowered(w);
-  if (phone?.side) return [mix(right, ACROSS[0], k), mix(down, ACROSS[1], k), mix(end, ACROSS[2], k)];
-  return [right, upright ? down + (phone ? LOWER_YET : LOWER) * k : down, end];
+  if (!upright) return shiftOn(w, across(phone ? SINKS : 0));
+  const [right, down, end] = shiftOn(w);
+  return [right, down + (phone ? LOWER_YET : LOWER) * lowered(w, phone ? STAYS : 0), end];
 }
 
 /* ------------------------------------------------------------------------------------ the lens as it is now -- */

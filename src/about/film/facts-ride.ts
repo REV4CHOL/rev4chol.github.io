@@ -8,7 +8,7 @@
  *   - THE WAY IN AND OUT is a spiral out of the hole's middle and back into it. While his face stands before the hole they are really behind him: a place
  *     six times as far and six times as large looks the same, and he hides it; where the sky beside him is open they are near again, which nobody sees.
  *  All places are in the lens's own space at rest at this stop: right, up, ahead, in the film's dots. Nothing is made anew in a frame. */
-import { HOLE, lookOf, STORY } from './story';
+import { HOLE, leanOf, lookOf, rolled, STORY } from './story';
 
 /** the stop they stand at */
 export const FACTS_AT = 8;
@@ -31,7 +31,7 @@ const turned = (v: V, about: V, a: number): V => { const c = Math.cos(a), s = Ma
 
 /* ---------------------------------------------------------------- the disc, come out to us */
 /** the way to the hole's middle, through this stop's lens */
-export const TO_HOLE: V = (() => { const f = lookOf(STORY[FACTS_AT].yaw, STORY[FACTS_AT].pitch) as V, r = norm(cross(f, [0, 1, 0])), u = cross(r, f); return norm([dot(HOLE, r), dot(HOLE, u), dot(HOLE, f)]); })();
+export const TO_HOLE: V = (() => { const { yaw, pitch, lean } = STORY[FACTS_AT], f = lookOf(yaw, pitch) as V, r0 = norm(cross(f, [0, 1, 0])), [r, u] = rolled(r0, cross(r0, f), -lean * leanOf(yaw, pitch, 0)) as [V, V]; return norm([dot(HOLE, r), dot(HOLE, u), dot(HOLE, f)]); })();
 const FAR = 240;
 export const MID: V = [TO_HOLE[0] * FAR, TO_HOLE[1] * FAR, TO_HOLE[2] * FAR];
 /** its axis, and its two ways in the plane: towards us, and to the right */
@@ -92,7 +92,7 @@ export const lot = (n: number): number => { const s = Math.sin(n * 91.345 + 7.13
 
 /* ---------------------------------------------------------------- his face, and the room it leaves */
 /** the gap kept to his face, to the window's edge, and how softly they begin to give way, radians */
-const GAP = 2 * RAD, EDGE = 1.6 * RAD, SOFT = 3 * RAD;
+const GAP = 2.55 * RAD, EDGE = 1.8 * RAD, SOFT = 3 * RAD;
 /** the smallest a line ever is (only in a window about as tall as wide, while his face fills it) */
 const LEAST = 0.03;
 /** THE LEAP, by how far his face has come, radians of the lens: a letter's own, from the first to the last of a line, and from line to line */
@@ -244,7 +244,7 @@ export function openRide(lines: readonly RideLine[], glyphs: readonly RideGlyph[
   /* ---- the call and the way out */
   /** while his face is in the picture they come and go on its open side, and behind him */
   function choose(way: number): void {
-    hides = Math.abs(centre) < 26 * RAD;
+    hides = Math.abs(centre) < 30 * RAD;
     hand = centre < -26 * RAD || centre > 60 * RAD ? way : centre > 0 && !past ? -1 : 1;
   }
   function step(dt: number, place: number, to: number): void {
