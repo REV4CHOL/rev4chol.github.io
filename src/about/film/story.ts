@@ -63,21 +63,26 @@ export function stop({ eye, look, focus, ...more }: Stop): Shot {
 /** in front of a room: its own lamp, its edges burning, the rest of the house asleep */
 const inside = { rim: 2.3, line: 1.8, veil: 0.5, near: 9, sign: 0.3, soft: 7, dark: [0.88, 0.62, 0.6, 0.7] as const, warm: 0.8 };
 const skills = { ...inside, sign: 0.75, soft: 8, dark: [0.88, 0.62, 0.6, 0.75] as const, warm: 0.6 };
-const OPEN: V3 = [-86, 102, 118], TRACKING: V3 = [-122, 94, 108], DISC_EYE: V3 = [-90, 162, 122];
+const ROOFS: V3 = [-86, 102, 118], TRACKING: V3 = [-122, 94, 108], DISC_EYE: V3 = [-90, 162, 122];
 const away = (from: V3, yaw: number, pitch: number): V3 => { const d = lookOf(yaw, pitch); return [from[0] + 100 * d[0], from[1] + 100 * d[1], from[2] + 100 * d[2]]; };
 
 /** THE TRAIN RUNS BY ITSELF (owner, 2026-12-30: "I want our cutscene stops to just keep playing, while the train just keep running on its own, never
  *  waiting for any cutscenes"): WORK's own speed, for ever, whatever stop the visitor is at. A lap takes 66 s: up to his face, along his side, behind his
- *  back, through the eclipse (he stands before the hole at about 325 degrees), and again. The film opens a little before he and the hole stand best. */
+ *  back, through the eclipse (he stands before the hole at about 325 degrees), and again. */
 const ROUND = 527, BEGINS = -16;
 export const LAP_SECS = (2 * Math.PI * ROUND) / SPEED;
 export const lapAt = (t: number): number => BEGINS + (360 * t) / LAP_SECS;
+/** WHERE THE TRAIN IS AS THE PAGE BOOTS, by the film's clock, s (owner, 2026-12-31, with a picture of it: "I want About page to start from this angle first, like the train
+ *  start here whenever About page boot up"): his great green eye goes by on the left, the hole's light breaks out behind his head, and ten seconds on he stands
+ *  before the hole. With MOTION OFF the first stop stands at that place of the lap. */
+export const STARTS = 55.2;
+const STARTS_LAP = Math.round(lapAt(STARTS)) - 360;
 
 /** THE TEN STOPS: ten cameras that go with it (owner, 2026-12-30: "I want us to ACTUALLY go behind the GOD, like bruh go circle loop around the GOD and
  *  the entire universe surrounding us"). */
 export const STORY: readonly Shot[] = [
-  /* the whole building */ stop({ lap: 0, eye: OPEN, look: [14, 48, -30], focus: [150, 150, 380], soft: 9, rooms: all(1.35), line: 1.4, face: 1 }),
-  /* up to him */ stop({ lap: 9, eye: [-98, 78, 104], look: [-6, 98, -46], focus: [130, 130, 520], soft: 8, rooms: all(1.35), face: 1 }),
+  /* up to him: the film opens here */ stop({ lap: STARTS_LAP, eye: [-98, 78, 104], look: [-6, 98, -46], focus: [130, 130, 520], soft: 8, rooms: all(1.35), face: 1 }),
+  /* the whole building */ stop({ lap: 0, eye: ROOFS, look: [14, 48, -30], focus: [150, 150, 380], soft: 9, rooms: all(1.35), line: 1.4, face: 1 }),
   /* the dark room */ stop({ ...inside, lap: 44, eye: inHouse([196, 462, 462]), look: inHouse([134, 216, 438]), focus: [110, 236, 455], rooms: lit(['grade'], 0.22), lamp: lampAt([96, 226, 462], 70, [2.6, 0.95, 0.42]), light: [1.12, 0.98, 0.86], shade: [0.95, 0.85, 1.1] }),
   /* the cutting room */ stop({ ...inside, lap: 82, eye: inHouse([486, 250, 376]), look: inHouse([230, 118, 350]), focus: [250, 110, 350], rooms: lit(['cut'], 0.2), lamp: lampAt([236, 104, 356], 80, [0.95, 0.5, 0.22]), light: [1.08, 0.99, 0.9], shade: [0.9, 0.88, 1.1] }),
   /* the eye */ stop({ ...inside, lap: 112, eye: inHouse([500, 236, 290]), look: inHouse([230, 112, 262]), focus: [250, 110, 262], rooms: lit(['hall'], 0.22), lamp: lampAt([236, 104, 266], 70, [0.28, 0.95, 1.35]), light: [0.92, 1.03, 1.08], shade: [0.75, 0.95, 1.12], warm: 0.25 }),

@@ -28,6 +28,8 @@ export interface FilmStage {
   readonly heard: Heard;
   /** the facts stand in the picture as letters; if not, the page says them in plain text */
   readonly told: boolean;
+  /** the train waits where it is: the loading screen still stands over it (page.ts) */
+  held: boolean;
   /** the photo's light and the board's, or null for none; `place` is called once a frame when the marks are known, before anything is painted */
   glow: Glow | null; place: (() => void) | null; readonly sky: Sky;
   /** after every frame drawn */

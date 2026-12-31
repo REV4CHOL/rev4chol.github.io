@@ -177,11 +177,9 @@ placeholders — replace them with your real photos.**
   photo). Make it about 1440 × 1800 and strip its metadata (camera,
   location) before committing: the repo is public.
   On a PC, where ABOUT is a film, the same file stands over the roof as a
-  projection, lit by the scene. A new photo needs nothing else there: only the
-  thin light along the outline of the person belongs to the photo of 2026-11
-  (that outline was drawn by hand over it), and it is left out by itself with
-  any other. Glitches keep off the face: with a new photo, off the middle of the
-  picture a little above its half, so keep the face about there.
+  projection, lit by the scene. A new photo needs nothing else there. Glitches
+  and the scene's haze keep off the face: with a new photo, off the middle of
+  the picture a little above its half, so keep the face about there.
   No portrait = the frame stays black and says AWAITING SUBJECT.
 - The rings, the corner ticks and the SUBJ tag stand around the picture,
   the caption under it. (The old ABOUT archive, `about-old.html`, still runs

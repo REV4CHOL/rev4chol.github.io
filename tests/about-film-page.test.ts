@@ -385,7 +385,7 @@ describe('one ABOUT is shown', () => {
     const at = entry.indexOf('if (film) {'), block = entry.slice(at, entry.indexOf('armPosterLock(', at));
     expect(block).toMatch(/try \{[\s\S]*mountFilm\(site, about\);\s*return;\s*\} catch \(e\) \{[\s\S]*classList\.remove\('rvl-film'\)/);
   });
-  it("two pointer-gated blocks, a tablet's: the finger's width of the row's buttons, and its hands (about-film-framing.test.ts)", () => expect(css.match(/\(pointer:[^)]*\)/g)).toEqual(['(pointer: coarse)', '(pointer: coarse)']));
+  it("three pointer-gated blocks, a tablet's: the finger's width of the row's buttons, its hands, and where the invitation stands on its side (about-film-framing.test.ts)", () => expect(css.match(/\(pointer:[^)]*\)/g)).toEqual(['(pointer: coarse)', '(pointer: coarse)', '(pointer: coarse)']));
 });
 
 describe('the two holograms are laid out seldom', () => {

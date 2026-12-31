@@ -69,9 +69,9 @@ describe('every pointer-gated block says what a narrow PC window does with it', 
     expect(marks.filter((m) => m.includes(' layout '))).toEqual(LAYOUT);
   });
 
-  it('everything else is touch, left as it is (20)', () => {
+  it('everything else is touch, left as it is (21)', () => {
     const touch = marks.filter((m) => m.includes(' touch '));
-    expect(touch).toHaveLength(20);
+    expect(touch).toHaveLength(21);
     // (two marks of one sheet can read the same, so the sheets that have such twins are counted)
     expect(touch.filter((t) => t.startsWith('project.css '))).toHaveLength(4);
     expect(touch.filter((t) => t.startsWith('about.css '))).toHaveLength(0);

@@ -85,7 +85,7 @@ function blinking(i: number, frame: number): number {
 }
 
 /* ---------------------------------------------------------------- the plan */
-/** ALL OF THEM TURN TO ONE THING twice a lap: the first time a few seconds after the film opens, when he is seen best. Each time it may come `SLACK` s
+/** ALL OF THEM TURN TO ONE THING twice a lap, as he is seen best: the first time a little over a quarter of a minute after the film opens. Each time it may come `SLACK` s
  *  sooner or later; they turn within `TURNED` s of each other, and hold it `HOLD` s and up to `HOLD_MORE` longer. */
 const EVERY = LAP_SECS / 2, FIRST = 6.2, SLACK = 3.4, TURNED = 0.42, THERE = 0.85, HOLD = 4, HOLD_MORE = 1.4, PARTS = 0.9;
 /** His head is slower than his eyes: it is on its way so long before them and comes so long after them, s. Then an act begins. */

@@ -5,7 +5,7 @@
  *  own frame times choose how fine (`GRADES`), down at once and up slowly. Owner, 2026-12-30: "minimize memory use, and ensure it runs
  *  on weaker devices": the buffers are the size of the picture, no larger than the grade says, and all of it goes when the film ends. */
 import { partAt } from '../../works/overseer/city-plan';
-import { roadsOf, seenOf } from './traffic';
+import { rideAt, ridersOf } from './traffic';
 import type { AboutFact } from '../../lib/content';
 import { hardwareCeiling, quality, startTier, type Device } from '../../lib/quality';
 import type { FilmStage, Mark, OpenStage, Sky } from './contract';
@@ -24,7 +24,7 @@ import { crawled, CRAWLS, opensAt } from './tablet';
 import { EYES, openGaze } from './gaze';
 import { blocksOf, carrierOf, faceBoxes, middles, openRig, swell, turningAt } from './rig';
 import * as G from './shaders';
-import { FALL, FLIGHT, HOLE, SIZE, STORY, beamsAt, flightAt, goneBy, handheld, inHouse, lapAt, lookOf, onHim, shotAt, sideOf, SOFT_ON_HIM, type Shot, type V3 } from './story';
+import { FALL, FLIGHT, HOLE, SIZE, STORY, beamsAt, flightAt, goneBy, handheld, inHouse, lapAt, lookOf, onHim, shotAt, sideOf, SOFT_ON_HIM, STARTS, type Shot, type V3 } from './story';
 import { loadWorld, UNIT, type Picture, type World } from './world';
 import { everyNth, middle } from './pace';
 import { wholeWalls } from './walls';
@@ -229,7 +229,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   /** everybody in its rooms and on its roof */
   const life = openLife(head, world.pictures.life, painted?.tops), living = loose(life.pieces, gl.DYNAMIC_DRAW);
   const empty = gl.createVertexArray()!;
-  const poses = new Int16Array(world.data.slice(head.poses, head.poses + (head.bones.length - head.plates.length) * 64 * 12 * 2)), roads = roadsOf(poses, head.bones.slice(head.plates.length), UNIT);
+  const poses = new Int16Array(world.data.slice(head.poses, head.poses + (head.bones.length - head.plates.length) * 64 * 12 * 2)), riders = ridersOf(poses, UNIT);
   const holeSize = [world.pictures.hole.width, world.pictures.hole.height], size = head.vis.size, sheets = {} as Record<Picture, WebGLTexture>;
   // (the large ones: one at a time)
   for (const [n, b] of Object.entries(world.pictures) as [Picture, ImageBitmap][]) { await breath(); sheets[n] = texture(0, 0, b, n === 'city' || n === 'track' ? PAIR : RGBA, n === 'tower' || n === 'clouds'); b.close(); }
@@ -325,10 +325,11 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     for (let i = 0; i < 4; i++) for (let r = 0; r < 3; r++) round[r * 4 + i] = rideM[i * 4 + r];
     for (let i = 0; i < plates; i++) { const q = head.plates[i]; for (let r = 0; r < 3; r++) { local[r * 4] = q[r]; local[r * 4 + 1] = q[3 + r]; local[r * 4 + 2] = q[6 + r]; local[r * 4 + 3] = q[9 + r]; } ridesAt(B_CITY + i); }
     for (let i = plates; i < head.bones.length; i++) {
-      const q = head.plates[head.bones[i]];
+      const q = head.plates[head.bones[i]], rider = riders[i - plates];
+      // (the trams and the boats have ways of their own here)
+      if (rider) { rideAt(rider, t, head.plates, local); ridesAt(B_CITY + i); continue; }
       partAt(poses, i - plates, t, part, 0);
-      const seen = seenOf(roads[i - plates], part[3], head.half[i]);
-      for (let c = 0; c < 4; c++) { const m = c < 1 ? seen : c < 3 ? 1 : 1 / 0.4, a = part[c] * m, b = part[4 + c] * m, d = part[8 + c] * m; for (let r = 0; r < 3; r++) local[r * 4 + c] = q[r] * a + q[3 + r] * b + q[6 + r] * d + (c < 3 ? 0 : q[9 + r] - fr0.up[r] * head.low[i]); }
+      for (let c = 0; c < 4; c++) { const m = c < 3 ? 1 : 1 / 0.4, a = part[c] * m, b = part[4 + c] * m, d = part[8 + c] * m; for (let r = 0; r < 3; r++) local[r * 4 + c] = q[r] * a + q[3 + r] * b + q[6 + r] * d + (c < 3 ? 0 : q[9 + r] - fr0.up[r] * head.low[i]); }
       ridesAt(B_CITY + i);
     }
   }
@@ -347,7 +348,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const pinned = /[?&]film-grade=(\d)/.exec(location.search), asked_ = pinned ?? /[?&]film-open=(\d)/.exec(location.search);
   if (asked_) grade = Math.min(ceiling, +asked_[1]);
   if (pinned) ceiling = grade;
-  let place = 0, bound = 0, leaping: Shot | null = null, leapt: Fit | null = null, flying = -1, clock = 0, skyKey = '';
+  let place = 0, bound = 0, leaping: Shot | null = null, leapt: Fit | null = null, flying = -1, clock = STARTS, skyKey = '';
   /** px of the picture a CSS px takes at a grade: never more than the screen has. (A tablet's grade is the px of its window's short side: as many of them
    *  upright as on its side, so that a turn changes nothing of the load) */
   const finer = (g: number): number => Math.min(window.devicePixelRatio || 1, GRADES[g].wide / SHAPE / (tablet ? Math.min(boxW, boxH) : 2 * TALL * composed), 4096 / boxW);
@@ -627,7 +628,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     if (before && ++since < every) return;
     since = 0;
     before = now;
-    clock += Math.min(dt, 100) / 1000;
+    if (!stage.held) clock += Math.min(dt, 100) / 1000;
     if (flying >= 0) flying += Math.min(dt, 50) / 1000;
     hasten(Math.min(dt, 100) / 1000);
     judge(dt, now); readCard();
@@ -647,7 +648,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const lost = (): void => { stage.run(false); if (!ended) stage.onLost?.(); };
   canvas.addEventListener('webglcontextlost', lost);
   const stage: FilmStage = {
-    canvas, marks, heard: ears, told: !!fx, get turned() { const l = calm ? 0 : lapAt(clock); return l - 360 * Math.round(l / 360); }, glow: null, place: null, sky: sky_, onFrame: null, onLost: null, onTired: null,
+    held: false, canvas, marks, heard: ears, told: !!fx, get turned() { const l = calm ? 0 : lapAt(clock); return l - 360 * Math.round(l / 360); }, glow: null, place: null, sky: sky_, onFrame: null, onLost: null, onTired: null,
     frame(fits) { framing.set(fits, clock); },
     go(to, stop = Math.round(to), shot, lens) { const at = clamp(to, 0, STORY.length - 1); if (at !== place) moved = 0.15; place = at; bound = stop; leaping = shot ?? null; leapt = lens ?? null; if (calm && !going) requestAnimationFrame(() => paintOne()); },
     resize() { if (ended || gl.isContextLost()) return; if (measure() || !going) paintOne(); },
