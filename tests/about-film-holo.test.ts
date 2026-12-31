@@ -85,7 +85,7 @@ describe('the person is never cut out of the room', () => {
     expect(holo).not.toMatch(/OUTLINE|quadraticCurveTo/);
     expect(SHEETF).toContain('vec2 uv = uv0;'); // (the person and the room behind lie in one plane: nothing slides against the other)
   });
-  it('as much of the world shows through the room as through the coat', () => { expect(SHEETF).toContain('A = there * mix(mix(0.94, 0.985, max(uBack, hush)), 1.0, own);'); });
+  it('as much of the world shows through the room as through the coat', () => { expect(SHEETF).toContain('A = there * mix(mix(0.972, 0.99, max(uBack, hush)), 1.0, own);'); });
   it('the face\'s own colours go over into the scene\'s over more than a head\'s width, not along a line', () => {
     const [, from, to] = /float mine\(vec2 uv\) \{ return 1\.0 - smoothstep\(([\d.]+), ([\d.]+),/.exec(SHEETF)!;
     expect((Number(to) - Number(from)) * FACE[2]).toBeGreaterThan(0.2);

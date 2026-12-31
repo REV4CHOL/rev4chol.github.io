@@ -22,8 +22,8 @@ interface Kept { box: Box; edge: number; words?: true; cue?: true; ahead?: true;
 /** WHAT IS WHOLE AT EACH STOP. Measured from the building, him and the hole themselves; tests/about-film-framing.test.ts looks that the things named are in
  *  their boxes, and the boxes in every window, all the way round the lap. */
 export const KEPT: readonly Kept[] = [
-  /* the building, its sign, the photo, his great eye over them as the film opens */ { box: [-0.361, 0.181, -0.417, 0.39], edge: 40, cue: true },
-  /* his face as the ride opens on it, the photo, the sign */ { box: [-0.41, 0.3, -0.4, 0.143], edge: 36 },
+  /* his face as the film opens on it, the photo, the sign */ { box: [-0.41, 0.3, -0.4, 0.143], edge: 36, cue: true },
+  /* the building down to its foot, its sign, the photo, his great eye over them */ { box: [-0.361, 0.181, -0.417, 0.39], edge: 40, cue: true },
   /* the dark room, from the long picture to the wall's end */ { box: [-0.42, 0.335, -0.154, 0.29], edge: 20, words: true, roof: 0.335 },
   /* the cutting room */ { box: [-0.373, 0.39, -0.188, 0.197], edge: 20, words: true },
   /* the hall of the eye, and the board under it */ { box: [-0.373, 0.385, -0.229, 0.136], edge: 20, words: true },
@@ -90,10 +90,10 @@ export function swung(s: Shot, yaw: number, pitch: number): Shot {
   return { ...s, yaw: s.yaw + yaw, pitch: s.pitch + pitch, sharp: (s.sharp * away(s.yaw + yaw, s.pitch + pitch)) / away(s.yaw, s.pitch) };
 }
 
-/** WHERE THE PHOTO HANGS (plan.ts, shiftOn) in an upright window: at the second stop the ride opens on his great eye, and the photo hangs lower, beside the
- *  building instead of before the eye; it comes down on the way from the first. */
+/** WHERE THE PHOTO HANGS (plan.ts, shiftOn) in an upright window: at the first stop the film opens on his great eye, and the photo hangs lower, beside the
+ *  building instead of before the eye; it goes up on the way to the second. */
 const LOWER = 14.5;
-const lowered = (w: Way): number => (w.leap ? mix(lowered(w.leap.from), lowered({ ...w, at: w.to, leap: null }), smooth(w.leap.t)) : w.at < 3 ? smooth(clamp(w.at)) : 0);
+const lowered = (w: Way): number => (w.leap ? mix(lowered(w.leap.from), lowered({ ...w, at: w.to, leap: null }), smooth(w.leap.t)) : w.at < 1 ? smooth(1 - clamp(w.at)) : 0);
 export function hangsOn(w: Way, upright: boolean): readonly [number, number, number] {
   const [right, down, end] = shiftOn(w);
   return [right, upright ? down + LOWER * lowered(w) : down, end];

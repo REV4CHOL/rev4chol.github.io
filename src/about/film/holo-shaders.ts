@@ -112,9 +112,9 @@ float away(vec2 uv) { vec2 e = abs(uv - uFace.xy) / uFace.zw; return smoothstep(
 /** ... 1 on the face, softly less round it: its own colours, and the air clear. NOTHING HERE KNOWS WHERE THE PERSON ENDS AND THE ROOM BEGINS (owner, 2026-12-31: "Why
  *  does I feel like its a mask around me? FIX!"): until then the room's dots, a line of light, the haze, how much shows through and how far it stands off all changed along
  *  one drawn outline, and that is what a cut-out looks like. The photo is one picture, and every light on it goes by place and by the picture's own drawing. */
-float mine(vec2 uv) { return 1.0 - smoothstep(0.95, 2.4, length((uv - uFace.xy) / uFace.zw)); }
+float mine(vec2 uv) { return 1.0 - smoothstep(0.95, 4.2, length((uv - uFace.xy) / uFace.zw)); }
 /** ... and the same, wider, for the air that lies before it */
-float quiet(vec2 uv) { vec2 e = (uv - uFace.xy) / (uFace.zw * 1.75); return exp(-dot(e, e) * 1.6); }
+float quiet(vec2 uv) { vec2 e = (uv - uFace.xy) / (uFace.zw * 2.6); return exp(-dot(e, e) * 1.1); }
 /** the sheet stands in the film's own space, a little turned: where the ray through this px meets the plane \`z\` widths behind it */
 vec3 ray; vec2 plane(float z) { vec3 p = ray * ((dot(uLens, N) + z) / dot(ray, N)) - uLens; return vec2(dot(p, R), dot(p, D)); }
 vec2 uvOf(vec2 a) { return vec2(a.x, a.y * 0.8) + 0.5; }
@@ -157,7 +157,7 @@ void main() {
       vec3 g2 = lin(textureLod(uPhoto, uv, 4.6).rgb); x += lin(textureLod(uPhoto, uv, 3.0).rgb) * 0.04 + g2 * vec3(0.136, 0.0923, 0.0856);
       // ---- the air it stands in: haze between it and the lens, thickest towards the hole, the hole's shafts; and the projector's light on its way through
       float smoke = 0.55 * no(a * 3.1 + vec2(uT * 0.05, uT * 0.11)) + 0.45 * no(a * 7.3 + vec2(-uT * 0.07, uT * 0.17) + 9.0), hushed = 1.0 - 0.75 * hush, across = dot(a, vec2(-dir.y, dir.x)) / (1.0 - 0.16 * dot(a, dir));
-      vec3 veil = uHaze * hushed * (0.75 * (0.035 + 0.62 * toward * toward * toward * side + 0.10 * (1.0 - side)) * (0.25 + 1.5 * smoke) * 0.75
+      vec3 veil = uHaze * hushed * 0.5 * (0.75 * (0.035 + 0.62 * toward * toward * toward * side + 0.10 * (1.0 - side)) * (0.25 + 1.5 * smoke) * 0.75
         + 0.25 * hole * side * (smoothstep(0.42, 0.85, no(vec2(across * 5.0 + 3.0, uT * 0.05))) * 0.7 + 0.5 * smoothstep(0.5, 0.9, no(vec2(across * 17.0, 7.0 - uT * 0.08)))) * (0.10 + 0.26 * toward) * 0.8);
       vec2 v = a - uFrom; float ang = atan(v.x, -v.y), shaft = smoothstep(0.35, 0.9, no(vec2(ang * 26.0, uT * 0.12))) * 0.6 + 0.4 * smoothstep(0.4, 0.95, no(vec2(ang * 71.0, 4.0 - uT * 0.2)));
       x += PALE * hushed * shaft * 0.040 * exp(-length(v) * 0.9) * 0.65 * (1.0 - smoothstep(0.2, 0.7, lum));
@@ -166,7 +166,7 @@ void main() {
       x = (x + PALE * exp(-roll * roll * 26000.0) * 0.55 * free) * (1.0 - 0.35 * free * smoothstep(0.0, 0.004, roll) * (1.0 - smoothstep(0.004, 0.11, roll))) + veil;
     }
     body = mix(print(x * uPow * (1.0 + 0.4 * uH.y)), pow(clamp(his * mix(1.0, uOwn, 0.5), 0.0, 1.0), vec3(1.0 / 2.2)), own); // (uOwn: the light's strength without a glitch's dip and flash)
-    A = there * mix(mix(0.94, 0.985, max(uBack, hush)), 1.0, own); // (as much of the world shows through it here as there)
+    A = there * mix(mix(0.972, 0.99, max(uBack, hush)), 1.0, own); // (as much of the world shows through it here as there)
   }
 
   vec3 add = vec3(0.0);

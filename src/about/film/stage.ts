@@ -23,7 +23,7 @@ import { crawled, CRAWLS, opensAt } from './tablet';
 import { EYES, openGaze } from './gaze';
 import { blocksOf, carrierOf, faceBoxes, middles, openRig, pulses, swell } from './rig';
 import * as G from './shaders';
-import { FALL, FLIGHT, HOLE, SIZE, STORY, beamsAt, flightAt, goneBy, handheld, inHouse, lapAt, lookOf, onHim, shotAt, sideOf, SOFT_ON_HIM, type Shot, type V3 } from './story';
+import { FALL, FLIGHT, HOLE, SIZE, STORY, beamsAt, flightAt, goneBy, handheld, inHouse, lapAt, lookOf, onHim, shotAt, sideOf, SOFT_ON_HIM, STARTS, type Shot, type V3 } from './story';
 import { loadWorld, UNIT, type Picture, type World } from './world';
 import { everyNth, middle } from './pace';
 import { wholeWalls } from './walls';
@@ -346,7 +346,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const pinned = /[?&]film-grade=(\d)/.exec(location.search), asked_ = pinned ?? /[?&]film-open=(\d)/.exec(location.search);
   if (asked_) grade = Math.min(ceiling, +asked_[1]);
   if (pinned) ceiling = grade;
-  let place = 0, bound = 0, leaping: Shot | null = null, leapt: Fit | null = null, flying = -1, clock = 0, skyKey = '';
+  let place = 0, bound = 0, leaping: Shot | null = null, leapt: Fit | null = null, flying = -1, clock = STARTS, skyKey = '';
   /** px of the picture a CSS px takes at a grade: never more than the screen has. (A tablet's grade is the px of its window's short side: as many of them
    *  upright as on its side, so that a turn changes nothing of the load) */
   const finer = (g: number): number => Math.min(window.devicePixelRatio || 1, GRADES[g].wide / SHAPE / (tablet ? Math.min(boxW, boxH) : 2 * TALL * composed), 4096 / boxW);
@@ -616,7 +616,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     if (before && ++since < every) return;
     since = 0;
     before = now;
-    clock += Math.min(dt, 100) / 1000;
+    if (!stage.held) clock += Math.min(dt, 100) / 1000;
     if (flying >= 0) flying += Math.min(dt, 50) / 1000;
     hasten(Math.min(dt, 100) / 1000);
     judge(dt, now); readCard();
@@ -636,7 +636,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const lost = (): void => { stage.run(false); if (!ended) stage.onLost?.(); };
   canvas.addEventListener('webglcontextlost', lost);
   const stage: FilmStage = {
-    canvas, marks, heard: ears, told: !!fx, get turned() { const l = calm ? 0 : lapAt(clock); return l - 360 * Math.round(l / 360); }, glow: null, place: null, sky: sky_, onFrame: null, onLost: null, onTired: null,
+    held: false, canvas, marks, heard: ears, told: !!fx, get turned() { const l = calm ? 0 : lapAt(clock); return l - 360 * Math.round(l / 360); }, glow: null, place: null, sky: sky_, onFrame: null, onLost: null, onTired: null,
     frame(fits) { framing.set(fits, clock); },
     go(to, stop = Math.round(to), shot, lens) { const at = clamp(to, 0, STORY.length - 1); if (at !== place) moved = 0.15; place = at; bound = stop; leaping = shot ?? null; leapt = lens ?? null; if (calm && !going) requestAnimationFrame(() => paintOne()); },
     resize() { if (ended || gl.isContextLost()) return; if (measure() || !going) paintOne(); },
