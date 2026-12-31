@@ -462,7 +462,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     pose(t);
     // (only while they are called, or there: else nothing of them is worked out)
     if (fx && (fx.ride.up || Math.abs(place - FACTS_AT) < 0.2)) standFacts(t, eye, fit ? ((boxW / 2) * framing.wide(FACTS_AT)) / composed : tx); else was = t;
-    bear?.pose(lap, calm, rig.moves[CROWN], eye, base, holeDir);
+    bear?.pose(lap, calm, rig.moves[CROWN], eye, holeDir);
     if (bear?.toy) bones.set(bear.toy, TOY * 12);
     if (fx?.ride.up) hearFacts(right, up, fwd); else ears.facts.u = -1;
     ears.turning = rig.turning; if (!calm) ears.turns = turns.at(t);

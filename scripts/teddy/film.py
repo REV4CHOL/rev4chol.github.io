@@ -6,10 +6,8 @@ import json, os, sys
 from multiprocessing import Pool
 from acts import *
 SIDE=1024
-def still(view): P=card(); sit(P,X,G,view); return P
 # what is taken of each act, by its own frames; `hug` comes in three layers, so that the mast can stand between them
 TAKE={'waddle':range(10),'waddle.b':range(10),'run':range(6),'run.b':range(6),'down':range(6),'up':range(5),'peek':range(56),'wave':range(60),'roll':range(72),'doze':range(90),'reach':range(20),'giggle':range(24),'hug':range(48)}
-STILLS={'sit.tq':'tq','sit.b':'back'}
 def trimmed(im):
     b=im.getbbox()
     return None if not b else (b[2]-b[0],b[3]-b[1],im.crop(b).tobytes(),b[0]-X,b[1]-G)                            # (its place: dots from the ground under him)
@@ -23,11 +21,10 @@ def hugged(n):
     return bare.im,H.im,O.im
 def one(a):
     k,n=a
-    if k in STILLS: return a,[trimmed(still(STILLS[k]).im)]
     if k=='hug': return a,[trimmed(i) for i in hugged(n)]
     P=CLIPS[k][0](n); assert sorted(P.parts)==['arm','arm','head','leg','leg'],(k,n,P.parts); return a,[trimmed(P.im)]
 def main():
-    out=sys.argv[1] if len(sys.argv)>1 else os.path.join(HERE,'../..'); jobs=[(k,n) for k,r in TAKE.items() for n in r]+[(k,0) for k in STILLS]
+    out=sys.argv[1] if len(sys.argv)>1 else os.path.join(HERE,'../..'); jobs=[(k,n) for k,r in TAKE.items() for n in r]
     with Pool(min(6,os.cpu_count() or 4)) as po: got=dict(po.map(one,jobs,8))
     pics={}; clips={}
     for k,n in jobs: clips.setdefault(k,[]).append([-1 if q is None else pics.setdefault(q,len(pics)) for q in got[k,n]])

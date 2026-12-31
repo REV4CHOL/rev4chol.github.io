@@ -42,7 +42,7 @@ describe('his place', () => {
     for (let t = FROM; t < FROM + laps; t += 1.7) {
       rig.pose(t, (q) => gaze.follow(q, train), false);
       const m = rig.moves[CROWN];
-      bear.pose(lapAt(t), false, m, train(t), train(t), [0.8, 0.1, -0.5]); bear.solid({ uVP: VP });
+      bear.pose(lapAt(t), false, m, train(t), [0.8, 0.1, -0.5]); bear.solid({ uVP: VP });
       // back into the head's own space: a move is a turn and a place
       const d = [0, 1, 2].map((r) => at[r] - m[r * 4 + 3]), own = [0, 1, 2].map((c) => m[c] * d[0] + m[4 + c] * d[1] + m[8 + c] * d[2]).map((v, r) => v - [31.6, 357.2, 267.8][r]);
       expect(Math.abs(dot(own, UP)), `${t}`).toBeLessThan(0.05);
@@ -105,17 +105,6 @@ describe('his pictures', () => {
     expect(Object.keys(clips).some((n) => /side/.test(n))).toBe(false);
     expect(turnOf([1, 0], [1, 0])).toEqual({ back: false, flip: false }); expect(turnOf([-1, 0], [1, 0]).back).toBe(true);
     expect(turnOf([0, 1], [1, 0])).toEqual({ back: false, flip: false }); expect(turnOf([0, -1], [1, 0])).toEqual({ back: false, flip: true });
-  });
-
-  it('turn with the lens in an act too: whoever is by the train sees his face, from the side three-quarter, from behind his back', () => {
-    const rig = openRig(names, mids), bear = openBear(() => undefined, {}, {}), at = STARTS + 9, hole = [0.8, 0.1, -0.5];
-    rig.pose(at, () => AHEAD, false);
-    const m = rig.moves[CROWN], from = (deg: number): number[] => { const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180); return [0, 1, 2].map((r) => m[r * 4 + 3] + [31.6, 357.2, 267.8].reduce((q, v, i) => q + m[r * 4 + i] * v, 0) + 600 * (AHEAD[r] * c + ALONG[r] * s)); };
-    const seen = (deg: number): string => { bear.pose(lapAt(at), false, m, from(deg), from(0), hole); return bear.shown; };
-    expect(bear.now.clip).toBe('wave');
-    for (const d of [0, 25, -25, 45, -45]) expect(seen(d), `${d}`).toMatch(/^wave /);
-    expect(seen(80)).toBe('sit.tq 0 turned'); expect(seen(-80)).toBe('sit.tq 0');
-    for (const d of [130, 180, -130]) expect(seen(d), `${d}`).toMatch(/^sit\.b /);
   });
 
   it('come in three layers for the hug, so that the mast stands between his tummy and his paws', () => {
