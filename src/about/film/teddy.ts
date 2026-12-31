@@ -4,7 +4,7 @@
  *  burns along his outline there. What he does is teddy-plan.ts. Without his file the film goes on without him. */
 import sheet from './teddy-sheet.json';
 import { BEARV, BEARF, BEARSHADEF, BEARSHADEV } from './teddy-shaders';
-import { HELD, ROOF, SITS, STANDS, TALL, calmAt, heldAt, sceneAt, toyAt, turnOf, type At, type Scene } from './teddy-plan';
+import { HELD, ROOF, SITS, STANDS, TALL, calmAt, heldAt, sceneAt, toyAt, turnOf, type At, type Laps, type Scene } from './teddy-plan';
 import { BEGINS, LAP_SECS } from './story';
 import type { Move } from './rig';
 import type { Head } from './world';
@@ -77,7 +77,8 @@ export interface Bear {
   /** the little cube's place this moment, three rows of four; null: it is not there */ readonly toy: Float32Array | null;
   /** (for the checks) */ size: number; readonly now: Scene; /** where his feet stand on the glass, 0..1 each way, and how much of its height he sits tall */ readonly seen: Float32Array;
 }
-export function openBear(paint: (program: 'bear' | 'bearShade', v: Values) => void, pic: WebGLTexture, ink: WebGLTexture): Bear {
+/** `laps`: what he does in this visit (teddy-plan.ts) */
+export function openBear(paint: (program: 'bear' | 'bearShade', v: Values) => void, pic: WebGLTexture, ink: WebGLTexture, laps?: Laps): Bear {
   const ways = { a: [0, 0, 0], l: [0, 0, 0], u: [0, 0, 0] }, foot: Vec = [0, 0, 0], X: Vec = [0, 0, 0], Y: Vec = [0, 0, 0], shadeAt: Vec = [0, 0, 0], lit: Vec = [0, 0, 0], cube = new Float32Array(12), seen = new Float32Array(3);
   let now: Scene = calmAt(0), size = TALL, k = 1, flip = false, name = '', toy = false, there = false;
   const turned = (m: Move, v: Vec, to: Vec): void => { for (let r = 0; r < 3; r++) to[r] = m[r * 4] * v[0] + m[r * 4 + 1] * v[1] + m[r * 4 + 2] * v[2]; };
@@ -91,7 +92,7 @@ export function openBear(paint: (program: 'bear' | 'bearShade', v: Values) => vo
     set size(v) { size = v; },
     pose(lap, calm, head, eye, holeDir) {
       const secs = ((lap - BEGINS) / 360) * LAP_SECS;
-      now = calm ? calmAt(secs) : sceneAt(secs, size);
+      now = calm ? calmAt(secs) : sceneAt(secs, size, laps);
       k = size / SITS;
       turned(head, AHEAD, ways.a); turned(head, ALONG, ways.l); turned(head, UP, ways.u);
       const [a, l] = inside(now.at), { a: wa, l: wl, u: wu } = ways;

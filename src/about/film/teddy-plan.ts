@@ -6,7 +6,8 @@
  *  mast stands towards one side of it. Most cameras look at the roof from a little below, and its edge then hides what stands far back on it: so what he
  *  does is tied to the train's lap, and he always plays at the edge the train sees; by the mast while the lens is as high as the roof is
  *  (from about 3 to 20 s of a lap). Where nobody can see him (21 to 31 s he is out at the left, 44 to 54 s the black head stands before him) he only gets
- *  from one place to the next. Three laps take turns, so that he is not found at the same thing each time round; no act comes twice running.
+ *  from one place to the next. WHAT HE DOES THERE IS DEALT ANEW FOR EVERY LAP, and for every visit (owner, 2026-12-31: "About page: Randomise the bear's animation"; three
+ *  laps took turns before): `openLaps`, further down.
  *
  *  SIX OF HIS ACTS ARE FOR THIS ROOF ALONE (owner, 2026-12-31: "give the bear some 3 special cute animations inside About page", and then ticked all six): he catches a spark of the
  *  god, plays little god, flies a kite, hops as an astronaut, listens to the mast in his headphones, toasts a bit of cloud at the hole. What he has about him there reaches far out,
@@ -31,7 +32,7 @@ export const clear = (at: At): number => Math.hypot(Math.max(0, Math.abs(at[0] -
 
 export type Clip = 'waddle' | 'run' | 'down' | 'up' | 'peek' | 'wave' | 'roll' | 'doze' | 'reach' | 'giggle' | 'hug' | 'catch' | 'little' | 'kite' | 'moon' | 'music' | 'toast';
 /** One thing he does: walking to a place by some corners, or an act of so many frames where he stands. */
-interface Beat { clip: Clip; way?: readonly At[]; n?: number; toy?: true }
+interface Beat { clip: Clip; way?: readonly At[]; toy?: true }
 /** the frames of each act; how many of his dots a step's frame carries him (works/teddy/plan.ts, PACE) */
 const LONG: Record<Clip, number> = { waddle: 10, run: 6, down: 6, up: 5, peek: 56, wave: 60, roll: 72, doze: 90, reach: 20, giggle: 24, hug: 48, catch: 96, little: 96, kite: 96, moon: 96, music: 96, toast: 96 };
 /** the acts he does on his feet; for all the others he sits down */
@@ -39,9 +40,6 @@ export const STANDS: ReadonlySet<Clip> = new Set<Clip>(['reach', 'giggle', 'moon
 export const PACE: Partial<Record<Clip, number>> = { waddle: 2, run: 5 };
 /** the round begins at this second of the lap: the film opens on it */
 export const FROM = 55;
-const act = (clip: Clip, more: Partial<Beat> = {}): Beat => ({ clip, ...more }), go = (clip: 'waddle' | 'run', ...way: At[]): Beat => ({ clip, way });
-/** he sits down for it and gets up again */
-const sits = (clip: Clip, more: Partial<Beat> = {}): Beat[] => [act('down'), act(clip, more), act('up')];
 /** HIS PLACES. The lens goes round the mast once a lap, and in an act the mast is to be beside him, not straight behind his head, where it looks as if it grew out of him: so
  *  each place is a good way off the line from the mast to the lens while he is at it, and he crosses that line between two of them.
  *  The front edge, where the film opens on him from below, and farther along it, well away from the black head, on which he never plays; the edge behind, once before the lens
@@ -50,48 +48,97 @@ const START: At = [68.7, 26], FRONT: At = [68, -19.5], LEADS: At = [-64, -19], T
 /** at the mast's foot, each with room for him all round: beside it as the train comes, and beyond it as it goes */
 const BESIDE: At = [3, 13.5], BEYOND: At = [-22, 15];
 /** by the mast for the wide acts: before it and past it, with twice that room and more */
-const OUT1: At = [14, 0], OUT2: At = [-32, 8];
+const OUT1: At = [14.4, -0.3], OUT2: At = [-32.4, 7.6];
 /** the way from one side of it to the other, behind it as the lens stands then; and back to the front */
 const BEHIND: At = [-8, 11.5], HOME: readonly At[] = [[-25, 14], [-8, 9.5], [16, 6], START];
-const bats = act('reach', { n: 40, toy: true }), hugs = sits('hug', { toy: true });
-/** What he does in a lap, one after the other, by turns. (The last run takes what time is left.) */
-const ROUNDS: readonly (readonly Beat[])[] = [
-  [
-    // a spark of the god falls to him as the film opens, and he lets it go again
-    ...sits('catch'),
-    // the train comes by as high as the roof is: long slow hops before the mast, and past it he plays little god
-    go('run', OUT1), act('moon'), go('run', OUT2), ...sits('little'),
-    // the back edge, after the train: the wind takes his kite, and him; then he hugs his little cube
-    go('run', LEADS), act('kite'), go('run', TRAILS), ...hugs, bats, go('run', AWAY), go('run', ...HOME),
-  ],
-  [
-    // a bit of cloud, toasted at the hole as it comes up behind him
-    ...sits('toast'),
-    // the mast in his headphones, and peek-a-boo past it
-    go('run', OUT1), ...sits('music'), go('run', OUT2), ...sits('peek'), act('giggle'),
-    go('run', LEADS), ...sits('wave'), go('run', TRAILS), ...sits('roll'), bats, act('giggle'), go('run', AWAY), go('run', ...HOME),
-  ],
-  [
-    act('kite'), go('run', FRONT), bats,
-    // he hugs his little cube by the mast, goes behind it, and out on its other side he sits down for a long nap at its foot
-    go('run', [24, 4], BESIDE), ...hugs, go('waddle', BEHIND, BEYOND), ...sits('doze'), act('giggle'),
-    go('run', LEADS), go('run', TRAILS), ...sits('little'), go('run', AWAY), go('run', ...HOME),
-  ],
-];
+
+/** THE SIX FOR THIS ROOF ALONE, and those he has on WORK too */
+export const SIX: readonly Clip[] = ['catch', 'little', 'kite', 'moon', 'music', 'toast'];
+export const PLAIN: readonly Clip[] = ['peek', 'wave', 'roll', 'doze', 'reach', 'giggle', 'hug'];
+/** how far each reaches to a side, dots of the world, all he plays with in it: he does it only where the mast is farther off than that */
+export const REACHES: Partial<Record<Clip, number>> = { peek: 9.3, wave: 9.8, roll: 15.2, doze: 12.7, reach: 8.6, giggle: 8.4, hug: 10.8, catch: 26.1, little: 13.7, kite: 24.2, moon: 10.8, music: 14.7, toast: 22.9 };
+/** the edges where his little cube can come in from outside, for him to bat at */
+const BATS: readonly At[] = [FRONT, TRAILS];
+export const may = (clip: Clip, at: At): boolean => REACHES[clip]! + 0.4 <= clear(at) && (clip !== 'reach' || BATS.includes(at));
+/** every place he plays at */
+export const PLACES: readonly At[] = [START, FRONT, OUT1, OUT2, BESIDE, BEYOND, LEADS, TRAILS];
 const steps = (from: At, way: readonly At[]): number => way.reduce<[number, At]>(([d, p], q) => [d + Math.hypot(q[0] - p[0], q[1] - p[1]), q], [0, from])[0];
 export interface Timed extends Beat { at: number; long: number; from: At; to: At }
-/** the rounds laid out in frames, each from its own beginning */
-export const BEATS: readonly (readonly Timed[])[] = ROUNDS.map((round) => {
-  const all: Timed[] = [];
+/** how long he is at an act, sitting down for it and getting up with it; and how long a way takes him */
+const LOW = 11, lasts = (clip: Clip): number => (clip === 'reach' ? 40 : LONG[clip]) + (STANDS.has(clip) ? 0 : LOW), takes = (clip: Clip, from: At, way: readonly At[]): number => Math.round(steps(from, way) / (PACE[clip]! * (TALL / SITS)));
+/** frames from the beginning of his lap to this second of the train's */
+const when = (secs: number): number => ((((secs - FROM) % LAP_SECS) + LAP_SECS) % LAP_SECS) * RATE;
+/** a die of its own for each number */
+function die(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+/** ONE LAP, DEALT. What is fixed is where he has to be when: at the front edge as the film opens, before the mast as the lens comes by it, over to its other side as the lens passes, at
+ *  the edge behind before the lens is round and across it after. What he does in each of these times, and whether he plays out by the mast or at its foot, the die says; no act twice.
+ *  Null: the acts it dealt do not fill the times. */
+function deal(dice: () => number, six: readonly Clip[]): Timed[] | null {
+  const all: Timed[] = [], left = new Set<Clip>([...six, ...PLAIN]);
   let at = 0, p = START;
-  for (const b of round) {
-    const long = b.way ? Math.round(steps(p, b.way) / (PACE[b.clip]! * (TALL / SITS))) : (b.n ?? LONG[b.clip]), to = b.way?.at(-1) ?? p;
-    all.push({ ...b, at, long, from: p, to });
-    at += long; p = to;
-  }
-  all[all.length - 1].long += LAP_SECS * RATE - at;
+  const add = (b: Beat, long: number): void => { const to = b.way?.at(-1) ?? p; all.push({ ...b, at, long, from: p, to }); at += long; p = to; };
+  const act = (clip: Clip): void => {
+    left.delete(clip);
+    if (!STANDS.has(clip)) add({ clip: 'down' }, 6);
+    add(clip === 'reach' || clip === 'hug' ? { clip, toy: true } : { clip }, clip === 'reach' ? 40 : LONG[clip]);
+    if (!STANDS.has(clip)) add({ clip: 'up' }, 5);
+  };
+  /** he plays here till some time between the two; `of`: only these */
+  const stay = (from: number, till: number, of?: readonly Clip[]): boolean => {
+    for (;;) {
+      const can = [...left].filter((c) => may(c, p) && at + lasts(c) <= till && (!of || of.includes(c)));
+      if (at >= from && (!can.length || dice() < 0.5)) return at <= till;
+      if (!can.length) return false;
+      // (more often than not one of the six, where one of them fits)
+      const best = can.filter((c) => SIX.includes(c)), some = best.length && dice() < 0.6 ? best : can;
+      act(some[Math.floor(dice() * some.length)]);
+    }
+  };
+  /** there by then: he runs, or toddles if there is time for it */
+  const go = (by: number, ...way: At[]): void => { const slow = takes('waddle', p, way), clip = at + slow <= by && dice() < 0.4 ? 'waddle' : 'run'; add({ clip, way }, takes(clip, p, way)); };
+  const far = dice() < 0.55, on = far ? [OUT1] : [[24, 4] as At, BESIDE], there = when(8);
+  // the front edge, and along it now and then
+  const first = six.filter((c) => may(c, p));
+  act(first[Math.floor(dice() * first.length)]);
+  if (dice() < 0.4) { go(when(1), FRONT); if (!stay(at + 1, there - takes('run', p, on))) return null; } else if (!stay(when(63), there - takes('run', p, on))) return null;
+  // by the mast, on this side of it and on that
+  go(there, ...on);
+  if (!(far ? stay(when(9.2), when(11.6)) : stay(when(12.2), when(13.9)))) return null;
+  if (far) go(when(14), OUT2); else go(when(17.6), BEHIND, BEYOND);
+  if (!stay(when(19), when(28))) return null;
+  // the edge behind; the last thing he does there is none of the six, and a lap begins with one of them: so never the same twice running
+  go(when(28.6), LEADS);
+  if (!stay(when(29.8), when(33.2))) return null;
+  go(when(33.6), TRAILS);
+  if (!stay(when(42.4), when(45.4)) || SIX.includes(all.filter((b) => !b.way && b.clip !== 'up').at(-1)!.clip)) return null;
+  // out of sight behind the black head, and home: the last run takes what time is left
+  add({ clip: 'run', way: [AWAY] }, takes('run', p, [AWAY]));
+  const own = takes('run', p, HOME), rest = LAP_SECS * RATE - at;
+  if (rest < own * 0.86 || rest > own * 1.24 || all.filter((b) => SIX.includes(b.clip)).length < 2) return null;
+  add({ clip: 'run', way: HOME }, rest);
   return all;
-});
+}
+/** WHAT HE DOES IN EACH LAP OF ONE VISIT, by the visit's own number: the same number, the same laps. Of the six he has three to choose from in one lap and the other three in the next, so
+ *  that none of them comes round again at once. */
+export type Laps = (lap: number) => readonly Timed[];
+export function openLaps(seed: number): Laps {
+  let known = NaN, round: readonly Timed[] = [];
+  return (lap) => {
+    if (lap === known) return round;
+    const pair = Math.floor(lap / 2), cut = die(seed ^ Math.imul(pair + 1, 0x9e3779b1)), six = [...SIX];
+    for (let i = 5; i > 0; i--) { const j = Math.floor(cut() * (i + 1)); [six[i], six[j]] = [six[j], six[i]]; }
+    const dice = die(seed ^ Math.imul(lap + 1, 0x85ebca6b)), own = lap === pair * 2 ? six.slice(0, 3) : six.slice(3);
+    let dealt: Timed[] | null = null;
+    while (!dealt) dealt = deal(dice, own);
+    known = lap;
+    return (round = dealt);
+  };
+}
+/** the visit the checks look at */
+export const STEADY = openLaps(1);
 
 export interface Scene {
   clip: Clip; /** which of its frames */ frame: number; at: At;
@@ -99,8 +146,8 @@ export interface Scene {
   /** 0..1 of the act, and its little cube is there */ toy: number;
 }
 /** What he does when the train has ridden for `secs` seconds. (`size`: how tall he is; his feet never slide whatever it is.) */
-export function sceneAt(secs: number, size = TALL): Scene {
-  const laps = Math.floor((secs - FROM) / LAP_SECS), f = (secs - FROM - laps * LAP_SECS) * RATE, round = BEATS[((laps % BEATS.length) + BEATS.length) % BEATS.length];
+export function sceneAt(secs: number, size = TALL, laps: Laps = STEADY): Scene {
+  const lap = Math.floor((secs - FROM) / LAP_SECS), f = (secs - FROM - lap * LAP_SECS) * RATE, round = laps(lap);
   let b = round[0];
   for (const q of round) if (q.at <= f) b = q;
   const k = Math.min(Math.floor(f - b.at), Math.ceil(b.long) - 1);

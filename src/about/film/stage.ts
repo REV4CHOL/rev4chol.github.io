@@ -29,6 +29,7 @@ import { FALL, FLIGHT, HOLE, SIZE, STORY, STREAMS, WALLS_AT, beamsAt, flightAt, 
 import { loadWorld, UNIT, type Picture, type World } from './world';
 import { dueAt, everyNth, HELD, middle, ownRate, SLOWED } from './pace';
 import { askBear, bearPrograms, inksOf, openBear, openToy, type Bear } from './teddy';
+import { openLaps } from './teddy-plan';
 import { wholeWalls } from './walls';
 
 /** How fine: the picture's width at the film's own shape, samples a px of a solid's edge, taps of the blur and of the beams, the hole's turning, pictures a second, dust, sparks. */
@@ -714,7 +715,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   { const dot_ = target(1, 1, RGBA); gl.bindTexture(gl.TEXTURE_2D, null); for (const p of [P.finalTorn, P.walls]) paint(dot_, p, { uSize: [1, 1], uCell: 1 }); targets.pop(); gl.deleteFramebuffer(dot_.f); gl.deleteTexture(dot_.t[0]); }
   void bearComes.then((b) => {
     if (b && P.bear && P.bearShade && !ended && !gl.isContextLost()) {
-      bear = openBear((name, v) => { set(P[name], v); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }, texture(0, 0, b, ONE), texture(64, 1, inksOf()));
+      bear = openBear((name, v) => { set(P[name], v); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }, texture(0, 0, b, ONE), texture(64, 1, inksOf()), pinned ? undefined : openLaps((Math.random() * 2 ** 32) >>> 0));
       toy = openToy(gl, head, world.data, quadsAt);
       // (the first pictures with him hold the card while it makes his programs: that is no measure of the machine)
       changed = Math.max(changed, performance.now() + 700); times.length = 0; card = 0; readings = -1;

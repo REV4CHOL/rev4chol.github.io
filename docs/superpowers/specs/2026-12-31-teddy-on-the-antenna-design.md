@@ -18,10 +18,22 @@ bear no-clip pls".
 One lap of the train (66 s), three of them by turns (`teddy-plan.ts`). No act twice in a row. The round is tied to the lap because most cameras see the roof
 from below and its edge hides whoever stands far back on it: he is at the edge the train sees.
 
-1. Catches a spark of the god as the film opens and lets it go; hops as an astronaut before the mast; plays little god past it; flies his kite at the back
-   edge; hugs his little cube; bats at another.
-2. Toasts a bit of cloud at the hole; listens to the mast in his headphones; peek-a-boo and a giggle; waves; rolls; bats; giggles.
-3. Flies his kite; bats; hugs his little cube at the mast's foot, walks behind it and naps on its other side; plays little god.
+1. Catches a spark of the god as the film opens and lets it go; hops as an astronaut before the mast; ...
+2. Toasts a bit of cloud at the hole; listens to the mast in his headphones; ...
+3. Flies his kite; hugs his little cube at the mast's foot, walks behind it and naps on its other side; ...
+
+## Dealt anew for every lap (late the same afternoon)
+
+"About page: Randomise the bear's animation". The three fixed laps above are gone: what he does in a lap is dealt (`openLaps` in `teddy-plan.ts`), by a number the page rolls once a visit.
+
+- Fixed is only WHERE HE HAS TO BE WHEN, or he would play where nobody sees him: at the front edge as the film opens, before the mast as the lens comes by, over it as the lens passes, at the back edge
+  before the lens is round and across it after, home while the black head hides him. In each of these times he plays acts drawn by the die until the time is up, and he runs or toddles between them. Out by the
+  mast or at its foot is drawn too.
+- An act is dealt only where it reaches less far than the mast is (`REACHES`, `may`), so no act of his can go into it, whatever is dealt.
+- No act twice in a lap. Of the six for this roof a lap has three to choose from and the next lap the other three; it begins with one of them and ends with none, so no act comes twice running.
+- 4,000 laps dealt: 3,269 different ones; 0.02 ms a lap, 0.7 at the worst, once in 66 s. Nothing more on the card, no picture more.
+- The checks (`film-grade=` in the address) always look at the same visit (`STEADY`).
+- Ways weighed: the three laps in a random order (still three laps), acts at any time in any place (the mast, the lens).
 
 ## The six acts for this roof (the same afternoon)
 
