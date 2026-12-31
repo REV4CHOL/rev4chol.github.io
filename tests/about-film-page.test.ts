@@ -25,11 +25,12 @@ describe('who gets the film', () => {
     expect(filmFor('', true, () => ({ webgl: true, caveat: true }))).toBe(false);
     expect(filmFor('', true, () => ({ webgl: true, caveat: false, renderer: 'Google SwiftShader' }))).toBe(false);
   });
-  it('a tablet has it too (owner, 2026-12-31), if it can draw it; a phone keeps the page as it was, and no context is made to find out', () => {
+  it('a tablet and a phone have it too (owner, 2026-12-31), if they can draw it; a sliver of a window keeps the page as it was, and no context is made to find out', () => {
     expect(filmFor('', false, card, true)).toBe(true);
     expect(filmFor('', false, () => ({ webgl: true, caveat: true }), true)).toBe(false);
     expect(filmFor('?film=off', false, card, true)).toBe(false);
     expect(filmFor('', false, () => { throw new Error('asked'); })).toBe(false);
+    expect(read('src/about/film/wanted.ts')).toContain('!fine && (tabletFor(screen.width, screen.height, w) || phoneFor(screen.width, screen.height, w, h)) && !tired()');
   });
   it('the checks can pin it either way', () => {
     expect(filmFor('?film=on', false, () => { throw new Error('asked'); })).toBe(true);

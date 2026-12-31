@@ -4,7 +4,7 @@ import { fitAt, fitOn, fitsFor, GLIDE, HALF, hangsOn, HOME, KEPT, MOST_WIDE, ope
 import { advance, BOARD, FACE_EDGE, faceShift, faceWidth, filmFrame, footRests, LAST, setOut, signalSize, still, type Way } from '../src/about/film/plan';
 import { handheld, HOLE, inHouse, LAP_SECS, lapAt, leapSecs, legSecs, lookOf, shotOn, SIZE, STORY, type V3 } from '../src/about/film/story';
 import { FACTS_AT } from '../src/about/film/facts-ride';
-import { COLUMN, crawled, CRAWLS, FINEST, opensAt, swipeOf, tabletFor, tire, tired } from '../src/about/film/tablet';
+import { COLUMN, crawled, CRAWLS, FINEST, LEAST_LONG, LEAST_SIDE, opensAt, OWN, phoneFor, swipeOf, tabletFor, tire, tired, toTheRim } from '../src/about/film/tablet';
 import { blocks, fromTrain, head, himAt, house } from './film-solids';
 
 // THE FILM ON A TABLET (owner, 2026-12-31: "start adapting About page + transformation to Contact onto Tablet"; spec:
@@ -51,8 +51,38 @@ describe('who gets the film on a touch screen', () => {
   it('a screen whose short side is an iPad mini\'s or more, whichever way it is held', () => {
     for (const [w, h, win] of [[1024, 1366, 1366], [820, 1180, 1180], [820, 1180, 820], [744, 1133, 744], [1280, 800, 1280], [800, 1280, 800], [753, 1205, 1205]]) expect(tabletFor(w, h, win), `${w} x ${h}`).toBe(true);
   });
-  it('no phone, no small tablet, no unfolded phone, and no sliver of a window beside another app', () => {
-    for (const [w, h, win] of [[390, 844, 390], [430, 932, 932], [412, 915, 412], [600, 960, 960], [690, 829, 829], [1024, 1366, 375], [820, 1180, 320]]) expect(tabletFor(w, h, win), `${w} x ${h}`).toBe(false);
+  // (owner, 2026-12-31: "start adapting About page onto Phone"; until then a phone, a small tablet and an unfolded phone kept the page)
+  it('every phone, small tablet and unfolded phone, whichever way it is held and whichever way its browser tells the screen\'s sides', () => {
+    for (const [sw, sh, w, h] of [[390, 844, 390, 664], [390, 844, 390, 745], [430, 932, 430, 739], [375, 667, 375, 548], [320, 568, 320, 454], [360, 800, 360, 664], [360, 760, 360, 620], [344, 882, 344, 740], [600, 960, 600, 840], [690, 829, 690, 700]]) {
+      expect(phoneFor(sw, sh, w, h), `${w} x ${h}`).toBe(true); expect(tabletFor(sw, sh, w), `${w} x ${h}, as a tablet`).toBe(false);
+    }
+    // (on its side: Apple tells the sides upright all the same, and the first page there stands between the rounded ends: 59 px each)
+    for (const [sw, sh, w, h] of [[390, 844, 750, 342], [844, 390, 844, 342], [430, 932, 814, 380], [375, 667, 667, 325], [800, 360, 780, 320], [640, 360, 640, 280], [960, 600, 960, 500]]) expect(phoneFor(sw, sh, w, h), `${w} x ${h}`).toBe(true);
+  });
+  it('no sliver of a window beside another app, on any screen, and nothing too small for its words', () => {
+    for (const [sw, sh, w, h] of [[1024, 1366, 375, 939], [820, 1180, 320, 1096], [1366, 1024, 507, 939], [690, 829, 345, 760], [412, 915, 412, 400], [915, 412, 450, 360], [320, 568, 568, 232], [280, 653, 280, 540]]) {
+      expect(phoneFor(sw, sh, w, h), `${w} x ${h}`).toBe(false); expect(tabletFor(sw, sh, w), `${w} x ${h}, as a tablet`).toBe(false);
+    }
+    expect([OWN, LEAST_SIDE, LEAST_LONG]).toEqual([0.75, 280, 440]);
+  });
+  it('it asks for all of the glass, and the page as it was gives it back', () => {
+    const entry = read('src/pages/about.ts'), html = read('about.html');
+    expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1" />');
+    expect(entry.indexOf('if (film) toTheRim(true);')).toBeLessThan(entry.indexOf('startPage('));
+    expect(entry).toMatch(/classList\.remove\('rvl-film'\);\s*toTheRim\(false\);/);
+    let said = 'width=device-width, initial-scale=1';
+    const classes = new Set<string>(), root = { classList: { toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)) } }, meta = { getAttribute: () => said, setAttribute: (_: string, v: string) => { said = v; } };
+    vi.stubGlobal('document', { querySelector: () => meta, documentElement: root });
+    vi.stubGlobal('screen', { width: 390, height: 844 });
+    toTheRim(true); toTheRim(true);
+    expect([said, classes.has('rvl-rim')]).toEqual(['width=device-width, initial-scale=1, viewport-fit=cover', true]);
+    toTheRim(false);
+    expect([said, classes.has('rvl-rim')]).toEqual(['width=device-width, initial-scale=1', false]);
+    // (a tablet has no rounded ends in the way: as it was)
+    vi.stubGlobal('screen', { width: 1024, height: 1366 });
+    toTheRim(true);
+    expect([said, classes.has('rvl-rim')]).toEqual(['width=device-width, initial-scale=1', false]);
+    vi.unstubAllGlobals();
   });
   it('opens at what its graphics can hold: an iPad finer than the rest, 4 GB at the lowest; never finer than 1080 rows', () => {
     const at = (...a: Parameters<typeof opensAt>) => { const { grade, ceiling } = opensAt(...a); return [grade, ceiling]; };

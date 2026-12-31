@@ -1,5 +1,6 @@
-/** WHAT IS A TABLET'S OWN IN THE FILM (spec: docs/superpowers/specs/2026-12-31-about-film-tablet-design.md): who gets it there, what a finger asks for, and how
- *  finely it opens. How it is framed is framing.ts's. The rules are pure; `openHands` puts them to the page. */
+/** WHAT IS A TOUCH SCREEN'S OWN IN THE FILM (specs: docs/superpowers/specs/2026-12-31-about-film-tablet-design.md, then -phone-design.md): who gets it there,
+ *  what a finger asks for, and how finely it opens. How it is framed is framing.ts's. The rules are pure; `openHands` and `toTheRim` put them to the page. */
+import { pageZoomed } from '../../lib/page-zoom';
 
 /* ---------------------------------------------------------------------------------------------- who gets it -- */
 
@@ -8,6 +9,28 @@
 export const SHORT = 744, COLUMN = 640;
 /** Is it a tablet's screen? Its SCREEN's short side: a phone on its side is wide, and a tablet's window is lower than its screen. */
 export const tabletFor = (screenW: number, screenH: number, windowW: number): boolean => Math.min(screenW, screenH) >= SHORT && windowW >= COLUMN;
+/** A PHONE HAS IT TOO (owner, 2026-12-31: "start adapting About page onto Phone"), and with it all between a phone and a tablet: any smaller screen, by a window that
+ *  is the screen's own and no sliver beside another app (`OWN` of its side, whichever way it is held: a phone on its side keeps its rounded ends out of the page, and
+ *  Apple tells the screen's sides upright whatever the hand does), and is no less than this, px: 320 x 440 upright, 440 x 280 on its side. */
+export const OWN = 0.75, LEAST_SIDE = 280, LEAST_LONG = 440;
+export function phoneFor(screenW: number, screenH: number, w: number, h: number): boolean {
+  const short = Math.min(screenW, screenH), own = w < h ? short : Math.max(screenW, screenH);
+  return short < SHORT && w >= OWN * own && w >= (w < h ? 320 : LEAST_LONG) && h >= (w < h ? LEAST_LONG : LEAST_SIDE);
+}
+/** a small screen, whichever way it is held: its words and its room are a phone's (framing.ts) */
+export const smallScreen = (): boolean => Math.min(screen.width, screen.height) < SHORT;
+/** The page's own window, px, as it is without two fingers' zoom: iOS gives `innerWidth` and `innerHeight` of the part that is seen. */
+export function windowNow(): [w: number, h: number] {
+  const v = window.visualViewport, k = pageZoomed() && v ? v.scale : 0;
+  return [document.documentElement.clientWidth || window.innerWidth, k ? Math.round(v!.height * k) : window.innerHeight];
+}
+/** TO THE GLASS'S OWN RIM: on its side a phone keeps a page between its rounded ends and paints a bar at either side (owner: "full screen, no black bar"). The film
+ *  asks for all of the glass, and keeps what is read and pressed off the ends by itself (film.css, `rvl-rim`); no other page does, so the page as it was takes it back. */
+export function toTheRim(on: boolean): void {
+  const meta = document.querySelector('meta[name="viewport"]'), was = meta?.getAttribute('content') ?? '', plain = was.replace(/,\s*viewport-fit=cover/, '');
+  if (meta && smallScreen()) meta.setAttribute('content', on ? `${plain}, viewport-fit=cover` : plain);
+  document.documentElement.classList.toggle('rvl-rim', on && smallScreen());
+}
 
 /** This tablet could not hold the film's lowest grade: for this visit it has the page (page.ts leaves the note, wanted.ts reads it). `tire` is true the
  *  first time only: where `?film=on` holds the film all the same, the page is not loaded over and over. */
@@ -44,8 +67,8 @@ export function openHands(film: HTMLElement, life: AbortSignal, swipe: (way: -1 
   let from: { x: number; y: number; at: number } | null = null, spent = -Infinity;
   film.addEventListener('touchstart', (e) => {
     const t = e.touches[0];
-    // (a second finger is a pinch: it asks for nothing, and neither does what is left of it)
-    from = e.touches.length === 1 && t.clientX > RIM && t.clientX < window.innerWidth - RIM ? { x: t.clientX, y: t.clientY, at: performance.now() } : null;
+    // (a second finger is a pinch: it asks for nothing, and neither does what is left of it; nor does one that moves a zoomed page about)
+    from = e.touches.length === 1 && !pageZoomed() && t.clientX > RIM && t.clientX < window.innerWidth - RIM ? { x: t.clientX, y: t.clientY, at: performance.now() } : null;
   }, { passive: true, signal: life });
   film.addEventListener('touchend', (e) => {
     const t = e.changedTouches[0], was = from;
@@ -55,8 +78,9 @@ export function openHands(film: HTMLElement, life: AbortSignal, swipe: (way: -1 
   }, { passive: true, signal: life });
   film.addEventListener('touchcancel', () => { from = null; }, { passive: true, signal: life });
   film.addEventListener('click', (e) => { if (performance.now() - spent < 350) { e.preventDefault(); e.stopPropagation(); } }, { capture: true, signal: life });
-  // (film.css says so too, by touch-action; Safari's own pinch, and its bounce at a page's ends, ask here)
-  const held = (e: Event): void => { if (e.cancelable) e.preventDefault(); };
+  // (film.css says so too, by touch-action; Safari's own pinch, and its bounce at a page's ends, ask here. A PAGE THAT CAME IN ZOOMED IS LET GO: whoever is in it must
+  // get out again: owner, 2026-12-23, "Cant zoom out. Stuck")
+  const held = (e: Event): void => { if (e.cancelable && !pageZoomed()) e.preventDefault(); };
   document.addEventListener('touchmove', held, { passive: false, signal: life });
   document.addEventListener('gesturestart', held, { passive: false, signal: life });
 }
