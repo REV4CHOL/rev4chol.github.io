@@ -3,7 +3,8 @@
  *      beds  (a cue takes them down) \              / under 120 Hz: straight to the middle, so that the weight is never lost
  *      cues --------------------------+-> together <
  *      near  (only close by) --------/              \ over it: the air -> how loud -> which way -> out
- *                                                                    \-> the open space
+ *                                                                                    \-> the open space
+ *  (What goes out into the space goes after the ears' node: its answer is louder from the side the thing stands on.)
  *
  *  WHICH WAY is worked out for two ears (a PannerNode, 'HRTF'): left and right, before and behind, over us. A machine the site calls weak, or one without
  *  that node, has left and right alone, and no space. Every number glides from where it is: nothing steps. */
@@ -15,6 +16,8 @@ const PARTS = 120;
  *  Measured in Chrome: without it 9 dB were missing round 100 Hz, just where his weight lies; with it the whole is within 3 dB from 30 to 500 Hz.
  *  Safari and Firefox have the node from the same source. */
 const KEPT = 0.0076;
+/** what is straight ahead comes out of that node about 2 dB lower between 500 and 4000 Hz than it went in: made up for */
+const MADE_UP = 1.22;
 /** a corner without a hump, dB; two of them in a row on either side add up to what went in */
 const FLAT = -3.0103;
 
@@ -28,6 +31,9 @@ class Knob {
 }
 /** whether this browser can say which way for two ears */
 export const twoEars = (ctx: BaseAudioContext): boolean => { try { return typeof ctx.createPanner === 'function' && 'positionX' in ctx.createPanner(); } catch { return false; } };
+
+/** A sound in one channel comes to this node in both. */
+export function both(n: AudioNode): void { n.channelCount = 2; n.channelCountMode = 'explicit'; }
 
 export class Strip {
   readonly beds: GainNode; readonly cues: GainNode; readonly near: GainNode;
@@ -43,7 +49,8 @@ export class Strip {
     this.beds.connect(all); this.cues.connect(all); this.near.connect(all);
     this.level = new Knob(loud.gain, 0, 0.11, 1e-4); this.air = new Knob(air.frequency, 18000, 0.12, 5, 0.03); this.close = new Knob(this.near.gain, 0, 0.12, 1e-3);
     if (plain) {
-      const pan = keep(ctx.createStereoPanner());
+      // (always two channels: that node plays one alone 3 dB lower in the middle, and the files are made for the same in both ears)
+      const pan = keep(ctx.createStereoPanner()); both(pan);
       all.connect(air).connect(loud).connect(pan).connect(to);
       this.way = [new Knob(pan.pan, 0, 0.1, 0.01, 0)];
       return;
@@ -56,12 +63,12 @@ export class Strip {
     pan.panningModel = 'HRTF'; pan.distanceModel = 'linear'; pan.refDistance = 1; pan.maxDistance = 10000; pan.rolloffFactor = 0;
     all.connect(filter('highpass', PARTS)).connect(filter('highpass', PARTS)).connect(air).connect(loud).connect(pan).connect(to);
     this.low = new Knob(under.gain, 0, 0.11, 1e-4);
-    if (space) { const out = gain(0); air.connect(out).connect(space); this.send = new Knob(out.gain, 0, 0.2, 1e-4); }
+    if (space) { const out = gain(0); pan.connect(out).connect(space); this.send = new Knob(out.gain, 0, 0.2, 1e-4); }
     this.way = [new Knob(pan.positionX, 0, 0.09, 0.012, 0), new Knob(pan.positionY, 0, 0.09, 0.012, 0), new Knob(pan.positionZ, -1, 0.09, 0.012, 0)];
   }
   tell(p: Place, now: number): void {
     const plain = !this.low;
-    this.level.to(p.level, now); this.air.to(p.air, now); this.close.to(p.close, now); this.low?.to(p.low, now); this.send?.to(p.send, now);
+    this.level.to(plain ? p.level : p.level * MADE_UP, now); this.air.to(p.air, now); this.close.to(p.close, now); this.low?.to(p.low, now); this.send?.to(p.send, now);
     // (left and right alone: not quite to the side, or one ear had nothing of it)
     if (plain) { this.way[0].to(0.85 * p.x, now); return; }
     this.way[0].to(p.x, now); this.way[1].to(p.y, now); this.way[2].to(p.z, now);

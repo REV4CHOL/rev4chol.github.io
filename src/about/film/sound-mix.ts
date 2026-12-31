@@ -79,9 +79,10 @@ export function mixOf(h: Heard, m: Mix): Mix {
   const g = m.gain, near = clamp(h.house.near), close = clamp((near - 0.5) / 0.25), inside = Math.min(indoors(h.place), smooth(close)), led = ledBy(h.flying);
   const facing = clamp((h.hole.ahead + 1) / 2), high = clamp(1 - near * 1.4), rush = clamp(h.rush);
   g[at.space] = (0.62 + 0.38 * high) * (1 - 0.45 * inside);
-  g[at.hole] = g[at.him] = 1;
-  g[at['hole-deep']] = (0.7 + 0.3 * facing) * (1 - 0.72 * inside);
-  g[at.mass] = massAt(h.clock, h.turning);
+  // (together with the wind no louder than the film was before they were made anew: the words are read over them)
+  g[at.him] = 0.9; g[at.hole] = 0.56;
+  g[at['hole-deep']] = (0.36 + 0.18 * facing) * (1 - 0.72 * inside);
+  g[at.mass] = 0.75 * massAt(h.clock, h.turning);
   g[at.train] = (0.3 + 0.7 * smooth(near * 1.5)) * (1 - 0.35 * inside);
   g[at.wind] = Math.min(1, 0.76 + 0.14 * high + 0.3 * rush) * (1 - 0.78 * inside);
   g[at.gusts] = Math.min(1, 0.48 + 0.2 * high + 0.5 * rush) * (1 - 0.9 * inside);
@@ -122,12 +123,13 @@ function lightOf(rooms: readonly number[], of: readonly number[]): number {
 
 /** SOUND UNPACKED IS FIFTY TIMES ITS FILE, so only what can be heard from here is held: a room's bed from the stop before it to the one
  *  after it, the holograms' hum where one stands, the signal from the stop before the last. `to` is where the camera goes. The flight's own
- *  three are held all the way (1.6 MB): a visitor may go straight to the signal and press before anything could be unpacked there. */
+ *  three are held all the way (3.5 MB): a visitor may go straight to the signal and press before anything could be unpacked there. */
 export const FLIGHT: readonly (Loop | Cue)[] = ['press', 'fly', 'mosh'];
 export function heldAt(name: Loop | Cue, place: number, to: number): boolean {
   if (name === 'call') return Math.max(place, to) > LAST - 1.05;
-  // (the letters' sounds, about a quarter of all of it, are held only round their scene)
-  if (STANDS[name] === 'line') return round(FACTS_AT, place, to);
+  // (the letters' sounds, 10 MB, are held on the way to their scene and there, and go as the camera leaves it for the signal; those they come with stand
+  //  ready from the stop before)
+  if (STANDS[name] === 'line') return Math.round(to) === FACTS_AT || (place > FACTS_AT - (LINES.includes(name) ? 1.05 : 0.95) && place < FACTS_AT + 0.4);
   if (name === 'holo') { const p = clamp(place, 0, LAST); return HOLO[clamp(Math.round(to), 0, LAST)] > 0 || HOLO[Math.floor(p)] > 0 || HOLO[Math.ceil(p)] > 0; }
   const i = (at[name as Loop] ?? -1) - FIRST_ROOM;
   if (i < 0 || i >= ROOMS.length) return true;
@@ -145,7 +147,8 @@ export const rateFor = (rate: number, coarse: boolean): number => (coarse ? RATE
 export interface Asks { sfx: boolean; hidden: boolean; saves: boolean }
 export const mayLoad = (a: Asks): boolean => a.sfx && !a.hidden && !a.saves;
 const ALL: readonly (Loop | Cue)[] = [...LOOPS, ...CUES];
-const LINES: readonly (Loop | Cue)[] = ['line-fly', 'line-land', 'bolt', 'aura', 'strike'];
+/** the first of the letters' sounds: they set out as the camera arrives, so these are unpacked on the way there too */
+export const LINES: readonly (Loop | Cue)[] = ['line-fly', 'line-land', 'bolt', 'aura', 'strike'];
 /** The next file that is wanted here and `has` not come, or null. At the signal the flight's own come before all: the press may be next
  *  (Back from CONTACT opens the film there); before the hole the letters' come first: they set out as the camera arrives. */
 export function nextFor(place: number, to: number, coarse: boolean, has: (name: Loop | Cue) => boolean, weak = false): Loop | Cue | null {
@@ -225,7 +228,7 @@ export function moveAt(from: number, to: number, secs: number, hitOf: (cue: Cue)
 /** A cue takes the beds down by 3 dB while it speaks, for as long as this, s; they come back slowly. The rest are small, and leave them be. */
 const TAKES: Partial<Record<Cue, number>> = { 'go-short': 2.6, 'go-long': 5.5, 'go-in': 3, 'go-out': 3, land: 0.9, eclipse: 5.4, press: 1, fly: TAKEN + 0.1, mosh: 2.6 };
 /** THE GREAT ONES HAVE ROOM: a held breath before their loudest moment (HELD s before it) and as long after it as they speak; the less, the farther off
- *  they are, for what comes from afar takes nothing from us. */
+ *  they are, for what comes from afar takes nothing from us. (His energy always a little: it is to be heard from the other side of the ring too.) */
 const ROOM: Partial<Record<Cue, number>> = { pulse: 1.5, heave: 1.2, settle: 1.6, surge: 2.4, 'line-land': 0.9, bolt: 1.3, leap: 1 };
 export const DUCKED = 0.708, HELD = 0.4;
 const SLOTS = 12;
@@ -235,7 +238,7 @@ export class Duck {
   private i = 0;
   hear(cue: Cue, when: number): void { const secs = TAKES[cue]; if (secs) this.put(when, secs, DUCKED, cue === 'land' || cue.startsWith('go-')); }
   /** One of the great ones hits at `at`; `loud`: how much of its level reaches us. */
-  room(cue: Cue, at: number, loud: number): void { const secs = ROOM[cue]; if (secs && loud > 0.15) this.put(at - HELD, HELD + secs, 1 - (1 - DUCKED) * Math.min(1, loud), false); }
+  room(cue: Cue, at: number, loud: number): void { const secs = ROOM[cue]; if (cue === 'pulse') loud = 0.3 + 0.7 * loud; if (secs && loud > 0.15) this.put(at - HELD, HELD + secs, 1 - (1 - DUCKED) * Math.min(1, loud), false); }
   private put(from: number, secs: number, down: number, own: boolean): void {
     const i = this.i;
     this.from[i] = from; this.to[i] = from + secs; this.down[i] = down; this.own[i] = own ? 1 : 0;

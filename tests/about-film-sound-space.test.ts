@@ -29,6 +29,12 @@ describe('where it stands', () => {
     expect(him(ear(0, 0.6, 0.5, 0.8)).y).toBeCloseTo(0.8, 6); expect(him(ear(0, 0.6, 0.5, -0.8)).y).toBeCloseTo(-0.8, 6);
     for (const w of ['him', 'hole', 'line'] as const) { const q = at({ him: ear(-0.6, 0.8), hole: ear(-0.6, 0.8), line: ear(-0.6, 0.8) })[w]; expect(Math.hypot(q.x, q.y, q.z)).toBeCloseTo(1, 6); expect(q.x).toBeLessThan(-0.5); }
   });
+  it('for the ears a thing stands a little farther to its side than for the lens; before, beside and behind us stay', () => {
+    const a = (deg: number) => { const q = at({ him: ear(Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)) }).him; return (Math.atan2(q.x, -q.z) * 180) / Math.PI; };
+    for (const d of [0, 90, -90]) expect(a(d)).toBeCloseTo(d, 6);
+    expect(a(-30)).toBeCloseTo(-40.9, 0); expect(a(150)).toBeCloseTo(139, 0);
+    for (let d = -179; d < 179; d++) expect(a(d + 1)).toBeGreaterThan(a(d));
+  });
   it('HE is louder and brighter the nearer he is: 18 dB and more from the farthest he is in the film to the nearest', () => {
     let was = at({ him: ear(0, 1, 0) }).him;
     for (let n = 0.05; n <= 1; n += 0.05) { const q = at({ him: ear(0, 1, n) }).him; expect(q.level).toBeGreaterThan(was.level); expect(q.low).toBeGreaterThan(was.low); expect(q.air).toBeGreaterThan(was.air); was = q; }
@@ -53,14 +59,14 @@ describe('where it stands', () => {
     expect(c(0)).toBe(0); expect(c(0.3)).toBe(0); expect(c(0.5)).toBeLessThan(0.1); expect(c(1)).toBeCloseTo(1, 6); expect(c(0.8)).toBeGreaterThan(0.5);
   });
   it('from afar more of it is the open space, against what comes straight', () => {
-    const wet = (n: number) => { const q = at({ him: ear(0, 1, n) }).him; return q.send / q.level; };
+    const wet = (n: number) => at({ him: ear(0, 1, n) }).him.send;
     expect(wet(0)).toBeGreaterThan(6 * wet(1)); expect(wet(1)).toBeLessThan(0.05);
   });
   it('the hole is as loud as we look into it; in a room he and it go on softly; the flight takes all of it', () => {
     expect(db(at({ hole: ear(0, 1) }).hole.level / at({ hole: ear(0, -1) }).hole.level)).toBeGreaterThan(10);
     const out = at({}), room = at({}, 1), gone = at({}, 0, 0);
     for (const w of ['him', 'hole'] as const) { expect(room[w].level).toBeLessThan(0.6 * out[w].level); expect(room[w].low).toBeGreaterThan(0.4 * out[w].low); }
-    for (const w of ['him', 'hole', 'line', 'house'] as const) expect([gone[w].level, gone[w].low, gone[w].send]).toEqual([0, 0, 0]);
+    for (const w of ['him', 'hole', 'line', 'house'] as const) expect([gone[w].level, gone[w].low]).toEqual([0, 0]);
   });
   it('makes nothing: the same places are written over', () => { const p = newPlaces(), q = p.him; expect(placesOf(heard(), 0, 1, p)).toBe(p); expect(p.him).toBe(q); });
 });
@@ -114,7 +120,7 @@ describe('his energy', () => {
     let t = 0;
     for (const q of all) { t = nextFront(t, f); expect(q.at).toBeCloseTo(t, 6); expect(q.told).toBeLessThanOrEqual(t - hitOf('pulse') + 1e-6 + (t < 1.3 ? 9 : 0)); }
     expect(nextFront(t, f)).toBeGreaterThan(3600 - 0.1); expect(all.length).toBeGreaterThan(680);
-    expect(Math.min(...all.map((q) => q.gain))).toBeLessThan(0.45); expect(Math.max(...all.map((q) => q.gain))).toBeGreaterThan(0.9);
+    expect(Math.max(...all.map((q) => q.gain)) / Math.min(...all.map((q) => q.gain))).toBeGreaterThan(2.2); expect(Math.max(...all.map((q) => q.gain))).toBeGreaterThan(0.9);
   }, 30000);
   it('the picture held up, set on or set back: none twice, and none left out that is still to come', () => {
     for (const by of [-0.3, -2, 5, 60, -40]) {

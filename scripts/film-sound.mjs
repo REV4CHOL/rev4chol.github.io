@@ -46,8 +46,9 @@ function above(path, db) {
   };
   return EDGES.map(say);
 }
-/** As few samples a second as what is in it needs: what is left out, and the mirror a browser makes of what is just under it, lie under anything heard. */
-const rateOf = ([k4, k6, k8, k12]) => (k4 < -63 && k8 < -66 ? 16000 : k6 < -50 && k12 < -60 ? 24000 : k8 < -50 ? 32000 : 48000);
+/** As few samples a second as what is in it needs: what is left out, and the mirror a browser makes of what is just under it, lie under anything heard.
+ *  Never more than 32000: files this small have next to nothing over 16 kHz, and unpacked the rest would cost half as much again. */
+const rateOf = ([k4, k6, k8, k12]) => (k4 < -63 && k8 < -66 ? 16000 : k6 < -50 && k12 < -60 ? 24000 : 32000);
 
 try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); } catch { console.error('ffmpeg is not on PATH'); process.exit(2); }
 const held = existsSync(HERE) ? readdirSync(HERE) : [], named = new Set(Object.entries(all).map(([n, s]) => s.file ?? `${n}.m4a`)), sum = createHash('sha256'), rows = [];

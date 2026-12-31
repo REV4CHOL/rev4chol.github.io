@@ -13,7 +13,7 @@ export interface Place {
   /** the way to it: right, up, and to us (as the listener of Web Audio has them), of length 1 */ x: number; y: number; z: number;
   /** how much of it, over and under 120 Hz */ level: number; low: number;
   /** where the air takes its brightness, Hz */ air: number;
-  /** how much of it goes out into the open space */ send: number;
+  /** how much of it goes out into the open space, against what comes straight */ send: number;
   /** how much of its near layer: sparks and grain that only somebody close by hears */ close: number;
 }
 export const PLACES = ['him', 'hole', 'line', 'house'] as const;
@@ -28,14 +28,18 @@ const smooth = (v: number): number => { const t = clamp(v); return t * t * (3 - 
 /** Hz between two ends, evenly to the ear */
 const pitch = (lo: number, hi: number, t: number): number => lo * Math.pow(hi / lo, clamp(t));
 
+/** A THING STANDS A LITTLE FARTHER TO ITS SIDE for the ears than for the lens: 30 degrees are heard as 41. Before, beside and behind us stay where they are.
+ *  (The picture has him between 12 and 33 degrees to the left at the wide stops, and from there the two ears hardly part.) */
+const APART = 0.22;
 /** The way to it. `wide`: 1 where it stands; less, and it is drawn towards the middle: what we ride on is round us, not beside us. */
 function way(to: Place, e: Ear, wide = 1): void {
-  const x = e.pan * wide, y = e.up * wide, z = -(e.ahead * wide + 1 - wide), l = Math.hypot(x, y, z);
+  const flat = Math.hypot(e.pan, e.ahead), a = Math.atan2(e.pan, e.ahead), b = wide < 1 ? a : a + APART * Math.sin(2 * a);
+  const x = Math.sin(b) * flat * wide, y = e.up * wide, z = -(Math.cos(b) * flat * wide + 1 - wide), l = Math.hypot(x, y, z);
   if (l < 1e-3) { to.x = to.y = 0; to.z = -1; return; }
   to.x = x / l; to.y = y / l; to.z = z / l;
 }
 /** HE: from as near as he comes to as far, dB. By the law of open air it is 17 from 80 dots to 560; a little more, so that it is felt. */
-export const HIS_RANGE = 22, HIS_LOW = 19.5;
+export const HIS_RANGE = 19.2, HIS_LOW = 18.6;
 
 /** Writes where everything stands. `inside`: how much the lens is before a room (he and the hole go on outside, softly); `led`: how much of all of it the
  *  flight has left. Nothing is made here: it is asked for 15 to 30 times a second. */
@@ -45,8 +49,8 @@ export function placesOf(h: Heard, inside: number, led: number, to: Places): Pla
     const q = to.him, n = clamp(h.him.near), b = back(h.him), out = (1 - 0.5 * inside) * led;
     way(q, h.him);
     q.level = db(-HIS_RANGE * (1 - n)) * (1 - 0.3 * b) * out; q.low = db(-HIS_LOW * (1 - n)) * out;
-    q.air = pitch(700, OPEN, Math.pow(n, 0.75)) * (1 - 0.6 * b);
-    q.send = db(-30 + 6 * (1 - n)) * out;
+    q.air = pitch(900, OPEN, Math.pow(n, 0.75)) * (1 - 0.6 * b);
+    q.send = db(-28 + 20 * (1 - n));
     q.close = Math.pow(smooth((n - 0.35) / 0.55), 2);
   }
   { // the hole is endlessly far: it has a side and its air, and is as loud as we look into it
@@ -54,19 +58,19 @@ export function placesOf(h: Heard, inside: number, led: number, to: Places): Pla
     way(q, h.hole);
     q.level = (0.24 + 0.76 * face * Math.sqrt(face)) * out; q.low = (0.5 + 0.5 * face) * out;
     q.air = pitch(420, OPEN, face * 1.08);
-    q.send = db(-25) * out;
+    q.send = db(-17);
   }
   { // the line that speaks rides to us out of the hole
     const q = to.line, n = clamp(h.line.near), b = back(h.line);
     way(q, h.line);
     q.level = db(-24 * (1 - n)) * (1 - 0.3 * b) * led; q.low = db(-18 * (1 - n)) * led;
     q.air = pitch(800, OPEN, Math.pow(n, 0.7)) * (1 - 0.6 * b);
-    q.send = db(-21 + 6 * (1 - n)) * led;
+    q.send = db(-19 + 11 * (1 - n));
   }
   { // the house and its city carry us: how loud each of them is, is the mix's own (sound-mix.ts)
     const q = to.house;
     way(q, h.house, 0.5);
-    q.level = q.low = led; q.air = OPEN * (1 - 0.4 * back(h.house)); q.send = db(-34) * led;
+    q.level = q.low = led; q.air = OPEN * (1 - 0.4 * back(h.house)); q.send = db(-30);
   }
   return to;
 }

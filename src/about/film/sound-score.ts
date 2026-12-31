@@ -35,8 +35,9 @@ export interface Said { cue: Cue; at: number; gain: number; pan: number; heavy: 
 type Say = (s: Said) => void;
 type HitOf = (cue: Cue) => number;
 
-/** How loud he does what he does at so much of its might. */
-export const pulseGain = (might: number): number => might, turnGain = (might: number): number => Math.pow(might, 0.8);
+/** How loud he does what he does at so much of its might, against what its file says. All of it is over that: under a strong wind, from the other side of
+ *  the ring, he was not heard at all (12 dB under it where the ear is best), and at his nearest there is room for it. */
+export const pulseGain = (might: number): number => 1.65 * might, turnGain = (might: number): number => 1.5 * Math.sqrt(might), GRIPS_AT = 1.4;
 /** the least time between two great strokes, s */
 export const BOLTS = 9;
 
@@ -70,7 +71,7 @@ export class Score {
     this.turn(h, 'heave', this.heave, lead, hitOf('heave') + ahead, say);
     this.turn(h, 'settle', this.settle, lead, hitOf('settle') + ahead, say);
     const at = this.grip.next(t, hitOf('grip') + ahead, nextGrip);
-    if (at === at) this.give(say, 'grip', lead + at, 1, this.grip, at);
+    if (at === at) this.give(say, 'grip', lead + at, GRIPS_AT, this.grip, at);
   }
   private turns: Heard['turns'] = [];
   private readonly setsOff = (t: number): number => { for (const q of this.turns) if (q.from > t) { this.might = q.might; return q.from; } return Infinity; };
@@ -104,15 +105,15 @@ export class Score {
     if (!many) return;
     const from = now - u, last = landsAt(many - 1);
     // each line: its flight ends on its landing; the last lands the heaviest
-    for (let at = this.fly.next(u, hitOf('line-fly') + ahead, this.lands); at === at; at = this.fly.next(u, hitOf('line-fly') + ahead, this.lands)) this.give(say, 'line-fly', from + at, this.line === many - 1 ? 1 : 0.8, this.fly, at);
-    for (let at = this.land.next(u, hitOf('line-land') + ahead, this.lands); at === at; at = this.land.next(u, hitOf('line-land') + ahead, this.lands)) this.give(say, 'line-land', from + at, 0.72 + (0.28 * (this.line + 1)) / many, this.land, at, 0, many > 1 ? this.line / (many - 1) : 1);
-    for (let at = this.first.next(u, hitOf('bolt') + ahead, this.great); at === at; at = this.first.next(u, hitOf('bolt') + ahead, this.great)) { this.bolted = now; this.give(say, 'bolt', from + at, at === last ? 1 : 0.7, this.first, at); }
+    for (let at = this.fly.next(u, hitOf('line-fly') + ahead, this.lands); at === at; at = this.fly.next(u, hitOf('line-fly') + ahead, this.lands)) this.give(say, 'line-fly', from + at, this.line === many - 1 ? 0.7 : 0.55, this.fly, at);
+    for (let at = this.land.next(u, hitOf('line-land') + ahead, this.lands); at === at; at = this.land.next(u, hitOf('line-land') + ahead, this.lands)) this.give(say, 'line-land', from + at, 0.42 + (0.24 * (this.line + 1)) / many, this.land, at, 0, many > 1 ? this.line / (many - 1) : 1);
+    for (let at = this.first.next(u, hitOf('bolt') + ahead, this.great); at === at; at = this.first.next(u, hitOf('bolt') + ahead, this.great)) { this.bolted = now; this.give(say, 'bolt', from + at, at === last ? 0.66 : 0.46, this.first, at); }
     // the lightning along the letters: each as strong as its own lot says; now and then a great stroke in its place
     for (let at = this.strike.next(u, Math.max(hitOf('strike'), hitOf('bolt')) + ahead, this.strikes); at === at; at = this.strike.next(u, Math.max(hitOf('strike'), hitOf('bolt')) + ahead, this.strikes)) {
       if ((near[this.line] ?? 0) < 0.9) continue; // (it is not drawn while its line is not in the open)
       const k = lot(this.n * 5 + 3), side = 0.6 * (2 * lot(this.n) - 1);
-      if (lot(this.n * 11 + 5) < 0.14 && now - this.bolted >= BOLTS) { this.bolted = now; this.give(say, 'bolt', from + at, 0.45 + 0.25 * k, this.strike, at, side); }
-      else this.give(say, 'strike', from + at, 0.22 + 0.78 * k * k, this.strike, at, side);
+      if (lot(this.n * 11 + 5) < 0.14 && now - this.bolted >= BOLTS) { this.bolted = now; this.give(say, 'bolt', from + at, 0.36 + 0.2 * k, this.strike, at, side); }
+      else this.give(say, 'strike', from + at, 0.12 + 0.5 * k * k, this.strike, at, side);
     }
     // the ring that runs out over the disc: by the train's clock, loudest as it comes up
     this.rises = Math.min(RIPPLE / 4, hitOf('ripple'));

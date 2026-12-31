@@ -13,13 +13,14 @@ import { AHEAD, Duck, DUCKED, LOOPS, Moments, moveAt, mixOf, newMix, OPEN_HZ, ot
 import type { Sounding } from './sound-map';
 import { Score, type Back, type Said } from './sound-score';
 import { newPlaces, PLACES, placesOf, type Where } from './sound-space';
-import { Space, Strip, twoEars } from './sound-strips';
+import { both, Space, Strip, twoEars } from './sound-strips';
 
 type Files = Partial<Record<Loop | Cue, Sounding>>;
 /** The whole film's level: the files are made to sound right as they are, and the site's own bus (SFX_LEVEL) takes 3 dB off. */
 export const FILM = 1 / 0.7;
-/** THE LIMITER: over this many dB it takes down 12 to 1; what still gets through is rounded off under full scale. Only the flight reaches it. */
-const OVER = -2.5, RATIO = 12;
+/** THE LIMITER: over this many dB it takes down 12 to 1; what still gets through is rounded off under full scale. Only the flight reaches it, and his
+ *  energy at its nearest. */
+const OVER = -4, RATIO = 12;
 /** NO MORE THAN SO MANY of what comes by itself at once: over it the oldest that has had its moment goes, and what is small waits for the next time. */
 export const MOST_VOICES = 10;
 const SMALL: ReadonlySet<Cue> = new Set<Cue>(['strike', 'ripple', 'gaze', 'pulse-near']);
@@ -192,7 +193,7 @@ export class Desk {
     const src = ctx.createBufferSource(), gain = ctx.createGain(), t = now + wait, ends = Math.min(t + (long - skip) / rate, now + until), side = pan ? ctx.createStereoPanner() : null;
     src.buffer = buffer; src.playbackRate.value = rate;
     const to = place ? (cue === 'pulse-near' ? this.strips[place].near : how.under ? this.strips[place].beds : this.strips[place].cues) : this.film;
-    if (side) { side.pan.value = pan; src.connect(gain).connect(side).connect(to); } else src.connect(gain).connect(to);
+    if (side) { both(side); side.pan.value = pan; src.connect(gain).connect(side).connect(to); } else src.connect(gain).connect(to);
     // (begun in its middle it comes up out of nothing; ended before its end it goes down first)
     if (skip > 0) { gain.gain.value = 0; gain.gain.setTargetAtTime(level, t, 0.05); } else gain.gain.value = level;
     if (now + until <= t + (long - skip) / rate) gain.gain.setTargetAtTime(0, Math.max(t, ends - 0.9), 0.18);
@@ -240,7 +241,7 @@ export class Desk {
     if (!file || !this.cues.has(cue) || !this.room(cue)) return null;
     const now = this.ctx.currentTime, wait = at - this.hitOf(cue) - now, k = take ?? (file.takes ? this.takeOf(cue, file.takes.length) : undefined);
     const how: How = { wait: Math.max(0, wait), skip: Math.max(0, -wait), gain: share, pan, take: k, itself: true }, v = this.play(cue, how), place = STANDS[cue];
-    if (v && place) this.duck.room(cue, v.hit, share * (place === 'house' ? 1 : Math.max(this.at[place].level, this.at[place].low)));
+    if (v && place) this.duck.room(cue, v.hit, Math.min(1, share) * (place === 'house' ? 1 : Math.max(this.at[place].level, this.at[place].low)));
     // HIS NEAR LAYER goes with it: the same take, from the same moment; how much of it is heard is his place's to say
     if (v && cue === 'pulse' && this.at.him.close > 0.002 && this.room('pulse-near')) this.play('pulse-near', how);
     return v;
@@ -305,20 +306,24 @@ export class Desk {
     for (const v of this.voices) if (v.itself || v.cue === 'press') this.fade(v, 0.12);
     this.places.gain.setTargetAtTime(0, now, 0.3);
     for (const b of this.beds) if (b?.src) { b.gain.gain.setTargetAtTime(0, now, 0.35); const src = b.src; b.src = null; src.onended = () => { src.disconnect(); src.buffer = null; }; src.stop(now + 2.4); }
-    const v = this.play('mosh');
+    const v = this.play('mosh', { gain: SWARM });
+    // (on small speakers the landing was no louder than the swarm that goes before it: the swarm stands back, the landing comes forward)
+    v?.gain.gain.setTargetAtTime(LANDS, now + this.hitOf('mosh') - 0.12, 0.03);
     return v ? v.ends - now + 0.1 : 0.6;
   }
   private readonly hitOf = (cue: Cue): number => this.files[cue]?.hit ?? 0;
 }
 const TAU = 0.22;
+/** The break-through's swarm and its landing, against what the file says. */
+const SWARM = 0.85, LANDS = 1.4;
 /** What stays small beside the rest: his eyes are a detail of somebody close by, the bell rings from afar, the tide is a tide. */
-const LESS: Partial<Record<Cue, number>> = { gaze: 0.5, call: 0.42 };
+const LESS: Partial<Record<Cue, number>> = { gaze: 0.5, call: 0.42, surge: 0.55, eclipse: 0.75 };
 
 /** The browser's limiter turns up what it lets through, by this many dB (the standard: 0.6 of what it takes off full scale). */
 const MAKEUP = -0.6 * OVER * (1 - 1 / RATIO);
-/** The ceiling: a straight line up to 0.8 of full scale, then a bend that never gets over 0.98 of it. */
+/** The ceiling: a straight line up to 0.7 of full scale, then a bend that never gets over 0.82 of it (1.7 dB under full). */
 const CEILING = (() => {
-  const n = 4097, c = new Float32Array(n), knee = 0.8, top = 0.98;
+  const n = 4097, c = new Float32Array(n), knee = 0.7, top = 0.82;
   for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x); c[i] = a <= knee ? x : Math.sign(x) * (knee + (top - knee) * Math.tanh((a - knee) / (top - knee))); }
   return c;
 })();

@@ -12,7 +12,7 @@ import { sound } from '../../lib/sound';
 import type { Heard } from './heard';
 import { Desk } from './sound-desk';
 import { SET, SOUNDS } from './sound-map';
-import { FLIGHT, heldAt, mayLoad, nextFor, rateFor, SHORTEST, type Cue, type Loop } from './sound-mix';
+import { FLIGHT, heldAt, LINES, mayLoad, nextFor, rateFor, SHORTEST, type Cue, type Loop } from './sound-mix';
 import { makeSpace, PIECES, RINGS } from './sound-space';
 
 export interface FilmSound {
@@ -90,7 +90,7 @@ export function openSound(heard: () => Heard, { calm, light = false }: { calm: b
             bytes.set(next, raw);
           }
           await new Promise<void>(spare);
-          if (travels() && !FLIGHT.includes(next)) return; // (arrive() goes on with it; the flight's own cannot wait: they are asked for first on the way to the signal)
+          if (travels() && !FLIGHT.includes(next) && !LINES.includes(next)) return; // (arrive() goes on with it; the flight's own and the letters' cannot wait: they are asked for first on the way there)
           if (ended || away) return;
           // (unpacked at the rate its content needs, without a loudspeaker: it is ready before the first click. It eats what it is given)
           const rate = rateFor(SOUNDS[next]!.rate, coarse);
