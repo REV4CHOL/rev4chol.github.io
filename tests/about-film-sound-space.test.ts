@@ -9,7 +9,7 @@ import type { Sounding } from '../src/about/film/sound-map';
 import { AHEAD, CUES, LAST, LOOPS, TAKEN, type Cue, type Loop } from '../src/about/film/sound-mix';
 import { BOLTS, Due, Score, type Said } from '../src/about/film/sound-score';
 import { makeSpace, newPlaces, PIECES, placesOf, RINGS } from '../src/about/film/sound-space';
-import { HOLE, LAP_SECS, lapAt } from '../src/about/film/story';
+import { HOLE, LAP_SECS, lapAt, STARTS } from '../src/about/film/story';
 import { blocks, dot, head } from './film-solids';
 
 // WHERE THE FILM'S SOUNDS STAND AND WHEN THEY HIT (owner, 2026-12-31: "if its on my left side and from a distance, then it should be appopriately designed.
@@ -114,7 +114,7 @@ describe('his energy', () => {
     let t = 0;
     for (const q of all) { t = nextFront(t, f); expect(q.at).toBeCloseTo(t, 6); expect(q.told).toBeLessThanOrEqual(t - hitOf('pulse') + 1e-6 + (t < 1.3 ? 9 : 0)); }
     expect(nextFront(t, f)).toBeGreaterThan(3600 - 0.1); expect(all.length).toBeGreaterThan(680);
-    expect(Math.min(...all.map((q) => q.gain))).toBeLessThan(0.35); expect(Math.max(...all.map((q) => q.gain))).toBeGreaterThan(0.9);
+    expect(Math.min(...all.map((q) => q.gain))).toBeLessThan(0.45); expect(Math.max(...all.map((q) => q.gain))).toBeGreaterThan(0.9);
   }, 30000);
   it('the picture held up, set on or set back: none twice, and none left out that is still to come', () => {
     for (const by of [-0.3, -2, 5, 60, -40]) {
@@ -126,6 +126,11 @@ describe('his energy', () => {
       expect(new Set(late).size).toBe(late.length);
       if (by === -0.3) expect(new Set(all.map((q) => q.moment)).size).toBe(all.length);
     }
+  });
+  it('while the clock stands under the loading screen nothing is begun; as it goes, the first front hits on its moment', () => {
+    const f = { at: 0, might: 0 }, first = nextFront(STARTS, f), all = listen(40, () => ({}), (t) => STARTS + Math.max(0, t - 9)), pulses = only(all, 'pulse');
+    expect(all.filter((q) => q.told < 9)).toEqual([]);
+    expect(pulses[0].moment).toBeCloseTo(first, 6); expect(pulses[0].at).toBeCloseTo(9 + first - STARTS, 6);
   });
   it('one that was silenced before its moment is given back, and told again; one that was heard is not', () => {
     const d = new Due(), next = (t: number) => (t < 10 ? 10 : 20);

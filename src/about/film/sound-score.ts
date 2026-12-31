@@ -36,7 +36,7 @@ type Say = (s: Said) => void;
 type HitOf = (cue: Cue) => number;
 
 /** How loud he does what he does at so much of its might. */
-export const pulseGain = (might: number): number => Math.pow(might, 1.5), turnGain = (might: number): number => Math.pow(might, 0.8);
+export const pulseGain = (might: number): number => might, turnGain = (might: number): number => Math.pow(might, 0.8);
 /** the least time between two great strokes, s */
 export const BOLTS = 9;
 
@@ -45,12 +45,15 @@ export class Score {
   private readonly fly = new Due(); private readonly land = new Due(); private readonly first = new Due(); private readonly strike = new Due(); private readonly ripple = new Due();
   private readonly front = { at: 0, might: 0 }; private might = 0; private n = 0; private line = 0;
   private readonly out: Said = { cue: 'pulse', at: 0, gain: 1, pan: 0, heavy: -1, due: null, moment: 0 };
-  private bolted = -Infinity; private wasOut = 0; private over = NaN; private overAt = NaN; private speed = 0;
+  private seen = NaN; private bolted = -Infinity; private wasOut = 0; private over = NaN; private overAt = NaN; private speed = 0;
   private readonly fronts = (t: number): number => { nextFront(t, this.front); this.might = this.front.might; return this.front.at; };
 
   /** `lead`: from the film's clock to the sound's; `ahead`: how far ahead a sound is handed over. */
   tell(h: Heard, now: number, lead: number, ahead: number, hitOf: HitOf, say: Say): void {
-    if (h.flying >= 0) return;
+    // (a clock that stands, under the loading screen or between two pictures: nothing comes nearer, so nothing is begun)
+    const stood = !(Math.abs(h.clock - this.seen) > 0);
+    this.seen = h.clock;
+    if (stood || h.flying >= 0) return;
     this.his(h, lead, ahead, hitOf, say);
     this.letters(h, now, ahead, hitOf, say);
   }
