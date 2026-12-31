@@ -14,9 +14,10 @@ void main() {
 /** His dots by their numbers: 0 is nothing, 1 the black line, the others his colours.
  *  HE IS SMALL (owner, 2026-12-31: "A: Small"): two of his dots and more share a px, and which one is met changes with every sway of the head. So a px takes all
  *  the dots that lie under it and a little beside it, each by how much of it is there: nothing glitters, and larger he is as sharp as his own dots. His line, eyes and nose count for more
- *  than their share there, or they would be washed out of so small a face. */
+ *  than their share there, or they would be washed out of so small a face. A px is his where he has `uLeast` of it: half; of what he holds and what flies about him on the roof less will
+ *  do, or a string one dot thick would break up, elsewhere with every sway. */
 export const BEARF = `${HEAD}${AIR}${SAYS}
-in vec2 vT; in vec2 vD; in vec3 vP; uniform sampler2D uSheet, uInks; uniform vec4 uPic, uDark; uniform vec3 uEye, uFwd, uLit; uniform float uFlip;
+in vec2 vT; in vec2 vD; in vec3 vP; uniform sampler2D uSheet, uInks; uniform vec4 uPic, uDark; uniform vec3 uEye, uFwd, uLit; uniform float uFlip, uLeast;
 int dotAt(ivec2 q) { ivec2 a = ivec2(uPic.xy); return any(lessThan(q, a)) || any(greaterThanEqual(q, a + ivec2(uPic.zw))) ? 0 : int(texelFetch(uSheet, q, 0).r * 255.0 + 0.5) >> 2; }
 float none(ivec2 q) { return dotAt(q) == 0 ? 1.0 : 0.0; }
 void main() {
@@ -29,7 +30,7 @@ void main() {
     if (i == 1) { vec2 o = vec2(none(q + ivec2(1, 0)) - none(q - ivec2(1, 0)), none(q - ivec2(0, 1)) - none(q + ivec2(0, 1))); if (dot(o, o) > 0.0) { o = normalize(o); if (uFlip > 0.5) o.x = -o.x; t += clamp(dot(o, uLit.xy) + 0.42 * max(0.0, -uLit.z), 0.0, 1.0) * vec3(0.78, 0.68, 1.12); } }
     c += t * k; sum += k;
   }
-  if (whole < 0.5 * w.x * w.y) discard; c /= sum;
+  if (whole < uLeast * w.x * w.y) discard; c /= sum;
   // (his round front takes the hole's light, the far side of him goes down into the violet of the place, never into the dark)
   vec2 u = vec2(vD.x / 40.0, -(vD.y + 54.0) / 58.0); vec3 n = normalize(vec3(u, sqrt(max(0.12, 1.0 - dot(u, u))))); c *= mix(vec3(0.74, 0.67, 0.76), vec3(1.06, 1.0, 0.94), smoothstep(-0.55, 0.75, dot(n, uLit)));
   // (as the god is painted: the film's own dark curve is undone first; less of the haze lies over him than over the god)

@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { openGaze } from '../src/about/film/gaze';
-import { openRig } from '../src/about/film/rig';
+import { openRig, swell } from '../src/about/film/rig';
 import { LAP_SECS, STARTS, lapAt } from '../src/about/film/story';
-import { HUGS, openBear } from '../src/about/film/teddy';
-import { BEATS, FROM, HELD, MAST, PACE, POST, RATE, ROOF, SITS, TALL, calmAt, clear, heldAt, sceneAt, toyAt, turnOf, type Clip, type Scene } from '../src/about/film/teddy-plan';
+import { HUGS, eachShape, openBear, pushOf } from '../src/about/film/teddy';
+import { BEATS, FROM, HELD, MAST, PACE, POST, RATE, ROOF, SITS, STANDS, TALL, calmAt, clear, heldAt, sceneAt, toyAt, turnOf, type Clip, type Scene } from '../src/about/film/teddy-plan';
 import sheet from '../src/about/film/teddy-sheet.json';
 import { blocks, data, head, mids } from './film-solids';
 
@@ -12,6 +13,12 @@ import { blocks, data, head, mids } from './film-solids';
  *  the other head"; of three sizes: "A: Small"). */
 const { names } = head.god, CROWN = names.indexOf('crown'), UP = [0, 0.86603, 0.5], AHEAD = [-0.70711, -0.35355, 0.61237], ALONG = [0.70711, -0.35355, 0.61237], corners = new Float32Array(data, head.meshes.god.P, head.meshes.god.vertices * 3);
 const dot = (a: ArrayLike<number>, b: ArrayLike<number>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** the six acts he has for this roof alone (owner, 2026-12-31) */
+const SIX: Clip[] = ['catch', 'little', 'kite', 'moon', 'music', 'toast'];
+interface Shape { card: number; x: number; y: number; w: number; h: number; ox: number; oy: number; thing: boolean }
+const shapesOf = (name: string, frame: number): Shape[] => { const all: Shape[] = []; eachShape(name, frame, (card, x, y, w, h, ox, oy, thing) => all.push({ card, x, y, w, h, ox, oy, thing })); return all; };
+/** all there is of him in a scene, what he plays with too (walking, both of his turns) */
+const allOf = (s: Scene): Shape[] => (s.heads ? [s.clip, `${s.clip}.b`] : [s.clip]).flatMap((n) => shapesOf(n, s.frame));
 const laps = BEATS.length * LAP_SECS, every = function* (step = 1 / 48): Generator<number> { for (let t = FROM; t < FROM + laps + 1; t += step) yield t; };
 
 describe('his place', () => {
@@ -37,13 +44,38 @@ describe('his place', () => {
 
   // (owner, 2026-12-31: "bruh I see in the picture my bear is clipping thru the damn antenna. FIX / please dont let my bear no-clip pls")
   it('NOTHING OF HIM IS EVER IN THE MAST, from wherever one looks: his whole picture has room all round him, in every act and on every way', () => {
-    const pics = sheet.pics as number[][], clips = sheet.clips as unknown as Record<string, (number | number[])[]>;
-    /** half his width in this picture, from his feet to the farthest dot of it, drawn hearts and all */
-    const half = (s: Scene): number => (TALL / SITS) * Math.max(...(s.heads ? [s.clip, `${s.clip}.b`] : [s.clip]).flatMap((n) => { const f = clips[n][s.frame]; return (typeof f === 'number' ? [f] : f).filter((i) => i >= 0).flatMap((i) => [Math.abs(pics[i][4]), Math.abs(pics[i][4] + pics[i][2])]); }));
+    /** half his width in this picture, from his feet to the farthest dot of it, the kite and the sparks and all */
+    const half = (s: Scene): number => (TALL / SITS) * Math.max(...allOf(s).flatMap((q) => [Math.abs(q.ox), Math.abs(q.ox + q.w)]));
     let least = 1e9;
     for (const t of every()) { const s = sceneAt(t), free = clear(s.at) - half(s); least = Math.min(least, free); expect(free, `${t} ${s.clip} ${s.frame} ${s.at}`).toBeGreaterThan(0.3); }
     expect(least).toBeLessThan(3); // (and he does play at the mast)
     for (let t = -80; t < 80; t += 1) { const s = calmAt(t); expect(clear(s.at) - half(s), `calm ${t}`).toBeGreaterThan(0.3); }
+  });
+
+  it('and in nothing else of the god: not in the black head, not in a cube that floats about him, however the head turns and from wherever one looks', () => {
+    const rig = openRig(names, mids), gaze = openGaze(Array.from({ length: 9 }, (_, i) => [Math.sin(i), 0.4, Math.cos(i)] as [number, number, number])), train = (t: number): number[] => [500 * Math.cos(t / 10), 120, 500 * Math.sin(t / 10)], slab = blocks.findIndex((b) => b.bone === CROWN), k = TALL / SITS;
+    let least = 1e9;
+    for (let t = FROM; t < FROM + laps; t += 0.75) {
+      rig.pose(t, (q) => gaze.follow(q, train), false);
+      const m = rig.moves[CROWN], s = sceneAt(t), shapes = allOf(s), points = shapes.flatMap((q) => [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => [(q.ox + (q.w * i) / 2) * k, 0.05 - (q.oy + (q.h * j) / 2) * k])));
+      blocks.forEach((q, b) => {
+        if (b === slab) return; // (he stands on that one)
+        // the block in the roof's own ways: along his face, along his shoulders, up
+        const own = rig.moves[q.bone], big = 1 + swell(q, rig.fronts), at = Array.from({ length: 24 }, (_, v) => {
+          const p = [0, 1, 2].map((r) => q.mid[r] + (corners[(b * 24 + v) * 3 + r] - q.mid[r]) * big), w = [0, 1, 2].map((r) => own[r * 4] * p[0] + own[r * 4 + 1] * p[1] + own[r * 4 + 2] * p[2] + own[r * 4 + 3] - m[r * 4 + 3]), d = [0, 1, 2].map((c) => m[c] * w[0] + m[4 + c] * w[1] + m[8 + c] * w[2] - [31.6, 357.2, 267.8][c]);
+          return [dot(d, AHEAD), dot(d, ALONG), dot(d, UP)];
+        }), mid = [0, 1, 2].map((r) => at.reduce((n, v) => n + v[r] / 24, 0));
+        if (Math.hypot(...mid) > 190) return;
+        const sides = [0, 4, 8, 12, 16, 20].map((f) => { const [o, u, v] = [at[f], at[f + 1], at[f + 2]], e = u.map((x, i) => x - o[i]), g = v.map((x, i) => x - o[i]), n = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]], long = Math.hypot(...n) * (dot(n, mid) > dot(n, o) ? -1 : 1), way = n.map((x) => x / long); return [...way, dot(way, o)]; });
+        for (let i = 0; i < 12; i++) { const c = Math.cos((i * Math.PI) / 6), sn = Math.sin((i * Math.PI) / 6); for (const [x, y] of points) least = Math.min(least, Math.max(...sides.map((n) => n[0] * (s.at[0] + c * x) + n[1] * (s.at[1] + sn * x) + n[2] * y - n[3]))); }
+      });
+      expect(least, `${t} ${s.clip} ${s.frame}`).toBeGreaterThan(0.3);
+    }
+    expect(least).toBeLessThan(4); // (the mast: he does play at it)
+  });
+
+  it('the cards of an act are painted each a hair before the last, all of them far less than the room he has at the mast', () => {
+    for (const b of BEATS.flat()) for (let n = 0; n < (b.way ? 1 : b.long); n++) for (const { card } of shapesOf(b.clip, n % sheet.clips[b.clip as 'hug'].length)) { expect(pushOf(b.clip, card)).toBeGreaterThanOrEqual(card ? pushOf(b.clip, card - 1) + 0.005 : 0); expect(pushOf(b.clip, card) * TALL).toBeLessThan(b.clip === 'hug' ? 10 : 2); if (!SIX.includes(b.clip) && b.clip !== 'hug') expect(card).toBe(0); }
   });
 
   it('the little cube in his arms is before his tummy and behind his paws, and none of it reaches the mast', () => {
@@ -57,7 +89,7 @@ describe('his place', () => {
   it('he stands on it however the head turns and nods: his feet are never off it', () => {
     const rig = openRig(names, mids), gaze = openGaze(Array.from({ length: 9 }, (_, i) => [Math.sin(i), 0.4, Math.cos(i)] as [number, number, number])), train = (t: number): number[] => [500 * Math.cos(t / 10), 120, 500 * Math.sin(t / 10)];
     let at: ArrayLike<number> = [], up: ArrayLike<number> = [];
-    const bear = openBear((p, v) => { if (p === 'bear') { at = [...(v.uAt as number[])]; up = [...(v.uY as number[])]; } }, {}, {}), VP = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1e4]);
+    const bear = openBear((p, v) => { if (p === 'bear' && v.uAt) { at = [...(v.uAt as number[])]; up = [...(v.uY as number[])]; } }, {}, {}), VP = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1e4]);
     for (let t = FROM; t < FROM + laps; t += 1.7) {
       rig.pose(t, (q) => gaze.follow(q, train), false);
       const m = rig.moves[CROWN];
@@ -75,7 +107,17 @@ describe('what he does', () => {
     for (const r of BEATS) { let at = 0; for (const b of r) { expect(b.at).toBeCloseTo(at, 6); at += b.long; } expect(at).toBeCloseTo(LAP_SECS * RATE, 6); }
     const acts = BEATS.flat().filter((b) => !b.way && b.clip !== 'down' && b.clip !== 'up').map((b) => b.clip);
     acts.forEach((c, i) => expect(c, `${i}`).not.toBe(acts[(i + 1) % acts.length]));
-    expect(new Set(acts)).toEqual(new Set<Clip>(['reach', 'wave', 'peek', 'hug', 'doze', 'giggle', 'roll']));
+    expect(new Set(acts)).toEqual(new Set<Clip>(['reach', 'wave', 'peek', 'hug', 'doze', 'giggle', 'roll', ...SIX]));
+  });
+
+  // (owner, 2026-12-31: "give the bear some 3 special cute animations inside About page", and then all six of the six he was shown)
+  it('each of the six acts he has for this roof is seen in three laps, and two of them at least in every one', () => {
+    expect(BEATS).toHaveLength(3);
+    for (const r of BEATS) expect(new Set(r.filter((b) => SIX.includes(b.clip)).map((b) => b.clip)).size).toBeGreaterThanOrEqual(2);
+    // (whole, from its first picture to its last)
+    const seen = new Map<Clip, Set<number>>();
+    for (const t of every()) { const { clip, frame } = sceneAt(t); seen.set(clip, (seen.get(clip) ?? new Set()).add(frame)); }
+    for (const c of SIX) { expect(sheet.clips[c as 'hug']).toHaveLength(96); expect(seen.get(c)?.size, c).toBe(96); }
   });
 
   it('the last run of a lap is no race and no crawl: it takes what time is left, near his own pace', () => {
@@ -88,14 +130,15 @@ describe('what he does', () => {
   });
 
   it('sits and stands only by sitting down and getting up', () => {
-    const low = new Set<Clip>(['wave', 'peek', 'hug', 'doze', 'roll']), all = BEATS.flat();
+    const low = new Set<Clip>(['wave', 'peek', 'hug', 'doze', 'roll', 'catch', 'little', 'music', 'toast']), all = BEATS.flat();
+    for (const { clip, way } of all) if (!way && clip !== 'down' && clip !== 'up') expect(STANDS.has(clip), clip).toBe(!low.has(clip));
     all.forEach((b, i) => { const next = all[(i + 1) % all.length]; if (b.clip === 'down') expect(low.has(next.clip)).toBe(true); else if (low.has(b.clip)) expect(next.clip).toBe('up'); else expect(low.has(next.clip)).toBe(false); });
   });
 
-  it('plays at the edge as the film opens, and at the mast while the lens is as high as the roof', () => {
-    for (const lap of [0, 1]) {
-      for (let t = STARTS; t < STARTS + 11; t += 0.25) expect(sceneAt(t + lap * LAP_SECS).at[0], `${t}`).toBeGreaterThan(60);
-      for (let t = 8; t < 18; t += 0.25) { const [a, l] = sceneAt(t + (lap + 1) * LAP_SECS).at; expect(Math.hypot(a - MAST[0], l - MAST[1]), `${t}`).toBeLessThan(19); }
+  it('plays at the edge as the film opens, and by the mast while the lens is as high as the roof', () => {
+    for (const lap of [0, 1, 2]) {
+      for (let t = STARTS; t < STARTS + 8; t += 0.25) expect(sceneAt(t + lap * LAP_SECS).at[0], `${t}`).toBeGreaterThan(60);
+      for (let t = 8; t < 18; t += 0.25) { const [a, l] = sceneAt(t + (lap + 1) * LAP_SECS).at; expect(Math.hypot(a - MAST[0], l - MAST[1]), `${t}`).toBeLessThan(35); }
     }
   });
 
@@ -113,10 +156,14 @@ describe('his pictures', () => {
   const png = readFileSync('public/content/film/teddy.png'), [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20)], clips = sheet.clips as unknown as Record<string, (number | number[])[]>;
   it('belong to their sheet, and every one he asks for is there', () => {
     expect([w, h]).toEqual(sheet.size); expect(w).toBeLessThanOrEqual(1024); expect(h).toBeLessThanOrEqual(2048); expect(sheet.ink.length).toBeLessThan(64);
-    for (const [x, y, pw, ph] of sheet.pics) { expect(x + pw).toBeLessThanOrEqual(w); expect(y + ph).toBeLessThanOrEqual(h); }
+    // (he is in the page's script and in a phone's memory: one sheet, and few words about it)
+    expect(gzipSync(readFileSync('src/about/film/teddy-sheet.json')).length).toBeLessThan(25000);
+    expect(sheet.pics.length % 3).toBe(0); expect(sheet.looks.length % 4).toBe(0);
+    for (let i = 0; i < sheet.looks.length; i += 4) { const [x, y, pw, ph] = sheet.looks.slice(i, i + 4); expect(x + pw).toBeLessThanOrEqual(w); expect(y + ph).toBeLessThanOrEqual(h); }
+    for (let i = 0; i < sheet.pics.length; i += 3) expect(sheet.pics[i] * 4).toBeLessThan(sheet.looks.length);
     for (const t of every(1 / 24)) {
       const s = sceneAt(t);
-      for (const n of s.heads ? [s.clip, `${s.clip}.b`] : [s.clip]) { const f = clips[n]?.[s.frame]; expect(f, `${n} ${s.frame}`).toBeDefined(); for (const i of typeof f === 'number' ? [f] : f) expect(i).toBeLessThan(sheet.pics.length); }
+      for (const n of s.heads ? [s.clip, `${s.clip}.b`] : [s.clip]) { const f = clips[n]?.[s.frame]; expect(f, `${n} ${s.frame}`).toBeDefined(); for (const i of typeof f === 'number' ? [f] : f) expect(i * 3).toBeLessThan(sheet.pics.length); }
     }
   });
 
@@ -127,6 +174,16 @@ describe('his pictures', () => {
   });
 
   it('come in three layers for the hug, so that his little cube is held between his tummy and his paws', () => {
-    for (const f of clips.hug) { expect(f).toHaveLength(3); for (const i of f as number[]) expect(i).toBeGreaterThanOrEqual(0); }
+    for (let n = 0; n < clips.hug.length; n++) { const cards = shapesOf('hug', n).map((q) => q.card); expect(new Set(cards)).toEqual(new Set([0, 1, 2])); }
+  });
+
+  it('are taken apart: he is one shape in each, and only what he plays with on this roof counts as a thing', () => {
+    let most = 0;
+    for (const n of Object.keys(clips)) clips[n].forEach((_, i) => {
+      const all = shapesOf(n, i), he = all.filter((q) => !q.thing);
+      most = Math.max(most, all.length); expect(he.length, `${n} ${i}`).toBeGreaterThan(0);
+      if (SIX.includes(n as Clip)) { expect(he.filter((q) => q.w * q.h > 4500), `${n} ${i}`).toHaveLength(1); expect(he.length).toBeLessThanOrEqual(3); } else expect(all.some((q) => q.thing), `${n} ${i}`).toBe(false);
+    });
+    expect(most).toBeLessThanOrEqual(12); // (each is a draw)
   });
 });
