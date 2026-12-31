@@ -4,7 +4,7 @@
  *
  *  THE ROOF is the slab on the metal head. Its own two ways: `a` towards where his face looks, `l` along his shoulders; dots from the slab's middle. The
  *  mast stands towards one side of it. Most cameras look at the roof from a little below, and its edge then hides what stands far back on it: so what he
- *  does is tied to the train's lap, and he always plays at the edge the train sees; close to the mast's foot while the lens is as high as the roof is
+ *  does is tied to the train's lap, and he always plays at the edge the train sees; by the mast's foot while the lens is as high as the roof is
  *  (from about 3 to 20 s of a lap). Where nobody can see him (21 to 31 s he is out at the left, 44 to 54 s the black head stands before him) he only gets
  *  from one place to the next. Two laps take turns, so that he is not found at the same thing each time round; no act comes twice running. */
 import { LAP_SECS } from './story';
@@ -19,6 +19,11 @@ export const RATE = 12;
 export type At = readonly [a: number, l: number];
 /** the slab, half its two sides; the mast's foot on it */
 export const ROOF: At = [73.1, 50], MAST: At = [-7.6, 26.2];
+/** the mast is a square post, this far from its middle to a side. HE NEVER GOES INTO IT (owner, 2026-12-31: "bruh I see in the picture my bear is clipping thru the damn
+ *  antenna ... please dont let my bear no-clip pls"): his picture turns with whoever looks, so wherever he is, half of his width is free all round him (`clear`, held by the
+ *  test at every picture of both laps). Beside it, before it, behind it; never through it, and nothing of him is painted over it from behind */
+export const POST = 3.6;
+export const clear = (at: At): number => Math.hypot(Math.max(0, Math.abs(at[0] - MAST[0]) - POST), Math.max(0, Math.abs(at[1] - MAST[1]) - POST));
 
 export type Clip = 'waddle' | 'run' | 'down' | 'up' | 'peek' | 'wave' | 'roll' | 'doze' | 'reach' | 'giggle' | 'hug';
 /** One thing he does: walking to a place by some corners, or an act of so many frames where he stands. `skip` leaves frames of the act out */
@@ -31,25 +36,31 @@ export const FROM = 55;
 const act = (clip: Clip, more: Partial<Beat> = {}): Beat => ({ clip, ...more }), go = (clip: 'waddle' | 'run', ...way: At[]): Beat => ({ clip, way });
 /** he sits down for it and gets up again */
 const sits = (clip: Clip, more: Partial<Beat> = {}): Beat[] => [act('down'), act(clip, more), act('up')];
-/** the front edge, where the film opens on him from below: well away from the black head, on which he never plays; the edge behind; and by the mast's far side, where
- *  he is out of every lens while the black head goes by before him */
-const START: At = [68.7, -16], FRONT: At = [68, -4], BACK: At = [-65, 12], AWAY: At = [-30, 32];
-const bats = act('reach', { n: 40, toy: true }), nap = sits('doze', { skip: [30, 36] });
+/** HIS PLACES. The lens goes round the mast once a lap, and in an act the mast is to be beside him, not straight behind his head, where it looks as if it grew out of him: so
+ *  each place is a good way off the line from the mast to the lens while he is at it, and he crosses that line between two of them.
+ *  The front edge, where the film opens on him from below, and farther along it, well away from the black head, on which he never plays; the edge behind, once before the lens
+ *  has come round and once after; and by the mast's far side, where he is out of every lens while the black head goes by before him */
+const START: At = [68.7, 2], FRONT: At = [68, -19.5], LEADS: At = [-64, -19], TRAILS: At = [-67, 16], AWAY: At = [-30, 32];
+/** at the mast's foot, each with room for him all round: beside it as the train comes, and beyond it as it goes */
+const BESIDE: At = [3, 13.5], BEYOND: At = [-22, 15];
+/** the way from one side of it to the other, behind it as the lens stands then; and back to the front */
+const BEHIND: At = [-8, 11.5], HOME: readonly At[] = [[-25, 14], [-8, 9.5], [16, 6], START];
+const bats = act('reach', { n: 40, toy: true }), hugs = sits('hug', { toy: true }), nap = sits('doze', { skip: [30, 36] });
 /** What he does in a lap, one after the other, by turns. (The last run takes what time is left.) */
 const ROUNDS: readonly (readonly Beat[])[] = [
   [
     // a little cube floats by, and he waves as the hole comes up behind him
-    bats, go('waddle', FRONT), ...sits('wave'),
-    // the train comes by as high as the roof is: peek-a-boo at the mast, then behind it, out on its other side, and back to hug it
-    go('run', [24, 4], [-4.2, 15]), ...sits('peek'), go('waddle', [-8, 14.5], [-18.4, 17], [-9.2, 18.5]), ...sits('hug'),
+    bats, act('giggle'), go('run', FRONT), ...sits('wave'),
+    // the train comes by as high as the roof is: peek-a-boo by the mast, then behind it, out on its other side, and there he hugs his little cube
+    go('run', [24, 4], BESIDE), ...sits('peek'), go('waddle', BEHIND, BEYOND), ...hugs,
     // the back edge, after the train
-    go('run', [-22, 24], BACK), ...nap, act('giggle'), go('waddle', [-66, -4]), bats, go('run', AWAY), ...sits('roll'), go('run', [10, 8], START),
+    go('run', LEADS), ...nap, act('giggle'), go('run', TRAILS), bats, go('run', AWAY), ...sits('roll'), go('run', ...HOME),
   ],
   [
     ...sits('peek'), go('run', FRONT), bats, act('giggle'),
-    // he hugs the mast, goes behind it and round, and sits down against its foot
-    go('run', [24, 4], [-9.8, 18.7]), ...sits('hug'), go('waddle', [-17, 20], [-17, 33], [-10.5, 33.5]), ...nap,
-    go('run', BACK), ...sits('wave'), ...sits('roll'), go('run', AWAY), ...nap, act('giggle'), go('run', [10, 8], START),
+    // he hugs his little cube by the mast, goes behind it, and out on its other side he sits down for a long nap at its foot
+    go('run', [24, 4], BESIDE), ...hugs, go('waddle', BEHIND, BEYOND), ...sits('doze'), act('giggle'),
+    go('run', LEADS), ...sits('wave'), go('run', TRAILS), ...sits('roll'), go('run', AWAY), go('run', ...HOME),
   ],
 ];
 const steps = (from: At, way: readonly At[]): number => way.reduce<[number, At]>(([d, p], q) => [d + Math.hypot(q[0] - p[0], q[1] - p[1]), q], [0, from])[0];
@@ -91,7 +102,7 @@ export function sceneAt(secs: number, size = TALL): Scene {
 }
 /** With MOTION OFF he sits and waves at the edge the train sees just there, or before the mast: one picture, no act in the middle of something. */
 export function calmAt(secs: number): Scene {
-  const t = ((secs % LAP_SECS) + LAP_SECS) % LAP_SECS, at: At = t < 3 || t > 60 ? FRONT : t < 21 ? [-10.5, 33.5] : t < 48 ? [-66, -4] : START;
+  const t = ((secs % LAP_SECS) + LAP_SECS) % LAP_SECS, at: At = t < 3 || t > 60 ? FRONT : t < 12 ? BESIDE : t < 21 ? BEYOND : t < 31 ? LEADS : t < 48 ? TRAILS : START;
   return { clip: 'wave', frame: 20, at, heads: null, toy: -1 };
 }
 
@@ -102,6 +113,14 @@ export interface Turn { back: boolean; flip: boolean }
 export function turnOf(heads: At, to: At): Turn {
   const l = Math.hypot(...to) || 1, near = (heads[0] * to[0] + heads[1] * to[1]) / l, right = (heads[1] * to[0] - heads[0] * to[1]) / l;
   return { back: near < -0.2, flip: right < 0 };
+}
+
+/** ...AND HUGS: it comes to him out of nothing and goes back into it, held between his tummy and his paws, and sways as he does. Sizes of his own height: how high its middle
+ *  is, how far before him, how large; `sway` in radians. His paws go round it: nothing on the roof is thin enough for so short arms. `u` 0..1 of the act. */
+export const HELD = { y: 0.37, near: 0.18, big: 0.25 } as const;
+export function heldAt(u: number): { big: number; sway: number } {
+  const e = (a: number, b: number): number => { const q = Math.min(1, Math.max(0, (u - a) / (b - a))); return q * q * (3 - 2 * q); };
+  return { big: e(0, 0.12) * (1 - e(0.9, 1)), sway: 0.5 + 0.14 * Math.sin(u * 4 * Math.PI) };
 }
 
 /** THE LITTLE CUBE HE BATS AT: it floats in over the roof's edge, he hops for it twice, and the second time it sails off. Sizes of his own height: across to his

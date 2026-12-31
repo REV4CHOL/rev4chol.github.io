@@ -4,7 +4,7 @@
  *  burns along his outline there. What he does is teddy-plan.ts. Without his file the film goes on without him. */
 import sheet from './teddy-sheet.json';
 import { BEARV, BEARF, BEARSHADEF, BEARSHADEV } from './teddy-shaders';
-import { ROOF, SITS, TALL, calmAt, sceneAt, toyAt, turnOf, type At, type Scene } from './teddy-plan';
+import { HELD, ROOF, SITS, TALL, calmAt, heldAt, sceneAt, toyAt, turnOf, type At, type Scene } from './teddy-plan';
 import { BEGINS, LAP_SECS } from './story';
 import type { Move } from './rig';
 import type { Head } from './world';
@@ -15,8 +15,9 @@ type Values = Record<string, number | ArrayLike<number> | WebGLTexture>;
 /** the head's three ways and the middle of its roof, as they are baked */
 const AHEAD: Vec = [-0.70711, -0.35355, 0.61237], ALONG: Vec = [0.70711, -0.35355, 0.61237], UP: Vec = [0, 0.86603, 0.5], TOP: Vec = [31.6, 357.2, 267.8];
 const PICS = sheet.pics as readonly (readonly number[])[], CLIPS = sheet.clips as unknown as Record<string, readonly (number | readonly number[])[]>;
-/** what is nearer to us of the hug than the mast, in dots of the world: his head and his arms */
-const HUGS = [0, 19, 20] as const;
+/** the hug's three layers, by how much nearer to us each is painted than he stands, in his own height: himself, then his head and his arms, both before the little cube. Never as much
+ *  as there is between him and the mast, or he would be painted over it from behind (the test holds it) */
+export const HUGS = [0, 0.37, 0.376] as const;
 const dot = (a: ArrayLike<number>, b: ArrayLike<number>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 export const askBear = (): Promise<ImageBitmap | null> => fetch('/content/film/teddy.png?v=2').then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).catch((e: unknown) => { console.warn('[revachol] the film goes on without the bear', e); return null; });
@@ -87,7 +88,11 @@ export function openBear(paint: (program: 'bear' | 'bearShade', v: Values) => vo
       lit[0] = dot(holeDir, X); lit[1] = dot(holeDir, Y); lit[2] = dot(holeDir, front);
       for (let r = 0; r < 3; r++) shadeAt[r] = foot[r] + wu[r] * 0.3 + (front[r] * 0.05 - (wa[r] * dot(holeDir, wa) + wl[r] * dot(holeDir, wl)) * 0.03) * size;
       toy = now.toy >= 0 && !calm;
-      if (toy) {
+      if (toy && now.clip === 'hug') {
+        // (in his arms: it turns with him, as he turns to whoever looks)
+        const q = heldAt(now.toy), c = Math.cos(q.sway), s = Math.sin(q.sway), big = q.big * size * HELD.big;
+        for (let r = 0; r < 3; r++) { cube[r * 4] = (front[r] * c + X[r] * s) * big; cube[r * 4 + 1] = wu[r] * big; cube[r * 4 + 2] = (X[r] * c - front[r] * s) * big; cube[r * 4 + 3] = foot[r] + (wu[r] * HELD.y + front[r] * HELD.near) * size; }
+      } else if (toy) {
         const q = toyAt(now.toy), c = Math.cos(q.turn), s = Math.sin(q.turn), big = q.big * size * 0.2;
         for (let r = 0; r < 3; r++) { cube[r * 4] = (wa[r] * c + wl[r] * s) * big; cube[r * 4 + 1] = (wu[r] * 0.92 + (wl[r] * c - wa[r] * s) * 0.39) * big; cube[r * 4 + 2] = ((wl[r] * c - wa[r] * s) * 0.92 - wu[r] * 0.39) * big; cube[r * 4 + 3] = foot[r] + (X[r] * q.x + Y[r] * q.y) * size + front[r] * 0.06 * size; }
       }
@@ -102,7 +107,7 @@ export function openBear(paint: (program: 'bear' | 'bearShade', v: Values) => vo
       layers.forEach((i, n) => {
         if (i < 0) return;
         const [x, y, w, h, ox, oy] = PICS[i];
-        paint('bear', { ...common, uSheet: pic, uInks: ink, uAt: foot, uX: X, uY: Y, uK: k, uBox: [flip ? -ox - w : ox, oy, w, h], uPic: [x, y, w, h], uFlip: flip ? 1 : 0, uPush: layers.length > 1 ? HUGS[n] : 0, uLit: lit });
+        paint('bear', { ...common, uSheet: pic, uInks: ink, uAt: foot, uX: X, uY: Y, uK: k, uBox: [flip ? -ox - w : ox, oy, w, h], uPic: [x, y, w, h], uFlip: flip ? 1 : 0, uPush: layers.length > 1 ? HUGS[n] * size : 0, uLit: lit });
       });
     },
     shade(common) {

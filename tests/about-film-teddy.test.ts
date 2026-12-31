@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { openGaze } from '../src/about/film/gaze';
 import { openRig } from '../src/about/film/rig';
 import { LAP_SECS, STARTS, lapAt } from '../src/about/film/story';
-import { openBear } from '../src/about/film/teddy';
-import { BEATS, FROM, MAST, PACE, RATE, ROOF, SITS, TALL, calmAt, sceneAt, toyAt, turnOf, type Clip } from '../src/about/film/teddy-plan';
+import { HUGS, openBear } from '../src/about/film/teddy';
+import { BEATS, FROM, HELD, MAST, PACE, POST, RATE, ROOF, SITS, TALL, calmAt, clear, heldAt, sceneAt, toyAt, turnOf, type Clip, type Scene } from '../src/about/film/teddy-plan';
 import sheet from '../src/about/film/teddy-sheet.json';
 import { blocks, data, head, mids } from './film-solids';
 
@@ -23,16 +23,35 @@ describe('his place', () => {
     expect(Math.max(...on(crown[0], AHEAD))).toBeCloseTo(ROOF[0], 0); expect(Math.max(...on(crown[0], ALONG))).toBeCloseTo(ROOF[1], 0);
     const mid = (w: number[]): number => on(crown[1], w).reduce((s, v) => s + v / 24, 0);
     expect(mid(AHEAD)).toBeCloseTo(MAST[0], 0); expect(mid(ALONG)).toBeCloseTo(MAST[1], 0);
+    for (const [w, m] of [[AHEAD, MAST[0]], [ALONG, MAST[1]]] as const) for (const v of on(crown[1], w)) expect(Math.abs(v - m)).toBeLessThanOrEqual(POST);
     // (the mast with its lamp is about three of him)
     expect(Math.max(...on(crown[2], UP)) / TALL).toBeCloseTo(2.45, 0);
   });
 
-  it('never leaves the roof, goes through the mast, or comes near the black head beside it', () => {
+  it('never leaves the roof, or comes near the black head beside it', () => {
     for (const t of every()) {
       const [a, l] = sceneAt(t).at;
       expect(Math.abs(a), `${t}`).toBeLessThan(ROOF[0] - 4); expect(l, `${t}`).toBeLessThan(ROOF[1] - 8); expect(l, `${t}`).toBeGreaterThan(-ROOF[1] + 30);
-      expect(Math.hypot(a - MAST[0], l - MAST[1]), `${t}`).toBeGreaterThan(6);
     }
+  });
+
+  // (owner, 2026-12-31: "bruh I see in the picture my bear is clipping thru the damn antenna. FIX / please dont let my bear no-clip pls")
+  it('NOTHING OF HIM IS EVER IN THE MAST, from wherever one looks: his whole picture has room all round him, in every act and on every way', () => {
+    const pics = sheet.pics as number[][], clips = sheet.clips as unknown as Record<string, (number | number[])[]>;
+    /** half his width in this picture, from his feet to the farthest dot of it, drawn hearts and all */
+    const half = (s: Scene): number => (TALL / SITS) * Math.max(...(s.heads ? [s.clip, `${s.clip}.b`] : [s.clip]).flatMap((n) => { const f = clips[n][s.frame]; return (typeof f === 'number' ? [f] : f).filter((i) => i >= 0).flatMap((i) => [Math.abs(pics[i][4]), Math.abs(pics[i][4] + pics[i][2])]); }));
+    let least = 1e9;
+    for (const t of every()) { const s = sceneAt(t), free = clear(s.at) - half(s); least = Math.min(least, free); expect(free, `${t} ${s.clip} ${s.frame} ${s.at}`).toBeGreaterThan(0.3); }
+    expect(least).toBeLessThan(3); // (and he does play at the mast)
+    for (let t = -80; t < 80; t += 1) { const s = calmAt(t); expect(clear(s.at) - half(s), `calm ${t}`).toBeGreaterThan(0.3); }
+  });
+
+  it('the little cube in his arms is before his tummy and behind his paws, and none of it reaches the mast', () => {
+    const side = HELD.big * TALL, near = HELD.near * TALL;
+    for (let u = 0; u <= 1; u += 0.01) { const { sway } = heldAt(u), deep = (side / 2) * (Math.cos(sway) + Math.sin(sway)); expect(near - deep).toBeGreaterThan(0); expect(near + deep).toBeLessThan(HUGS[1] * TALL); }
+    const hugs = BEATS.flat().filter((b) => b.clip === 'hug'); expect(hugs.length).toBe(2);
+    for (const b of hugs) { expect(b.toy).toBe(true); expect(clear(b.to)).toBeGreaterThan(HUGS[2] * TALL + 0.3); }
+    expect(heldAt(0).big).toBe(0); expect(heldAt(0.5).big).toBe(1); expect(heldAt(1).big).toBe(0);
   });
 
   it('he stands on it however the head turns and nods: his feet are never off it', () => {
@@ -76,7 +95,7 @@ describe('what he does', () => {
   it('plays at the edge as the film opens, and at the mast while the lens is as high as the roof', () => {
     for (const lap of [0, 1]) {
       for (let t = STARTS; t < STARTS + 11; t += 0.25) expect(sceneAt(t + lap * LAP_SECS).at[0], `${t}`).toBeGreaterThan(60);
-      for (let t = 7; t < 19; t += 0.25) { const [a, l] = sceneAt(t + (lap + 1) * LAP_SECS).at; expect(Math.hypot(a - MAST[0], l - MAST[1]), `${t}`).toBeLessThan(16); }
+      for (let t = 8; t < 18; t += 0.25) { const [a, l] = sceneAt(t + (lap + 1) * LAP_SECS).at; expect(Math.hypot(a - MAST[0], l - MAST[1]), `${t}`).toBeLessThan(19); }
     }
   });
 
@@ -107,7 +126,7 @@ describe('his pictures', () => {
     expect(turnOf([0, 1], [1, 0])).toEqual({ back: false, flip: false }); expect(turnOf([0, -1], [1, 0])).toEqual({ back: false, flip: true });
   });
 
-  it('come in three layers for the hug, so that the mast stands between his tummy and his paws', () => {
+  it('come in three layers for the hug, so that his little cube is held between his tummy and his paws', () => {
     for (const f of clips.hug) { expect(f).toHaveLength(3); for (const i of f as number[]) expect(i).toBeGreaterThanOrEqual(0); }
   });
 });
