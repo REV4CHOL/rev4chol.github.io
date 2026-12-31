@@ -8,7 +8,7 @@
  *    up"): the wind is there wherever the lens is outside, gusts over it, more of both as the camera goes; before a room it is heard through the walls.
  *  - The words are read while it plays: everything here only ever turns a sound DOWN from the level its file is made for.
  *  - NOTHING LEAPS AT THE EAR AS THE SCENE CHANGES, AND THE TRAIN IS AS LOUD EVERYWHERE AS IN SCENE 3 (owner, 2026-12-31: "THE SFX when changing scenes are too loud and hurt my
- *    ears / THe train noise is loud too. In scenes like scene 3, the train noise is actually very ok, so we can benchmark on this"): a way was 6 to 11 dB over the scenes on either
+ *    ears / THe train noise is loud too. In scenes like scene 3, the train noise is actually very ok, so we can benchmark on this"): a way was up to 11 dB over the scenes on either
  *    side of it, its own sound, the wind and the wheels all rising at once. */
 import { FACTS_AT } from './facts-ride';
 import { BEAT, type Heard } from './heard';
@@ -35,9 +35,11 @@ export const STANDS: Readonly<Partial<Record<Loop | Cue, Where>>> = {
 };
 
 /** WHAT CARRIES US, at the most: measured, so that train, city and wheels come to what they are in scene 3 wherever the lens is. */
-const RIDE = { train: 0.5, city: 0.5, house: 0.62, knock: 0.45 } as const;
+const RIDE = { train: 0.42, city: 0.42, house: 0.55, knock: 0.36 } as const;
+/** AND AS DULL AS THERE, NEARLY: before a room the walls take all over 520 Hz of train and city; in the open they never have more than this, Hz. */
+export const RIDE_HZ = 1300;
 /** While the camera travels all that stands somewhere steps back by this much: him, the hole, what carries us. */
-export const TRAVELS = 0.6;
+export const TRAVELS = 0.42;
 
 const clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
 const smooth = (v: number): number => { const t = clamp(v); return t * t * (3 - 2 * t); };

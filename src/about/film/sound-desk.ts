@@ -9,7 +9,7 @@
  *
  *  Every level goes by setTargetAtTime from where it is, and only when it is to change: nothing steps, so nothing clicks. */
 import { AXLE, type Heard } from './heard';
-import { AHEAD, BACKS_BY, Duck, DUCKED, LANDS_BY, LOOPS, Moments, moveAt, mixOf, newMix, OPEN_HZ, otherThan, OUTSIDE, Rails, SHORTEST, SOFT_HZ, STANDS, TAKEN, type Cue, type Loop } from './sound-mix';
+import { AHEAD, BACKS_BY, Duck, DUCKED, LANDS_BY, LOOPS, Moments, moveAt, mixOf, newMix, OPEN_HZ, otherThan, OUTSIDE, Rails, RIDE_HZ, SHORTEST, SOFT_HZ, STANDS, TAKEN, type Cue, type Loop } from './sound-mix';
 import type { Sounding } from './sound-map';
 import { Score, type Back, type Said } from './sound-score';
 import { newPlaces, PLACES, placesOf, type Where } from './sound-space';
@@ -61,7 +61,7 @@ export class Desk {
     const gain = (v: number): GainNode => { const g = ctx.createGain(); g.gain.value = v; return g; };
     // (-3 is a filter without a hump at its corner)
     const lowpass = (): BiquadFilterNode => { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = -3; f.frequency.value = OPEN_HZ; return f; };
-    this.under = gain(1); this.film = gain(0); this.end = gain(1); this.outside = lowpass(); this.places = gain(1); this.beyond = lowpass(); this.street = lowpass(); this.ways = lowpass(); this.ways.frequency.value = SOFT_HZ;
+    this.under = gain(1); this.film = gain(0); this.end = gain(1); this.outside = lowpass(); this.places = gain(1); this.beyond = lowpass(); this.street = lowpass(); this.ways = lowpass(); this.ways.frequency.value = SOFT_HZ; this.street.frequency.value = RIDE_HZ;
     const limit = ctx.createDynamicsCompressor(), back = gain(fromDb(-MAKEUP)), round = ctx.createWaveShaper();
     limit.threshold.value = OVER; limit.knee.value = 0; limit.ratio.value = RATIO; limit.attack.value = 0.002; limit.release.value = 0.18;
     round.curve = CEILING;
@@ -146,7 +146,7 @@ export class Desk {
     const now = this.ctx.currentTime, m = mixOf(h, this.mix), at = placesOf(h, m.inside, m.led, this.at);
     for (const n of PLACES) this.strips[n].tell(at[n], now);
     for (let i = 0; i < this.beds.length; i++) { const b = this.beds[i]; if (b) this.lay(b, m.gain[i], now); }
-    if (Math.abs(m.outCut / this.sentOut - 1) > 0.03) { this.sentOut = m.outCut; for (const f of [this.outside, this.beyond, this.street]) f.frequency.setTargetAtTime(m.outCut, now, 0.35); }
+    if (Math.abs(m.outCut / this.sentOut - 1) > 0.03) { this.sentOut = m.outCut; for (const f of [this.outside, this.beyond]) f.frequency.setTargetAtTime(m.outCut, now, 0.35); this.street.frequency.setTargetAtTime(Math.min(RIDE_HZ, m.outCut), now, 0.35); }
     const under = this.duck.level(now);
     if (!this.taken && Math.abs(under - this.sentUnder) > 0.004) { this.lower(under, now, under < this.sentUnder ? 0.09 : 0.9); this.sentUnder = under; }
     if (!this.taken && Math.abs(m.steps - this.sentSteps) > 0.01) { this.places.gain.setTargetAtTime(m.steps, now, 0.25); this.sentSteps = m.steps; }

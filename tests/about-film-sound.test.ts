@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AXLE, BEAT, earAt, eclipseOf, openEars, type Heard } from '../src/about/film/heard';
 import { SET, SOUNDS } from '../src/about/film/sound-map';
 import { FACTS_AT } from '../src/about/film/facts-ride';
-import { AHEAD, auraAt, BACKS_BY, CUES, Duck, DUCKED, FLIGHT as FLIGHTS, heldAt, HELD, holoAt, indoors, LANDS_BY, LAST, ledBy, LIGHT_BACK, LINES, LOOPS, mayLoad, mixOf, Moments, moveAt, moveFor, newMix, nextFor, otherThan, Rails, rateFor, SOFT_HZ, SPARED, SPARED_WEAK, STANDS, TRAVELS, SURGE_LEAST, TAKEN, type Cue, type Loop } from '../src/about/film/sound-mix';
+import { AHEAD, auraAt, BACKS_BY, CUES, Duck, DUCKED, FLIGHT as FLIGHTS, heldAt, HELD, holoAt, indoors, LANDS_BY, LAST, ledBy, LIGHT_BACK, LINES, LOOPS, mayLoad, mixOf, Moments, moveAt, moveFor, newMix, nextFor, otherThan, Rails, rateFor, RIDE_HZ, SOFT_HZ, SPARED, SPARED_WEAK, STANDS, TRAVELS, SURGE_LEAST, TAKEN, type Cue, type Loop } from '../src/about/film/sound-mix';
 import { FLIGHT } from '../src/about/film/story';
 import { SPEED } from '../src/works/overseer/city-plan';
 
@@ -65,22 +65,23 @@ describe('the mix', () => {
     }
   });
   // (owner, 2026-12-31: "THe train noise is loud too. In scenes like scene 3, the train noise is actually very ok, so we can benchmark on this"; measured on renders of the whole
-  // film: train and wheels -32.2 LUFS in scene 3, -31.4 to -34.6 in the others, -29.9 at the most on the way between two)
+  // film: train and wheels -32.3 LUFS in scene 3, -31.4 to -34.7 in the others, -30.0 at the most on the way between two)
   it('the train is as loud everywhere as in scene 3: its wheels never louder, its beds never more than the walls take off there', () => {
     const three = mix(heard(2));
     for (let p = 0; p <= LAST; p += 1 / 16) for (const near of [0, 0.3, 0.6, 1]) for (const rush of [0, 1]) {
       const m = mix(heard(0, { place: p, rush, house: { pan: 0, ahead: 1, up: 0, near } }));
       expect(m.knock).toBeLessThanOrEqual(three.knock + 1e-9);
-      if (m.inside < 0.01) { expect(m.of('train')).toBeLessThanOrEqual(0.5); expect(m.of('city')).toBeLessThanOrEqual(0.5); expect(m.of('house')).toBeLessThan(0.621); }
+      if (m.inside < 0.01) { expect(m.of('train')).toBeLessThan(0.421); expect(m.of('city')).toBeLessThan(0.421); expect(m.of('house')).toBeLessThan(0.551); }
     }
   });
-  // ("THE SFX when changing scenes are too loud and hurt my ears": a way was 6 to 11 dB over the scenes beside it, now 1 to 3)
+  // ("THE SFX when changing scenes are too loud and hurt my ears": a way was up to 11 dB over the scenes beside it, now 4 at the most)
   it('nothing leaps at the ear as the scene changes: the camera\'s own sounds are a third of their files\' level, without their sharp top, the wind hardly rises, and all that stands somewhere steps back', () => {
     for (const secs of [1, 3, 5, 9]) expect(moveAt(0, 1, secs, () => 1.7).gain).toBeLessThan(0.34);
     expect(LANDS_BY).toBeLessThan(0.45); expect(BACKS_BY).toBeLessThan(0.4); expect(SOFT_HZ).toBeLessThan(4000);
     for (const stop of [0, 1, 5, 8, 9]) { const [rests, goes] = [0, 1].map((rush) => mix(heard(stop, { rush }))); expect(goes.of('wind') / rests.of('wind')).toBeLessThan(1.15); expect(goes.of('gusts') / rests.of('gusts')).toBeLessThan(1.5); expect(rests.steps).toBe(1); expect(goes.steps).toBe(TRAVELS); }
     const desk = readFileSync('src/about/film/sound-desk.ts', 'utf8');
     expect(desk).toContain("cue === 'land' || cue === 'back' || cue.startsWith('go-') ? this.ways : this.film"); expect(desk).toContain('this.places.gain.setTargetAtTime(m.steps, now, 0.25)');
+    expect(desk).toContain('Math.min(RIDE_HZ, m.outCut)'); expect(RIDE_HZ).toBeLessThan(1500);
   });
   it('between two rooms their beds cross under each other: neither is cut', () => {
     const both = Array.from({ length: 14 }, (_, i) => (i === 0 || i === 3 ? 0.69 : 0.21)), m = mix(heard(2, { place: 2.5, rooms: both }));

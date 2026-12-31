@@ -63,13 +63,15 @@ renders of the whole film, in parts (loudness over 400 ms, LUFS):
 | | before | now |
 |---|---|---|
 | the camera's own sound on a way | -17 | -27 |
-| the whole mix on a way, against the scenes beside it | 6 to 11 dB over | 1 to 3 dB over |
-| train, city wheels: scene 3 | -32.1 | -32.2 |
-| the same in the other scenes | -29.4 to -34.5 | -31.4 to -34.6 |
-| the same on the ways, at the loudest | -23.3 | -29.9 |
+| the whole mix on a way at its loudest, against the louder of the two scenes beside it | up to 11 dB over | under it, to 4 dB over |
+| train and wheels: scene 3 | -32.1 | -32.3 |
+| the same in the other scenes | -29.4 to -34.5 | -31.4 to -34.7 |
+| the same on the ways, at the loudest | -23.3 | -30.0 |
+| the train over 2 kHz: scene 3; the wide scenes | -67; -55 to -61 | -70; -67 to -70 |
 | the flight into CONTACT, at the loudest | -10 | -15 |
 
 - The camera's own sounds play at a third of their level (`WAY`, `LANDS_BY`, `BACKS_BY`) and through one filter that takes their sharp top (`SOFT_HZ`).
-- What carries us has a most (`RIDE`): what it has in scene 3. While the camera travels, all that stands somewhere steps back by 4 dB (`TRAVELS`).
+- What carries us has a most (`RIDE`) and is nearly as dull in the open as behind scene 3's walls (`RIDE_HZ`). While the camera travels, all that stands somewhere, his beats and
+  the hole too, steps back by 7 dB (`TRAVELS`): a beat of his that fell on a way was the loudest thing left there.
 - The wind hardly rises with the camera any more, and is 2.5 dB lower on the wide stops: it lay over the train there and read as its noise. It is still the loudest bed outside.
 - The flight keeps its shape and stays the loudest thing of the film: 8 dB over the scene it leaves, not 13.
