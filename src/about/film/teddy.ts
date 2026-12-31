@@ -19,7 +19,7 @@ const PICS = sheet.pics as readonly (readonly number[])[], CLIPS = sheet.clips a
 const HUGS = [0, 19, 20] as const;
 const dot = (a: ArrayLike<number>, b: ArrayLike<number>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-export const askBear = (): Promise<ImageBitmap | null> => fetch('/content/film/teddy.png?v=1').then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).catch((e: unknown) => { console.warn('[revachol] the film goes on without the bear', e); return null; });
+export const askBear = (): Promise<ImageBitmap | null> => fetch('/content/film/teddy.png?v=2').then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).catch((e: unknown) => { console.warn('[revachol] the film goes on without the bear', e); return null; });
 
 /** his colours, a px each, by their numbers on the sheet */
 export function inksOf(): Uint8Array {

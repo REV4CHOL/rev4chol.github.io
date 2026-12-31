@@ -675,7 +675,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   };
   measure();
   // (the flight's own two programs are used once now: the first use of one can hold a frame, and there it would be seen)
-  { const dot_ = target(1, 1, RGBA); for (const p of [P.finalTorn, P.walls]) paint(dot_, p, { uSize: [1, 1], uCell: 1 }); targets.pop(); gl.deleteFramebuffer(dot_.f); gl.deleteTexture(dot_.t[0]); }
+  { const dot_ = target(1, 1, RGBA); gl.bindTexture(gl.TEXTURE_2D, null); for (const p of [P.finalTorn, P.walls]) paint(dot_, p, { uSize: [1, 1], uCell: 1 }); targets.pop(); gl.deleteFramebuffer(dot_.f); gl.deleteTexture(dot_.t[0]); }
   void bearComes.then((b) => {
     if (b && P.bear && P.bearShade && !ended && !gl.isContextLost()) {
       bear = openBear((name, v) => { set(P[name], v); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }, texture(0, 0, b, ONE), texture(64, 1, inksOf()));

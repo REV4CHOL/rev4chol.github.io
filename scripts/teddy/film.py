@@ -36,7 +36,9 @@ def main():
     sheet=Image.new('RGBA',(SIDE,y+row))
     for q,p in at.items(): sheet.paste(Image.frombytes('RGBA',q[:2],q[2]),p)
     cols=[c for _,c in sheet.getcolors(1<<20) if c[3]]; assert len(cols)<64,len(cols); cols.sort(key=lambda c:(c!=INK,sum(c[:3]))); ix={c:i+1 for i,c in enumerate(cols)}
-    raw=sheet.tobytes(); flat=Image.frombytes('L',sheet.size,bytes(ix.get(tuple(raw[i:i+4]),0)*4 for i in range(0,len(raw),4)))
+    raw=sheet.tobytes(); flat=Image.frombytes('L',sheet.size,bytes(ix.get(tuple(raw[i:i+4]),0)*4+2 for i in range(0,len(raw),4)))
+    # (in the middle of its four, and as RGB: a browser that turns a grey picture into its own colours moves a value by one or two, and he would lose his outline)
+    flat=Image.merge('RGB',(flat,)*3)
     p=os.path.join(out,'public/content/film/teddy.png'); flat.save(p,optimize=True); print(p,flat.size,len(looks),'looks',os.path.getsize(p),'bytes',len(cols),'colours')
     with open(os.path.join(out,'src/about/film/teddy-sheet.json'),'w',encoding='utf8',newline='\n') as f:
         f.write('{"size":%s,\n"ink":%s,\n"pics":%s,\n"clips":{\n%s\n}}\n'%(json.dumps(list(flat.size)),json.dumps([''.join('%02x'%v for v in c[:3]) for c in cols]),json.dumps([[*at[q[:3]],q[0],q[1],q[3],q[4]] for q in pics],separators=(',',':')),

@@ -160,7 +160,7 @@ export function openSound(heard: () => Heard, { calm, light = false }: { calm: b
       clearTimeout(unplugs);
       desk.start(awoke ? 0.6 : 1.5);
       awake = awoke = true;
-      if (h.flying >= 0 && pressed) desk.press(Math.max(0, secs() - pressed));
+      if (h.flying >= 0 && pressed) desk.press(h.flying); // (where the picture is: it stands while the page is hidden)
       else if (sent && sent.at + sent.secs - secs() > SHORTEST) desk.go(h.place, sent.to, sent.at + sent.secs - secs());
       sent = null;
     }

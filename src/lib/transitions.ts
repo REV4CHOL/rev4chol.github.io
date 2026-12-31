@@ -24,6 +24,9 @@ function ensureWipe(): HTMLDivElement {
   return wipeEl;
 }
 
+/** a page is being left for another one (a link pressed while something else is still under way) */
+export const isLeaving = (): boolean => leaving;
+
 export function leaveTo(href: string): void {
   if (leaving) return;
   leaving = true;

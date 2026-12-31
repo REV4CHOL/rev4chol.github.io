@@ -320,10 +320,9 @@ describe('the site\'s own engine', () => {
 describe('the files', () => {
   const dir = 'public/content/film/sound';
   it('every sound that is asked for is there, and nothing else', () => {
-    // (what the film asks for and has not is one sound less, never a film less: those of 2026-12-31 may come later than what plays them)
-    const LATER = ['hole-deep', 'mass', 'aura', 'pulse-near', 'heave', 'settle', 'grip', 'surge', 'line-fly', 'line-land', 'strike', 'bolt', 'ripple', 'leap', 'line-back'], asked: string[] = [...LOOPS, ...CUES], have = Object.keys(SOUNDS);
+    const asked: string[] = [...LOOPS, ...CUES], have = Object.keys(SOUNDS);
     for (const n of have) expect(asked, n).toContain(n);
-    expect(asked.filter((n) => !have.includes(n) && !LATER.includes(n))).toEqual([]);
+    expect(asked.filter((n) => !have.includes(n))).toEqual([]);
     expect(readdirSync(dir).sort()).toEqual(have.map((n) => `${n}.m4a`).sort());
     expect(SET).toMatch(/^[0-9a-f]{8}$/);
   });

@@ -46,8 +46,8 @@ html.rvl-film .nav::after {
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0;
   background: linear-gradient(180deg, var(--void) 0%, color-mix(in srgb, var(--void) 72%, transparent) 62%, transparent 100%);
 }
-html.rvl-film body:has(.film.is-leaving) .nav::before { animation: f-veil 3.5s linear reverse both; }
-html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 3.5s linear both; }
+html.rvl-film body:has(.film.is-leaving) .nav::before { animation: f-veil 5.1s linear reverse both; }
+html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 5.1s linear both; }
 @keyframes f-veil { 0%, 4% { opacity: 0; } 40%, 100% { opacity: 1; } }
 @keyframes f-veil-own { 0%, 60% { opacity: 0; } 96%, 100% { opacity: 1; } }
 

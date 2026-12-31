@@ -15,7 +15,7 @@ import { pageZoomed } from '../../lib/page-zoom';
 import { armPosterLock, NARROW_EVENT, posterZoom } from '../../lib/poster-lock';
 import { sound } from '../../lib/sound';
 import { wheelIsZoom } from '../../lib/swipe-nav';
-import { leaveTo } from '../../lib/transitions';
+import { isLeaving, leaveTo } from '../../lib/transitions';
 import { FILM_AT_KEY } from '../../shell/address';
 import { setCursorLabel } from '../../shell/cursor';
 import type { FilmStage } from './contract';
@@ -379,6 +379,8 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
       const over = import('./handover');
       over.catch(() => {});
       await inTime(stage.fly(), FLY_MS, 'the flight');
+      // (a link of the header pressed on the way: the visitor goes there, and CONTACT comes only if that comes to nothing)
+      while (isLeaving()) await new Promise((r) => setTimeout(r, 200));
       await (await inTime(over, WAY_MS, 'the way into CONTACT')).handOver(stage, site);
     } catch (e) {
       console.warn('[revachol] the way into the hole', e);

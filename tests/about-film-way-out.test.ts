@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endPage, onPageEnd, pageSignal } from '../src/lib/page-end';
 import { AIR, EACH, FADE, LANDS, LAST_LOOK, LENS, LIFTS, MIX, RESTS, SECS, STANDS, STILL, TEARS, blockSize, depthAt, dotSize, moshPlan, moshSteps, openOrder, pace, reach, standsAt } from '../src/about/film/mosh-plan';
+import { FALL, FLIGHT } from '../src/about/film/story';
 import { QUICK_KEY, bootMode, leaveQuickNote, takeQuickNote } from '../src/shell/boot-plan';
 
 // THE WAY OUT OF ABOUT'S FILM (owner, 2026-12-30: "When inside the black hole, everything datamosh into the Contact page.
@@ -267,6 +268,15 @@ describe('a page let go in the same document', () => {
       // (the visitor's first move over a place being put back: taken off by its own end, keep-place.ts)
       for (const c of calls) expect(c.includes('signal') || c.includes('giveWay'), `${f}: ${c.slice(0, 90)}`).toBe(true);
     }
+  });
+});
+
+describe('the way there, beside the picture', () => {
+  it("the header's own veil keeps the flight's clock, and a link pressed on the way is where one goes", () => {
+    const veils = [...read('src/styles/film.css').matchAll(/animation: f-veil(?:-own)? ([\d.]+)s/g)].map((m) => +m[1]);
+    expect(veils.length).toBe(2);
+    for (const s of veils) { expect(s).toBeLessThanOrEqual(FLIGHT + FALL); expect(s).toBeGreaterThan(FLIGHT + FALL - 0.3); }
+    expect(read('src/about/film/page.ts')).toMatch(/stage\.fly\(\)[^\n]*\n[^\n]*\n\s*while \(isLeaving\(\)\)/);
   });
 });
 
