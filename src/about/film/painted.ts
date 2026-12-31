@@ -44,18 +44,21 @@ export function roomsOf(creative: readonly string[], technical: readonly string[
   return out;
 }
 
-/** `small`: ON A PHONE the rooms' names would be painted 4 px high, too small to read: there they are the page's own words beside the picture (page.ts, film.css
- *  .f-list) and not on the building as well, for nothing is said twice; and the two boards' letters stand higher on their boards. */
+/** `small`: ON A PHONE the rooms' names would be 4 px high as they are painted elsewhere. For one evening's hour they were the page's own words under the picture
+ *  instead (owner, 2026-12-31: "why my creative skills and technical skills are not on the building?"): they stand ON THE BUILDING on every screen. On a phone each has
+ *  a plate of its own, as long as its room, before the floor's edge, its capitals over twice as high (PLATE); and the two boards' letters stand higher on their boards. */
 export interface PaintedWords { name: string; statement: string; banks: Record<Bank, string>; rooms: Partial<Record<SkillRoom, string>>; small?: true }
 export const paintedWords = (name: string, about: AboutContent, small = false): PaintedWords => ({
   name: plain(name).toUpperCase(),
   statement: plain(about.statement),
   banks: { creative: plain(about.film.banks.creative).toUpperCase(), technical: plain(about.film.banks.technical).toUpperCase() },
-  rooms: small ? {} : roomsOf(about.skills.creative, about.skills.technical),
+  rooms: roomsOf(about.skills.creative, about.skills.technical),
   ...(small ? { small } : {}),
 });
 /** How much higher than wide a board's letters are drawn on a phone: seen from over the roof all that stands is a third lower than it is wide, and the board has the room. */
 export const TALLER = 1.7;
+/** A room's plate on a phone, units: how high it and the capitals on it are, whatever the name's length, how far before the wall it hangs and where its middle is, from the floor. */
+export const PLATE = { high: 17.6, caps: 12, out: 268.6, mid: -0.4 } as const;
 
 /* ------------------------------------------------------------------------------------------------- the faces -- */
 
@@ -120,7 +123,7 @@ export function pack(tiles: Tile[], widest: number = WIDEST): { w: number; h: nu
 
 /** Texels a unit of a painted word (the sign's letters have one: they are cut from the building's own pixels). */
 const FINE = 8;
-const LIME = '#C8FF00', BONE = '#EDEDE6';
+const LIME = '#C8FF00', BONE = '#EDEDE6', INK = 'rgba(9, 7, 26, 0.94)';
 /** the sign's own limes from dark to bright, and its face */
 const px = (hex: string): number => (0xff000000 | (parseInt(hex.slice(4), 16) << 16) | (parseInt(hex.slice(2, 4), 16) << 8) | parseInt(hex.slice(0, 2), 16)) >>> 0;
 const DEEP = px('456000'), SIDE = px('749800'), TOP = px('a2d000'), RIM = px('c8ff00'), EDGE = px('e8ff94'), FACE = px('ededE6');
@@ -137,10 +140,15 @@ const ROOM = 105, KEEP = 4;
 export const namePlace = (r: { u: number }): { from: number; to: number } => ({ from: r.u + KEEP, to: Math.min(r.u + ROOM, r.u < BELT.at ? BELT.at : Infinity) - KEEP });
 
 /** A word on a plane: the middle of its line, whether it stands on the side wall (its line then runs towards the train's head), its size and what its place has. */
-export interface Word { text: string; at: readonly [number, number, number]; side: boolean; size: number; /** its height, times */ tall?: number; gap: number; face: Face; colour: string; cls: number; body: number; place: Room }
+export interface Word { text: string; at: readonly [number, number, number]; side: boolean; size: number; /** its height, times */ tall?: number; /** on a plate so long */ plate?: number; gap: number; face: Face; colour: string; cls: number; body: number; place: Room }
 export function wordsOf(w: PaintedWords): Word[] {
   const out: Word[] = [], put = (text: string | undefined, rest: Omit<Word, 'text' | 'cls'>): void => { if (text) out.push({ text, cls: 2, ...rest }); };
   for (const r of SKILL_ROOMS) {
+    if (w.small) {
+      const { from, to } = namePlace(r), mid = (from + to) / 2, side = r.bank === 'technical', z = r.z + PLATE.mid;
+      put(w.rooms[r.id]?.toUpperCase(), { at: side ? [PLATE.out, mid, z] : [mid, PLATE.out, z], side, size: 9.4, plate: to - from + 2 * KEEP, gap: 0.05, face: 'room', colour: BONE, body: 5000 + r.group, place: { long: to - from, over: 9.4, under: 2.5 } });
+      continue;
+    }
     // (half-way out under the floor's ledge: farther in, the ledge hides their tops from above, farther out they leave the floor's edge behind them)
     const wall = 264, { from, to } = namePlace(r), mid = (from + to) / 2, side = r.bank === 'technical', z = r.z + 4.6;
     put(w.rooms[r.id]?.toUpperCase(), { at: side ? [wall, mid, z] : [mid, wall, z], side, size: 6.6, gap: 0.05, face: 'room', colour: BONE, body: 5000 + r.group, place: { long: to - from, over: 5.5, under: 2.5 } });
@@ -217,14 +225,15 @@ export function paintWords(head: Pick<Head, 'base' | 'fr'>, words: PaintedWords)
     const along = (t: string, n: number, size: number): number => m.measureText(t).width + n * w.gap * size;
     const as = m.measureText(w.text), wide = along(w.text, chars.length, at1) / FINE, { k, down } = fitted({ long: wide, over: as.actualBoundingBoxAscent / FINE, under: as.actualBoundingBoxDescent / FINE }, w.place);
     // (a word longer than the sheet is wide has fewer texels a unit)
-    const res = Math.min(FINE, (WIDEST - 10) / (wide * k)), size = w.size * k * res;
+    const res = Math.min(FINE, (WIDEST - 10) / (wide * k)), size = w.size * k * res, tall = w.plate ? PLATE.caps / ((m.measureText('H').actualBoundingBoxAscent / FINE) * k) : w.tall;
     m.font = font(w.face, size);
     const xs = chars.map((_, i) => 4 + along(chars.slice(0, i).join(''), i, size)), h0 = Math.ceil(size * 1.4), line = h0 * 0.76, more = Math.max(0, Math.ceil(m.measureText(w.text).actualBoundingBoxAscent + 2 - line));
-    return { ...w, chars, xs, res, size, h0, down, line: line + more, tile: { w: Math.ceil(along(w.text, chars.length, size)) + 8, h: h0 + more, x: 0, y: 0 } as Tile };
+    return { ...w, tall, chars, xs, res, size, h0, down, line: line + more, tile: { w: Math.ceil(along(w.text, chars.length, size)) + 8, h: h0 + more, x: 0, y: 0 } as Tile };
   });
 
-  const { w: W, h: H } = pack([...letters.flatMap((l) => l.tiles), ...list.map((w) => w.tile)]), g = canvas(W, H);
-  const pieces = makePieces(letters.length * slices * 2 + list.length + 1), to = new Writer(pieces, head);
+  const plates = list.filter((w) => w.plate).length, dark: Tile = { w: 8, h: 8, x: 0, y: 0 };
+  const { w: W, h: H } = pack([...letters.flatMap((l) => l.tiles), ...list.map((w) => w.tile), ...(plates ? [dark] : [])]), g = canvas(W, H);
+  const pieces = makePieces(letters.length * slices * 2 + list.length + plates + 1), to = new Writer(pieces, head);
   const letter = (l: Letter, turned: boolean): void => {
     to.cls = 2; to.body = 5007;
     for (let s = 0; s < slices; s++) {
@@ -237,11 +246,17 @@ export function paintWords(head: Pick<Head, 'base' | 'fr'>, words: PaintedWords)
     letter(l, false);
   }
   const solid = pieces.quads;
+  if (plates) { g.fillStyle = INK; g.fillRect(dark.x, dark.y, dark.w, dark.h); }
   for (const w of list) {
-    const { tile: t, res, tall = 1 } = w, long = t.w / res, high = (t.h / res) * tall, [x, y, z] = w.at, foot = z - ((w.h0 / res) * 0.42 + w.down) * tall;
+    const { tile: t, res, tall = 1 } = w, long = t.w / res, high = (t.h / res) * tall, [x, y, z] = w.at, foot = w.plate ? z - PLATE.caps / 2 - ((t.h - w.line) / res) * tall : z - ((w.h0 / res) * 0.42 + w.down) * tall;
     g.font = font(w.face, w.size); g.fillStyle = w.colour;
     w.chars.forEach((c, i) => g.fillText(c, t.x + w.xs[i], t.y + w.line));
     to.cls = w.cls; to.body = w.body;
+    if (w.plate) {
+      const h = PLATE.high, l = w.plate, [a, b, c, d] = [dark.x + 3, dark.y + 5, dark.x + 5, dark.y + 3];
+      if (w.side) to.plane(x, y + l / 2, z - h / 2, 0, -l, 0, 0, 0, h, 1, 0, 0, a, b, c, d, SMOOTH);
+      else to.plane(x - l / 2, y, z - h / 2, l, 0, 0, 0, 0, h, 0, 1, 0, a, b, c, d, SMOOTH);
+    }
     if (w.side) to.plane(x + 0.25, y + long / 2, foot, 0, -long, 0, 0, 0, high, 1, 0, 0, t.x, t.y + t.h, t.x + t.w, t.y, SMOOTH);
     else to.plane(x - long / 2, y + 0.25, foot, long, 0, 0, 0, 0, high, 0, 1, 0, t.x, t.y + t.h, t.x + t.w, t.y, SMOOTH);
   }

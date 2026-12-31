@@ -18,11 +18,11 @@ What follows goes by the SCREEN, short side under 744: a phone's, an unfolded on
 
 - Each stop's box is fitted between the header and the first line of what is read there: the words' heights are measured in the page and handed to the framing, so a bio of four lines gets a smaller room above it and never lies over it.
 - The photo hangs lower at the first stop, under his great eye. At the first two stops the box is a little larger, so that his face stands clear of the photo and the roof he carries is in the picture.
-- What was painted too small to read is not painted: the names of the rooms at the two skill stops are the page's own words over the row (capitals of 11.5 px). CREATIVE and TECHNICAL stay on the building, their letters 1.7 times as tall on the same board. BORN, BASE and ACTIVE SINCE are written so many times larger that a capital is 11.5 px, and the three lines take rounds of their own that make room for them.
+- The eight skills are painted ON THE BUILDING, as everywhere. For the first hour they were the page's own words over the row, for their capitals were 4 px high; the owner, at once: "why my creative skills and technical skills are not on the building?" So on a phone each has a dark plate as long as its room before the floor's edge, its capitals 12 units high whatever the name's length (10 px at 390 wide, 7 px on its side). CREATIVE and TECHNICAL stay on the building too, their letters 1.7 times as tall on the same board. BORN, BASE and ACTIVE SINCE are written so many times larger that a capital is 11.5 px, and the three lines take rounds of their own that make room for them.
 
 ## On its side
 
-The header is one line, 44 px high, the switches beside the menu. The words stand over the row in one or two lines; the names of the rooms stand to the right of the building, with 212 px kept for them; the invitation stands at the right of the row. The photo at the first stop hangs in the open sky on the sign's other side.
+The header is one line, 44 px high, the switches beside the menu. The words stand over the row in one or two lines; the invitation stands at the right of the row. The photo at the first stop hangs in the open sky on the sign's other side.
 
 ## Safe areas
 

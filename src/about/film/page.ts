@@ -56,7 +56,7 @@ let frame: Frame = filmFrame(1920, 1080, 100);
 let size = '';
 /** a tablet or a phone: its frame, its lens and its hands (framing.ts, tablet.ts). Asked once: a mouse joined to it later changes nothing */
 const tablet = !finePointer();
-/** a phone, whichever way it is held: the rooms' names are the page's words there, not the building's (painted.ts) */
+/** a phone, whichever way it is held: the rooms' names have plates of their own there (painted.ts) */
 const small = tablet && smallScreen();
 /** the stops' lenses for the window as `layout` last read it (a tablet's; page and stage have the same); what is read at each stop, px high (a phone's) */
 let fits: readonly Fit[] = [], said: readonly number[] = [];
@@ -133,8 +133,6 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   id('f-technical-name').textContent = words.banks.technical;
   id('f-technical').innerHTML = words.technical;
   id('f-facts').innerHTML = words.facts;
-  // (a phone: the rooms' names are read beside the picture, at their own stops, as the bio is; what they are of stands on its board)
-  if (small) for (const [at, bank] of [[6, 'creative'], [7, 'technical']] as const) { const box = id(`f-${bank}`).parentElement!; box.className = 'f-sub f-list'; box.dataset.at = String(at); id(`f-${bank}-name`).className = 'visually-hidden'; }
   /** the facts stand in the picture; without it, or without its letters, in plain text (film.css) */
   const plainFacts = (seen: boolean) => { id('f-facts').className = seen ? 'f-facts' : 'visually-hidden f-at'; };
 

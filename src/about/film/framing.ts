@@ -21,8 +21,8 @@ type Box = readonly [l: number, r: number, b: number, t: number];
 /** `edge`: the air kept to the window's sides, px, the hand's sway among it; `words`: a line of the bio stands under it; `cue`: the invitation to travel
  *  does; `ahead`: the lens looks where it looked, for what is laid out about its middle (the facts); `roof`: as high as the window shows under its header,
  *  where a wider lens would come to see something cut (the back of the sign on the roof). `upright`, `side`: the box in a phone's window held so, where another is meant:
- *  without what is only the picture's foot, or its air; `beside`: a list of words stands at its right there, so wide, px. */
-interface Kept { box: Box; edge: number; words?: true; cue?: true; ahead?: true; roof?: number; upright?: Box; side?: Box; beside?: number }
+ *  without what is only the picture's foot, or its air. */
+interface Kept { box: Box; edge: number; words?: true; cue?: true; ahead?: true; roof?: number; upright?: Box; side?: Box }
 /** WHAT IS WHOLE AT EACH STOP. Measured from the building, him and the hole themselves; tests/about-film-framing.test.ts looks that the things named are in
  *  their boxes, and the boxes in every window, all the way round the lap. */
 export const KEPT: readonly Kept[] = [
@@ -32,8 +32,8 @@ export const KEPT: readonly Kept[] = [
   /* the cutting room */ { box: [-0.373, 0.39, -0.188, 0.197], edge: 20, words: true },
   /* the hall of the eye, and the board under it */ { box: [-0.373, 0.385, -0.229, 0.136], edge: 20, words: true },
   /* his face, the photo, the sign */ { box: [-0.246, 0.486, -0.375, 0.1], edge: 40, words: true, side: [-0.246, 0.486, -0.27, 0.1] },
-  /* CREATIVE and its four rooms */ { box: [-0.379, 0.372, -0.27, 0.32], edge: 36, beside: 212 },
-  /* TECHNICAL and its four rooms */ { box: [-0.334, 0.314, -0.274, 0.286], edge: 36, beside: 212 },
+  /* CREATIVE and its four rooms */ { box: [-0.379, 0.372, -0.27, 0.32], edge: 36 },
+  /* TECHNICAL and its four rooms */ { box: [-0.334, 0.314, -0.274, 0.286], edge: 36 },
   /* the hole's black and the ring round it, the facts on its disc before it (they are laid out for the lens it has here: facts-ride.ts) */ { box: [-0.2, 0.462, -0.28, 0.33], edge: 8, ahead: true, side: [-0.2, 0.462, -0.32, 0.33] },
   /* the hole, the photo wherever the roof turns it, the house down to its last floor */ { box: [-0.362, 0.29, -0.5, 0.41], edge: 40, side: [-0.362, 0.29, -0.28, 0.4] },
 ];
@@ -69,8 +69,8 @@ function room(q: Kept, w: number, h: number, f: Frame): Box {
  *  window larger than a phone's (a seven-inch tablet's, an unfolded one's) it takes as many px more. */
 const AIR = 0.42, OVER_WORDS = 10, OVER_ROW = 6;
 function roomIn(q: Kept, w: number, h: number, f: Frame, said: number): Box {
-  const px = (2 * HALF) / h, { side, ends } = f.phone!, more = Math.max(1, Math.min(w, h) / 430), edge = Math.max(8 * more, q.edge * AIR * more, ends + 4);
-  return [-(w / 2 - edge) * px, (w / 2 - edge - (side && q.beside ? q.beside : 0)) * px, -(h / 2 - f.foot - (said && !(side && q.beside) ? said + OVER_WORDS * more : OVER_ROW * more)) * px, (h / 2 - f.head) * px];
+  const px = (2 * HALF) / h, { ends } = f.phone!, more = Math.max(1, Math.min(w, h) / 430), edge = Math.max(8 * more, q.edge * AIR * more, ends + 4);
+  return [-(w / 2 - edge) * px, (w / 2 - edge) * px, -(h / 2 - f.foot - (said ? said + OVER_WORDS * more : OVER_ROW * more)) * px, (h / 2 - f.head) * px];
 }
 /** The lens for stop `n` in a window of w x h: as little wider as will do, then as small a swing. (`said`: the height of what is read there, a phone's only) */
 export function fitFor(n: number, w: number, h: number, f: Frame, said = 0): Fit {

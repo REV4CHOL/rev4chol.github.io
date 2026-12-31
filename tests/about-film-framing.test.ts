@@ -4,7 +4,8 @@ import { CUE, fitAt, fitOn, fitsFor, GLIDE, HALF, handFrame, hangsOn, HOME, KEPT
 import { advance, BOARD, FACE_EDGE, faceShift, faceWidth, filmFrame, footRests, LAST, setOut, signalSize, still, type Way } from '../src/about/film/plan';
 import { handheld, HOLE, inHouse, LAP_SECS, lapAt, leapSecs, legSecs, lookOf, shotOn, SIZE, STORY, type V3 } from '../src/about/film/story';
 import { FACTS_AT, LENS, SMALL } from '../src/about/film/facts-ride';
-import { paintedWords, SKILL_ROOMS, TALLER, wordsOf } from '../src/about/film/painted';
+import { paintedWords, PLATE, SKILL_ROOMS, TALLER, wordsOf } from '../src/about/film/painted';
+import { BELT } from '../src/about/film/life/pieces';
 import { filmWords } from '../src/about/film/words';
 import type { AboutContent } from '../src/lib/content';
 import { COLUMN, crawled, CRAWLS, FINEST, LEAST_LONG, LEAST_SIDE, opensAt, OWN, phoneFor, swipeOf, tabletFor, tire, tired, toTheRim } from '../src/about/film/tablet';
@@ -184,7 +185,7 @@ const UPRIGHT = [[390, 664, 0], [390, 745, 0], [430, 739, 0], [360, 664, 0], [36
 const HEAD_UP = 132, HEAD_SIDE = 52;
 const about = JSON.parse(read('public/content/about/about.json')) as AboutContent, lines = [...filmWords('X', about).bio.matchAll(/data-at="(\d)">([^<]*)</g)].map((m) => [+m[1], m[2].length] as const);
 /** what is read at each stop, px high: the bio in its own letters (0.47 of their size wide), four names in a list */
-const saidIn = (f: ReturnType<typeof phoneFrame>): number[] => { const all = Array.from({ length: 10 }, () => 0); if (!f.phone!.side) all[0] = CUE; for (const [n, long] of lines) all[n] = Math.ceil((long * 0.47 * f.sub) / f.subW + 0.15) * 1.4 * f.sub; all[6] = all[7] = 4 * 14.4 * 1.62; return all; };
+const saidIn = (f: ReturnType<typeof phoneFrame>): number[] => { const all = Array.from({ length: 10 }, () => 0); if (!f.phone!.side) all[0] = CUE; for (const [n, long] of lines) all[n] = Math.ceil((long * 0.47 * f.sub) / f.subW + 0.15) * 1.4 * f.sub; return all; };
 
 describe('a phone (owner, 2026-12-31: "start adapting About page onto Phone")', () => {
   const windows = [...UPRIGHT.map((q) => [...q, HEAD_UP] as const), ...ON_SIDE.map((q) => [...q, HEAD_SIDE] as const)];
@@ -197,12 +198,12 @@ describe('a phone (owner, 2026-12-31: "start adapting About page onto Phone")', 
     for (const way of ['portrait', 'landscape']) { const from = css.lastIndexOf(`@media (pointer: coarse) and (orientation: ${way}) {`), rules = css.slice(css.indexOf('{', from) + 1, css.indexOf('\n}', from)).split('\n').map((q) => q.trim()).filter(Boolean); expect(rules.length).toBeGreaterThan(1); for (const q of rules) expect(q).toMatch(/^html\.rvl-rim[. ]/); }
   });
   for (const [w, h, ends, top] of windows) it(`${w} x ${h}: every stop's box is whole between the header and what is read over the row, all the way round the lap`, () => {
-    const side = w > h, f = handFrame(w, h, top, true, { ends, bar: side && ends ? 21 : 0 }), said = saidIn(f), fits = fitsFor(w, h, f, said), px = (n: number): number => h / 2 / HALF / fits[n].wide, read = (n: number): number => h - f.foot - (side && KEPT[n].beside ? 0 : said[n]);
+    const side = w > h, f = handFrame(w, h, top, true, { ends, bar: side && ends ? 21 : 0 }), said = saidIn(f), fits = fitsFor(w, h, f, said), px = (n: number): number => h / 2 / HALF / fits[n].wide, read = (n: number): number => h - f.foot - said[n];
     const sways = Math.max(1, Math.min(w, h) / 430); // (the hand's swaying is an angle: as many px more as the window is larger)
     expect(f.foot).toBe(HOME + ROW + 4);
     for (const [n, what, pts] of [[0, 'sign', SIGN], [1, 'sign', SIGN], [1, 'building', ALL], [5, 'sign', SIGN], [4, 'TECHNICAL', TECHNICAL], [6, 'CREATIVE', CREATIVE], [6, 'rooms', room(false, [0, 192])], [7, 'TECHNICAL', TECHNICAL], [7, 'rooms', room(true, [0, 192])]] as const) for (const t of TIMES) for (const k of [1, 1.9]) {
       const [l, r, b, q] = box(lens(n, fits[n], t, k), pts), at = `stop ${n}, ${what}, ${t.toFixed(1)} s`;
-      expect(w / 2 + l * px(n), `${at}, left`).toBeGreaterThan(ends + 2); expect(w / 2 + r * px(n), `${at}, right`).toBeLessThan(w - ends - 2 - (side ? KEPT[n].beside ?? 0 : 0));
+      expect(w / 2 + l * px(n), `${at}, left`).toBeGreaterThan(ends + 2); expect(w / 2 + r * px(n), `${at}, right`).toBeLessThan(w - ends - 2);
       expect(h / 2 - q * px(n), `${at}, top`).toBeGreaterThan(top - 10 * sways); expect(h / 2 - b * px(n), `${at}, foot`).toBeLessThan(read(n) + 5 * sways);
     }
     // (the room the words are of: its floor over them)
@@ -228,22 +229,26 @@ describe('a phone (owner, 2026-12-31: "start adapting About page onto Phone")', 
       }
     }
   });
-  it('every word on it can be read: no capital under 10 px but in the two least windows, painted or written', () => {
-    const cap = (n: number, fit: Fit, h: number, w: ReturnType<typeof wordsOf>[number]): number => { const high = w.size * 0.67 * (w.tall ?? 1), at = (z: number): V => inHouse([w.at[0], w.at[1], z]), eye = lens(n, fit, 0, 0), [x0, y0] = eye.see(at(w.at[2])), [x1, y1] = eye.see(at(w.at[2] + high)); return (Math.hypot(x1 - x0, y1 - y0) * h) / 2 / HALF / fit.wide; };
+  it('every word on it can be read: no capital under 10 px but in the least windows, painted or written, and the skills on the building next to that', () => {
+    const cap = (n: number, fit: Fit, h: number, w: ReturnType<typeof wordsOf>[number]): number => { const high = w.plate ? PLATE.caps : w.size * 0.67 * (w.tall ?? 1), at = (z: number): V => inHouse([w.at[0], w.at[1], z]), eye = lens(n, fit, 0, 0), [x0, y0] = eye.see(at(w.at[2])), [x1, y1] = eye.see(at(w.at[2] + high)); return (Math.hypot(x1 - x0, y1 - y0) * h) / 2 / HALF / fit.wide; };
     for (const [w, h, ends, top] of windows) {
       const f = handFrame(w, h, top, true, { ends, bar: 0 }), fits = fitsFor(w, h, f, saidIn(f)), painted = wordsOf(paintedWords('REVACHOL', about, true));
       for (const [n, text] of [[6, 'CREATIVE'], [7, 'TECHNICAL']] as const) expect(cap(n, fits[n], h, painted.find((q) => q.text === text)!), `${w} x ${h}: ${text}`).toBeGreaterThan(h < 300 || h === 454 ? 8.5 : 10.4);
+      // (the eight skills on their plates: a phone on its side is hardly higher than its header and its row)
+      for (const q of painted.filter((v) => v.plate)) expect(cap(q.side ? 7 : 6, fits[q.side ? 7 : 6], h, q), `${w} x ${h}: ${q.text}`).toBeGreaterThan(w < h ? 8.2 : h < 300 ? 4.8 : 6.3);
       // (BORN, BASE, ACTIVE SINCE)
       expect(((SMALL * saysFor(fits, f, FACTS_AT)) / LENS) * (h / 2 / HALF / fits[FACTS_AT].wide), `${w} x ${h}: BORN`).toBeGreaterThanOrEqual(READ - 1e-9);
       expect(f.sub * 0.67).toBeGreaterThan(10); expect(BOARD * 84 * f.u * 0.67, `${w} x ${h}: INITIATE CONTACT?`).toBeGreaterThan(h < 460 && w < h ? 9 : 10.4);
     }
-    expect(css).toMatch(/\.f-list \{ font: 600 14\.4px\//); // (Martian Mono's capitals are 0.8 of it: 11.5 px)
   });
-  it("the rooms' names stand once: the page's words on a phone, the building's everywhere else", () => {
+  it('the eight skills are painted on the building on every screen, on a phone each on a plate of its own (owner, 2026-12-31: "why my creative skills and technical skills are not on the building?")', () => {
     const small = paintedWords('X', about, true), all = paintedWords('X', about);
-    expect(small.rooms).toEqual({}); expect(Object.keys(all.rooms)).toHaveLength(SKILL_ROOMS.length); expect(all).not.toHaveProperty('small');
-    expect(wordsOf(all).every((q) => q.tall === undefined)).toBe(true); expect(wordsOf(small).filter((q) => q.tall === TALLER).map((q) => q.text)).toEqual(['CREATIVE', 'TECHNICAL']);
-    expect(page).toContain("words: paintedWords(site.name, about, small)"); expect(page).toContain("box.className = 'f-sub f-list'");
+    expect(small.rooms).toEqual(all.rooms); expect(Object.keys(all.rooms)).toHaveLength(SKILL_ROOMS.length); expect(all).not.toHaveProperty('small');
+    expect(wordsOf(all).every((q) => q.tall === undefined && q.plate === undefined)).toBe(true); expect(wordsOf(small).filter((q) => q.plate)).toHaveLength(SKILL_ROOMS.length); expect(wordsOf(small).filter((q) => q.tall === TALLER).map((q) => q.text)).toEqual(['CREATIVE', 'TECHNICAL']);
+    expect(page).toContain("words: paintedWords(site.name, about, small)"); expect(page + css).not.toContain('f-list');
+    // (a plate as long as its room, ending before the film that hangs down the wall; its capitals on it)
+    for (const q of wordsOf(small)) if (q.plate) { const r = SKILL_ROOMS.find((v) => small.rooms[v.id]!.toUpperCase() === q.text)!, mid = q.at[q.side ? 1 : 0]; expect(mid - q.plate / 2).toBeCloseTo(r.u, 6); expect(mid + q.plate / 2).toBeLessThanOrEqual(r.u < BELT.at ? Math.min(r.u + 105, BELT.at) : r.u + 105); expect(q.at[q.side ? 0 : 1]).toBe(PLATE.out); }
+    expect(PLATE.high - PLATE.caps).toBeGreaterThan(4);
     // (its letters stay on their board, 26 units high: 203 to 229)
     for (const q of wordsOf(small)) if (q.tall) { const h0 = q.size * 1.4, foot = q.at[2] - h0 * 0.42 * q.tall, line = foot + h0 * 0.24 * q.tall; expect(line).toBeGreaterThan(205); expect(line + q.size * 0.67 * q.tall).toBeLessThan(227); }
   });
