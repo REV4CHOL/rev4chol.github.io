@@ -41,14 +41,16 @@ export const DISC: { up: V; e1: V; e2: V } = (() => {
 })();
 /** THE THREE ROUNDS the owner saw: how wide, dots; a capital's height, px of 1080; the middle of the line on it, degrees from the nearest place */
 const ROUNDS = [{ r: 134, cap: 92, a: -8 }, { r: 110, cap: 78, a: -14 }, { r: 80, cap: 76, a: -36 }] as const;
+/** the same where the small words are made larger for a phone (`says`, fit): the lines stand farther apart, for each of those words has to have its place between two */
+const APART = [{ r: 137, cap: 82, a: -8 }, { r: 105, cap: 68, a: -14 }, { r: 48, cap: 64, a: -30 }] as const;
 /** how high a place of the disc is seen, a tangent */
 const heightAt = (r: number, a: number): number => { const c = Math.cos(a) * r, d = Math.sin(a) * r; return (MID[1] + DISC.e1[1] * c + DISC.e2[1] * d) / (MID[2] + DISC.e1[2] * c + DISC.e2[2] * d); };
 /** the round on which a place at `a` is seen so high */
 const roundAt = (to: number, a: number): number => { let lo = 40, hi = ROUNDS[0].r + 6; for (let i = 0; i < 24; i++) { const r = (lo + hi) / 2; if (heightAt(r, a) > to) lo = r; else hi = r; } return lo; };
 /** The round of a line: the first stands nearest, and one or two take the first of the three. More than three share the same room: their feet stand
  *  as far apart as there is height for, each line half as high as that. */
-function roundOf(l: number, many: number): { r: number; cap: number; a: number } {
-  if (many <= 3) return { ...ROUNDS[l], a: ROUNDS[l].a * RAD };
+function roundOf(l: number, many: number, apart = false): { r: number; cap: number; a: number } {
+  if (many <= 3) { const q = (apart ? APART : ROUNDS)[l]; return { ...q, a: q.a * RAD }; }
   const a = ROUNDS[1].a * RAD, low = heightAt(ROUNDS[0].r, a), high = heightAt(54, a);
   return { r: roundAt(mix(low, high, l / (many - 1)), a), a, cap: ((high - low) / (many - 1)) * LENS * 0.5 };
 }
@@ -116,8 +118,10 @@ export interface Ride {
   readonly line: { e: Float32Array; word: Float32Array; mid: Float32Array; e1: Float32Array; e2: Float32Array; k: Float32Array; from: Float32Array; to: Float32Array; r: Float32Array; near: Float32Array };
   /** the small words: their lower left corner, the way they run and the way they stand (a capital's height long) */
   readonly small: { at: Float32Array; x: Float32Array; y: Float32Array };
-  /** the window: half its width, as a tangent */
-  fit(wide: number): void;
+  /** the window: half its width, as a tangent; `says`: the small words so many times as large (a phone, framing.ts: they would be too small to read) */
+  fit(wide: number, says?: number, lens?: number): void;
+  /** half of a small word's stillness on the picture, times: as much larger as the word is, as much less as the lens takes in more */
+  readonly stills: number;
   /** his face now: the corners of its two boxes through this stop's lens, 2 x 8 x 3 */
   sees(corners: ArrayLike<number>): void;
   /** `dt` s have gone by; the camera is at `place` and goes to `to` */
@@ -143,7 +147,7 @@ export function openRide(lines: readonly RideLine[], glyphs: readonly RideGlyph[
    *  radians; from what height to what height its two ends stand, tangents: the first letters, then the last */
   const home = lines.map((_, l) => ({ ...roundOf(l, many), cell: 0, A: [0, 0, 0] as V, az: 0, el: 0, left: 0, right: 0, bands: new Float64Array(4), lift: 0 }));
   const rest = new Float64Array(n), slotAz = new Float64Array(many * 2), slotK = new Float64Array(many * 2), faceAt = new Float64Array(many * 2), overAt = new Float64Array(many * 2), M = new Float64Array(9), heads = Array.from({ length: many }, () => new Float64Array(100)), v = new Float64Array(3), w = new Float64Array(3);
-  let wide = 960 / LENS, u = -1, q = 0, hand = -1, hides = false, past = false, stands = true, centre = 9, top = 0;
+  let wide = 960 / LENS, tiny = SMALL, room = ROOM, stills = 1, u = -1, q = 0, hand = -1, hides = false, past = false, stands = true, centre = 9, top = 0;
 
   /* ---- at home */
   /** along a round from `from` by so many cells: they look at us, so that far round to the side they take more of it each */
@@ -173,19 +177,19 @@ export function openRide(lines: readonly RideLine[], glyphs: readonly RideGlyph[
         if (at < 0.3) { b[0] = Math.min(b[0], y1); b[1] = Math.max(b[1], y1); }
         if (at > 0.7 || at < 0) { b[2] = Math.min(b[2], y1); b[3] = Math.max(b[3], y1); }
       }
-      for (let d = Math.max(0, Math.floor(left / RAD) + 50); d <= Math.min(99, Math.floor(right / RAD) + 50); d++) { mine[d] = Math.max(mine[d], head); if (before && foot < before[d] + ROOM) clear = false; }
+      for (let d = Math.max(0, Math.floor(left / RAD) + 50); d <= Math.min(99, Math.floor(right / RAD) + 50); d++) { mine[d] = Math.max(mine[d], head); if (before && foot < before[d] + room) clear = false; }
     }
-    const says = (g.word * SMALL) / LENS / 2, high0 = (over + (l ? OVER : OVER_FIRST)) * cell; h.lift = CAP * cell + high0;
+    const says = (g.word * tiny) / LENS / 2, high0 = (over + (l ? OVER : OVER_FIRST)) * cell; h.lift = CAP * cell + high0;
     lo = Math.min(lo, h.az - says); hi = Math.max(hi, h.az + says); const spare = 1.06 + 0.7 * Math.max(0, Math.atan(wide) - 0.65); h.left = (h.az - lo) * spare; h.right = (hi - h.az) * spare; // (tipped as it goes along, a line is a little wider than at home, the more the farther it goes)
     // (a line shorter than its small word, or of one letter: the word's height is the end's too)
-    const word = h.A[1] / h.A[2] + (h.lift + (SMALL * 1.6 * h.A[2]) / LENS) / h.A[2]; if (says * 2 > (hi - lo) * 0.6 || g.count < 4) { b[0] = b[2] = Math.min(b[0], b[2]); b[1] = b[3] = Math.max(b[1], b[3], word); }
+    const word = h.A[1] / h.A[2] + (h.lift + (tiny * 1.6 * h.A[2]) / LENS) / h.A[2]; if (says * 2 > (hi - lo) * 0.6 || g.count < 4) { b[0] = b[2] = Math.min(b[0], b[2]); b[1] = b[3] = Math.max(b[1], b[3], word); }
     stands = clear;
     return hi <= most && lo >= -most && Math.max(Math.abs(line.from[l]), Math.abs(line.to[l])) < REACH;
   }
-  function fit(to: number): void {
-    wide = to;
+  function fit(to: number, says = 1, lens = 1): void {
+    wide = to; tiny = SMALL * says; room = ROOM + (tiny - SMALL) / LENS; stills = says > 1 ? says / lens : 1;
     for (let l = 0; l < many; l++) {
-      const c = roundOf(l, many), h = home[l], full = (c.cap * (MID[2] + DISC.e1[2] * c.r * Math.cos(c.a) + DISC.e2[2] * c.r * Math.sin(c.a))) / LENS / CAP;
+      const c = roundOf(l, many, says > 1), h = home[l], full = (c.cap * (MID[2] + DISC.e1[2] * c.r * Math.cos(c.a) + DISC.e2[2] * c.r * Math.sin(c.a))) / LENS / CAP;
       // (moved along first, as little as it takes, on a round where its middle stands as high as before; smaller only when that is not enough)
       const goes = (k: number): boolean => {
         for (let i = 0; i <= 24; i++) for (const s of i ? [-1, 1] : [1]) { const a = c.a + s * i * 2.5 * RAD; h.r = i ? Math.min(c.r, roundAt(heightAt(c.r, c.a), a)) : c.r; if (lay(l, a, full * k)) return stands; }
@@ -296,25 +300,26 @@ export function openRide(lines: readonly RideLine[], glyphs: readonly RideGlyph[
       /* the line's own disc, small word and dark, turned as its middle is */
       const p = g.count ? mid / g.count : 0, x = ease((p - 0.28) / 0.44), kk = mix(1, mix(slotK[l * 2], slotK[l * 2 + 1], x), give), az = mix(h.az, mix(slotAz[l * 2], slotAz[l * 2 + 1], x), give);
       turnTo(h.az, az, level(l, az) * give);
-      const cap = (SMALL * h.A[2]) / LENS, half = (g.word * cap) / 2, looks = h.a * LOOKS; face(looks);
+      // (a line made narrow by his face is lower than its word was laid for: a word as large as a phone's stands a little higher over it then)
+      const cap = (tiny * h.A[2]) / LENS, up = h.lift * kk + (stills > 1 ? (1 - kk) * 0.9 * cap : 0), half = (g.word * cap) / 2, looks = h.a * LOOKS; face(looks);
       for (let c = 0; c < 3; c++) {
         const m0 = M[c * 3], m1 = M[c * 3 + 1], m2 = M[c * 3 + 2], o = l * 3 + c; let at = 0, x_ = 0, y_ = 0;
         line.e1[o] = m0 * DISC.e1[0] + m1 * DISC.e1[1] + m2 * DISC.e1[2]; line.e2[o] = m0 * DISC.e2[0] + m1 * DISC.e2[1] + m2 * DISC.e2[2];
         line.mid[o] = eye[c] + (m0 * mix(h.A[0], MID[0], kk) + m1 * mix(h.A[1], MID[1], kk) + m2 * mix(h.A[2], MID[2], kk) + (off - 1) * eye[c]) * K;
-        for (let d = 0; d < 3; d++) { const m = M[c * 3 + d]; x_ += m * ways[d]; y_ += m * DISC.up[d]; at += m * (h.A[d] + DISC.up[d] * h.lift * kk); }
+        for (let d = 0; d < 3; d++) { const m = M[c * 3 + d]; x_ += m * ways[d]; y_ += m * DISC.up[d]; at += m * (h.A[d] + DISC.up[d] * up); }
         small.x[o] = x_ * cap; small.y[o] = y_ * cap; small.at[o] = at - x_ * half + off * eye[c];
       }
       // (a hair nearer than the letters under it, so that none of them stands in it)
       for (let c = 0; c < 3; c++) small.at[l * 3 + c] *= 0.975;
       line.e[l] = e;
       // (a small word keeps its size, and goes while its line is narrower than it)
-      line.word[l] = u < 0 ? 0 : word * ease((((h.left + h.right) * kk * LENS) / (g.word * SMALL) - 0.9) / 0.15); line.k[l] = kk * K; line.r[l] = r; line.near[l] = hid ? 0 : ease((e - 0.6) / 0.4) * (1 - Math.min(1, 12 * p * (1 - p)));
+      line.word[l] = u < 0 ? 0 : word * ease((((h.left + h.right) * kk * LENS) / (g.word * tiny) - 0.9) / 0.15); line.k[l] = kk * K; line.r[l] = r; line.near[l] = hid ? 0 : ease((e - 0.6) / 0.4) * (1 - Math.min(1, 12 * p * (1 - p)));
     }
   }
 
   fit(wide);
   return {
-    many, bones, line, small, get up() { return u >= 0; }, get u() { return u; }, get q() { return q; }, fit, sees, step, pose,
+    many, bones, line, small, get stills() { return stills; }, get up() { return u >= 0; }, get u() { return u; }, get q() { return q; }, fit, sees, step, pose,
     get over() { return u < 0 || past || centre > 60 * RAD || centre < ends ? NaN : centre - (begins + ends) / 2; },
     speaks(out, eye) {
       let l = 0, e = 0; while (l < many && landsAt(l) + 0.3 < u) l++;

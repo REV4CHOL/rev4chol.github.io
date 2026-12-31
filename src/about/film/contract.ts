@@ -38,8 +38,9 @@ export interface FilmStage {
   onLost: (() => void) | null;
   /** a tablet that cannot hold the film's lowest grade */
   onTired: (() => void) | null;
-  /** The stops' lenses for the window as it is now (framing.ts), said before `resize`; never said on a PC, whose picture is as composed. */
-  frame(fits: readonly Fit[]): void;
+  /** The stops' lenses for the window as it is now (framing.ts), said before `resize`; never said on a PC, whose picture is as composed. `says`: how much larger the
+   *  facts' small words are (a phone) */
+  frame(fits: readonly Fit[], says?: number): void;
   /** the story's place, 0 (the opening) to 9 (the signal), the stop the camera is on its way to (without it: the nearest), and where the way is a leap its shot, and a tablet's lens there */
   go(place: number, to?: number, shot?: Shot, lens?: Fit): void;
   /** how far the train has turned from its nearest whole round, degrees */

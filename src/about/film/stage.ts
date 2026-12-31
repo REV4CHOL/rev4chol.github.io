@@ -402,11 +402,11 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const factsAt = STORY[FACTS_AT], home = (d: V3 | Vec): Vec => [0, 1, 2].map((i) => fr0.ahead[i] * d[0] + fr0.up[i] * d[1] + fr0.out[i] * d[2]), factsWays = (() => { const f = norm(home(lookOf(factsAt.yaw, factsAt.pitch))), r = norm(cross(f, [...fr0.up])); return [r, cross(r, f), f]; })(), factsFrom = home(factsAt.eye);
   const factsL = new Float32Array(16), factsEye = new Float32Array(3), box = faceBoxes(head.god.names, body.blocks, his), faceNow = new Float32Array(48), factsOrigin = factsL.subarray(12, 15);
   factsWays.forEach((v, i) => factsL.set(v, i * 4)); factsL[15] = 1;
-  let wide = 0, was = 0;
+  let wide = 0, was = 0, saysBy = 1, laidBy = 1;
   /** (`tx`: half the window's width in the lens this stop has at rest, for which they are laid out) */
   function standFacts(t: number, eye: Vec, tx: number): void {
     const { ride } = fx!, ways = factsWays, at = factsOrigin;
-    if (tx !== wide && flying < 0) ride.fit((wide = tx));
+    if ((tx !== wide || saysBy !== laidBy) && flying < 0) ride.fit((wide = tx), (laidBy = saysBy), framing.wide(FACTS_AT));
     for (let i = 0; i < 3; i++) at[i] = base[i] + factsFrom[i];
     for (let k = 0; k < 3; k++) factsEye[k] = (eye[0] - at[0]) * ways[k][0] + (eye[1] - at[1]) * ways[k][1] + (eye[2] - at[2]) * ways[k][2];
     for (let i = 0; i < 16; i++) {
@@ -666,7 +666,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   canvas.addEventListener('webglcontextlost', lost);
   const stage: FilmStage = {
     held: false, canvas, marks, heard: ears, told: !!fx, get turned() { const l = calm ? 0 : lapAt(clock); return l - 360 * Math.round(l / 360); }, glow: null, place: null, sky: sky_, onFrame: null, onLost: null, onTired: null,
-    frame(fits) { framing.set(fits, clock); },
+    frame(fits, small = 1) { framing.set(fits, clock); saysBy = small; },
     go(to, stop = Math.round(to), shot, lens) { const at = clamp(to, 0, STORY.length - 1); if (at !== place) moved = 0.15; place = at; bound = stop; leaping = shot ?? null; leapt = lens ?? null; if (calm && !going) requestAnimationFrame(() => paintOne()); },
     resize() { if (ended || gl.isContextLost()) return; if (measure() || !going) paintOne(); },
     run(on) { if (on === going || ended) return; going = on && !calm; before = called = 0; times.length = calls.length = 0; if (going) raf = requestAnimationFrame(frame); else { cancelAnimationFrame(raf); if (on) paintOne(); } },

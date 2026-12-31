@@ -27,6 +27,8 @@ export interface Frame {
   u: number;
   /** the subtitle's size, the widest its lines may be, how far over the window's foot they end, and what two lines take from there up */
   sub: number; subW: number; foot: number; low: number;
+  /** a phone's window, upright or on its side (framing.ts, phoneFrame): what its rounded ends take of either side, px, and how wide the photo is there, in the train's dots */
+  phone?: { side: boolean; ends: number; dots: number };
 }
 
 /** What stands on a picture that is the whole window of w x h, under a header that takes `head` px (owner, 2026-12-30: "I
@@ -169,8 +171,8 @@ export function bioLines(bio: readonly string[], n = 4): string[] {
 export const FACE_DOTS = 30, FACE_MOST = 250, FACE_EDGE = 14;
 /** How wide the photo is (its height is 5/4 of it): as the building's distance has it (`k` px a dot), never so tall that its
  *  brackets reach into the header: `room` is what there is from the header down to its foot. */
-export function faceWidth(k: number, room: number, u: number): number {
-  return Math.max(0, Math.min(FACE_DOTS * k, FACE_MOST * u, (room - (FACE_EDGE + 4) * u) / 1.25));
+export function faceWidth(k: number, room: number, u: number, dots = FACE_DOTS): number {
+  return Math.max(0, Math.min(dots * k, FACE_MOST * u, (room - (FACE_EDGE + 4) * u) / 1.25));
 }
 
 /** Where the photo hangs from the mark over the roof, dots to the right and down, and what of it stands there: its middle (0), or its

@@ -19,13 +19,14 @@ import { isLeaving, leaveTo } from '../../lib/transitions';
 import { FILM_AT_KEY } from '../../shell/address';
 import { setCursorLabel } from '../../shell/cursor';
 import type { FilmStage } from './contract';
-import { fitOn, fitsFor, hangsOn, tabletFrame, type Fit } from './framing';
+import { FACTS_AT } from './facts-ride';
+import { CUE, fitOn, fitsFor, handFrame, hangsOn, saysFor, type Fit, type Rim } from './framing';
 import { beams, cue, hologram, photo, restMarks, signal, type Holograms, type Stand } from './lights';
 import { paintedWords } from './painted';
 import { advance, asked, BOARD, cueAfter, FACE_EDGE, FACE_MOST, faceWidth, filmFrame, footRests, hurry, LAST, leftAt, LONGEST, resting, secsLeft, setOut, shiftOn, signalSize, SOON, still, stopFor, stopIn, turnWheel, WHEEL, within, withStop, wordsAt, type Ask, type Frame, type Way } from './plan';
 import { openSound, warmSound, type FilmSound } from './sound';
 import { leapSecs, legSecs, shotOn, STORY } from './story';
-import { openHands, tire } from './tablet';
+import { openHands, smallScreen, tire, windowNow } from './tablet';
 import { trail } from './trail';
 import { filmWords } from './words';
 
@@ -53,18 +54,24 @@ function inTime<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
 
 let frame: Frame = filmFrame(1920, 1080, 100);
 let size = '';
-/** a tablet: its frame, its lens and its hands (framing.ts, tablet.ts). Asked once: a mouse joined to it later changes nothing */
+/** a tablet or a phone: its frame, its lens and its hands (framing.ts, tablet.ts). Asked once: a mouse joined to it later changes nothing */
 const tablet = !finePointer();
-/** the stops' lenses for the window as `layout` last read it (a tablet's; page and stage have the same) */
-let fits: readonly Fit[] = [];
-const reframe = (stage: FilmStage): void => { if (tablet) stage.frame((fits = fitsFor(de.clientWidth, frame.h, frame))); };
+/** a phone, whichever way it is held: the rooms' names are the page's words there, not the building's (painted.ts) */
+const small = tablet && smallScreen();
+/** the stops' lenses for the window as `layout` last read it (a tablet's; page and stage have the same); what is read at each stop, px high (a phone's) */
+let fits: readonly Fit[] = [], said: readonly number[] = [];
+const reframe = (stage: FilmStage): void => { if (tablet) stage.frame((fits = fitsFor(de.clientWidth, frame.h, frame, said)), saysFor(fits, frame, FACTS_AT)); };
+/** What a phone's glass takes of the window: film.css writes it where a script can read it. */
+const rim = (film: HTMLElement): Rim => { const s = getComputedStyle(film), n = (v: string): number => parseFloat(v) || 0; return { ends: Math.max(n(s.scrollPaddingLeft), n(s.scrollPaddingRight)), bar: n(s.scrollPaddingBottom) }; };
 
 /** Reads the window, writes the frame. True when the canvas's box is another than before. */
 function layout(): boolean {
-  const film = id('film'), w = de.clientWidth, h = window.innerHeight, k = posterZoom(), d = devicePixelRatio;
+  const film = id('film'), [w, h] = tablet ? windowNow() : [de.clientWidth, window.innerHeight], k = posterZoom(), d = devicePixelRatio;
+  // (a phone on its side has the switches in the menu's own line, before it: film.css)
+  if (small) de.style.setProperty('--f-links', `${Math.ceil(document.querySelector('.nav-links')?.getBoundingClientRect().width ?? 0)}px`);
   const row = document.querySelector('.hud-tr')?.getBoundingClientRect();
   const head = row && row.height > 0 ? row.bottom + 8 * k : 100 * k;
-  frame = tablet ? tabletFrame(w, h, head) : filmFrame(w, h, head, k);
+  frame = tablet ? handFrame(w, h, head, rim(film)) : filmFrame(w, h, head, k);
   const u = frame.u;
   const vars: Record<string, string> = {
     '--f-w': `${w}px`, '--f-h': `${h}px`, '--f-head': `${frame.head.toFixed(2)}px`, '--f-foot': `${frame.foot}px`, '--f-u': u.toFixed(4), '--f-k': k.toFixed(4), '--f-b': (BOARD * u).toFixed(4),
@@ -73,7 +80,9 @@ function layout(): boolean {
     '--dot': `${Math.max(2, Math.round(4 * BOARD * u * d)) / d}px`, '--dot-s': `${Math.max(1, Math.round(2.2 * Math.max(u, 0.8 * k) * d)) / d}px`,
   };
   for (const [n, v] of Object.entries(vars)) if (film.style.getPropertyValue(n) !== v) film.style.setProperty(n, v);
-  const now = `${w} ${h} ${d}`, changed = now !== size;
+  // (how many lines the words have there is the browser's to say)
+  if (frame.phone) { const all: number[] = [frame.phone.side ? 0 : CUE]; for (const s of film.querySelectorAll<HTMLElement>('.f-sub')) all[Number(s.dataset.at)] = s.offsetHeight; said = Array.from(all, (v) => v ?? 0); } else said = [];
+  const now = `${w} ${h} ${d} ${said.join()}`, changed = now !== size;
   size = now;
   return changed;
 }
@@ -96,7 +105,7 @@ export function warmFilm(): Promise<FilmStage> {
     let late = false;
     void loadLoopManifest().then(() => { if (!late && !gone) holo ??= hologram(() => relit()); }, () => {}); // (it names the photo)
     const came = Promise.all([import('./stage'), loadSite(), loadAbout()])
-      .then(([m, site, about]) => m.openStage(id<HTMLCanvasElement>('f-canvas'), { calm: reducedMotion(), words: paintedWords(site.name, about), facts: about.facts, tablet }));
+      .then(([m, site, about]) => m.openStage(id<HTMLCanvasElement>('f-canvas'), { calm: reducedMotion(), words: paintedWords(site.name, about, small), facts: about.facts, tablet }));
     void came.then((s) => { if (late) s.destroy(); }, () => {});
     try {
       const stage = await inTime(came, OPEN_MS, 'the film');
@@ -123,6 +132,8 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   id('f-technical-name').textContent = words.banks.technical;
   id('f-technical').innerHTML = words.technical;
   id('f-facts').innerHTML = words.facts;
+  // (a phone: the rooms' names are read beside the picture, at their own stops, as the bio is; what they are of stands on its board)
+  if (small) for (const [at, bank] of [[6, 'creative'], [7, 'technical']] as const) { const box = id(`f-${bank}`).parentElement!; box.className = 'f-sub f-list'; box.dataset.at = String(at); id(`f-${bank}-name`).className = 'visually-hidden'; }
   /** the facts stand in the picture; without it, or without its letters, in plain text (film.css) */
   const plainFacts = (seen: boolean) => { id('f-facts').className = seen ? 'f-facts' : 'visually-hidden f-at'; };
 
@@ -174,6 +185,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   /** The stop the film is at, or goes to: the row's mark, and the history entry's own memory of it (a reload opens the film there). */
   const settle = () => {
     film.dataset.stop = String(way.to);
+    if (small) film.style.setProperty('--f-said', `${said[way.to] ?? 0}px`);
     row.at(way.to);
     try { if (stopIn(history.state) !== way.to) history.replaceState(withStop(history.state, way.to), ''); } catch { /* a reload starts at the start */ }
   };
@@ -220,10 +232,10 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
    *  their light is where they are. */
   const stand: Stand & { foot: number; half: number } = { x: 0, y: 0, w: 0, foot: 0, half: 0, bx: 0, by: 0, bw: 0, bh: 0 };
   const place = (m: FilmStage['marks']) => {
-    const u = frame.u, W = de.clientWidth, top = frame.top, low = frame.h - frame.low, f = m.face, g = m.signal, [right, down, end] = tablet ? hangsOn(way, W < frame.h) : shiftOn(way), edge = FACE_EDGE * u;
-    const foot = footRests(f.y + down * f.k, low - edge, 40 * u), w = faceWidth(f.k, foot - top, u), half = w / 2 + edge, x = within(f.x + right * f.k + end * half, half, 0, W), box = call.size(signalSize(g.k, u), u);
+    const u = frame.u, W = de.clientWidth, ends = frame.phone?.ends ?? 0, top = frame.top, low = frame.h - frame.low, f = m.face, g = m.signal, [right, down, end] = tablet ? hangsOn(way, W < frame.h, frame.phone) : shiftOn(way), edge = FACE_EDGE * u;
+    const foot = footRests(f.y + down * f.k, low - edge, 40 * u), w = faceWidth(f.k, foot - top, u, frame.phone?.dots), half = w / 2 + edge, x = within(f.x + right * f.k + end * half, half, ends, W - ends), box = call.size(signalSize(g.k, u), u);
     stand.x = x; stand.y = foot - w * 0.625; stand.w = w; stand.foot = foot; stand.half = half; stand.bw = box.w; stand.bh = box.h;
-    stand.bx = within(Math.max(g.x, f.on > 0 ? x + half + 22 * u + box.w / 2 : 0), box.w / 2, 10 * u, W - 10 * u); stand.by = within(g.y, box.h / 2, top, low);
+    stand.bx = within(Math.max(g.x, f.on > 0 ? x + half + 22 * u + box.w / 2 : 0), box.w / 2, ends + 10 * u, W - ends - 10 * u); stand.by = within(g.y, box.h / 2, top, low);
   };
   stage.place = () => { place(stage.marks); stage.glow = holo?.shine(stand, stage.marks, stage.sky) ?? null; };
   relit = () => { if (calm && !gone) { keptAt = -1; stage.go(way.at); } };

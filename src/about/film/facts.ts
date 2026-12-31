@@ -124,7 +124,7 @@ export async function openFacts(kit: Kit, facts: readonly AboutFact[]): Promise<
         for (let r = 0; r < 3; r++) { const o = l * 3 + r; smallX[o] = small.x[o] / words.cap; smallY[o] = small.y[o] / words.cap; smallAt[o] = small.at[o] - (small.x[o] + small.y[o]) * pad; }
         smallK[l] = line.word[l]; const o = l * 3, h_ = l * 4;
         const ok = onto(smallAt[o] + small.x[o] * wide * 0.5 + small.y[o] * tall * 0.5, smallAt[o + 1] + small.x[o + 1] * wide * 0.5 + small.y[o + 1] * tall * 0.5, smallAt[o + 2] + small.x[o + 2] * wide * 0.5 + small.y[o + 2] * tall * 0.5, X, w, h) && smallK[l] > 0;
-        hush[h_] = ok ? X[0] : -1e4; hush[h_ + 1] = X[1]; hush[h_ + 2] = lines[l].word * 8.6 * U + 6 * U; hush[h_ + 3] = 14 * U;
+        hush[h_] = ok ? X[0] : -1e4; hush[h_ + 1] = X[1]; hush[h_ + 2] = (lines[l].word * 8.6 + (ride.stills > 1 ? 2 : 6)) * U * ride.stills; hush[h_ + 3] = (ride.stills > 1 ? 10 : 14) * U * ride.stills;
         /* the shock of its landing, a ripple that runs out over the disc from where it stands */
         const after = Math.max(0, ride.u - landed(l)), k = after > 0 && ride.q === 0 ? 1.3 * Math.exp(-after * 2) : 0;
         for (let r = 0; r < 3; r++) { rings[h_ + r] = line.mid[o + r]; ringX[o + r] = line.e2[o + r]; ringY[o + r] = line.e1[o + r]; }

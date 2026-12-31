@@ -277,6 +277,42 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 5.1
   .f-cue.is-said { left: max(50%, calc(var(--f-row) + 120px)); bottom: max(14px, env(safe-area-inset-bottom)); }
 }
 
+/* ---- A PHONE (owner, 2026-12-31: "start adapting About page onto Phone"; framing.ts, phoneFrame). The film has all of the glass (tablet.ts, toTheRim), so what is
+   read and pressed keeps off its rounded ends and the home bar by itself: the page reads them from here ---- */
+.film { scroll-padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+/* the rooms' names, a phone's: a list as large as it has to be to be read, under the picture or beside it. (Read A to Z, as they stand in their rooms) */
+.f-list ul { margin: 0; padding: 0; list-style: none; }
+.f-list { font: 600 14.4px/1.62 var(--f-micro); letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; }
+/* (the hand alone stands over the words, not on the row, which has the whole width) */
+/* narrow: touch */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 639px) {
+  .f-cue:not(.is-said) { right: 14px; bottom: calc(var(--f-foot) + var(--f-said, 0px) + 6px); }
+  .f-signal::after { height: max(calc(var(--dot, 4px) * 34), 30px); }
+}
+/* ON ITS SIDE the window is lower than anything else that has the film: one line of header, its shade no deeper than that, the names at the picture's right */
+/* narrow: touch */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 499px) {
+  .film { --f-in: max(20px, calc(env(safe-area-inset-right, 0px) + 6px)); }
+  html.rvl-film .nav { flex-direction: row; align-items: center; height: 44px; box-sizing: border-box; padding: 4px max(20px, calc(env(safe-area-inset-right, 0px) + 6px)) 0 max(20px, calc(env(safe-area-inset-left, 0px) + 6px)); }
+  html.rvl-film .nav::before { height: 76px; }
+  html.rvl-film .brand { font-size: 21px; }
+  html.rvl-film .nav-links { flex-wrap: nowrap; gap: 14px; }
+  html.rvl-film .nav-links a { font-size: 12px; padding: 0; }
+  html.rvl-film .hud-tr { top: 4px; height: 40px; display: flex; align-items: center; letter-spacing: 0.05em; white-space: nowrap; right: calc(max(20px, calc(env(safe-area-inset-right, 0px) + 6px)) + var(--f-links, 230px) + 18px); }
+  html.rvl-film .hud-tr button { padding: 0; margin: 0; }
+  html.rvl-film .hud-tr button::after { top: -14px; }
+  .f-cue.is-said { left: auto; right: var(--f-in); bottom: max(14px, env(safe-area-inset-bottom)); translate: none; }
+  .f-signal::after { height: max(calc(var(--dot, 4px) * 34), 30px); }
+  .f-list { left: auto; right: var(--f-in); bottom: auto; top: calc((var(--f-head) + var(--f-h) - var(--f-foot)) / 2); translate: 0 -50%; text-align: left; line-height: 1.9; }
+  .f-list::before { left: -3.4em; right: calc(-1 * var(--f-in)); top: -2.2em; bottom: -2.2em; width: auto; translate: none; background: rgba(var(--f-ink), 0.62); filter: blur(14px); -webkit-mask: none; mask: none; }
+}
+/* CONTACT, come to through the hole, stands in this same document: it too keeps off the ends, as the browser itself does on a visit straight to it */
+@media (orientation: landscape) {
+  html.rvl-rim:not(.rvl-film) .nav { padding-left: max(28px, env(safe-area-inset-left)); padding-right: max(28px, env(safe-area-inset-right)); }
+  html.rvl-rim:not(.rvl-film) .hud-tr { right: max(28px, env(safe-area-inset-right)); }
+  html.rvl-rim:not(.rvl-film) .contact-main { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+}
+
 /* ---- MOTION OFF: everything stands, whole ---- */
 .rvl-calm :is(.f-box, .f-sub, .f-sub.is-up, .f-cue, .f-cue.is-up) { transition: none; }
 .rvl-calm :is(.f-face, .f-sheen::before, .f-slip, .f-beams g, .f-signal .f-sheet, .f-signal .f-corners, .f-signal .f-word, .f-hand) { animation: none !important; }

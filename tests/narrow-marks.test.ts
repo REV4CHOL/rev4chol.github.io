@@ -69,9 +69,9 @@ describe('every pointer-gated block says what a narrow PC window does with it', 
     expect(marks.filter((m) => m.includes(' layout '))).toEqual(LAYOUT);
   });
 
-  it('everything else is touch, left as it is (21)', () => {
+  it('everything else is touch, left as it is (23)', () => {
     const touch = marks.filter((m) => m.includes(' touch '));
-    expect(touch).toHaveLength(21);
+    expect(touch).toHaveLength(23);
     // (two marks of one sheet can read the same, so the sheets that have such twins are counted)
     expect(touch.filter((t) => t.startsWith('project.css '))).toHaveLength(4);
     expect(touch.filter((t) => t.startsWith('about.css '))).toHaveLength(0);
@@ -81,6 +81,8 @@ describe('every pointer-gated block says what a narrow PC window does with it', 
       'components.css touch @media (pointer: coarse) and (min-width: 641px)', // the 44 px press areas
       'film.css touch @media (pointer: coarse)', // a finger's width for each of the film's scene buttons
       'film.css touch @media (pointer: coarse)', // ABOUT's film under a finger
+      'film.css touch @media (pointer: coarse) and (orientation: portrait) and (max-width: 639px)', // ... on an upright phone
+      'film.css touch @media (pointer: coarse) and (orientation: landscape) and (max-height: 499px)', // ... and on one held on its side
       'project.css touch @media (pointer: fine)', // the volume slider
       'project.css touch @media (pointer: coarse)', // the bar's finger sizes
     ]) expect(touch).toContain(t);
