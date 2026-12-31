@@ -251,7 +251,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     const now = way.at + (!calm && holo && stage.marks.face.on > 0 && last - restedAt > 1200 ? 0.5 : 0);
     if (!resting(way) || now === keptAt || (!calm && last - restedAt < 300)) return;
     keptAt = now;
-    kept.width = Math.min(960, Math.round(1.5 * de.clientWidth)); // (a phone's: a third of the memory)
+    kept.width = tablet ? Math.min(960, Math.round(1.5 * de.clientWidth)) : 960; // (a phone's: a third of the memory)
     kept.height = Math.max(1, Math.round((kept.width * frame.h) / Math.max(1, de.clientWidth)));
     // (in the machine's own memory: the graphics card's goes with the graphics)
     const g = kept.getContext('2d', { willReadFrequently: true });
