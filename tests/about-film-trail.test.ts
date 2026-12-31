@@ -1,3 +1,4 @@
+import { rowOf } from '../src/about/film/framing';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CAB, CAB_W, CAP, CAP_W, CAR, CAR_H, CARS_Y, CELL_H, CELL_W, CITY, LEGS, LONG_W, PLATE, PLATE_H, PLATE_W, plateOf, SHEET_H, SHEET_W, sheetDots, STATES, TOP } from '../src/about/film/trail-art';
@@ -122,6 +123,18 @@ describe('the row on the page', () => {
       expect(Math.min(12 * k, foot - 29 * dot) + (CELL_H - TOP + 3) * dot, `${w} x ${h}`).toBeLessThanOrEqual(foot);
       expect(Math.min(12 * k, foot - 29 * dot), `${w} x ${h}`).toBeGreaterThanOrEqual((CAR_H - CELL_H) * dot); // (the numbers' plates hang so far under it)
     }
+  });
+  it('on an upright phone all ten stand in one row from edge to edge, in whole px of the screen, each wide enough for a finger beside the next (owner, 2026-12-31: "A: All ten in one row")', () => {
+    for (const [w, dpr] of [[320, 2], [360, 3], [360, 4], [375, 2], [390, 3], [393, 2.75], [402, 3], [412, 2.625], [430, 3], [480, 1.5], [600, 2], [639, 1]] as const) {
+      const { dot, press, left } = rowOf(w, dpr), row = 10 * press;
+      for (const v of [dot, press, left]) expect(Math.abs(v * dpr - Math.round(v * dpr)), `${w} at ${dpr}: whole px`).toBeLessThan(1e-3);
+      expect(press / dot, `${w}: a car whole in its button`).toBeGreaterThanOrEqual(CELL_W - 1e-6);
+      expect(left, `${w}`).toBeGreaterThanOrEqual(8 - 1 / dpr); expect(left + row, `${w}`).toBeLessThanOrEqual(w - 7.5);
+      expect(press, `${w}: as wide as there is room for`).toBeGreaterThanOrEqual(w >= 360 ? 33 : 29);
+    }
+    expect(rowOf(390, 3)).toEqual({ dot: 5 / 3, press: expect.closeTo(36.667, 2), left: expect.closeTo(11.667, 2) });
+    expect(css).toContain('.f-trail { --d: var(--f-row-dot, 1.5px); left: var(--f-row-left, 8px); }');
+    expect(css).toContain('.f-trail .f-back { display: none; }'); // (it stays in its shed: the stop before is on the row itself)
   });
   it('with motion off nothing of it moves', () => {
     expect(css).toContain('.rvl-calm .f-trail .f-mark::after { transition: none; }');

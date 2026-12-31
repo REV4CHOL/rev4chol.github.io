@@ -20,7 +20,7 @@ import { FILM_AT_KEY } from '../../shell/address';
 import { setCursorLabel } from '../../shell/cursor';
 import type { FilmStage } from './contract';
 import { FACTS_AT } from './facts-ride';
-import { CUE, fitOn, fitsFor, handFrame, hangsOn, saysFor, type Fit, type Rim } from './framing';
+import { CUE, fitOn, fitsFor, handFrame, hangsOn, rowOf, saysFor, type Fit, type Rim } from './framing';
 import { beams, cue, hologram, photo, restMarks, signal, type Holograms, type Stand } from './lights';
 import { paintedWords } from './painted';
 import { advance, asked, BOARD, cueAfter, FACE_EDGE, FACE_MOST, faceWidth, filmFrame, footRests, hurry, LAST, leftAt, LONGEST, resting, secsLeft, setOut, shiftOn, signalSize, SOON, still, stopFor, stopIn, turnWheel, WHEEL, within, withStop, wordsAt, type Ask, type Frame, type Way } from './plan';
@@ -79,6 +79,7 @@ function layout(): boolean {
     // (the hands' dots are whole px of the screen, so that they are all of one size)
     '--dot': `${Math.max(2, Math.round(4 * BOARD * u * d)) / d}px`, '--dot-s': `${Math.max(1, Math.round(2.2 * Math.max(u, 0.8 * k) * d)) / d}px`,
   };
+  if (frame.phone && !frame.phone.side) { const q = rowOf(w, d); vars['--f-row-dot'] = `${q.dot}px`; vars['--f-row-press'] = `${q.press}px`; vars['--f-row-left'] = `${q.left}px`; }
   for (const [n, v] of Object.entries(vars)) if (film.style.getPropertyValue(n) !== v) film.style.setProperty(n, v);
   // (how many lines the words have there is the browser's to say)
   if (frame.phone) { const all: number[] = [frame.phone.side ? 0 : CUE]; for (const s of film.querySelectorAll<HTMLElement>('.f-sub')) all[Number(s.dataset.at)] = s.offsetHeight; said = Array.from(all, (v) => v ?? 0); } else said = [];

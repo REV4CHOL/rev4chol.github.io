@@ -20,7 +20,7 @@ import { CLOUDS, cloudAt, comes, type Place } from './clouds';
 import { factPrograms, openFacts } from './facts';
 import { FACTS_AT } from './facts-ride';
 import { openFraming, swung, type Fit, type Lens } from './framing';
-import { crawled, CRAWLS, opensAt, phoneFor } from './tablet';
+import { crawled, CRAWLS, opensAt, smallScreen } from './tablet';
 import { EYES, openGaze } from './gaze';
 import { MOST as BREAKS_MOST, TORN, tell } from './breaks';
 import { blocksOf, carrierOf, faceBoxes, middles, openRig, swell, turningAt } from './rig';
@@ -349,7 +349,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   // (graphics that are part of the processor open two steps lower, whatever the rest of the machine is)
   const named = gl.getExtension('WEBGL_debug_renderer_info'), chip = named ? String(gl.getParameter(named.UNMASKED_RENDERER_WEBGL)) : undefined;
   let grade: number = OPENS[Math.min(quality.tier(), startTier({ coarse: false, gpu: chip }))], ceiling: number = GRADES.length - 1, W = 0, H = 0, focal = 0, composed = 0, cssK = 1, boxW = 1, boxH = 1, B!: Record<'hi' | 'cloud' | 'sky' | 'pic' | 'half' | 'most' | 'blur' | 'out' | 'q0' | 'q1' | 'q2' | 'e0' | 'e1' | 's0' | 's1' | 'k0' | 'k1' | 'r0' | 'r1', Target>;
-  const phone = tablet && phoneFor(screen.width, screen.height);
+  const phone = tablet && smallScreen();
   if (tablet) ({ grade, ceiling } = opensAt(quality.tier(), hardwareCeiling(navigator as unknown as Device) < 2, chip, phone));
   /** the lens as a tablet's window has it (framing.ts); a PC's is as composed */
   const framing = openFraming(calm);

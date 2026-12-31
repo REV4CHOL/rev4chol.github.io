@@ -157,6 +157,14 @@ export function openFraming(calm: boolean): Framing {
 /** What a finger presses is this large, px; the row of the stops, its cars and the 2 dots one of them stands up, is this high; and it stands this far over
  *  the window's foot, where a tablet draws its home bar (film.css says the same). */
 export const PRESS = 44, ROW = 58, HOME = 22;
+/** ALL TEN STOPS IN ONE ROW ON AN UPRIGHT PHONE (owner, 2026-12-31, of three rows on pictures: "A: All ten in one row"): how large a dot of theirs is in a window `w` wide, whole
+ *  px of the screen, and how wide each is to press (film.css). `CAR` is a car's width in dots, EDGE what is left free at either side. */
+const CAR = 22, EDGE = 8;
+export function rowOf(w: number, dpr: number): { dot: number; press: number; left: number } {
+  const wide = (w - 2 * EDGE) / 10, dot = Math.min(2, Math.max(1, Math.floor((wide / CAR) * dpr + 1e-6)) / dpr);
+  const press = Math.floor(wide / dot + 1e-6) * dot;
+  return { dot, press, left: Math.floor(((w - 10 * press) / 2) * dpr + 1e-6) / dpr };
+}
 /** The frame's sizes in a tablet's window (plan.ts, filmFrame): the words end over the row of the stops, which is a finger's here; an upright window's words
  *  are of the picture's own scale, for by its width alone they would be the least there is. */
 export function tabletFrame(w: number, h: number, head: number): Frame {

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { dueAt, everyNth, HELD, ownRate, SLOWED } from '../src/about/film/pace';
-import { CRAWL, crawled, CRAWLS, FINEST, opensAt, phoneFor, tabletFor } from '../src/about/film/tablet';
+import { CRAWL, crawled, CRAWLS, FINEST, opensAt, smallFor, tabletFor } from '../src/about/film/tablet';
 
 const stage = readFileSync('src/about/film/stage.ts', 'utf8');
 /** the calls of a browser: the screen gives one every `screen` ms, a picture painted takes the card `card` ms and holds the next call until it is done */
@@ -50,8 +50,8 @@ describe('how finely a phone opens', () => {
   });
   it('a tablet as before', () => { for (const gpu of ['Apple GPU', 'Mali-G57', undefined]) for (const tier of [0, 1, 2]) for (const small of [true, false]) { const t = opensAt(tier, small, gpu); expect(t.ceiling).toBe(small && gpu !== 'Apple GPU' ? 2 : FINEST); expect(opensAt(tier, small, gpu, true).grade).toBe(t.grade); } });
   it('is told by the screen, whichever way it is held, and nobody is both', () => {
-    for (const [w, h] of [[390, 844], [844, 390], [430, 932], [375, 667], [800, 360], [690, 829]]) expect(phoneFor(w, h), `${w} x ${h}`).toBe(true);
-    for (const [w, h] of [[744, 1133], [1366, 1024], [800, 1280]]) { expect(phoneFor(w, h), `${w} x ${h}`).toBe(false); expect(tabletFor(w, h, w)).toBe(true); }
+    for (const [w, h] of [[390, 844], [844, 390], [430, 932], [375, 667], [800, 360], [690, 829]]) expect(smallFor(w, h), `${w} x ${h}`).toBe(true);
+    for (const [w, h] of [[744, 1133], [1366, 1024], [800, 1280]]) { expect(smallFor(w, h), `${w} x ${h}`).toBe(false); expect(tabletFor(w, h, w)).toBe(true); }
   });
   it('a turn leaves the size of a px as it is: by its screen\'s short side, not by the window\'s', () => { expect(stage).toContain('phone ? Math.min(screen.width, screen.height) : tablet ? Math.min(boxW, boxH)'); });
 });
