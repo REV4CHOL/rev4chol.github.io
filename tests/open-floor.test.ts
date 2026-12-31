@@ -6,9 +6,9 @@ import { listGroups } from '../src/works/index-list';
 import { floorLayout, wallBox } from '../src/works/layout';
 import { floorStream, OPEN_PLACES } from '../src/works/open-floor';
 import { arrivalFilms, stripFilms, stripOrder } from '../src/works/reel';
-import { homeOf } from '../src/works/teddy/plan';
 import { chapterFloor } from './chapter-floor';
 import { opened } from './floor-view';
+import { stage } from './teddy-stage';
 
 // (owner, 2026-12-31: "Develop a new section call "Coder" ... I code a lot of apps. This section is supposed to bring them
 // onto our platform. But we will get into this later. Just make the section for me first"; of three pictures of what stands
@@ -39,10 +39,16 @@ describe('CODER, with nothing in it yet', () => {
       expect(coder / Math.min(...at), `${w} x ${h}`).toBeGreaterThan(1);
     }
   });
-  it('the teddy has his home there, and the middle of the floor too, where the films stand elsewhere', () => {
-    const f = chapterFloor('coder'), h = homeOf(f.round, 1);
+  // (the god's rails run through the open middle: sitting there he had the city run through him)
+  it.each([[2560, 1300, true, 1], [1440, 790, true, 2], [1366, 939, false, 3]] as const)('the teddy keeps to the ground he has on the other tabs, round the wall, %i x %i', (w, h, fine, seed) => {
+    const f = chapterFloor('coder'), s = stage('coder', w, h, fine, seed), acts = new Set<string>();
     expect(f.panes).toEqual([]);
-    expect(Object.values(h).every(Number.isFinite)).toBe(true);
+    for (let i = 0; i < 14_400; i++) { // (twenty minutes)
+      s.step();
+      const b = s.bear.bear; acts.add(b.act);
+      if (f.round.some((r) => b.u > r.u0 && b.u < r.u1 && b.v > r.v0 && b.v < r.v1)) throw new Error(`${b.act} ${b.clip} at ${i}: in the middle of the floor`);
+    }
+    expect(acts.size, 'and he has plenty to do there').toBeGreaterThan(8);
   });
   it('the god has no plate over him and the focus from the start: there is no film to have it', () => {
     const world = readFileSync('src/works/world.ts', 'utf8'), deep = readFileSync('src/works/overseer/deep.ts', 'utf8');

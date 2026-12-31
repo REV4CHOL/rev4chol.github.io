@@ -33,11 +33,14 @@ that say so, C: no screens at all), the owner chose "C: Open floor".
   the films the focus elsewhere).
 - The legend keeps its first two pieces there (how to move and to zoom): there is no film to preview or open.
 - THE LIST has no heading for a category with nothing in it, as before.
-- The teddy leaves out the four acts that need a film's edge.
+- The teddy keeps to the ground he has on the other tabs, round the room of the wall (`round` in teddy/plan.ts). Let into the
+  open middle he sat on the god's rails at a quarter of his places there, and the city ran through him; now it is as on the
+  other tabs, and nothing of his covers the god or the train. He leaves out the four acts that need a film's edge.
 
 ## Design calls made on the owner's behalf
 
-The tab's place (last) and the phone's pairs; `APPS` with no zero; the shorter legend; the sharp god; the room of nine kept.
+The tab's place (last) and the phone's pairs; `APPS` with no zero; the shorter legend; the sharp god; the room of nine kept; the teddy
+round the edge, not in the middle.
 
 ## Checked
 

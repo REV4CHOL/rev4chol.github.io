@@ -159,7 +159,8 @@ export interface Den {
   /** his size: a dot of his over K */
   z: number;
   panes: Box[]; films: number; closed: Box[]; world: WorldRect;
-  /** what his home lies round: the films, or on a floor without any the room they would take */
+  /** what his home lies round, and keeps off: the films, or on a floor without any the room they would take (in the middle of an open
+   *  floor he would sit on the god's rails, and the city run through him) */
   round: Box[];
   grid: Grid; blocked: Uint8Array; area: Int32Array;
   /** the cells he may stand on, one after the other */
@@ -282,12 +283,12 @@ export function homeOf(panes: Box[], z: number): Box {
   return { u0: Math.min(...panes.map((p) => p.u0)) - far, v0: Math.min(...panes.map((p) => p.v0)) - far, u1: Math.max(...panes.map((p) => p.u1)) + near, v1: Math.max(...panes.map((p) => p.v1)) + near };
 }
 /** The ground he may stand on at his size, in pieces he can walk about in: his home, off the films and the meadow. */
-function groundFor(o: { panes: Box[]; round: Box[]; closed: Box[]; world: WorldRect }, z: number): Pick<Den, 'grid' | 'blocked' | 'area' | 'home' | 'ground' | 'best'> & { sizes: number[] } {
+function groundFor(o: { round: Box[]; closed: Box[]; world: WorldRect }, z: number): Pick<Den, 'grid' | 'blocked' | 'area' | 'home' | 'ground' | 'best'> & { sizes: number[] } {
   // (the floor's bounds are the camera's, not his: his home alone holds him, and the grid is as large as that)
   const h = homeOf(o.round, z), a = reach(z), corners = [toWorld(h.u0, h.v0), toWorld(h.u1, h.v0), toWorld(h.u0, h.v1), toWorld(h.u1, h.v1)], xs = corners.map((p) => p.x), ys = corners.map((p) => p.y);
   const roam = { minX: Math.min(...xs) - a.half - CELL, maxX: Math.max(...xs) + a.half + CELL, minY: Math.min(...ys) - a.up - CELL, maxY: Math.max(...ys) + a.down + CELL };
   const grid = gridFor(roam), n = grid.cols * grid.rows, blocked = new Uint8Array(n), area = new Int32Array(n).fill(-1), r = a, feet = by(z, FEET), home = h;
-  for (let i = 0; i < n; i++) { const p = mid(grid, i); if (!within(home, p) || !mayStand([], roam, r, p.u, p.v) || !clearOf(o.panes, r, p) || o.closed.some((c) => within(keepOut(c, feet), p))) blocked[i] = 1; }
+  for (let i = 0; i < n; i++) { const p = mid(grid, i); if (!within(home, p) || !mayStand([], roam, r, p.u, p.v) || !clearOf(o.round, r, p) || o.closed.some((c) => within(keepOut(c, feet), p))) blocked[i] = 1; }
   const sizes: number[] = [];
   for (let i = 0; i < n; i++) {
     if (blocked[i] || area[i] >= 0) continue;
@@ -523,7 +524,7 @@ const SHORE = 440;
 /** Is his picture there clear of every film? By his own outline, broad below and his head above, where the grid keeps the
  *  whole box of his widest frame away: for the few places (the ring, the water) that lie closer in than that. (`down` below 0: so many
  *  dots of his feet under a film's far edge.) */
-const fits = (d: Den, p: P, slack = 0, down = 4): boolean => athome(d, p, slack) && clearOf(d.panes, by(d.z, { up: 90 * K, down: down * K, half: 48 * K }), p) && clearOf(d.panes, by(d.z, { up: 170 * K, down: down * K, half: 40 * K }), p);
+const fits = (d: Den, p: P, slack = 0, down = 4): boolean => athome(d, p, slack) && clearOf(d.round, by(d.z, { up: 90 * K, down: down * K, half: 48 * K }), p) && clearOf(d.round, by(d.z, { up: 170 * K, down: down * K, half: 40 * K }), p);
 /** The free ground nearest to such a place, when it is near enough to step in from. */
 function door(d: Den, at: P, n: number): P | null {
   const i = nearest(d, at), p = i < 0 ? null : mid(d.grid, i);
@@ -806,7 +807,7 @@ export function chase(d: Den, s: BearSenses): boolean {
 }
 /** On all fours he is low and long: he may spring closer to a film than he may stand (its edge would meet his back 155 dots over his foot at
  *  the most, in the air). */
-const low = (d: Den, p: P): boolean => athome(d, p, SPRING * d.z) && clearOf(d.panes, by(d.z, { up: 126 * K, down: 3 * K, half: 62 * K, side: 74 * K }), p) && !d.closed.some((c) => within(keepOut(c, by(d.z, FEET)), p));
+const low = (d: Den, p: P): boolean => athome(d, p, SPRING * d.z) && clearOf(d.round, by(d.z, { up: 126 * K, down: 3 * K, half: 62 * K, side: 74 * K }), p) && !d.closed.some((c) => within(keepOut(c, by(d.z, FEET)), p));
 const clear = (d: Den, a: P, b: P): boolean => [0, 0.25, 0.5, 0.75, 1].every((t) => low(d, { u: a.u + (b.u - a.u) * t, v: a.v + (b.v - a.v) * t }));
 
 /** Everything put back as it was: the lights, the film, the robot, his place on free ground. */
@@ -1040,7 +1041,7 @@ const WAITS = 36;
 function giveWay(d: Den): void {
   // (on free ground and clear of the films, both: a few units short of a cell's middle an ear of his may still lie over one, and the mask
   // that hides it there comes off only where he is clear)
-  const b = d.bear, bar = d.bar!, stands = (): boolean => free(d, b) && clearOf(d.panes, by(d.z, { up: 165 * K, down: 4 * K, half: 40 * K }), b), ground = stands(), times = ++bar.times;
+  const b = d.bear, bar = d.bar!, stands = (): boolean => free(d, b) && clearOf(d.round, by(d.z, { up: 165 * K, down: 4 * K, half: 40 * K }), b), ground = stands(), times = ++bar.times;
   d.wait = 0; bar.toy = -1; bar.at = { u: b.u, v: b.v };
   b.done.push('gave way');
   if (b.fx.mask && d.lair) { b.queue = [{ k: 'go', gait: 'cub', to: d.lair.p }, d.lair.out]; b.at = 0; d.claims = []; bar.n = 0; return; }
