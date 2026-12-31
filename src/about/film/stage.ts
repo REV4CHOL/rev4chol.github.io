@@ -20,14 +20,14 @@ import { CLOUDS, cloudAt, comes, type Place } from './clouds';
 import { factPrograms, openFacts } from './facts';
 import { FACTS_AT } from './facts-ride';
 import { openFraming, swung, type Fit, type Lens } from './framing';
-import { crawled, CRAWLS, opensAt } from './tablet';
+import { crawled, CRAWLS, opensAt, phoneFor } from './tablet';
 import { EYES, openGaze } from './gaze';
 import { MOST as BREAKS_MOST, TORN, tell } from './breaks';
 import { blocksOf, carrierOf, faceBoxes, middles, openRig, swell, turningAt } from './rig';
 import * as G from './shaders';
 import { FALL, FLIGHT, HOLE, SIZE, STORY, STREAMS, WALLS_AT, beamsAt, flightAt, goneBy, handheld, inHouse, lapAt, lookOf, onHim, pullAt, shotAt, sideOf, SOFT_ON_HIM, STARTS, type Shot, type V3 } from './story';
 import { loadWorld, UNIT, type Picture, type World } from './world';
-import { everyNth, middle } from './pace';
+import { dueAt, everyNth, HELD, middle, ownRate, SLOWED } from './pace';
 import { askBear, bearPrograms, inksOf, openBear, openToy, type Bear } from './teddy';
 import { wholeWalls } from './walls';
 
@@ -349,7 +349,8 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   // (graphics that are part of the processor open two steps lower, whatever the rest of the machine is)
   const named = gl.getExtension('WEBGL_debug_renderer_info'), chip = named ? String(gl.getParameter(named.UNMASKED_RENDERER_WEBGL)) : undefined;
   let grade: number = OPENS[Math.min(quality.tier(), startTier({ coarse: false, gpu: chip }))], ceiling: number = GRADES.length - 1, W = 0, H = 0, focal = 0, composed = 0, cssK = 1, boxW = 1, boxH = 1, B!: Record<'hi' | 'cloud' | 'sky' | 'pic' | 'half' | 'most' | 'blur' | 'out' | 'q0' | 'q1' | 'q2' | 'e0' | 'e1' | 's0' | 's1' | 'k0' | 'k1' | 'r0' | 'r1', Target>;
-  if (tablet) ({ grade, ceiling } = opensAt(quality.tier(), hardwareCeiling(navigator as unknown as Device) < 2, chip));
+  const phone = tablet && phoneFor(screen.width, screen.height);
+  if (tablet) ({ grade, ceiling } = opensAt(quality.tier(), hardwareCeiling(navigator as unknown as Device) < 2, chip, phone));
   /** the lens as a tablet's window has it (framing.ts); a PC's is as composed */
   const framing = openFraming(calm);
   let fit: Lens | null = null;
@@ -359,8 +360,9 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   if (pinned) ceiling = grade;
   let place = 0, bound = 0, leaping: Shot | null = null, leapt: Fit | null = null, flying = -1, clock = STARTS, skyKey = '';
   /** px of the picture a CSS px takes at a grade: never more than the screen has. (A tablet's grade is the px of its window's short side: as many of them
-   *  upright as on its side, so that a turn changes nothing of the load) */
-  const finer = (g: number): number => Math.min(window.devicePixelRatio || 1, GRADES[g].wide / SHAPE / (tablet ? Math.min(boxW, boxH) : 2 * TALL * composed), 4096 / boxW);
+   *  upright as on its side, so that a turn changes nothing of the load; a phone's of its SCREEN's: on its side the browser's bars leave a window so low that
+   *  its rows alone would ask for half as many px again) */
+  const finer = (g: number): number => Math.min(window.devicePixelRatio || 1, GRADES[g].wide / SHAPE / (phone ? Math.min(screen.width, screen.height) : tablet ? Math.min(boxW, boxH) : 2 * TALL * composed), 4096 / boxW);
   /** Sets the picture's size; true when it is another than before (the canvas is then empty). */
   function measure(): boolean {
     boxW = Math.max(1, canvas.clientWidth); boxH = Math.max(1, canvas.clientHeight);
@@ -599,22 +601,44 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     waiting = false;
     if (!gl.getParameter(clockOf.GPU_DISJOINT_EXT)) { const ms = (gl.getQueryParameter(query, gl.QUERY_RESULT) as number) / 1e6; if (++readings > 0) card = card ? card * 0.7 + ms * 0.3 : ms; } // (the first of a new size is a start, not a measure)
   }
-  function regrade(to: number, now: number): void { if (GRADES[to].fps !== GRADES[grade].fps) every = GRADES[to].fps < 60 ? every * 2 : Math.max(1, every >> 1); grade = to; changed = now; times.length = 0; card = 0; readings = -1; low = 0; measure(); }
+  /** THE SCREEN IS ASKED BEFORE THE MACHINE IS BLAMED (pace.ts, ownRate): what is to be done if it is the machine, how late it was, the times after empty calls, and how many of them it takes.
+   *  `slowed`: a slowed screen's own rate, ms; 0 is any other's. Asked again, with one empty call, where that is least seen: as the loading screen goes (its own work can
+   *  look like a slow screen) and at every stop the camera comes to (the visitor may have switched it off, and a late machine alone would not tell). */
+  let ask: { fall: ((now: number) => void) | null; late: number; gaps: number[]; most: number } | null = null, slowed = 0, stood = true, veiled = false;
+  const blame = (late: number, fall: (now: number) => void, now: number): void => { if (slowed) fall(now); else ask = { fall, late, gaps: [], most: 2 }; };
+  /** One more call after an empty one. False: this one is left empty too. */
+  function heardFrom(gap: number, now: number): boolean {
+    const { fall, late, gaps, most } = ask!;
+    gaps.push(gap);
+    const own = ownRate(gaps, most);
+    if (own === null) return false;
+    ask = null; times.length = 0; low = 0;
+    // (a hidden tab, a stall: it has said nothing)
+    if (own > 250) return true;
+    const was = slowed;
+    slowed = own > SLOWED && own <= HELD ? own : 0;
+    if (slowed) every = everyNth(slowed, GRADES[grade].fps);
+    // (it may be both: a slowed screen, and a machine that misses two of its pictures and more)
+    if (!was && late > 2.2 * slowed) fall?.(now);
+    return true;
+  }
+  function regrade(to: number, now: number): void { if (GRADES[to].fps !== GRADES[grade].fps) every = slowed ? everyNth(slowed, GRADES[to].fps) : GRADES[to].fps < 60 ? every * 2 : Math.max(1, every >> 1); grade = to; changed = now; times.length = 0; card = 0; readings = -1; low = 0; measure(); }
   const costs = (g: number): number => (card * COST[g]) / COST[grade];
   /** A TABLET'S OWN MEASURE: one that crawls goes to the lowest grade whatever a frame of it takes, and one that crawls there is told of (page.ts puts up the
    *  page as it was). Without a clock for the card (Safari has none) it tries the next grade where it has stood at rest and on time for a while, and
    *  leaves it at the first late look, for good. */
   let crawls = 0, tries = false, steady = 0;
   function tiring(dt: number, now: number): boolean {
-    crawls = crawled(crawls, dt);
+    crawls = crawled(crawls, dt, slowed);
     if (crawls < CRAWLS) return false;
     crawls = 0;
-    if (grade > 0) { ceiling = Math.max(0, grade - 1); regrade(0, now); } else stage.onTired?.();
+    blame(dt, (at) => { if (grade > 0) { ceiling = Math.max(0, grade - 1); regrade(0, at); } else stage.onTired?.(); }, now);
     return true;
   }
   function tryNext(mean: number, due: number, now: number): void {
-    if (tries && mean > due * 1.15) { tries = false; ceiling = grade - 1; steady = 0; regrade(grade - 1, now); return; }
-    steady = mean < due * 1.06 && !leaping && place === Math.round(place) && flying < 0 ? steady + 1 : 0;
+    if (tries && mean > due * 1.15) { blame(mean, (at) => { tries = false; ceiling = grade - 1; steady = 0; regrade(grade - 1, at); }, now); return; }
+    // (a slowed screen is one that saves: nothing finer is tried there)
+    steady = !slowed && mean < due * 1.06 && !leaping && place === Math.round(place) && flying < 0 ? steady + 1 : 0;
     if (steady > 5) { steady = 0; tries = grade < ceiling; if (tries) regrade(grade + 1, now); }
   }
   function judge(dt: number, now: number): void {
@@ -622,16 +646,22 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     if (pinned || dt > 250) { times.length = 0; return; }
     if (now < changed) return;
     times.push(dt);
-    const mean = times.reduce((s, v) => s + v, 0) / times.length, due = 1000 / GRADES[grade].fps;
-    // (frames late, and the card's own clock says why: at once to the grade it has time for)
-    if (times.length >= 14 && readings > 2 && card > 12.5 && mean > due * 1.2 && grade > 0) { let to = grade - 1; while (to > 0 && costs(to) > 11) to--; ceiling = grade - 1; regrade(to, now); return; }
+    const mean = times.reduce((s, v) => s + v, 0) / times.length, due = dueAt(GRADES[grade].fps, slowed);
+    // (frames late, and the card's own clock says why: at once to the grade it has time for. A card that is busy for less than most of that time may be a slowed screen's, which
+    // lets it run slowly too: then the screen is asked first)
+    if (times.length >= 14 && readings > 2 && card > 12.5 && mean > due * 1.2 && grade > 0) {
+      const fall = (at: number): void => { let to = grade - 1; while (to > 0 && costs(to) > 11) to--; ceiling = grade - 1; regrade(to, at); };
+      if (card > 0.6 * mean) fall(now); else blame(mean, fall, now);
+      return;
+    }
     if (times.length < 45) return;
     times.length = 0;
     // (a browser without that clock: down when it cannot hold 45 a second, two looks in a row, two steps where it is far off; up only where the
     // card itself says it has the room)
-    if (tablet && !clockOf) { const was = grade; tryNext(mean, due, now); if (grade !== was) return; }
-    if (mean > due * 1.34) { const far = mean > due * 1.9; if ((++low > 1 || far) && grade > 0) { ceiling = grade - 1; regrade(Math.max(0, grade - (far ? 2 : 1)), now); return; } } else low = 0;
-    if (low === 0 && readings > 2 && grade < ceiling && costs(grade + 1) < 8.5 && (finer(grade + 1) > finer(grade) || GRADES[grade + 1].ss > GRADES[grade].ss) && now - changed > 5000 && flying < 0) regrade(grade + 1, now);
+    if (tablet && !clockOf) { const was = grade; tryNext(mean, due, now); if (ask || grade !== was) return; }
+    // (one refresh late at every picture is one step for a phone, whose next grade is a third less; two for any other)
+    if (mean > due * 1.34) { const far = mean > due * (phone ? 2.1 : 1.9); if ((++low > 1 || far) && grade > 0) { blame(mean, (at) => { ceiling = grade - 1; regrade(Math.max(0, grade - (far ? 2 : 1)), at); }, now); return; } } else low = 0;
+    if (low === 0 && !(tablet && slowed) && readings > 2 && grade < ceiling && costs(grade + 1) < 8.5 && (finer(grade + 1) > finer(grade) || GRADES[grade + 1].ss > GRADES[grade].ss) && now - changed > 5000 && flying < 0) regrade(grade + 1, now);
   }
   function frame(now: number): void {
     raf = going ? requestAnimationFrame(frame) : 0;
@@ -639,17 +669,23 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     if (!before) changed = now + 500;
     const dt = before ? now - before : 16.7;
     // (a screen of more than 60 pictures a second: pace.ts)
-    if (called && now > called) calls.push(now - called);
+    const gap = called ? now - called : 0;
+    if (gap > 0) calls.push(gap);
     called = now;
-    if (calls.length >= 24) { every = everyNth(middle(calls), GRADES[grade].fps, readings > 2 ? card : 0); calls.length = 0; }
-    if (before && ++since < every) return;
+    if (calls.length >= 24) { const screen = middle(calls); every = everyNth(screen, GRADES[grade].fps, readings > 2 ? card : 0); calls.length = 0; if (screen < slowed * 0.75) { slowed = 0; times.length = 0; } }
+    const asked = !!ask;
+    if (ask) { if (!heardFrom(gap, now)) return; } else if (before && ++since < every) return;
     since = 0;
     before = now;
     if (!stage.held) clock += Math.min(dt, 100) / 1000;
     if (flying >= 0) flying += Math.min(dt, 50) / 1000;
     hasten(Math.min(dt, 100) / 1000);
-    judge(dt, now); readCard();
-    paintOne();
+    if (!asked) judge(dt, now);
+    const stands = flying < 0 && !leaping && place === Math.round(place);
+    if (slowed && !ask && !asked && !stage.held && (veiled || (stands && !stood))) ask = { fall: null, late: 0, gaps: [], most: 1 };
+    stood = stands; veiled = stage.held;
+    readCard();
+    if (!ask) paintOne();
   }
   function paintOne(): void {
     if (ended || gl.isContextLost()) return;
@@ -669,7 +705,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     frame(fits) { framing.set(fits, clock); },
     go(to, stop = Math.round(to), shot, lens) { const at = clamp(to, 0, STORY.length - 1); if (at !== place) moved = 0.15; place = at; bound = stop; leaping = shot ?? null; leapt = lens ?? null; if (calm && !going) requestAnimationFrame(() => paintOne()); },
     resize() { if (ended || gl.isContextLost()) return; if (measure() || !going) paintOne(); },
-    run(on) { if (on === going || ended) return; going = on && !calm; before = called = 0; times.length = calls.length = 0; if (going) raf = requestAnimationFrame(frame); else { cancelAnimationFrame(raf); if (on) paintOne(); } },
+    run(on) { if (on === going || ended) return; going = on && !calm; before = called = 0; times.length = calls.length = 0; ask = null; if (going) raf = requestAnimationFrame(frame); else { cancelAnimationFrame(raf); if (on) paintOne(); } },
     fly() { flying = 0; stage.resize(); stage.run(true); return new Promise((r) => { landed = r; }); },
     destroy() { if (ended) return; stage.run(false); ended = true; canvas.removeEventListener('webglcontextlost', lost); let_go(); gl.getExtension('WEBGL_lose_context')?.loseContext(); stage.onFrame = stage.onLost = stage.onTired = stage.place = stage.glow = null; delete (window as unknown as { rvlFilm?: unknown }).rvlFilm; },
   };
@@ -688,6 +724,6 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   });
   gl.getError();
   // (for the checks, as rvlWorld is for the floor)
-  (window as unknown as { rvlFilm?: unknown }).rvlFilm = { stage, state: () => ({ grade, w: W, h: H, facts: fx ? fx.ride.u : null, card: +card.toFixed(2), shown, place, flying, error: gl.getError(), disc: drawnTurn, lens: fit, bear: bear?.now }), get bear() { return bear; }, at: (t: number, p?: number, f = -1, as: Shot | null = null) => { stage.run(false); framing.settle(); over = as; still = !!as; rush = 0; clock = t; flying = f; if (p !== undefined) { place = p; bound = Math.round(p); } paintOne(); }, still: () => { paintOne(); return canvas.toDataURL('image/png'); } };
+  (window as unknown as { rvlFilm?: unknown }).rvlFilm = { stage, state: () => ({ grade, slowed, w: W, h: H, facts: fx ? fx.ride.u : null, card: +card.toFixed(2), shown, place, flying, error: gl.getError(), disc: drawnTurn, lens: fit, bear: bear?.now }), get bear() { return bear; }, at: (t: number, p?: number, f = -1, as: Shot | null = null) => { stage.run(false); framing.settle(); over = as; still = !!as; rush = 0; clock = t; flying = f; if (p !== undefined) { place = p; bound = Math.round(p); } paintOne(); }, still: () => { paintOne(); return canvas.toDataURL('image/png'); } };
   return stage;
 }

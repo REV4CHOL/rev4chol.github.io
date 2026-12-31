@@ -251,8 +251,8 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     const now = way.at + (!calm && holo && stage.marks.face.on > 0 && last - restedAt > 1200 ? 0.5 : 0);
     if (!resting(way) || now === keptAt || (!calm && last - restedAt < 300)) return;
     keptAt = now;
-    kept.width = 960;
-    kept.height = Math.max(1, Math.round((960 * frame.h) / Math.max(1, de.clientWidth)));
+    kept.width = tablet ? Math.min(960, Math.round(1.5 * de.clientWidth)) : 960; // (a phone's: a third of the memory)
+    kept.height = Math.max(1, Math.round((kept.width * frame.h) / Math.max(1, de.clientWidth)));
     // (in the machine's own memory: the graphics card's goes with the graphics)
     const g = kept.getContext('2d', { willReadFrequently: true });
     if (g) { g.drawImage(stage.canvas, 0, 0, kept.width, kept.height); holo?.onto(g, kept.width / Math.max(1, de.clientWidth)); }
@@ -391,7 +391,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     }
   }
 
-  onPageEnd(() => { cancelAnimationFrame(due); clearTimeout(waits); de.classList.remove('rvl-film'); opening = null; lost = relit = () => {}; stage.place = stage.glow = null; unlight(); });
+  onPageEnd(() => { cancelAnimationFrame(due); clearTimeout(waits); de.classList.remove('rvl-film'); opening = null; lost = relit = () => {}; stage.place = stage.glow = null; unlight(); kept.width = kept.height = 0; });
 }
 
 const atIdle = (run: () => void): void => { if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 1500 }); else setTimeout(run, 200); };

@@ -46,8 +46,9 @@ export function datamosh(from: HTMLCanvasElement, to: Painted, opts: MoshOptions
   if (!kept) return fade(from, to, when);
   const { glass, drawer } = kept;
   return new Promise((done) => when(() => {
-    const end = (): void => { let_go(); glass.remove(); to.width = to.height = 0; done(); };
+    const end = (): void => { let_go(); glass.remove(); done(); };
     try { drawer.take(from, to); drawer.at(0); } catch (e) { console.warn('datamosh', e); let_go(); void fade(from, to, (take) => take()).then(done); return; }
+    to.width = to.height = 0; // (the card has it: 9 MB on a phone, let go before the most is held)
     document.documentElement.append(glass);
     let t0 = performance.now(), drawn = t0;
     const frame = (now: number): void => {

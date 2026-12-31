@@ -20,16 +20,22 @@ export function tire(): boolean { try { const first = !tired(); sessionStorage.s
 /** The finest it is ever drawn (stage.ts, GRADES): the film's 1080 rows, on the window's short side; and a small one (4 GB) for the memory they take: 900,
  *  each px looked at once. */
 export const FINEST = 4, SMALL_FINEST = 2;
+/** A PHONE'S OWN MOST: 900 rows on its screen's short side, each px looked at once. Its px are so small that what comes after (each edge looked at twice, 1080 rows) takes the
+ *  card twice as long for steps of a px and a third of the screen's; a small one (4 GB) has 720, all the px there are at a ratio of 2. */
+export const PHONE_FINEST = 2, PHONE_SMALL = 1;
+/** Is it a phone's screen? Its short side, whichever way it is held (a small tablet counts as one: whoever is no tablet here). */
+export const phoneFor = (screenW: number, screenH: number): boolean => Math.min(screenW, screenH) < SHORT;
 /** The grade a tablet opens at, and the finest it may come to. Apple tells no more of its graphics than its name, and its browsers have no clock for the
  *  card, but every iPad that runs WebGL 2 is far over the least; any other is as the site has it (`tier`, lib/quality.ts), and `small` (4 GB, or 4
- *  threads: Safari's word for threads says nothing) begins at the lowest. */
-export function opensAt(tier: number, small: boolean, gpu: string | undefined): { grade: number; ceiling: number } {
-  if (/\bapple\b/i.test(gpu ?? '')) return { grade: tier > 0 ? 2 : 1, ceiling: FINEST };
-  return { grade: tier > 0 && !small ? 1 : 0, ceiling: small ? SMALL_FINEST : FINEST };
+ *  threads: Safari's word for threads says nothing) begins at the lowest. A `phone` opens as finely, and comes to less. */
+export function opensAt(tier: number, small: boolean, gpu: string | undefined, phone = false): { grade: number; ceiling: number } {
+  if (/\bapple\b/i.test(gpu ?? '')) return { grade: tier > 0 ? 2 : 1, ceiling: phone ? PHONE_FINEST : FINEST };
+  return { grade: tier > 0 && !small ? 1 : 0, ceiling: phone ? (small ? PHONE_SMALL : PHONE_FINEST) : small ? SMALL_FINEST : FINEST };
 }
-/** CRAWLING at the lowest grade: pictures farther apart than this, ms, for so long, ms. A good stretch pays it back twice as fast. */
+/** CRAWLING at the lowest grade: pictures farther apart than this, ms, for so long, ms. A good stretch pays it back twice as fast. (On a slowed screen, pace.ts, one refresh
+ *  missed is 66.7 ms already: there it takes two.) */
 export const CRAWL = 66, CRAWLS = 4000;
-export const crawled = (so: number, dt: number): number => (dt > CRAWL ? so + Math.min(dt, 1000) : Math.max(0, so - 2 * dt));
+export const crawled = (so: number, dt: number, slowed = 0): number => (dt > Math.max(CRAWL, 2.2 * slowed) ? so + Math.min(dt, 1000) : Math.max(0, so - 2 * dt));
 
 /* ------------------------------------------------------------------------------------------- the visitor's hands -- */
 
