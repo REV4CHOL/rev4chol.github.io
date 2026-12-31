@@ -227,6 +227,7 @@ describe('a finger', () => {
     expect(at).toBeGreaterThan(css.indexOf('.f-cue { left: max(')); // (it has the last word)
     expect(block).toContain('.f-trail { --l: max(22px, env(safe-area-inset-left)); --b: max(22px, env(safe-area-inset-bottom)); }');
     expect(block).toContain('.f-cue.is-said { left: 50%; bottom: var(--f-foot); }');
+    expect(css).toContain('.f-cue.is-said { left: max(50%, calc(var(--f-row) + 120px)); bottom: max(14px, env(safe-area-inset-bottom)); }'); // (on its side: beside the row, off the photo)
     expect(block).toContain('html.rvl-film { touch-action: none; overscroll-behavior: none; }');
     // (ten cars and the house on the row, and the sign alone beside its end, in the narrowest window that has the film)
     expect(HOME + 10 * PRESS + 92 + 8 + 38 + 22).toBeLessThan(COLUMN);

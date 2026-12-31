@@ -271,6 +271,11 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 3.5
   .f-cue.is-said { left: 50%; bottom: var(--f-foot); }
   .f-cue:not(.is-said) { left: auto; right: max(22px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); translate: none; }
 }
+/* (on its side the words stand beside the row, as on a PC: over it they lay on the photo and the sign's first letter, since the film opens on him) */
+/* narrow: touch */
+@media (pointer: coarse) and (orientation: landscape) {
+  .f-cue.is-said { left: max(50%, calc(var(--f-row) + 120px)); bottom: max(14px, env(safe-area-inset-bottom)); }
+}
 
 /* ---- MOTION OFF: everything stands, whole ---- */
 .rvl-calm :is(.f-box, .f-sub, .f-sub.is-up, .f-cue, .f-cue.is-up) { transition: none; }
