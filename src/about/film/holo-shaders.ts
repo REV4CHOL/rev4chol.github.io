@@ -120,7 +120,7 @@ vec3 ray; vec2 plane(float z) { vec3 p = ray * ((dot(uLens, N) + z) / dot(ray, N
 vec2 uvOf(vec2 a) { return vec2(a.x, a.y * 0.8) + 0.5; }
 vec3 crisp(vec2 uv) { vec2 o = vec2(1.0, 0.8) / uAt.z; return 0.25 * (textureLod(uPhoto, uv + o * vec2(0.125, 0.375), 0.0).rgb + textureLod(uPhoto, uv + o * vec2(-0.375, 0.125), 0.0).rgb + textureLod(uPhoto, uv + o * vec2(-0.125, -0.375), 0.0).rgb + textureLod(uPhoto, uv + o * vec2(0.375, -0.125), 0.0).rgb); }
 float inside(vec2 a) { vec2 e = vec2(0.5, 0.625) - abs(a); return min(e.x, e.y); }
-/** the film's own print, but for its deepening curve: the photo keeps its own light (FINALF of shaders.ts) */
+/** the film's own print, but for its deepening curve: the photo keeps its own light (finalF of shaders.ts) */
 vec3 print(vec3 x) { x *= uVig; float l = dot(x, LUMA); x = mix(vec3(l), x, 1.03) * mix(uDark, uLight, smoothstep(0.0, 0.34, l)); x = mix(x, 0.70 + 0.30 * (1.0 - exp(-(x - 0.70) / 0.30)), step(0.70, x)); return pow(clamp(x, 0.0, 1.0), vec3(1.0 / 2.2)); }
 void main() {
   vec2 P = vec2(gl_FragCoord.x, uCan.y - gl_FragCoord.y), q = (P - uAt.xy) / uAt.z; float px = 1.0 / uAt.z, lw = max(px, 0.0043); ray = vec3(q + uLens.xy, uLens.z);

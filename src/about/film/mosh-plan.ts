@@ -56,7 +56,13 @@ function patches(across: number, down: number, c: number, seed: number): (x: num
   return (x, y) => q[((y / c) | 0) * n + ((x / c) | 0)];
 }
 
+/** The plan, made in steps: in one go it holds the page for some 50 ms, 200 on a slow machine, while the camera is still on its way to the last stop (mosh.ts gives it a
+ *  moment between them). `moshPlan` takes them all at once. */
 export function moshPlan(w: number, h: number, most: number, seed = 11): MoshPlan {
+  const steps = moshSteps(w, h, most, seed);
+  for (;;) { const s = steps.next(); if (s.done) return s.value; }
+}
+export function* moshSteps(w: number, h: number, most: number, seed = 11): Generator<void, MoshPlan> {
   const salt = (n: number): number => seed * 7919 + n, unit = h / 1080, mid = [w / 2, h * 0.47] as const;
   /* ---- the blocks of the old picture: out from the middle and round it, as the light on the hole's walls was going; a patch of them pulls as one */
   const block = blockSize(h), bw = Math.ceil(w / block), bh = Math.ceil(h / block), blocks = new Float32Array(bw * bh * 4);
@@ -72,6 +78,7 @@ export function moshPlan(w: number, h: number, most: number, seed = 11): MoshPla
     blocks[i + 2] = leaves(px, py);
     blocks[i + 3] = fall(x, y) > 0.62 ? 0.6 : 0;
   }
+  yield;
   /* ---- the squares of the new page: whole clusters first, the odd ones last; each splits by itself */
   const dot = dotSize(h), gw = Math.ceil(w / (dot * 8)), gh = Math.ceil(h / (dot * 8)), cw = gw * 8, ch = gh * 8, cells = new Float32Array(cw * ch * 4);
   const large = patches(gw, gh, 5, salt(11)), group = patches(gw, gh, 2, salt(12)), own = patches(gw, gh, 1, salt(13)), odd = patches(gw, gh, 1, salt(14));
@@ -84,6 +91,7 @@ export function moshPlan(w: number, h: number, most: number, seed = 11): MoshPla
     const a = span * (0.16 + 0.24 * two(x, y)), b = a + span * (0.12 + 0.2 * three(x, y));
     cells[i] = t; cells[i + 1] = t + a; cells[i + 2] = t + b; cells[i + 3] = t + b + span * (0.08 + 0.18 * four(x, y));
   }
+  yield;
   /* ---- the splats: one for every square of the coarser two kinds, and for as many of the finer as the machine is given */
   const dice = mulberry32(salt(21)), full = Math.max(64, Math.round(most)), to: [x: number, y: number, half: number, lands: number][] = [];
   for (let level = 0; level < 4 && to.length < full; level++) {
@@ -97,16 +105,25 @@ export function moshPlan(w: number, h: number, most: number, seed = 11): MoshPla
   }
   const n = to.length, nx = Math.max(1, Math.round(Math.sqrt((n * w) / h))), ny = Math.ceil(n / nx), from: [x: number, y: number][] = [];
   for (let i = 0; i < n; i++) { const x = i % nx, y = (i / nx) | 0; from.push([((x + 0.1 + 0.8 * dice()) * w) / nx, ((y + 0.1 + 0.8 * dice()) * h) / ny]); }
+  yield;
   /* WHO GOES WHERE: ring by ring round the hole's middle and in their order round it, so that neighbours stay neighbours: a stream, never a swarm of flies */
   const polar = (p: readonly number[]): [number, number] => [Math.hypot(p[0] - mid[0], p[1] - mid[1]), Math.atan2(p[1] - mid[1], p[0] - mid[0])];
-  const ranked = (list: readonly (readonly number[])[]): number[][] => {
-    const at = list.map(polar), ids = at.map((_, i) => i).sort((a, b) => at[a][0] - at[b][0]), rings = Math.max(1, Math.round(Math.sqrt(n) / 5)), out: number[][] = [];
+  function* ranked(list: readonly (readonly number[])[]): Generator<void, number[][]> {
+    const at = list.map(polar);
+    yield;
+    const ids = at.map((_, i) => i).sort((a, b) => at[a][0] - at[b][0]), rings = Math.max(1, Math.round(Math.sqrt(n) / 5)), out: number[][] = [];
+    yield;
     for (let k = 0; k < rings; k++) out.push(ids.slice(Math.floor((k * n) / rings), Math.floor(((k + 1) * n) / rings)).sort((a, b) => at[a][1] - at[b][1]));
     return out;
-  };
-  const A = ranked(from), B = ranked(to), plan = new Float32Array(n * EACH), made = new Float32Array(gw * gh * 4), radius = 1.62 * MIX.size * Math.sqrt((w * h) / n), TAU = Math.PI * 2;
+  }
+  const A = yield* ranked(from);
+  yield;
+  const B = yield* ranked(to);
+  yield;
+  const plan = new Float32Array(n * EACH), made = new Float32Array(gw * gh * 4), radius = 1.62 * MIX.size * Math.sqrt((w * h) / n), TAU = Math.PI * 2;
   let o = 0;
   for (let k = 0; k < A.length; k++) {
+    if (k === A.length >> 1) yield;
     const m = A[k].length, turn = TAU * MIX.swirl * (1.15 - 0.6 * (k / A.length)), shift = Math.round((turn / TAU) * m);
     for (let j = 0; j < m; j++, o += EACH) {
       const s = from[A[k][j]], e = to[B[k][(((j + shift) % m) + m) % m]], [, sa] = polar(s), [, ea] = polar(e), way = ea - sa - turn;

@@ -3,7 +3,7 @@
  *  It is opened and its programs are made while the visitor still looks at the last stop, so that nothing of it is made in the flight; its pictures are as large as the
  *  screen and are asked for only when it plays. */
 import { quality } from '../../lib/quality';
-import { EACH, STEPS, STILL, moshPlan, openOrder, reach, type MoshPlan, type Order } from './mosh-plan';
+import { EACH, STEPS, STILL, moshSteps, openOrder, reach, type MoshPlan, type Order } from './mosh-plan';
 import { FULL, GROUND, SPLATF, SPLATV, STEP, TAKE } from './mosh-shaders';
 
 /** By the site's tier (lite, balanced, full): the most px of the glass (a larger screen's picture is drawn a little coarser), and the most splats. */
@@ -12,8 +12,8 @@ const PX = [1.2e6, 2.4e6, 4.2e6], SPLATS = [6000, 12000, 22000];
 export const SNAP = 0.3;
 
 export interface Drawer {
-  /** Makes the plan for a page's picture of this size, or keeps the one it has. */
-  plan(width: number, height: number): void;
+  /** Makes the plan for a page's picture of this size, or keeps the one it has: one step of it a call, false once it is whole. */
+  plan(width: number, height: number): boolean;
   /** Takes the two pictures and stands at the first moment. */
   take(from: TexImageSource, to: TexImageSource): void;
   /** Draws the moment `t`, s; never one before the last. */
@@ -80,21 +80,29 @@ export function openDrawer(glass: HTMLCanvasElement): Drawer | null {
   let p: MoshPlan | null = null, order: Order | null = null, ids = new Uint32Array(0), pictures: { x: WebGLTexture; f: WebGLFramebuffer }[] = [], is = 0, steps = 0, snapped = false, air = 0, W = 0, H = 0;
   const tier = quality.tier();
 
-  function plan(width: number, height: number): void {
+  /** the plan in the making, and the size it is for */
+  let making: Generator<void, void> | null = null, size = '';
+  function plan(width: number, height: number): boolean {
     const s = Math.min(1, Math.sqrt(PX[tier] / (width * height))), w = Math.max(1, Math.round(width * s)), h = Math.max(1, Math.round(height * s));
-    if (p && p.w === w && p.h === h) return;
-    p = moshPlan(w, h, SPLATS[tier]);
-    order = openOrder(p);
-    ids = new Uint32Array(p.splats);
+    if (size !== `${w} ${h}`) { size = `${w} ${h}`; p = null; making = make(w, h); }
+    if (making?.next().done) making = null;
+    return !!making;
+  }
+  function* make(w: number, h: number): Generator<void, void> {
+    const q = yield* moshSteps(w, h, SPLATS[tier]);
+    yield;
+    order = openOrder(q);
+    ids = new Uint32Array(q.splats);
     gl.bindBuffer(gl.ARRAY_BUFFER, idsAt);
     gl.bufferData(gl.ARRAY_BUFFER, ids.byteLength, gl.DYNAMIC_DRAW);
-    numbers('uBlocks', p.bw, p.bh, p.blocks);
-    numbers('uCells', p.cw, p.ch, p.cells);
-    numbers('uMade', p.cw / 8, p.ch / 8, p.made);
+    numbers('uBlocks', q.bw, q.bh, q.blocks);
+    numbers('uCells', q.cw, q.ch, q.cells);
+    numbers('uMade', q.cw / 8, q.ch / 8, q.made);
     // (three texels a splat, rows of 1536)
-    const across = 1536, down = Math.ceil((p.splats * 3) / across), all = new Float32Array(across * down * 4);
-    all.set(p.plan.subarray(0, p.splats * EACH));
+    const across = 1536, down = Math.ceil((q.splats * 3) / across), all = new Float32Array(across * down * 4);
+    all.set(q.plan.subarray(0, q.splats * EACH));
     numbers('uPlan', across, down, all);
+    p = q;
   }
   /** Each program used once on a glass of one px: a first use can hold a frame, and there it would be seen. */
   function warm(): void {
@@ -123,7 +131,7 @@ export function openDrawer(glass: HTMLCanvasElement): Drawer | null {
     get air() { return air; },
     take(from, to) {
       const { width, height } = to as HTMLCanvasElement, names = ready();
-      plan(width, height);
+      while (plan(width, height)) { /* (what is left of it, now) */ }
       const q = p!;
       W = glass.width = q.w; H = glass.height = q.h;
       for (const n of Object.keys(programs) as Name[]) { gl.useProgram(programs[n]); gl.uniform2f(names[n]('uSize'), W, H); gl.uniform2f(names[n]('uMid'), q.mid[0], q.mid[1]); gl.uniform1f(names[n]('uBlock'), q.block); gl.uniform1f(names[n]('uDot'), q.dot); }

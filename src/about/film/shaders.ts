@@ -122,7 +122,7 @@ in float vFar; uniform float uGlow, uT; ${FRONTS_}
 void main() {
   vec3 s = texels(true).rgb, c = lin(s); bool glow = s.g > 0.45 && s.b < s.g * 0.72 && s.r < s.g * 1.02; float dist = dot(vP - uEye, uFwd);
   // (as he is lit on WORK: owner, 2026-12-30, "ensure the lighting on GOD looks like the lighting on GOd in the work section". His sheet holds that very
-  // light, and the film's own curve, at the end of FINALF, would sink it into the dark: here it is laid the other way round first)
+  // light, and the film's own curve, at the end of finalF, would sink it into the dark: here it is laid the other way round first)
   c = glow ? c * (1.0 + uGlow) : pow(c, vec3(1.0 / 1.34)) * uDark.x;
   if (vB.z == 1) {
     // (dots of it as large as his own; the band is torn, its sparks thin out behind it and run on outwards)
