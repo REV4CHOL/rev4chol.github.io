@@ -308,8 +308,8 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 5.1
 }
 /* CONTACT, come to through the hole, stands in this same document: it too keeps off the ends, as the browser itself does on a visit straight to it */
 @media (orientation: landscape) {
-  html.rvl-rim:not(.rvl-film) .nav { padding-left: max(28px, env(safe-area-inset-left)); padding-right: max(28px, env(safe-area-inset-right)); }
-  html.rvl-rim:not(.rvl-film) .hud-tr { right: max(28px, env(safe-area-inset-right)); }
+  html.rvl-rim:not(.rvl-film) .nav { padding-left: calc(28px + env(safe-area-inset-left, 0px)); padding-right: calc(28px + env(safe-area-inset-right, 0px)); }
+  html.rvl-rim:not(.rvl-film) .hud-tr { right: calc(28px + env(safe-area-inset-right, 0px)); }
   html.rvl-rim:not(.rvl-film) .contact-main { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 }
 

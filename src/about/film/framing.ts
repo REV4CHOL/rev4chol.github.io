@@ -27,8 +27,8 @@ interface Kept { box: Box; edge: number; words?: true; cue?: true; ahead?: true;
 /** WHAT IS WHOLE AT EACH STOP. Measured from the building, him and the hole themselves; tests/about-film-framing.test.ts looks that the things named are in
  *  their boxes, and the boxes in every window, all the way round the lap. */
 export const KEPT: readonly Kept[] = [
-  /* his face as the film opens on it, the photo, the sign */ { box: [-0.41, 0.3, -0.4, 0.143], edge: 36, cue: true, upright: [-0.41, 0.3, -0.43, 0.143], side: [-0.41, 0.61, -0.3, 0.143] },
-  /* the building down to its foot, its sign, the photo, his great eye over them */ { box: [-0.361, 0.181, -0.417, 0.39], edge: 40, cue: true, side: [-0.361, 0.181, -0.417, 0.29] },
+  /* his face as the film opens on it, the photo, the sign */ { box: [-0.41, 0.3, -0.4, 0.143], edge: 36, cue: true, upright: [-0.41, 0.3, -0.445, 0.143], side: [-0.41, 0.61, -0.3, 0.143] },
+  /* the building down to its foot, its sign, the photo, his great eye over them */ { box: [-0.361, 0.181, -0.417, 0.39], edge: 40, cue: true, upright: [-0.361, 0.181, -0.417, 0.47], side: [-0.361, 0.181, -0.417, 0.29] },
   /* the dark room, from the long picture to the wall's end */ { box: [-0.42, 0.335, -0.154, 0.29], edge: 20, words: true, roof: 0.335 },
   /* the cutting room */ { box: [-0.373, 0.39, -0.188, 0.197], edge: 20, words: true },
   /* the hall of the eye, and the board under it */ { box: [-0.373, 0.385, -0.229, 0.136], edge: 20, words: true },
@@ -110,7 +110,7 @@ export function swung(s: Shot, yaw: number, pitch: number): Shot {
 /** WHERE THE PHOTO HANGS (plan.ts, shiftOn) in an upright window: at the first stop the film opens on his great eye, and the photo hangs lower, beside the
  *  building instead of before the eye; it goes up on the way to the second. On an upright phone, where it is larger beside the eye, a little lower still; on a phone on its
  *  side there is no lower: there it hangs in the open sky on the sign's other side, over the roof it comes from, and goes over to its own on the way to the second. */
-const LOWER = 14.5, LOWER_YET = 18, ACROSS: readonly [number, number, number] = [36, -2, 1];
+const LOWER = 14.5, LOWER_YET = 22, ACROSS: readonly [number, number, number] = [36, -2, 1];
 const lowered = (w: Way): number => (w.leap ? mix(lowered(w.leap.from), lowered({ ...w, at: w.to, leap: null }), smooth(w.leap.t)) : w.at < 1 ? smooth(1 - clamp(w.at)) : 0);
 export function hangsOn(w: Way, upright: boolean, phone?: Frame['phone']): readonly [number, number, number] {
   const [right, down, end] = shiftOn(w), k = lowered(w);
