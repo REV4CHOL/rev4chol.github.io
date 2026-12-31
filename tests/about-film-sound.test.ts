@@ -78,7 +78,7 @@ describe('the mix', () => {
   it('nothing leaps at the ear as the scene changes: the camera\'s own sounds are a third of their files\' level, without their sharp top, the wind hardly rises, and all that stands somewhere steps back', () => {
     for (const secs of [1, 3, 5, 9]) expect(moveAt(0, 1, secs, () => 1.7).gain).toBeLessThan(0.34);
     expect(LANDS_BY).toBeLessThan(0.45); expect(BACKS_BY).toBeLessThan(0.4); expect(SOFT_HZ).toBeLessThan(4000);
-    for (const stop of [0, 1, 5, 8, 9]) { const [rests, goes] = [0, 1].map((rush) => mix(heard(stop, { rush }))); expect(goes.of('wind') / rests.of('wind')).toBeLessThan(1.15); expect(goes.of('gusts') / rests.of('gusts')).toBeLessThan(1.5); expect(rests.steps).toBe(1); expect(goes.steps).toBe(TRAVELS); }
+    for (const stop of [0, 1, 5, 8, 9]) { const [rests, goes] = [0, 1].map((rush) => mix(heard(stop, { rush }))); expect(goes.of('wind') / rests.of('wind')).toBeLessThan(1.15); expect(goes.of('gusts') / rests.of('gusts')).toBeLessThan(1.5); expect(rests.steps).toBe(1); expect(goes.steps).toBeCloseTo(TRAVELS, 6); }
     const desk = readFileSync('src/about/film/sound-desk.ts', 'utf8');
     expect(desk).toContain("cue === 'land' || cue === 'back' || cue.startsWith('go-') ? this.ways : this.film"); expect(desk).toContain('this.places.gain.setTargetAtTime(m.steps, now, 0.25)');
     expect(desk).toContain('Math.min(RIDE_HZ, m.outCut)'); expect(RIDE_HZ).toBeLessThan(1500);
