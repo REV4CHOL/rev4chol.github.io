@@ -24,7 +24,7 @@ import { CUE, fitOn, fitsFor, handFrame, hangsOn, TALL, rowOf, saysFor, type Fit
 import { beams, cue, hologram, photo, restMarks, signal, type Holograms, type Stand } from './lights';
 import { paintedWords } from './painted';
 import { advance, asked, BOARD, cueAfter, FACE_EDGE, FACE_MOST, faceWidth, filmFrame, footRests, hurry, LAST, leftAt, LONGEST, resting, secsLeft, setOut, signalSize, SOON, still, stopFor, stopIn, turnWheel, WHEEL, within, withStop, wordsAt, type Ask, type Frame, type Way } from './plan';
-import { openSound, warmSound, type FilmSound } from './sound';
+import { filmSound, openSound } from './sound';
 import { leapSecs, legSecs, shotOn, STORY } from './story';
 import { openHands, smallScreen, tire, windowNow } from './tablet';
 import { trail } from './trail';
@@ -101,9 +101,9 @@ const unlight = (): void => { holo?.end(); holo = null; };
 export function warmFilm(): Promise<FilmStage> {
   return (opening ??= (async () => {
     layout();
-    // (making the sound's machine takes a slow PC a moment: under the loading screen, not as the picture stands)
-    warmSound();
-    let late = false;
+    let late = false, drawn: FilmStage | null = null;
+    // (its sound is made ready under the loading screen too, beside the picture: it is there as the film appears)
+    const heard = openSound(() => (drawn && drawn.heard.rooms.length && (stands || drawn.heard.place === opensAt()) ? drawn.heard : null), { calm: reducedMotion(), light: tablet, at: opensAt() });
     void loadLoopManifest().then(() => { if (!late && !gone) holo ??= hologram(() => relit()); }, () => {}); // (it names the photo)
     const came = Promise.all([import('./stage'), loadSite(), loadAbout()])
       .then(([m, site, about]) => m.openStage(id<HTMLCanvasElement>('f-canvas'), { calm: reducedMotion(), words: paintedWords(site.name, about, small), facts: about.facts, tablet }));
@@ -111,9 +111,26 @@ export function warmFilm(): Promise<FilmStage> {
     try {
       const stage = await inTime(came, OPEN_MS, 'the film');
       stage.onLost = () => lost();
-      return stage;
-    } catch (e) { late = true; unlight(); throw e; }
+      return (drawn = stage);
+    } catch (e) { late = true; unlight(); heard.destroy(); throw e; }
   })());
+}
+/** What the film opens with, ready to be heard: the loading screen waits for it as for the pictures (src/pages/about.ts). A film that does not open is not waited for. */
+export async function warmHearing(): Promise<void> {
+  warmFilm().catch(() => {});
+  await filmSound()?.ready;
+}
+
+/** Back from CONTACT opens the film where it was left: at its last stop (shell/address.ts leaves the note). A reload, and Back
+ *  from any other page, at the stop its own entry of the history holds; a new visit at the start. Read once: the note is gone then. */
+let first: number | null = null;
+/** The page's own first picture is drawn. Before that the sound goes by the one drawn under the loading screen, if the film opens where that was taken. */
+let stands = false;
+function opensAt(): number {
+  if (first !== null) return first;
+  let note: string | null = null;
+  try { note = sessionStorage.getItem(FILM_AT_KEY); sessionStorage.removeItem(FILM_AT_KEY); } catch { /* from the start */ }
+  return (first = (note === null ? null : stopIn(withStop(null, Number(note)))) ?? stopIn(history.state) ?? 0);
 }
 
 /* ------------------------------------------------------------------------------------------------- the page -- */
@@ -137,14 +154,15 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   const plainFacts = (seen: boolean) => { id('f-facts').className = seen ? 'f-facts' : 'visually-hidden f-at'; };
 
   const stage = await warmFilm();
+  /** the film heard; the page's own click is for as long as it is not */
+  const heard = filmSound();
+  heard?.lift();
   plainFacts(!stage.told);
   armPosterLock({ narrow: true, exempt: '#film' });
   const turned = layout();
   reframe(stage);
   if (turned) stage.resize();
   const face = photo(site), call = signal(words.signal), lights = beams(), sign = cue(tablet ? words.tap : words.cue), life = pageSignal();
-  /** the film heard, once it stands; the page's own click is for as long as it is not */
-  let heard: FilmSound | null = null;
   const click = () => { if (!heard?.awake) sound.click(); };
   const row = trail((n) => { click(); goTo(n); }, () => press('back'), words.back);
   const subs = [...film.querySelectorAll<HTMLElement>('.f-sub')];
@@ -155,7 +173,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   head.setAttribute('aria-hidden', 'true');
   film.append(head);
 
-  let way: Way = still(openAt()), sent = NaN, bound = -1, up = -2, last = performance.now(), restedAt = last, travelled = false, leaving = false, near = false;
+  let way: Way = still(opensAt()), sent = NaN, bound = -1, up = -2, last = performance.now(), restedAt = last, travelled = false, leaving = false, near = false;
   /** no camera to travel: MOTION OFF, or the graphics are gone */
   const cuts = () => calm || gone;
   /** on its way, or only just come: a press now is a hurry, and leads nowhere else */
@@ -279,15 +297,8 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
       step();
       stage.run(true);
     }), FIRST_MS, 'the first frame');
-  } catch (e) { stage.onFrame = null; stage.destroy(); unlight(); throw e; }
-
-  /** Back from CONTACT opens the film where it was left: at its last stop (shell/address.ts leaves the note). A reload, and Back
-   *  from any other page, at the stop its own entry of the history holds; a new visit at the start. */
-  function openAt(): number {
-    let note: string | null = null;
-    try { note = sessionStorage.getItem(FILM_AT_KEY); sessionStorage.removeItem(FILM_AT_KEY); } catch { /* from the start */ }
-    return (note === null ? null : stopIn(withStop(null, Number(note)))) ?? stopIn(history.state) ?? 0;
-  }
+  } catch (e) { stage.onFrame = null; stage.destroy(); unlight(); heard?.destroy(); throw e; }
+  stands = true;
 
   stage.onFrame = () => { if (leaving) return; stage.held &&= covered(); dress(); keep(); step(); };
   lost = () => {
@@ -308,7 +319,6 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   film.classList.add('is-live');
   settle();
   arrive();
-  heard = openSound(() => stage.heard, { calm, light: tablet });
   // (what CONTACT's patterns need of the browser is made now, where a held frame is seen by nobody, not in the flight)
   if (!calm) void import('./warm').then((m) => m.warmPatterns()).catch(() => {});
 
@@ -402,7 +412,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     }
   }
 
-  onPageEnd(() => { cancelAnimationFrame(due); clearTimeout(waits); de.classList.remove('rvl-film'); opening = null; lost = relit = () => {}; stage.place = stage.glow = null; unlight(); kept.width = kept.height = 0; });
+  onPageEnd(() => { cancelAnimationFrame(due); clearTimeout(waits); de.classList.remove('rvl-film'); opening = first = null; stands = false; lost = relit = () => {}; stage.place = stage.glow = null; unlight(); kept.width = kept.height = 0; });
 }
 
 const atIdle = (run: () => void): void => { if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 1500 }); else setTimeout(run, 200); };

@@ -2,6 +2,7 @@ import { AboutContent, aboutPortrait, loadAbout, loadLoopManifest, SiteContent }
 import { crossedHtml } from '../lib/cross';
 import { escapeHtml } from '../lib/escape';
 import { stopScramble } from '../lib/scramble';
+import { sound } from '../lib/sound';
 import { armStamps } from '../lib/stamps';
 import type { AboutArt } from '../about/art-contract';
 import { armReveals, playEntrance } from '../about/entrance';
@@ -23,7 +24,10 @@ import '../styles/about.css';
 const film = filmWanted();
 const root = document.documentElement;
 root.classList.toggle('rvl-film', film);
-if (film) toTheRim(true);
+if (film) {
+  toTheRim(true);
+  sound.listen(); // (a press during the loading screen lets the film be heard as it appears, where the browser waits for one)
+}
 const filmPage = () => import('../about/film/page');
 
 // the visitor's place after a reload or Back (lib/keep-place.ts): armed before the boot builds the page
@@ -66,8 +70,9 @@ startPage(
       const url = aboutPortrait();
       return [
         ...(url ? [{ kind: 'image', url, decode: true } as const] : []),
-        // (the film opens under the screen too: its pictures and its graphics are ready when the screen goes)
-        ...(film ? [{ kind: 'module', load: () => filmPage().then((m) => m.warmFilm()) } as const] : []),
+        // (the film opens under the screen too: its pictures, its graphics and its first sounds are ready when the screen goes; owner, 2026-12-31:
+        // "the moment our About page spring up, i want SFX playing immediately")
+        ...(film ? [{ kind: 'module', load: () => filmPage().then((m) => m.warmFilm()) } as const, { kind: 'module', load: () => filmPage().then((m) => m.warmHearing()) } as const] : []),
       ];
     }),
   ],

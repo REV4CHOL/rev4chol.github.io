@@ -173,6 +173,14 @@ export function nextFor(place: number, to: number, coarse: boolean, has: (name: 
   return null;
 }
 
+/** WHAT THE FILM OPENS WITH at `place` (owner, 2026-12-31: "the moment our About page spring up, i want SFX playing immediately"): every bed that is heard there,
+ *  the wheels, and what has to be there at once. All of it is fetched together and unpacked under the loading screen; the rest comes one by one after it. */
+export function opensWith(place: number, coarse: boolean, weak = false): (Loop | Cue)[] {
+  const all: (Loop | Cue)[] = [], here = Math.round(place);
+  for (let n = nextFor(place, place, coarse, (x) => all.includes(x), weak); n; n = nextFor(place, place, coarse, (x) => all.includes(x), weak)) all.push(n);
+  return all.filter((n) => n in at || n === 'knock-a' || n === 'knock-b' || (here === LAST && FLIGHT.includes(n)) || (here === FACTS_AT && LINES.includes(n)));
+}
+
 /* --------------------------------------------------------------------------------------------------- the wheels -- */
 
 /** WHEN THE WHEELS KNOCK. The film's clock is as of its last frame, so the way from it to the sound's own clock is followed slowly and

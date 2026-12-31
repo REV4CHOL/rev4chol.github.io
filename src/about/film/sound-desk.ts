@@ -13,7 +13,7 @@ import { AHEAD, BACKS_BY, Duck, DUCKED, LANDS_BY, LOOPS, Moments, moveAt, mixOf,
 import type { Sounding } from './sound-map';
 import { Score, type Back, type Said } from './sound-score';
 import { newPlaces, PLACES, placesOf, type Where } from './sound-space';
-import { both, Space, Strip, twoEars } from './sound-strips';
+import { both, glide, Space, Strip, twoEars } from './sound-strips';
 
 type Files = Partial<Record<Loop | Cue, Sounding>>;
 /** The whole film's level: the files are made to sound right as they are, and the site's own bus (SFX_LEVEL) takes 3 dB off. */
@@ -53,7 +53,7 @@ export class Desk {
   private readonly rails = new Rails(); private readonly duck = new Duck(); private readonly moments = new Moments(); private readonly score = new Score();
   private readonly lastTake = new Map<Cue, number>(); private lastWords = -Infinity;
   private moving: Voice | null = null; private landing: Voice | null = null; private flight: Voice | null = null; private goes = NaN; private there = -Infinity;
-  private open = false; private taken = false; private lettersOut = false;
+  private open = false; private shut = -Infinity; /** the first look after a silence: nothing is heard yet, so everything stands where it belongs at once */ private fresh = false; private taken = false; private lettersOut = false;
   private readonly calm: boolean; private readonly dice: () => number;
 
   constructor(private readonly ctx: BaseAudioContext, private readonly out: AudioNode, private readonly files: Files, { calm, plain = false, dice = Math.random }: Means) {
@@ -108,6 +108,7 @@ export class Desk {
     this.open = true;
     this.end.connect(this.out);
     const t = this.ctx.currentTime, g = this.film.gain;
+    this.fresh = t - this.shut > 0.5;
     g.cancelScheduledValues(t);
     g.setTargetAtTime(FILM, t, secs / 3.3);
   }
@@ -118,7 +119,8 @@ export class Desk {
     const t = this.ctx.currentTime, g = this.film.gain;
     g.cancelScheduledValues(t);
     g.setTargetAtTime(0, t, secs / 5);
-    for (const b of this.beds) if (b?.src) this.end_(b, t + secs * 1.3);
+    this.shut = t + secs * 1.3;
+    for (const b of this.beds) if (b?.src) this.end_(b, this.shut);
     for (const v of this.voices) { v.src.stop(t + secs * 1.3); this.unheard(v, t); }
     this.moving = this.landing = this.flight = null; this.goes = NaN;
   }
@@ -143,10 +145,12 @@ export class Desk {
   /* ---------------------------------------------------------------- fifteen times a second, thirty while the camera travels */
   tick(h: Heard): void {
     if (!this.open) return;
-    const now = this.ctx.currentTime, m = mixOf(h, this.mix), at = placesOf(h, m.inside, m.led, this.at);
-    for (const n of PLACES) this.strips[n].tell(at[n], now);
-    for (let i = 0; i < this.beds.length; i++) { const b = this.beds[i]; if (b) this.lay(b, m.gain[i], now); }
-    if (Math.abs(m.outCut / this.sentOut - 1) > 0.03) { this.sentOut = m.outCut; for (const f of [this.outside, this.beyond]) f.frequency.setTargetAtTime(m.outCut, now, 0.35); this.street.frequency.setTargetAtTime(Math.min(RIDE_HZ, m.outCut), now, 0.35); }
+    const now = this.ctx.currentTime, m = mixOf(h, this.mix), at = placesOf(h, m.inside, m.led, this.at), fresh = this.fresh;
+    // (the film's own rise is the only one: each of these gliding up from nothing under it made the opening take three seconds)
+    this.fresh = false;
+    for (const n of PLACES) this.strips[n].tell(at[n], now, fresh);
+    for (let i = 0; i < this.beds.length; i++) { const b = this.beds[i]; if (b) this.lay(b, m.gain[i], now, fresh); }
+    if (Math.abs(m.outCut / this.sentOut - 1) > 0.03) { this.sentOut = m.outCut; for (const f of [this.outside, this.beyond]) glide(f.frequency, m.outCut, now, 0.35, fresh); glide(this.street.frequency, Math.min(RIDE_HZ, m.outCut), now, 0.35, fresh); }
     const under = this.duck.level(now);
     if (!this.taken && Math.abs(under - this.sentUnder) > 0.004) { this.lower(under, now, under < this.sentUnder ? 0.09 : 0.9); this.sentUnder = under; }
     if (!this.taken && Math.abs(m.steps - this.sentSteps) > 0.01) { this.places.gain.setTargetAtTime(m.steps, now, 0.25); this.sentSteps = m.steps; }
@@ -165,13 +169,13 @@ export class Desk {
     if (cue) this.itself(cue, now + this.hitOf(cue), cue in LESS ? LESS[cue]! : 1);
   }
   private lower(to: number, now: number, tau: number): void { for (const g of this.lowered) g.gain.setTargetAtTime(to, now, tau); }
-  private lay(b: Bed, share: number, now: number): void {
+  private lay(b: Bed, share: number, now: number, fresh: boolean): void {
     const to = share * fromDb(b.file.db), was = this.sentGain[b.at];
     if (share > 0.004) { b.silent = 0; if (!b.src) this.begin(b, now); } else if (b.src) {
       if (!b.silent) b.silent = now;
       else if (now - b.silent > 2) { this.end_(b, now); return; }
     } else return;
-    if (Math.abs(to - was) > 0.02 * Math.max(to, was) || (to === 0 && was > 0)) { b.gain.gain.setTargetAtTime(to, now, TAU); this.sentGain[b.at] = to; }
+    if (Math.abs(to - was) > 0.02 * Math.max(to, was) || (to === 0 && was > 0)) { glide(b.gain.gain, to, now, TAU, fresh); this.sentGain[b.at] = to; }
   }
   private begin(b: Bed, now: number): void {
     const src = this.ctx.createBufferSource(), [a, z] = b.file.loop ?? [0, b.buffer.duration];

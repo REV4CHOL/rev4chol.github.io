@@ -236,7 +236,7 @@ describe('scene 9', () => {
 
 /* ----------------------------------------------------------------------------------------- the desk, with no sound -- */
 /** WEB AUDIO WITHOUT SOUND: what is made, what hangs on what, what plays from when to when. */
-class Param { value = 0; told: [number, number][] = []; setTargetAtTime(v: number, t: number) { this.told.push([v, t]); this.value = v; return this; } cancelScheduledValues() { return this; } }
+class Param { value = 0; told: [number, number][] = []; setTargetAtTime(v: number, t: number) { this.told.push([v, t]); this.value = v; return this; } stood: [number, number][] = []; setValueAtTime(v: number, t: number) { this.stood.push([v, t]); this.value = v; return this; } cancelScheduledValues() { return this; } }
 class Node_ {
   static all: Node_[] = [];
   to = new Set<unknown>(); kind = ''; onended: (() => void) | null = null; from = NaN; until = NaN; buffer: { name?: string; duration: number } | null = null; channelCount = 2; channelCountMode = ''; loop = false;
@@ -268,6 +268,23 @@ const strip = (n: Node_): Node_[] => { const out: Node_[] = [], go = (q: unknown
 const lines = (t0: number) => (t: number): Partial<Heard> => ({ place: 8, line: ear(-0.4, 0.9, 1), facts: { u: t < t0 ? -1 : t - t0, q: 0, many: 6, near: [1, 1, 1, 1, 1, 1], over: NaN } });
 
 describe('the desk', () => {
+  it('THE FIRST LOOK AFTER A SILENCE: everything stands where it belongs at once, so that the film\'s own rise is the only one (owner: "the moment our About page spring up, i want SFX playing immediately")', () => {
+    const { ctx, d, playing } = desk({ without: ['train'] }); ctx.on(4); d.start(0.3); d.tick(heard({ clock: 0 }));
+    const beds = playing().filter((q) => (LOOPS as readonly string[]).includes(q.name)), wind = beds.find((q) => q.name === 'wind')!, him = beds.find((q) => q.name === 'him')!;
+    expect(beds.length).toBeGreaterThan(5);
+    for (const b of beds) { const g = [...b.node.to][0] as Node_; expect(g.gain.told, b.name).toEqual([]); expect(g.gain.stood.length, b.name).toBe(1); }
+    for (const n of strip(him.node)) if (n.kind === 'ears') { expect(n.positionX.told).toEqual([]); expect(n.positionX.stood.length).toBe(1); }
+    // (nothing on the wind's way out glides up but the film itself)
+    expect(strip(wind.node).filter((n) => n.kind === 'gain' && n.gain.told.length).length).toBe(1);
+    // what comes later comes up softly, and so does everything that changes from then on
+    d.give('train', { name: 'train', duration: 12 } as unknown as AudioBuffer); ctx.on(4.1); d.tick(heard({ clock: 0.1 }));
+    const train = playing().find((q) => q.name === 'train')!, g = [...train.node.to][0] as Node_;
+    expect(g.gain.told.length).toBe(1); expect(g.gain.stood).toEqual([]);
+    // switched off and on at once, the old sounds still ringing out: nothing jumps
+    d.stop(0.3); ctx.on(4.2); d.start(0.3); d.tick(heard({ clock: 0.2 }));
+    const again = playing().filter((q) => q.name === 'wind').at(-1)!;
+    expect(([...again.node.to][0] as Node_).gain.stood.length).toBe(1); expect(([...again.node.to][0] as Node_).gain.told.length).toBe(1);
+  });
   it('what belongs to a place goes through its strip: two ears, and the low straight to the middle', () => {
     const { d, run, playing } = desk(); d.start(0.6); run(0, 9, () => ({ him: ear(-0.9, 0.3, 0.9) }));
     const him = playing().find((q) => q.name === 'him')!, pulse = playing().find((q) => q.name === 'pulse')!, wind = playing().find((q) => q.name === 'wind')!;

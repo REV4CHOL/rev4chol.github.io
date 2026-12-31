@@ -535,6 +535,7 @@ class Quality {
   private local: KeyStore | null = null;
   /** the device as read at start(); before it, a machine that reports nothing */
   private dev: Device = { coarse: false };
+  private read: Device | null = null;
   private pin: Tier | null = null;
   private hardMax: Tier = 2;
   private opened: Tier = 2;
@@ -623,6 +624,14 @@ class Quality {
 
   /** Called once by the shell, before the atmosphere and the page mount. `govern: false` opens at the remembered or
    *  device tier and samples nothing (the STORY city governs itself). A pinned page is never governed either. */
+  /** The level start() will open at, for what is made ready under the loading screen, before the shell mounts (ABOUT's film: which sounds a weak machine
+   *  is given). Nothing is begun, and nothing that asks for tier() before the start is told another than before. */
+  expects(): Tier {
+    if (this.started || typeof window === 'undefined') return this.t;
+    this.dev = this.read = readDevice();
+    return openAt(restoreState(storeOr(() => sessionStorage), storeOr(() => localStorage), Date.now(), startTier(this.dev)), hardwareCeiling(this.dev), pinnedTier(location.search)).tier;
+  }
+
   start(opts: { govern?: boolean } = {}): void {
     if (this.started || typeof window === 'undefined') return;
     this.started = true;
@@ -631,7 +640,7 @@ class Quality {
     const now = performance.now();
     const pinned = pinnedTier(location.search);
     this.pin = pinned;
-    this.dev = readDevice();
+    this.dev = this.read ?? readDevice(); // (asking the graphics chip its name takes a context: once is enough)
     const st = restoreState(this.session, this.local, Date.now(), startTier(this.dev));
     // (the hardware ceiling and the class are read from the device here, at every start, and never from storage)
     this.hardMax = hardwareCeiling(this.dev);

@@ -74,6 +74,10 @@ class SoundEngine {
    *  it. Nothing with SFX off: the switch makes its own as it is pressed. */
   warm(): void { if (this.enabled) this.ensureCtx(); }
 
+  /** Hears the visitor's hands from now on: init() does it as the shell mounts, which is after the loading screen, and a
+   *  press during that was lost (found 2026-12-31: ABOUT stayed silent though the visitor had pressed). */
+  listen(): void { this.arm(); }
+
   /** Any user gesture may call this; idempotent. */
   unlock(): void {
     const ctx = this.ensureCtx();
@@ -375,9 +379,10 @@ class SoundEngine {
   }
 
   /** The bus, for a page that synthesises its own ambience (the about
-   *  page's city): the running context and the master gain to feed. */
-  bus(): { ctx: AudioContext; out: AudioNode } | null {
-    return this.ready() && this.master && ctxRef ? { ctx: ctxRef, out: this.master } : null;
+   *  page's city): the running context and the master gain to feed. `asleep`: also before it runs, for a page that lays its
+   *  things out ahead (ABOUT's film); nothing is to be started in it then. */
+  bus(asleep = false): { ctx: AudioContext; out: AudioNode } | null {
+    return (asleep || this.ready()) && this.master && ctxRef ? { ctx: ctxRef, out: this.master } : null;
   }
 
   state(): string {

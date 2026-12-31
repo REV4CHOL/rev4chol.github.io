@@ -21,12 +21,16 @@ const MADE_UP = 1.22;
 /** a corner without a hump, dB; two of them in a row on either side add up to what went in */
 const FLAT = -3.0103;
 
+/** `to` from where it is; `fresh`: nothing is heard yet, so it stands there at once. */
+export function glide(p: AudioParam, to: number, now: number, tau: number, fresh: boolean): void {
+  if (fresh) { p.cancelScheduledValues(now); p.setValueAtTime(to, now); } else p.setTargetAtTime(to, now, tau);
+}
 /** One number of a node that glides; told again only when it is to be another. */
 class Knob {
   constructor(private readonly param: AudioParam, private was: number, private readonly tau: number, private readonly least: number, private readonly share = 0.02) { param.value = was; }
-  to(v: number, now: number): void {
+  to(v: number, now: number, fresh: boolean): void {
     if (Math.abs(v - this.was) <= Math.max(this.least, this.share * Math.max(Math.abs(v), Math.abs(this.was))) && !(v === 0 && this.was !== 0)) return;
-    this.was = v; this.param.setTargetAtTime(v, now, this.tau);
+    this.was = v; glide(this.param, v, now, this.tau, fresh);
   }
 }
 /** whether this browser can say which way for two ears */
@@ -66,12 +70,12 @@ export class Strip {
     if (space) { const out = gain(0); pan.connect(out).connect(space); this.send = new Knob(out.gain, 0, 0.2, 1e-4); }
     this.way = [new Knob(pan.positionX, 0, 0.09, 0.012, 0), new Knob(pan.positionY, 0, 0.09, 0.012, 0), new Knob(pan.positionZ, -1, 0.09, 0.012, 0)];
   }
-  tell(p: Place, now: number): void {
+  tell(p: Place, now: number, fresh = false): void {
     const plain = !this.low;
-    this.level.to(plain ? p.level : p.level * MADE_UP, now); this.air.to(p.air, now); this.close.to(p.close, now); this.low?.to(p.low, now); this.send?.to(p.send, now);
+    this.level.to(plain ? p.level : p.level * MADE_UP, now, fresh); this.air.to(p.air, now, fresh); this.close.to(p.close, now, fresh); this.low?.to(p.low, now, fresh); this.send?.to(p.send, now, fresh);
     // (left and right alone: not quite to the side, or one ear had nothing of it)
-    if (plain) { this.way[0].to(0.85 * p.x, now); return; }
-    this.way[0].to(p.x, now); this.way[1].to(p.y, now); this.way[2].to(p.z, now);
+    if (plain) { this.way[0].to(0.85 * p.x, now, fresh); return; }
+    this.way[0].to(p.x, now, fresh); this.way[1].to(p.y, now, fresh); this.way[2].to(p.z, now, fresh);
   }
   free(): void { for (const n of this.nodes) n.disconnect(); this.nodes.length = 0; }
 }
