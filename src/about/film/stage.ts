@@ -13,7 +13,8 @@ import { paintBacks } from './backs';
 import { lightPrograms, openLight } from './holo-light';
 import { openLife } from './life/index';
 import type { Pieces } from './life/pieces';
-import { earAt, eclipseOf, openEars } from './heard';
+import { earAt, eclipseOf, HIS_CLOSE, HIS_FAR, nearestOf, openEars } from './heard';
+import { openTurns } from './his-moves';
 import { facesFor, paintWords, type PaintedWords } from './painted';
 import { CLOUDS, cloudAt, comes, type Place } from './clouds';
 import { factPrograms, openFacts } from './facts';
@@ -22,7 +23,7 @@ import { openFraming, swung, type Fit, type Lens } from './framing';
 import { crawled, CRAWLS, opensAt } from './tablet';
 import { EYES, openGaze } from './gaze';
 import { MOST as BREAKS_MOST, TORN, tell } from './breaks';
-import { blocksOf, carrierOf, faceBoxes, middles, openRig, pulses, swell } from './rig';
+import { blocksOf, carrierOf, faceBoxes, middles, openRig, swell, turningAt } from './rig';
 import * as G from './shaders';
 import { FALL, FLIGHT, HOLE, SIZE, STORY, STREAMS, WALLS_AT, beamsAt, flightAt, goneBy, handheld, inHouse, lapAt, lookOf, onHim, pullAt, shotAt, sideOf, SOFT_ON_HIM, STARTS, type Shot, type V3 } from './story';
 import { loadWorld, UNIT, type Picture, type World } from './world';
@@ -393,6 +394,8 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   const level = (v: ArrayLike<number>): Vec => { const k = -dot(ring.up, v); return norm([v[0] + ring.up[0] * k, v[1] + ring.up[1] * k, v[2] + ring.up[2] * k]); };
   /** his middle, the breast and the head */
   const HIM: Vec = (() => { const m = head.meshes.god, P = new Float32Array(world.data, m.P, m.vertices * 3), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < P.length; i++) { lo[i % 3] = Math.min(lo[i % 3], P[i]); hi[i % 3] = Math.max(hi[i % 3], P[i]); } return lo.map((v, i) => (v + hi[i]) / 2); })();
+  /** his body as the sound measures how near he is: without what floats round him, which comes by a hand's breadth from the lens again and again */
+  const hisBody = new Float32Array(body.blocks.filter((q) => !/^(ring|stray|cube)/.test(head.god.names[q.bone])).flatMap((q) => [...q.mid, q.half])), turns = openTurns((t) => turningAt(t, follows)), says = new Float32Array(3), saysAt = [0, 0, 0];
   let drawnTurn = -1, over: Shot | null = null, still = false;
   /** THE FACTS stand in the space of their own stop, which rides with the train and keeps its heading in the world: its three ways, and where it is from the
    *  train's foot; the lens, and his face, as seen from there */
@@ -414,6 +417,13 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     if (calm) ride.stand(place === FACTS_AT); else ride.step(Math.max(0, t - was), place, bound);
     was = t;
     if (ride.up) fx!.pose(t, VP, factsL, factsEye, W, H, GRADES[grade].sparks);
+    ears.facts.u = ride.u; ears.facts.q = ride.q; ears.facts.many = ride.many; ears.facts.near = ride.line.near; ears.facts.over = ride.over;
+  }
+  /** where the line that speaks stands, for the sound */
+  function hearFacts(right: Vec, up: Vec, fwd: Vec): void {
+    const out = fx!.ride.speaks(says, factsEye), to = ears.line;
+    for (let i = 0; i < 3; i++) saysAt[i] = factsWays[0][i] * says[0] + factsWays[1][i] * says[1] + factsWays[2][i] * says[2];
+    earAt(to, saysAt, right, fwd, 1, 2, up); to.near = out;
   }
   /** how much of the camera's haste is in the hand now, 0..1, and for how long still, s; the whole rounds the train has gone, as a held camera counts them */
   let rush = 0, moved = 0, rounds = 0, pressed = 0;
@@ -442,7 +452,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     const mark = (m: Mark, p: Vec, on: number, k = 0): void => { const [x, y, z] = project(p); m.x = x * boxW; m.y = y * boxH; m.k = k || focal / Math.max(1, z); m.on = z > 4 ? on : 0; };
     mark(marks.face, there(FACE), s.face); mark(marks.roofFace, there(THROWS_FACE), s.face); mark(marks.signal, add(add(base, seen(last.eye)), through(last, 0.575, 0.24), 128), s.signal); mark(marks.roofSignal, there(THROWS_SIGNAL), s.signal);
     // what the sound hears: him, the hole, the building
-    earAt(ears.him, add(HIM, eye, -1), right, fwd, 340, 850); earAt(ears.house, add(there([-16, 30, 16]), eye, -1), right, fwd, 26, 210); earAt(ears.hole, holeDir.map((v) => v * 1500 * Math.pow(0.2, Math.max(0, u))), right, fwd, 300, 3000);
+    earAt(ears.him, add(HIM, eye, -1), right, fwd, HIS_CLOSE, HIS_FAR, up, nearestOf(hisBody, eye)); earAt(ears.house, add(there([-16, 30, 16]), eye, -1), right, fwd, 26, 210, up); earAt(ears.hole, holeDir, right, fwd, 300, 3000, up, 1500 * Math.pow(0.2, Math.max(0, u)));
     ears.clock = t; ears.place = place; ears.rush = rush; ears.flying = flying; ears.rooms = s.rooms; ears.eclipse = eclipseOf(level(add(HIM, eye, -1)), level(holeDir));
 
     // where the hole stands from here, for the photo; the page then says where the photo is (holo.ts)
@@ -454,7 +464,8 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     if (fx && (fx.ride.up || Math.abs(place - FACTS_AT) < 0.2)) standFacts(t, eye, fit ? ((boxW / 2) * framing.wide(FACTS_AT)) / composed : tx); else was = t;
     bear?.pose(lap, calm, rig.moves[CROWN], eye, base, holeDir);
     if (bear?.toy) bones.set(bear.toy, TOY * 12);
-    ears.pulse = calm ? 0 : pulses(t); ears.turning = rig.turning;
+    if (fx?.ride.up) hearFacts(right, up, fwd); else ears.facts.u = -1;
+    ears.turning = rig.turning; if (!calm) ears.turns = turns.at(t);
     gl.bindTexture(gl.TEXTURE_2D, bonesT); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 3, B_ROWS, gl.RGBA, gl.FLOAT, bones);
 
     const HI = B.hi, common: Values = { uVP: VP, uEye: eye, uFwd: fwd, uRight: right, uUp: up, uHoleDir: holeDir, uSun: add(base, add(SUN, base0, -1)), uHome: homeM }, [hisX, hisY, hisFar] = project(HIM), held = onHim(s.his, hisX, hisY, hisFar), sharp = held > 0 ? Math.exp(Math.log(s.sharp) * (1 - held) + Math.log(hisFar) * held) : s.sharp;

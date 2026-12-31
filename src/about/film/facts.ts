@@ -4,7 +4,7 @@
  *  sheet, one mesh); a picture costs one small table of where they are, and nothing at all while they are not there. */
 import type { AboutFact } from '../../lib/content';
 import { cutFacts, factFaces, paintLabels } from './facts-cut';
-import { alongWith, CAP, DEEP, DISC, landsAt as landed, lot, MID, MOST_LINES, openRide, strikeAt, TO_HOLE, type Ride } from './facts-ride';
+import { alongWith, CAP, DEEP, DISC, landsAt as landed, lot, MID, MOST_LINES, openRide, RIPPLE, RIPPLES, strikeAt, TO_HOLE, type Ride } from './facts-ride';
 import * as S from './facts-shaders';
 
 type Values = Record<string, number | ArrayLike<number> | WebGLTexture>;
@@ -131,9 +131,9 @@ export async function openFacts(kit: Kit, facts: readonly AboutFact[]): Promise<
         rings[h_ + 3] = line.k[l] * (line.r[l] + 4 + 44 * (1 - Math.exp(-after * 2.2))); ringK[l * 2] = k < 0.04 ? 0 : k; ringK[l * 2 + 1] = 3 + after * 3;
       }
       /* and one that goes out over the disc for as long as they stand */
-      const p = (t % 5.2) / 5.2, i = many;
+      const p = (t % RIPPLE) / RIPPLE, i = many;
       for (let r = 0; r < 3; r++) { rings[i * 4 + r] = mid[r]; ringX[i * 3 + r] = DISC.e2[r]; ringY[i * 3 + r] = DISC.e1[r]; }
-      rings[i * 4 + 3] = 60 + 150 * p; ringK[i * 2] = ride.u > landed(many - 1) + 0.6 && ride.q === 0 ? 0.5 * Math.sin(Math.PI * p) : 0; ringK[i * 2 + 1] = 2.6;
+      rings[i * 4 + 3] = 60 + 150 * p; ringK[i * 2] = ride.u > landed(many - 1) + RIPPLES && ride.q === 0 ? 0.5 * Math.sin(Math.PI * p) : 0; ringK[i * 2 + 1] = 2.6;
       strikes();
       gl.bindTexture(gl.TEXTURE_2D, bonesT); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 4, n, gl.RGBA, gl.FLOAT, ride.bones);
     },
