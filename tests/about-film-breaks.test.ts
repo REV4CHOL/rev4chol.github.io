@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BREAKS, BREATH, COARSE, FIRST, LAG, MOST, OVER, PART, SLIP, TICK, breaksAt, gapAt, tell } from '../src/about/film/breaks';
 import { FALL, FLIGHT, pullAt } from '../src/about/film/story';
@@ -8,9 +9,12 @@ const beats = [...new Set(BREAKS.map((b) => b.from))].map((n) => n / TICK), betw
 
 describe('the breaks of the flight', () => {
   it('begin half a second after the press and are there until CONTACT comes, however late', () => {
+    const over = readFileSync('src/about/film/handover.ts', 'utf8'), ms = (n: string) => Number(new RegExp(`const ${n} = (\\d+);`).exec(over)![1]);
+    expect(OVER).toBeGreaterThanOrEqual(FLIGHT + FALL + ms('KIT_MS') / 1000);
+    // (the sound of the fall is held for 1.2 s at the longest: the wait, the page painted, a frame of the film)
+    expect(ms('READY_MS')).toBeLessThanOrEqual(1100);
     for (const s of [0, 0.2, 0.45, NaN]) expect(breaksAt(s)).toHaveLength(0);
     expect(beats[0]).toBe(FIRST);
-    expect(OVER).toBeGreaterThanOrEqual(FLIGHT + FALL + 1.2);
     expect(breaksAt(OVER - 0.1).length).toBeGreaterThan(0);
   });
   it('come closer and closer together, on the beats the sound keeps: 0.6 s apart at 1 s, 0.05 at 4 s', () => {

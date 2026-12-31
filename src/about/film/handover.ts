@@ -16,8 +16,9 @@ import { paintPage } from './paint';
 import { warmPatterns } from './warm';
 
 const CONTACT = '/contact.html';
-/** the longest the hole is flown through while CONTACT's pictures come in under it */
-const READY_MS = 1200;
+/** the longest the hole is flown through while CONTACT's pictures come in under it (with the page painted and a frame of the film waited for it is 1.2 s, which
+ *  is as long as the sound of the fall can be held) */
+const READY_MS = 1100;
 /** CONTACT's own things have this long to come once the camera is in the hole; then the visitor goes there by the loading screen */
 const KIT_MS = 5000;
 

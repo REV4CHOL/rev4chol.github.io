@@ -7,8 +7,8 @@
  *  Pure but for the few lines of GLSL at the end, which the film's last pass and the hole's walls are given (shaders.ts). */
 import { mulberry32 } from '../../lib/rng';
 
-/** steps a second; the first break and the last, s after the press; how many may be seen at once */
-export const TICK = 24, FIRST = 0.5, OVER = 6.6, MOST = 10;
+/** steps a second; the first break and the last, s after the press (the hole is flown through that long at most, while CONTACT is waited for: handover.ts); how many may be seen at once */
+export const TICK = 24, FIRST = 0.5, OVER = 10.6, MOST = 10;
 /** a held breath of two steps right before the last wave (the sound holds it too), s */
 export const BREATH = [104 / TICK, 106 / TICK] as const;
 /** none is a quarter of the picture or more: what changes in a smaller part of it is no flash to anybody */
@@ -53,23 +53,29 @@ export const BREAKS: readonly Break[] = (() => {
   return all;
 })();
 
-/** What of it is seen `s` seconds after the press: the newest MOST of them. */
-export function breaksAt(s: number): Break[] {
-  if (!(s >= FIRST)) return [];
-  const k = Math.floor(s * TICK + 1e-6);
-  if (k >= Math.round(BREATH[0] * TICK) && k < Math.round(BREATH[1] * TICK)) return [];
-  return BREAKS.filter((b) => b.from <= k && k < b.till).slice(-MOST);
+/** which of them are seen, the oldest first (written anew at every picture: nothing is made there for the page to clear away) */
+const live = new Uint16Array(MOST);
+function look(s: number): number {
+  const k = s >= FIRST ? Math.floor(s * TICK + 1e-6) : -1;
+  let n = 0;
+  if (k < 0 || (k >= Math.round(BREATH[0] * TICK) && k < Math.round(BREATH[1] * TICK))) return 0;
+  for (let i = BREAKS.length - 1; i >= 0 && n < MOST; i--) if (BREAKS[i].from <= k && k < BREAKS[i].till) live[n++] = i;
+  live.subarray(0, n).reverse();
+  return n;
 }
+/** What of it is seen `s` seconds after the press: the newest MOST of them. */
+export const breaksAt = (s: number): Break[] => Array.from(live.subarray(0, look(s)), (i) => BREAKS[i]);
 
 /** The same for the graphics card, written into `out`: twice MOST lines of four numbers (where; how), and how many there are. `pull` says how much larger the hole
  *  is seen at a second than at the press: what stayed behind shows the picture as it was when it stopped. */
 export function tell(s: number, pull: (s: number) => number, out: Float32Array): number {
-  const now = breaksAt(s);
-  now.forEach((b, i) => {
-    out.set([b.x, 1 - b.y - b.h, b.w, b.h], i * 4);
-    out.set([b.kind, b.k, b.seed, b.kind === LAG ? Math.min(1.7, pull(s) / pull(b.from / TICK)) : 0], (MOST + i) * 4);
-  });
-  return now.length;
+  const n = look(s);
+  for (let i = 0, o = 0; i < n; i++, o += 4) {
+    const b = BREAKS[live[i]], q = o + MOST * 4;
+    out[o] = b.x; out[o + 1] = 1 - b.y - b.h; out[o + 2] = b.w; out[o + 3] = b.h;
+    out[q] = b.kind; out[q + 1] = b.k; out[q + 2] = b.seed; out[q + 3] = b.kind === LAG ? Math.min(1.7, pull(s) / pull(b.from / TICK)) : 0;
+  }
+  return n;
 }
 
 /** GLSL: `torn(q)` is the place of the picture that is seen at the place `q` (both 0..1 from the bottom left), and `apart` how far red and blue stand from it there.
