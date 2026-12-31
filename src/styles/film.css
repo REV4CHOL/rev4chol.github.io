@@ -301,7 +301,7 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 5.1
   html.rvl-film .hud-tr { top: 4px; height: 40px; display: flex; align-items: center; letter-spacing: 0.05em; white-space: nowrap; right: calc(max(20px, calc(env(safe-area-inset-right, 0px) + 6px)) + var(--f-links, 230px) + 18px); }
   html.rvl-film .hud-tr button { padding: 0; margin: 0; }
   html.rvl-film .hud-tr button::after { top: -14px; }
-  .f-cue.is-said { left: auto; right: var(--f-in); bottom: max(14px, env(safe-area-inset-bottom)); translate: none; }
+  .f-cue.is-said { left: auto; right: var(--f-in); bottom: max(14px, env(safe-area-inset-bottom)); translate: none; align-items: flex-end; } /* (its hand at the right end too, as it stands alone afterwards: the row ends close by) */
   .f-signal::after { height: max(calc(var(--dot, 4px) * 34), 30px); }
   .f-list { left: auto; right: var(--f-in); bottom: auto; top: calc((var(--f-head) + var(--f-h) - var(--f-foot)) / 2); translate: 0 -50%; text-align: left; line-height: 1.9; }
   .f-list::before { left: -3.4em; right: calc(-1 * var(--f-in)); top: -2.2em; bottom: -2.2em; width: auto; translate: none; background: rgba(var(--f-ink), 0.62); filter: blur(14px); -webkit-mask: none; mask: none; }
