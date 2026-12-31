@@ -569,7 +569,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     if (then && since_) {
       const gone = add(eye, then.eye, -1), T = [then.right, then.up, then.fwd], turned = [right, up, fwd].flatMap((v) => T.map((q) => dot(q, v))), was = since_.focal * cssK;
       const by: Values = { uDepth: HI.t[2], uCloud: B.cloud.t[0], uCloudZ: B.cloud.t[1], uNF: [NEAR, FAR], uLens: [tx, ty], uWas: [W / 2 / was, H / 2 / was], uSize: [W, H], uTurn: new Float32Array(turned), uGone: T.map((q) => dot(q, gone)), uLongest: LONGEST * W };
-      paint(B.most, P.fast, by); paint(B.pic, P.sweep, { ...by, uA: B.out.t[0], uMost: B.most.t[0], uN: Math.ceil(g.taps * 0.4) }); shot = B.pic;
+      paint(B.most, P.fast, by); paint(B.pic, P.sweep, { ...by, uA: B.out.t[0], uMost: B.most.t[0], uN: Math.ceil(g.taps * (g.fine ? 0.4 : 0.3)) }); shot = B.pic;
     }
 
     // ---- the glass: what glows spreads, the hole streams

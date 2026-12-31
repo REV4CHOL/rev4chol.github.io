@@ -34,12 +34,14 @@ float near_(vec2 q) { float z = textureLod(uDepth, q, 0.0).x, n = z >= 1.0 ? 0.0
 /** how far a thing there has gone while the shutter stood open, px */
 vec2 went(vec2 q, float n) { vec2 p = q * 2.0 - 1.0; vec3 w = uTurn * vec3(p * uLens, 1.0) + uGone * n; vec2 v = (p - w.xy / (max(w.z, 0.05) * uWas)) * 0.5 * uSize; float l = length(v); return l > uLongest ? v * uLongest / l : v; }
 `;
-/** the farthest that anything goes in reach of each 32 px */
-export const FASTF = `${HEAD}void main() { vec2 best = vec2(0.0); float most = 0.0; vec2 mid = gl_FragCoord.xy * 32.0; for (int y = 0; y < 7; y++) for (int x = 0; x < 7; x++) { vec2 q = clamp((mid + (vec2(x, y) - 3.0) * 13.0) / uSize, 0.0, 1.0), v = went(q, near_(q)); float l = dot(v, v); if (l > most) { most = l; best = v; } } oC = vec4(best, 0.0, 1.0); }`;
+/** the farthest that anything goes in reach of each 32 px; and how unlike each other (px) the things there go */
+export const FASTF = `${HEAD}void main() { vec2 best = vec2(0.0); float most = 0.0, apart = 0.0; vec2 mid = gl_FragCoord.xy * 32.0, here = clamp(mid / uSize, 0.0, 1.0), one = went(here, near_(here)); for (int y = 0; y < 7; y++) for (int x = 0; x < 7; x++) { vec2 q = clamp((mid + (vec2(x, y) - 3.0) * 13.0) / uSize, 0.0, 1.0), v = went(q, near_(q)); float l = dot(v, v); apart = max(apart, distance(v, one)); if (l > most) { most = l; best = v; } } oC = vec4(best, apart, 1.0); }`;
 /** half of the looks go the way of the px itself, half the way of the fastest thing near it: what streams past streams over its own edges, and what stands stays whole */
 export const SWEEPF = `${HEAD}float bayer(vec2 p) { ivec2 q = ivec2(p) & 3; int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5); return (float(m[q.y * 4 + q.x]) + 0.5) / 16.0; }
-void main() { vec3 me = textureLod(uA, vQ, 0.0).rgb; vec2 px = 1.0 / uSize, big = textureLod(uMost, gl_FragCoord.xy / (32.0 * vec2(textureSize(uMost, 0))), 0.0).xy; float bigL = length(big); if (bigL < ${LEAST}) { oC = vec4(me, 1.0); return; }
+void main() { vec3 me = textureLod(uA, vQ, 0.0).rgb; vec3 all = textureLod(uMost, gl_FragCoord.xy / (32.0 * vec2(textureSize(uMost, 0))), 0.0).xyz; vec2 px = 1.0 / uSize, big = all.xy; float bigL = length(big); if (bigL < ${LEAST}) { oC = vec4(me, 1.0); return; }
   float n = near_(vQ); vec2 own = went(vQ, n); float ownL = length(own), many = ceil(clamp(bigL * 0.4, 4.0, float(uN))); int N = int(many); vec3 s = me * (1.0 / many); float w = 1.0 / many, j = bayer(gl_FragCoord.xy) - 0.5;
+  // (where all there goes alike no thing can lie over another: the plain way, a fourth of the work)
+  if (all.z < max(1.5, 0.12 * bigL)) { s = vec3(0.0); for (int i = 0; i < N; i++) s += textureLod(uA, clamp(vQ + own * ((float(i) + 0.5 + j) / many - 0.5) * px, 0.0, 1.0), 0.0).rgb; oC = vec4(s / many, 1.0); return; }
   // (the looks along the fastest thing's way count only for what is really that fast, or for what is seen past me)
   for (int i = 0; i < N; i++) { bool mine = (i & 1) == 1 && ownL > ${LEAST}; float t = (float(i) + 0.5 + j) / many - 0.5; vec2 at = vQ + (mine ? own : big) * t * px; if (at.x < 0.0 || at.y < 0.0 || at.x > 1.0 || at.y > 1.0) continue;
     float o = near_(at), d = abs(t) * (mine ? ownL : bigL), l = length(went(at, o)), before = clamp((o - n) / max(0.04 * max(o, n), 1e-6) + 0.5, 0.0, 1.0), k = before * clamp(l * 0.5 - d + 1.0, 0.0, 1.0) + (1.0 - before) * clamp(ownL * 0.5 - d + 1.0, 0.0, 1.0);
