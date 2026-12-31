@@ -25,11 +25,12 @@ describe('who gets the film', () => {
     expect(filmFor('', true, () => ({ webgl: true, caveat: true }))).toBe(false);
     expect(filmFor('', true, () => ({ webgl: true, caveat: false, renderer: 'Google SwiftShader' }))).toBe(false);
   });
-  it('a tablet has it too (owner, 2026-12-31), if it can draw it; a phone keeps the page as it was, and no context is made to find out', () => {
+  it('a tablet and a phone have it too (owner, 2026-12-31), if they can draw it; a sliver of a window keeps the page as it was, and no context is made to find out', () => {
     expect(filmFor('', false, card, true)).toBe(true);
     expect(filmFor('', false, () => ({ webgl: true, caveat: true }), true)).toBe(false);
     expect(filmFor('?film=off', false, card, true)).toBe(false);
     expect(filmFor('', false, () => { throw new Error('asked'); })).toBe(false);
+    expect(read('src/about/film/wanted.ts')).toContain('!fine && (tabletFor(screen.width, screen.height, w) || phoneFor(screen.width, screen.height, w, h)) && !tired()');
   });
   it('the checks can pin it either way', () => {
     expect(filmFor('?film=on', false, () => { throw new Error('asked'); })).toBe(true);
@@ -379,13 +380,13 @@ describe('one ABOUT is shown', () => {
     expect(css).toContain('html.rvl-film #film { display: block; }');
     // every rule of the film's sheet is on the film's own names, or on a page that is the film
     for (const m of css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '').matchAll(/([^{};]+)\{[^{}]*\}/g))
-      for (const sel of m[1].trim().split(/,(?![^(]*\))/)) expect(sel.trim()).toMatch(/^(html\.rvl-film( |$)|\.film\b|\.f-|\.rvl-(calm|lite) )/);
+      for (const sel of m[1].trim().split(/,(?![^(]*\))/)) expect(sel.trim()).toMatch(/^(html\.rvl-film( |$)|html\.rvl-rim:not\(\.rvl-film\) |\.film\b|\.f-|\.rvl-(calm|lite) )/); // (rvl-rim: CONTACT, come to out of the film on a phone; tablet.ts, toTheRim)
   });
   it('a film that does not open gives way to it', () => {
     const at = entry.indexOf('if (film) {'), block = entry.slice(at, entry.indexOf('armPosterLock(', at));
     expect(block).toMatch(/try \{[\s\S]*mountFilm\(site, about\);\s*return;\s*\} catch \(e\) \{[\s\S]*classList\.remove\('rvl-film'\)/);
   });
-  it("three pointer-gated blocks, a tablet's: the finger's width of the row's buttons, its hands, and where the invitation stands on its side (about-film-framing.test.ts)", () => expect(css.match(/\(pointer:[^)]*\)/g)).toEqual(['(pointer: coarse)', '(pointer: coarse)', '(pointer: coarse)']));
+  it("five pointer-gated blocks: a tablet's three (the finger's width of the row's buttons, its hands, where the invitation stands on its side) and a phone's two, upright and on its side (about-film-framing.test.ts)", () => expect(css.match(/\(pointer:[^{]*/g)!.map((s) => s.trim())).toEqual(['(pointer: coarse)', '(pointer: coarse)', '(pointer: coarse) and (orientation: landscape)', '(pointer: coarse) and (orientation: portrait) and (max-width: 639px)', '(pointer: coarse) and (orientation: landscape) and (max-height: 499px)']));
 });
 
 describe('the two holograms are laid out seldom', () => {

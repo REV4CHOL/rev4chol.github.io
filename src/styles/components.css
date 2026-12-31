@@ -1329,6 +1329,8 @@ body.is-gliding > #grain, body.is-gliding > .scan-layer { display: none; }
 html.rvl-zoomed .rl-strip { touch-action: pinch-zoom; }
 html.rvl-zoomed-far .rl-strip, html.rvl-zoomed #floor,
 html.rvl-zoomed body.page-about { touch-action: auto; }
+/* (ABOUT's film: film.css has the page and the film take every touch; whoever comes in zoomed, from another page, is let out again) */
+html.rvl-zoomed.rvl-film, html.rvl-zoomed .film { touch-action: auto; }
 /* (Pixi writes `touch-action: none` on its canvas itself, inline: only !important reaches it; the wall's, and the old
    homepage's reel) */
 html.rvl-zoomed #floor canvas { touch-action: auto !important; }

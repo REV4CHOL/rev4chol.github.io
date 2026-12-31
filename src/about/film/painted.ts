@@ -44,13 +44,18 @@ export function roomsOf(creative: readonly string[], technical: readonly string[
   return out;
 }
 
-export interface PaintedWords { name: string; statement: string; banks: Record<Bank, string>; rooms: Partial<Record<SkillRoom, string>> }
-export const paintedWords = (name: string, about: AboutContent): PaintedWords => ({
+/** `small`: ON A PHONE the rooms' names would be painted 4 px high, too small to read: there they are the page's own words beside the picture (page.ts, film.css
+ *  .f-list) and not on the building as well, for nothing is said twice; and the two boards' letters stand higher on their boards. */
+export interface PaintedWords { name: string; statement: string; banks: Record<Bank, string>; rooms: Partial<Record<SkillRoom, string>>; small?: true }
+export const paintedWords = (name: string, about: AboutContent, small = false): PaintedWords => ({
   name: plain(name).toUpperCase(),
   statement: plain(about.statement),
   banks: { creative: plain(about.film.banks.creative).toUpperCase(), technical: plain(about.film.banks.technical).toUpperCase() },
-  rooms: roomsOf(about.skills.creative, about.skills.technical),
+  rooms: small ? {} : roomsOf(about.skills.creative, about.skills.technical),
+  ...(small ? { small } : {}),
 });
+/** How much higher than wide a board's letters are drawn on a phone: seen from over the roof all that stands is a third lower than it is wide, and the board has the room. */
+export const TALLER = 1.7;
 
 /* ------------------------------------------------------------------------------------------------- the faces -- */
 
@@ -132,7 +137,7 @@ const ROOM = 105, KEEP = 4;
 export const namePlace = (r: { u: number }): { from: number; to: number } => ({ from: r.u + KEEP, to: Math.min(r.u + ROOM, r.u < BELT.at ? BELT.at : Infinity) - KEEP });
 
 /** A word on a plane: the middle of its line, whether it stands on the side wall (its line then runs towards the train's head), its size and what its place has. */
-export interface Word { text: string; at: readonly [number, number, number]; side: boolean; size: number; gap: number; face: Face; colour: string; cls: number; body: number; place: Room }
+export interface Word { text: string; at: readonly [number, number, number]; side: boolean; size: number; /** its height, times */ tall?: number; gap: number; face: Face; colour: string; cls: number; body: number; place: Room }
 export function wordsOf(w: PaintedWords): Word[] {
   const out: Word[] = [], put = (text: string | undefined, rest: Omit<Word, 'text' | 'cls'>): void => { if (text) out.push({ text, cls: 2, ...rest }); };
   for (const r of SKILL_ROOMS) {
@@ -140,8 +145,9 @@ export function wordsOf(w: PaintedWords): Word[] {
     const wall = 264, { from, to } = namePlace(r), mid = (from + to) / 2, side = r.bank === 'technical', z = r.z + 4.6;
     put(w.rooms[r.id]?.toUpperCase(), { at: side ? [wall, mid, z] : [mid, wall, z], side, size: 6.6, gap: 0.05, face: 'room', colour: BONE, body: 5000 + r.group, place: { long: to - from, over: 5.5, under: 2.5 } });
   }
-  put(w.banks.creative, { at: [52, 268, 215.4], side: false, size: 13, gap: 0.1, face: 'board', colour: LIME, body: 5006, place: { long: 88, over: 11.3, under: 3.6 } });
-  put(w.banks.technical, { at: [268, 59, 215.4], side: true, size: 13, gap: 0.1, face: 'board', colour: LIME, body: 5006, place: { long: 102, over: 11.3, under: 3.6 } });
+  const tall = w.small ? { tall: TALLER } : {};
+  put(w.banks.creative, { at: [52, 268, 215.4], side: false, size: 13, ...tall, gap: 0.1, face: 'board', colour: LIME, body: 5006, place: { long: 88, over: 11.3, under: 3.6 } });
+  put(w.banks.technical, { at: [268, 59, 215.4], side: true, size: 13, ...tall, gap: 0.1, face: 'board', colour: LIME, body: 5006, place: { long: 102, over: 11.3, under: 3.6 } });
   put(w.statement, { at: [SIGN.X + 6, SIGN.Y - SIGN.len / 2, SIGN.Z - 11.6], side: true, size: 8.6, gap: 0.28, face: 'line', colour: BONE, body: 5007, place: { long: SIGN.len, over: 10, under: 5.5 } });
   return out;
 }
@@ -232,7 +238,7 @@ export function paintWords(head: Pick<Head, 'base' | 'fr'>, words: PaintedWords)
   }
   const solid = pieces.quads;
   for (const w of list) {
-    const { tile: t, res } = w, long = t.w / res, high = t.h / res, [x, y, z] = w.at, foot = z - (w.h0 / res) * 0.42 - w.down;
+    const { tile: t, res, tall = 1 } = w, long = t.w / res, high = (t.h / res) * tall, [x, y, z] = w.at, foot = z - ((w.h0 / res) * 0.42 + w.down) * tall;
     g.font = font(w.face, w.size); g.fillStyle = w.colour;
     w.chars.forEach((c, i) => g.fillText(c, t.x + w.xs[i], t.y + w.line));
     to.cls = w.cls; to.body = w.body;

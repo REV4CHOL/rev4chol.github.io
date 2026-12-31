@@ -5,7 +5,7 @@ import { stopScramble } from '../lib/scramble';
 import { armStamps } from '../lib/stamps';
 import type { AboutArt } from '../about/art-contract';
 import { armReveals, playEntrance } from '../about/entrance';
-import { filmWanted } from '../about/film/wanted';
+import { filmWanted, toTheRim } from '../about/film/wanted';
 import { capabilitiesFromTagline } from '../about/operator';
 import { rackKeepsCaps } from '../about/rack';
 import { tickerLine, tickerSets } from '../about/ticker';
@@ -18,11 +18,12 @@ import { hudYields } from '../shell/hud-yield';
 import { startPage } from '../shell/page';
 import '../styles/about.css';
 
-// ABOUT AS A FILM on a computer or a tablet that can draw it (owner, 2026-12-30: src/about/film/), this page everywhere else. Asked once,
+// ABOUT AS A FILM on a computer, a tablet or a phone that can draw it (owner, 2026-12-30: src/about/film/), this page everywhere else. Asked once,
 // before anything is painted; a film that cannot open gives way to this page.
 const film = filmWanted();
 const root = document.documentElement;
 root.classList.toggle('rvl-film', film);
+if (film) toTheRim(true);
 const filmPage = () => import('../about/film/page');
 
 // the visitor's place after a reload or Back (lib/keep-place.ts): armed before the boot builds the page
@@ -39,6 +40,7 @@ startPage(
       } catch (e) {
         console.warn('[revachol] the film did not open', e);
         root.classList.remove('rvl-film');
+        toTheRim(false);
       }
     }
     // the page is a fixed 1440px plate — zoom and window width scale it as

@@ -6,6 +6,7 @@ import { CUTS, type Cut } from './facts-cuts';
 import { city, dot, faceAt, head, himAt, house, nearest, rails } from './film-solids';
 import { openGaze } from '../src/about/film/gaze';
 import { CAP, DEEP, FACTS_AT, landsAt, LENS, MOST_LINES, NEXT, openRide, OUT, RIDE, strikeAt, TO_HOLE, type Ride } from '../src/about/film/facts-ride';
+import { fitsFor, HALF, handFrame, saysFor } from '../src/about/film/framing';
 import { factsHtml } from '../src/about/film/words';
 import cityPlan from '../src/works/overseer/city.json';
 import { advance, resting, setOut, still, type Way } from '../src/about/film/plan';
@@ -83,6 +84,27 @@ describe('the facts stand whole, whatever they say', () => {
 
 /** a letter's own height on the picture, px of 1080 */
 const tall = (R: Ride, i: number): number => (Math.hypot(R.bones[i * 16 + 1], R.bones[i * 16 + 5], R.bones[i * 16 + 9]) * CAP * LENS) / R.bones[i * 16 + 11];
+
+describe('on a phone, whose small words are written larger (framing.ts, saysFor)', () => {
+  for (const [w, h, top, ends] of [[390, 664, 132, 0], [430, 739, 132, 0], [360, 620, 132, 0], [375, 548, 132, 0], [320, 548, 132, 0], [844, 342, 52, 59], [780, 320, 52, 0], [667, 325, 52, 0]] as const) it(`${w} x ${h}: each line and its small word inside the window and clear of the others, and never over his face`, () => {
+    const f = handFrame(w, h, top, { ends, bar: 0 }), fits = fitsFor(w, h, f, [w < h ? 88 : 0]), focal = h / 2 / HALF / fits[FACTS_AT].wide, says = saysFor(fits, f, FACTS_AT), c = CUTS.today, R = openRide(c.lines, c.glyphs), half = w / 2 / focal; expect(says).toBeGreaterThan(1); R.fit(half, says, fits[FACTS_AT].wide);
+    // (px from the middle of the window, through the lens as it is swung for it)
+    const to = [...lookOf(S.yaw + fits[FACTS_AT].yaw, S.pitch + fits[FACTS_AT].pitch)], over = norm(cross(to, [0, 1, 0])), rise = cross(over, to), on = (p: ArrayLike<number>): V => { const d = AXES.map((i) => right[i] * p[0] + up[i] * p[1] + ahead[i] * p[2]), z = dot(d, to); return [(dot(d, over) / z) * focal, -(dot(d, rise) / z) * focal]; };
+    for (let i = 9; i > 0; i--) moment(R, 10 - i * 0.05, 1);
+    let edge = 1e9, high = 1e9, low = 1e9, words = 1e9, lines = 1e9, own = 1e9, free = 1e9, said = 1e9, least = 1e9;
+    for (let t = 10; t < 10 + LAP_SECS; t += t % LAP_SECS > 50 || t % LAP_SECS < 24 ? 0.1 : 0.5) {
+      moment(R, t, t % LAP_SECS > 50 || t % LAP_SECS < 24 ? 0.1 : 0.5); const H = [0, 8].map((b) => face.slice(b, b + 8)).filter((B) => B.every((p) => p[2] > 20)).map((B) => hull(B.map(on)));
+      const letters = c.glyphs.map((_, i) => hull(corners(R, c, i).map(on))), W = c.lines.map((_, l) => (R.line.word[l] < 0.05 ? null : hull(wordBox(R, c, l).map(on))));
+      for (const P of [...letters, ...W]) if (P) for (const p of P) { edge = Math.min(edge, w / 2 - Math.abs(p[0])); high = Math.min(high, h / 2 + p[1] - top); low = Math.min(low, h / 2 - p[1] - f.foot); }
+      for (const q of letters) for (const g of H) free = Math.min(free, apart(q, g));
+      W.forEach((A, l) => { if (!A) return; for (const g of H) said = Math.min(said, apart(A, g)); W.forEach((B, k) => { if (B && k > l) words = Math.min(words, apart(A, B)); }); c.glyphs.forEach((g, i) => { if (R.line.word[g.line] < 0.05) return; if (g.line === l) own = Math.min(own, apart(A, letters[i])); else lines = Math.min(lines, apart(A, letters[i])); }); });
+      if (t > 40 && t < 45) c.glyphs.forEach((_, i) => (least = Math.min(least, (Math.hypot(R.bones[i * 16 + 1], R.bones[i * 16 + 5], R.bones[i * 16 + 9]) * CAP * focal) / R.bones[i * 16 + 11])));
+    }
+    expect(edge, 'the sides').toBeGreaterThan(ends + (w < 340 ? 3 : 5)); expect(high, 'the header').toBeGreaterThan(16); expect(low, 'the row').toBeGreaterThan(4);
+    expect(free, 'his face').toBeGreaterThan(5); expect(said, 'his face and a small word').toBeGreaterThan(10); expect(least, 'a letter, px').toBeGreaterThan(12);
+    expect(words, 'two small words').toBeGreaterThan(20); expect(lines, 'a small word and another line').toBeGreaterThan(-4); expect(own, 'a small word and its line').toBeGreaterThan(-7); // (of a letter's whole box, its tail and what stands over it counted: the drawn ones are clear)
+  }, 60000);
+});
 
 describe('the picture the owner chose', () => {
   it('stands on its three rounds: the longest line nearest and largest, the year no smaller than a year can be read', () => {
