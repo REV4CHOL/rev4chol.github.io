@@ -125,7 +125,7 @@ export function hangsOn(w: Way, upright: boolean, phone?: Frame['phone'], wide =
 
 /* ------------------------------------------------------------------------------------ the lens as it is now -- */
 
-/** A turn of the screen takes this long to glide to the other framing, s (at once with MOTION OFF). */
+/** A turn of the screen takes this long to glide to the other framing, s. */
 export const GLIDE = 0.6;
 export interface Lens { /** px of the window a unit of its tangent */ focal: number; yaw: number; pitch: number }
 export interface Framing {
@@ -139,10 +139,10 @@ export interface Framing {
   /** No glide: what is asked for is there (the checks' own pictures). */
   settle(): void;
 }
-export function openFraming(calm: boolean): Framing {
+export function openFraming(): Framing {
   let fits: readonly Fit[] | null = null, from: Lens | null = null, began = 0, last: Lens | null = null;
   return {
-    set(list, clock) { from = list && last && !calm ? last : null; began = clock; fits = list; if (!list) last = null; },
+    set(list, clock) { from = list ? last : null; began = clock; fits = list; if (!list) last = null; },
     at(place, whole, gone, clock, leapt) {
       if (!fits) return null;
       const out = smooth(clamp(gone * 2)), f = between(leapt ?? fitAt(fits, place), PLAIN, out);

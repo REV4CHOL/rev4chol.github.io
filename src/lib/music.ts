@@ -1,5 +1,5 @@
 /** MUSIC (owner: one track on every page and every section, continuous, never restarting; its own MUS button between
- *  SFX and MTN; a film starting on a film page stops it until the next section or page (it was the WATCH button
+ *  SFX; a film starting on a film page stops it until the next section or page (it was the WATCH button
  *  until the owner abolished the button, 2026-11-24); a loading screen never interrupts it).
  *  The site's pages are separate documents, so the track's place is carried across each navigation in
  *  sessionStorage — the time it was at and the clock then — and the next page seeks to where the track would be

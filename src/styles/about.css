@@ -22,7 +22,6 @@ html.rvl-film .about-main > :not(#film) { display: none; }
 
 @keyframes a-caret-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 .a-caret { display: inline-block; margin-left: 6px; animation: a-caret-blink 1.1s steps(1) infinite; }
-.rvl-calm .a-caret { animation: none; }
 
 /* -------------------------------------------------------------- hero -- */
 
@@ -95,8 +94,7 @@ html.rvl-film .about-main > :not(#film) { display: none; }
   97% { transform: translate(-4px, 1px) skewX(2deg); }
   100% { transform: none; }
 }
-.rvl-calm .a-name-stack, .rvl-lite .a-name-stack { animation: none; } /* (.rvl-lite: lib/quality.ts's weak-machine tier) */
-.rvl-calm .a-name::before, .rvl-calm .a-name::after,
+.rvl-lite .a-name-stack { animation: none; } /* (.rvl-lite: lib/quality.ts's weak-machine tier) */
 .rvl-lite .a-name::before, .rvl-lite .a-name::after { display: none; }
 .a-statement { /* (a running line: the text voice, Source Serif 4, upright: owner, 2026-11-25; see tokens.css) */
   margin: 26px 0 0; font-family: var(--f-text); font-weight: 400; font-variation-settings: 'opsz' 20;
@@ -121,7 +119,7 @@ html.rvl-film .about-main > :not(#film) { display: none; }
 }
 .a-reticle i:nth-child(3) { width: 178%; aspect-ratio: 1; opacity: 0.5; }
 @keyframes a-reticle-spin { to { rotate: 360deg; } }
-.rvl-calm .a-reticle i, .rvl-lite .a-reticle i { animation: none; }
+.rvl-lite .a-reticle i { animation: none; }
 
 /* THE PORTRAIT AS IT IS (owner, 2026-11-25: "remove the effect on the picture in about section"): the owner's
    photograph, plain, in colour. The frame is the sized element (width from the column, height from the 4:5 ratio, held
@@ -191,7 +189,7 @@ html.rvl-film .about-main > :not(#film) { display: none; }
 
 /* the tagline's roles on two rows running opposite ways (pages/about.ts, fillTicker): the first filled, the second an
    outline and dimmer. Each row is a run of whole sets and a lap moves it by one, so the loop has no seam. It runs at
-   every tier; it stands still with MOTION OFF and while it is off the screen. */
+   every tier; it stands still while it is off the screen. */
 .a-ticker {
   position: relative; overflow: hidden; padding: 20px 0 18px; display: grid; gap: 12px;
   border-top: 1px solid rgba(200, 255, 0, 0.3); background: rgba(10, 10, 18, 0.7);
@@ -213,8 +211,6 @@ html.rvl-film .about-main > :not(#film) { display: none; }
 }
 @keyframes a-ticker-run { to { translate: calc(-100% / var(--sets, 4)) 0; } }
 .a-ticker.is-off .a-ticker-row { animation-play-state: paused; }
-.rvl-calm .a-ticker-row { animation: none; }
-.rvl-calm .a-ticker-row + .a-ticker-row { translate: calc(-50% / var(--sets, 4)) 0; } /* (half a set along: the same words never stand in two columns) */
 
 /* -------------------------------------------------- calibration bars -- */
 
@@ -227,7 +223,7 @@ html.rvl-film .about-main > :not(#film) { display: none; }
   translate: -100% 0; animation: a-cal-sweep 7s linear infinite;
 }
 @keyframes a-cal-sweep { to { translate: 100% 0; } }
-.rvl-calm .a-cal-bars::after, .rvl-lite .a-cal-bars::after { display: none; }
+.rvl-lite .a-cal-bars::after { display: none; }
 
 /* ---------------------------------------------------------- sections -- */
 
@@ -413,20 +409,20 @@ html.rvl-film .about-main > :not(#film) { display: none; }
 /* THE HERO COMES IN once the loading screen has faded (about/entrance.ts): `is-wait` holds the pieces back, `is-in`
    plays them, and both leave <main> at the end, so the page rests on the rules above. Clip-path, opacity and translate
    only, stepped at about 12 a second: no box changes its size. The photo stands from the first paint and nothing here
-   names it: the ticks draw outside its corners. It plays at every tier; with MOTION OFF nothing waits. */
-html:not(.rvl-calm) .is-wait :is(.a-orrery, .a-status, .a-name-stack, .a-statement, .a-subj-tag, .a-callout) { opacity: 0; }
-html:not(.rvl-calm) .is-wait .a-portrait figcaption { visibility: hidden; }
-html:not(.rvl-calm) .is-wait .a-portrait::after {
+   names it: the ticks draw outside its corners. It plays at every tier. */
+.is-wait :is(.a-orrery, .a-status, .a-name-stack, .a-statement, .a-subj-tag, .a-callout) { opacity: 0; }
+.is-wait .a-portrait figcaption { visibility: hidden; }
+.is-wait .a-portrait::after {
   clip-path: polygon(0 0, 20px 0, 20px 20px, 0 20px, 0 calc(100% - 20px), 20px calc(100% - 20px), 20px 100%, calc(100% - 20px) 100%, calc(100% - 20px) calc(100% - 20px), 100% calc(100% - 20px), 100% 20px, calc(100% - 20px) 20px, calc(100% - 20px) 0);
 }
-html:not(.rvl-calm) .is-in .a-name-stack { animation: a-in-rise 0.5s steps(6) both; }
-html:not(.rvl-calm) .is-in .a-statement { animation: a-in-fade 0.2s steps(2) 0.4s both; }
-html:not(.rvl-calm) .is-in .a-portrait::after { animation: a-in-ticks 0.5s steps(6) 0.5s both; }
-html:not(.rvl-calm) .is-in .a-portrait figcaption { animation: a-in-see 0.1s steps(1) 0.75s both; }
-html:not(.rvl-calm) .is-in .a-subj-tag { animation: a-in-fade 0.4s steps(4) 0.85s both; }
-html:not(.rvl-calm) .is-in .ac-line { animation: a-in-draw 0.3s steps(4) calc(var(--d, 0ms) + 0.75s) both; }
-html:not(.rvl-calm) .is-in .ac-line + span { animation: a-in-draw 0.3s steps(4) calc(var(--d, 0ms) + 1s) both; }
-html:not(.rvl-calm) .is-in .a-orrery { animation: a-in-fade 0.7s steps(8) 1.2s both; }
+.is-in .a-name-stack { animation: a-in-rise 0.5s steps(6) both; }
+.is-in .a-statement { animation: a-in-fade 0.2s steps(2) 0.4s both; }
+.is-in .a-portrait::after { animation: a-in-ticks 0.5s steps(6) 0.5s both; }
+.is-in .a-portrait figcaption { animation: a-in-see 0.1s steps(1) 0.75s both; }
+.is-in .a-subj-tag { animation: a-in-fade 0.4s steps(4) 0.85s both; }
+.is-in .ac-line { animation: a-in-draw 0.3s steps(4) calc(var(--d, 0ms) + 0.75s) both; }
+.is-in .ac-line + span { animation: a-in-draw 0.3s steps(4) calc(var(--d, 0ms) + 1s) both; }
+.is-in .a-orrery { animation: a-in-fade 0.7s steps(8) 1.2s both; }
 @keyframes a-in-rise { from { clip-path: inset(100% -40px -40px -40px); } to { clip-path: inset(-40px); } }
 @keyframes a-in-slide { from { opacity: 0; translate: -24px 0; } to { opacity: 1; translate: 0 0; } }
 @keyframes a-in-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -440,20 +436,18 @@ html:not(.rvl-calm) .is-in .a-orrery { animation: a-in-fade 0.7s steps(8) 1.2s b
 
 /* --------------------------------------------------- reveals on scroll -- */
 
-/* once each, as they come into view (about/entrance.ts sets data-reveal, lib/stamps.ts sets .in); with MOTION OFF
-   nothing is held back */
-html:not(.rvl-calm) [data-reveal='wait'] .a-cal-bars i { clip-path: inset(0 100% 0 -1px); }
+/* once each, as they come into view (about/entrance.ts sets data-reveal, lib/stamps.ts sets .in) */
+[data-reveal='wait'] .a-cal-bars i { clip-path: inset(0 100% 0 -1px); }
 [data-reveal='in'] .a-cal-bars i { clip-path: inset(0 -1px); transition: clip-path 0.34s steps(4) calc(var(--i, 0) * 70ms); }
-html:not(.rvl-calm) [data-reveal='wait'] .a-lead-w { opacity: 0.16; }
+[data-reveal='wait'] .a-lead-w { opacity: 0.16; }
 [data-reveal='in'] .a-lead-w { transition: opacity 0.17s steps(2) calc(var(--i, 0) * var(--w, 40ms) + 0.15s); }
-html:not(.rvl-calm) dd[data-reveal='wait'] > span { clip-path: inset(-8px 100% -8px -8px); }
+dd[data-reveal='wait'] > span { clip-path: inset(-8px 100% -8px -8px); }
 dd[data-reveal='in'] > span { clip-path: inset(-8px); transition: clip-path 0.42s steps(5) calc(var(--d, 0ms) + 0.2s); }
 [data-reveal='in'].a-skill-head { animation: a-plate-flick 0.42s steps(1) calc(var(--d, 0ms) + 0.1s) 1; }
-.rvl-calm [data-reveal='in'].a-skill-head { animation: none; }
 @keyframes a-plate-flick { 0% { opacity: 0.3; } 20% { opacity: 1; } 50% { opacity: 0.5; } 70%, 100% { opacity: 1; } }
 /* the rack: a cartridge slides in from the left on its stamp, then its dotted meter fills */
-html:not(.rvl-calm) .a-bar[data-stamp]:not(.in) { translate: -24px 0; }
-html:not(.rvl-calm) .a-bar[data-stamp]:not(.in) .a-bar-rail { clip-path: inset(0 100% 0 0); }
+.a-bar[data-stamp]:not(.in) { translate: -24px 0; }
+.a-bar[data-stamp]:not(.in) .a-bar-rail { clip-path: inset(0 100% 0 0); }
 .a-bar[data-stamp].in .a-bar-rail { clip-path: inset(0); transition: clip-path 0.5s steps(6) calc(var(--d, 0ms) + 0.25s); }
 
 /* -------------------------------------------------------------- phone -- */

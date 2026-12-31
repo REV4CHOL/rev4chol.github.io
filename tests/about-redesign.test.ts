@@ -78,8 +78,7 @@ describe('ABOUT: the roles ticker', () => {
     expect(html).toContain('<p class="visually-hidden" id="a-roles"></p>');
     expect(page).toContain("document.getElementById('a-roles')!.textContent = site.tagline;");
   });
-  it('it stands still with MOTION OFF and off the screen; no tier stops it', () => {
-    expect(css).toContain('.rvl-calm .a-ticker-row { animation: none; }');
+  it('it stands still off the screen; no tier stops it', () => {
     expect(css).toContain('.a-ticker.is-off .a-ticker-row { animation-play-state: paused; }');
     expect(css).not.toMatch(/\.rvl-lite[^{]*a-ticker/);
   });
@@ -90,13 +89,9 @@ describe('ABOUT: the entrance and the reveals', () => {
   /** each rule of the block as [selector, body], the comments and the keyframes' own steps left out */
   const rules = [...motion.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/^([^@}\s][^{]*)\{([^}]*)\}/gm)].map((m) => [m[1].trim(), m[2]]);
 
-  it('what is held back is held back only with motion on: MOTION OFF shows the page in its final place', () => {
-    const held = rules.filter(([s]) => /\.is-wait|\.is-in|'wait'|:not\(\.in\)/.test(s));
-    expect(held.length).toBeGreaterThan(12);
-    for (const [s] of held) expect(s, s).toMatch(/^html:not\(\.rvl-calm\) /);
-    const entrance = read('src/about/entrance.ts');
-    expect(entrance).toContain("if (reducedMotion() || typeof IntersectionObserver === 'undefined') return;");
-    expect(entrance.slice(entrance.indexOf('export function playEntrance'))).toMatch(/^[^\n]*\n {2}if \(reducedMotion\(\)\) return;/);
+  it('the pieces wait, step in and are revealed by these rules; without an observer nothing is held back', () => {
+    expect(rules.filter(([s]) => /\.is-wait|\.is-in|'wait'|:not\(\.in\)/.test(s)).length).toBeGreaterThan(12);
+    expect(read('src/about/entrance.ts')).toContain("if (typeof IntersectionObserver === 'undefined') return;");
   });
   it('nothing in it sizes a box: clip-path, opacity, translate and visibility only', () => {
     for (const [s, body] of rules) {

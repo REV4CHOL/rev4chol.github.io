@@ -1,7 +1,7 @@
 /**
  * The site's Content-Security-Policy (security review 2026-10-07). GitHub Pages lets a site send no headers of its
  * own, so the policy rides in a <meta> at the head of every page, put there at build time (vite.config.ts). Each
- * page's own inline scripts (the calm-mode class, the stale-deploy self-heal, the music boot) are allowed by their
+ * page's own inline scripts (the stale-deploy self-heal, the music boot) are allowed by their
  * sha256, worked out from the built page itself, so an edit to one can never outrun its hash.
  *
  * What each source is for:

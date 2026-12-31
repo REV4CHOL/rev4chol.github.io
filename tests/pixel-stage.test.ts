@@ -69,8 +69,7 @@ describe('what the file may touch', () => {
     expect(src).not.toContain('setOnAsset');
     expect(src).not.toContain('setPicT');
   });
-  it('stillness is the MOTION switch, never the system flag', () => {
-    expect(src).toContain('reducedMotion()');
+  it('never the system flag: the site always moves', () => {
     expect(src).not.toContain('prefers-reduced-motion');
   });
 });

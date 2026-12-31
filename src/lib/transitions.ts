@@ -1,5 +1,4 @@
 import gsap from 'gsap';
-import { reducedMotion } from './env';
 import { music } from './music';
 import { samePage } from './page-path';
 import { sound } from './sound';
@@ -30,8 +29,7 @@ export const isLeaving = (): boolean => leaving;
 export function leaveTo(href: string): void {
   if (leaving) return;
   leaving = true;
-  const wipe = ensureWipe();
-  const slices = wipe.querySelectorAll('.wipe-slice');
+  const slices = ensureWipe().querySelectorAll('.wipe-slice');
   sound.whoosh();
   music.leave(); // (its place saved; it plays to the last moment — the next page's head boot picks it up there)
   void fetch(href, { credentials: 'same-origin' }).catch(() => { /* a warm cache is a bonus, not a need */ }); // the destination's HTML into the cache under the wipe: the navigation, and the music's return, without the wait
@@ -49,9 +47,7 @@ export function leaveTo(href: string): void {
   const rescue = () => {
     if (document.hidden) { document.addEventListener('visibilitychange', shownAgain); return; }
     leaving = false;
-    gsap.killTweensOf(wipe);
     gsap.killTweensOf(slices);
-    wipe.style.opacity = '';
     gsap.set(slices, { xPercent: -101 });
   };
   t = window.setTimeout(rescue, 4000);
@@ -59,11 +55,6 @@ export function leaveTo(href: string): void {
     clearTimeout(t);
     document.removeEventListener('visibilitychange', shownAgain);
   }, { once: true });
-  if (reducedMotion()) {
-    gsap.set(slices, { xPercent: 0 });
-    gsap.fromTo(wipe, { opacity: 0 }, { opacity: 1, duration: 0.2, onComplete: () => { location.href = href; } });
-    return;
-  }
   gsap.to(slices, {
     xPercent: 0,
     duration: 0.3,
@@ -94,7 +85,6 @@ export function initTransitions(): void {
   window.addEventListener('pageshow', (e) => {
     if (e.persisted && wipeEl) {
       leaving = false;
-      wipeEl.style.opacity = '';
       gsap.set(wipeEl.querySelectorAll('.wipe-slice'), { xPercent: -101 });
     }
   });

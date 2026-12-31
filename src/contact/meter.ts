@@ -29,7 +29,7 @@ export function meterLevels(step: number, seed: number, n: number, push: number,
   return out;
 }
 
-/** The meter at rest (MOTION OFF, no loop): the seeded skyline the page has always had, on the eight levels. The same
+/** The meter at rest (until it first comes into view): the seeded skyline the page has always had, on the eight levels. The same
  *  draws as before: the four that used to scatter the plus marks, then two a bar, the first its height. */
 export function restLevels(n: number): Uint8Array {
   const rand = mulberry32(METER_SEED), out = new Uint8Array(n);

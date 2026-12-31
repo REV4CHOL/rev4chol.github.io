@@ -6,14 +6,13 @@
  *  picture, a px a dot, made again ten times a second, and the hole's sprite shows that one instead of its cut of the sheet.
  *  How solid a dot is comes from the sheet alone and never changes: nothing shows through the hole.
  *
- *  AT FULL ONLY. The others fetch nothing and keep the still one, as does everyone under MOTION OFF. It has a time of its own
+ *  AT FULL ONLY. The others fetch nothing and keep the still one. It has a time of its own
  *  that starts where the still one stands and goes on only where it may: so there is no jump as its numbers come, as he comes
  *  into sight, as a film is done or as the tier changes.
  *
  *  ONE FOR THE ENGINE, as the ring is (overseer/ring.ts). */
 import { BufferImageSource, Container, Geometry, GlProgram, Mesh, Rectangle, RendererType, RenderTexture, Shader, Texture, UniformGroup } from 'pixi.js';
 import type { Application, Sprite, WebGLRenderer } from 'pixi.js';
-import { reducedMotion } from '../../lib/env';
 import { quality } from '../../lib/quality';
 import { discNumbers, staysUp } from '../designs';
 import { onEngineEnd } from '../engine';
@@ -85,8 +84,8 @@ void main() {
 }`;
 
 export interface Disc {
-  /** Puts the hole as it is now into its sprite. `calm`: MOTION OFF; `halt`: nothing moves now (a film is awake). */
-  tick(dtMs: number, hole: Sprite, view: ViewRect, calm: boolean, halt: boolean): void;
+  /** Puts the hole as it is now into its sprite. `halt`: nothing moves now (a film is awake). */
+  tick(dtMs: number, hole: Sprite, view: ViewRect, halt: boolean): void;
   /** how far round, 0..1, how often it has been painted, and does the sprite show it (the proofs' probe) */
   state(): { turned: number; painted: number; shown: boolean };
 }
@@ -109,7 +108,7 @@ function build(app: Application, dots: Texture): Disc {
     if (!drawn) { drawn = drawnOf(app, dots); drawn.draw(0); }
     return drawn;
   }
-  if (!asked && quality.tier() === 2 && !reducedMotion()) warm(); // (so under the loading screen, not in the middle of a drag)
+  if (!asked && quality.tier() === 2) warm(); // (so under the loading screen, not in the middle of a drag)
   async function ask(): Promise<void> {
     asked = true;
     try {
@@ -147,13 +146,12 @@ function build(app: Application, dots: Texture): Disc {
 
   return {
     state: () => ({ turned, painted, shown: stands }),
-    tick(dtMs, hole, view, calm, halt) {
+    tick(dtMs, hole, view, halt) {
       const w = (W / 2) * hole.scale.x, h = (H / 2) * hole.scale.y;
       const seen = hole.x + w > view.x && hole.x - w < view.x + view.w && hole.y + h > view.y && hole.y - h < view.y + view.h;
-      const goes = quality.tier() === 2 && !calm && !halt && seen;
+      const goes = quality.tier() === 2 && !halt && seen;
       if (goes && !asked) void ask();
-      if (calm) { turned = 0; stands = false; } // (the still one; and from there on again)
-      else if (drawn && fed) {
+      if (drawn && fed) {
         if (goes && stands) { turned = (turned + dtMs / 1000 / TURN) % 1; waited += dtMs; }
         // (what went with a lost card comes back at any tier)
         if (stands ? goes && waited >= 1000 / PAINTS - 1 : goes || turned > 0) {

@@ -5,7 +5,7 @@ import { NAV, stubPage, wheel, type GlidePage } from './glide-dom';
 
 /** SCROLLING UP ON ABOUT LEADS NOWHERE (owner, 2026-12-30: "About page: Abolish the scroll up to revert back to WORK station"): not in the PC's film, not
  *  on the page phones and tablets have. The header's WORK, and the browser's own Back, are the ways back. The page's end still leads on. */
-vi.mock('../src/lib/env', () => ({ finePointer: () => true, reducedMotion: () => false }));
+vi.mock('../src/lib/env', () => ({ finePointer: () => true }));
 vi.mock('../src/lib/music', () => ({ music: { leave: () => {} } }));
 vi.mock('../src/lib/sound', () => ({ sound: { whoosh: () => {} } }));
 vi.mock('../src/lib/transitions', () => ({ leaveTo: () => {} }));

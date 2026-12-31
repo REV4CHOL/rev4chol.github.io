@@ -58,7 +58,6 @@ export class PanController {
   constructor(
     private el: HTMLElement,
     private bounds: Bounds,
-    private inertia = true,
     private zoomHost?: ZoomHost,
     /** The visitor's hand takes the wall (the main press, a wheel, a trackpad's pinch, an arrow key), told before the
      *  wall's place is read: whoever is gliding `pos` stops it here. A glide left running rewrote `pos` under the
@@ -266,7 +265,7 @@ export class PanController {
     this.lastGestureDist += Math.hypot(dx, dy);
     // dt < 4ms means two samples from (near) the same instant — a velocity read there
     // is noise; keep the previous sample instead. The cap bounds whatever remains.
-    if (this.inertia && dt >= 4) {
+    if (dt >= 4) {
       let vx = (dx / dt) * 16;
       let vy = (dy / dt) * 16;
       const mag = Math.hypot(vx, vy);

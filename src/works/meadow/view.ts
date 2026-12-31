@@ -13,13 +13,12 @@
 import { Assets, Container, Geometry, Mesh, Rectangle, RendererType, RenderTexture, Sprite, Texture } from 'pixi.js';
 import type { Application, Shader, WebGLRenderer } from 'pixi.js';
 import { gsap } from 'gsap';
-import { reducedMotion } from '../../lib/env';
 import { quality } from '../../lib/quality';
 import { design, MEADOW } from '../designs';
 import { lost, onEngineEnd } from '../engine';
 import { slabPlace, type Carpet } from '../slab';
 import { groundShader, quadShader, setUniform } from './light';
-import { DAY, FPS, H, LP, MARK, movers, OX, OY, standing, STILL, W, type Loop, type Mover } from './plan';
+import { DAY, FPS, H, LP, MARK, movers, OX, OY, standing, W, type Loop, type Mover } from './plan';
 import scene from './scene.json';
 
 /** On a machine at LITE (lib/quality.ts) every second picture of the day is left out: six a second. 1 plays it whole. */
@@ -96,7 +95,6 @@ interface Drawn {
 let drawn: Drawn | false | null = null;
 
 function frameNow(): number {
-  if (reducedMotion()) return STILL;
   const f = Math.floor((clock * FPS) / 1000) % DAY;
   return quality.tier() > 0 ? f : f - (f % LITE_EVERY);
 }
@@ -134,7 +132,7 @@ export function mountMeadow(app: Application, worldC: Container, carpet: Carpet,
     layer.addChild(d.quad);
     if (atHand) return;
     d.quad.alpha = 0;
-    gsap.to(d.quad, { alpha: 1, duration: reducedMotion() ? 0 : 0.35 });
+    gsap.to(d.quad, { alpha: 1, duration: 0.35 });
   }
 
   return {
@@ -143,7 +141,7 @@ export function mountMeadow(app: Application, worldC: Container, carpet: Carpet,
     state: () => ({ stands: here !== null, frame: here?.shown ?? -1 }),
     tick(dtMs, view) {
       if (!here) return;
-      if (!reducedMotion()) clock = (clock + Math.min(dtMs, 250)) % ((DAY * 1000) / FPS);
+      clock = (clock + Math.min(dtMs, 250)) % ((DAY * 1000) / FPS);
       const s = worldC.scale.x || 1;
       setUniform(here.quad.shader!, 'uPx', Math.max(1, unit * s * app.renderer.resolution));
       const x = box.x + layer.x - place.x, y = box.y + layer.y - place.y; // (its own place too: it rides the floor's flights)

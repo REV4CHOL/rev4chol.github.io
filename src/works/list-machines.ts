@@ -38,8 +38,6 @@ export interface DrawState {
   held: boolean;
   /** where on the canvas the pointer is, in the city's pixels, or null */
   look: [number, number] | null;
-  /** one still frame: no breath, no float */
-  still: boolean;
 }
 export interface Machines {
   layout(s: Stage): void;
@@ -191,7 +189,7 @@ export function paintNoSignal(g: CanvasRenderingContext2D, x: number, y: number,
 /* ------------------------------------------------------------------ rigs -- */
 
 export interface RigPart { obj: Object3D; base: Vector3; boom: Vector3 }
-export interface Ctx { t: number; f: number; open: number; still: boolean; cue: number; films: MachineFilm[]; look: [number, number] | null; rig: Rig }
+export interface Ctx { t: number; f: number; open: number; cue: number; films: MachineFilm[]; look: [number, number] | null; rig: Rig }
 /** A machine: its parts round a pivot, where each sits and where it floats to, its callouts, and its own motion. */
 export class Rig {
   readonly group = new Group();
@@ -341,13 +339,13 @@ export function buildLut(k: Kit): Rig {
   r.spin.add(scan);
   r.calls = [{ text: CALLOUTS.lut[0], obj: voxels[voxels.length - 1].m }, { text: CALLOUTS.lut[1], obj: scan }];
   let tinted = '';
-  r.motion = ({ t, open, still, cue, films }) => {
+  r.motion = ({ t, open, cue, films }) => {
     const accent = films[cue]?.accent ?? '#C8FF00';
     if (accent !== tinted) {
       tinted = accent;
       for (const v of voxels) setTones(v.m.material as ShaderMaterial, tonesOf(lutColor(v.i, v.j, v.kk, n, accent)));
     }
-    r.spin.rotation.y = still ? 0.35 : 0.35 + t * 0.18;
+    r.spin.rotation.y = 0.35 + t * 0.18;
     const span = 1.5 * g * 2 + 6 * 3 * open;
     scan.position.set(0, -span / 2 + span * scanAt(t), 0);
   };
@@ -462,12 +460,12 @@ export function buildFlatbed(k: Kit, nFilms: number): Rig {
     pos.needsUpdate = uv.needsUpdate = true;
     strip.boundingBox = strip.boundingSphere = null; // (what it was measured by belongs to the shape before)
   };
-  r.motion = ({ t, f, open, still, cue, films }) => {
-    platters.forEach((p, i) => { p.rotation.y = still ? 0.9 * i : t * spin[i]; });
+  r.motion = ({ t, f, open, cue, films }) => {
+    platters.forEach((p, i) => { p.rotation.y = t * spin[i]; });
     const s0 = sAt.clone().setY(sAt.y + 6 * open);
-    blade.position.set(s0.x, s0.y + 2 + 3 + bladeAt(still ? 4 : f) * 6, s0.z);
+    blade.position.set(s0.x, s0.y + 2 + 3 + bladeAt(f) * 6, s0.z);
     if (open !== laidAt) { laidAt = open; lay(open, s0); }
-    (((film.material as ShaderMaterial).uniforms.uScroll.value) as Vector2).set(1 / Math.max(1, nFilms), -((still ? 0 : filmRunAt(f)) / 24) / Math.max(1, nFilms));
+    (((film.material as ShaderMaterial).uniforms.uScroll.value) as Vector2).set(1 / Math.max(1, nFilms), -(filmRunAt(f) / 24) / Math.max(1, nFilms));
     if (cue !== shown) {
       shown = cue;
       ((screen.material as ShaderMaterial[])[F.pz].uniforms.uRect.value as Vector4).set(...k.rect(films.length ? cue : films.length));
@@ -535,9 +533,7 @@ export function looseFor(k: Kit, side: 'left' | 'right', films: number): Omit<Lo
 
 /* ---------------------------------------------------------------- build -- */
 
-/** `onFrame`: a film's frame has come in (with motion off nothing else would draw it: the screens kept their NO SIGNAL
- *  bars until a film was pointed at). */
-export function createMachines(canvas: HTMLCanvasElement, films: MachineFilm[], session: string, onFrame: () => void): Machines | null {
+export function createMachines(canvas: HTMLCanvasElement, films: MachineFilm[], session: string): Machines | null {
   let renderer: WebGLRenderer;
   try {
     renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'low-power' });
@@ -624,7 +620,6 @@ export function createMachines(canvas: HTMLCanvasElement, films: MachineFilm[], 
       atlasG.putImageData(d, cell.x, cell.y);
       atlas.needsUpdate = true;
       paintFrame(i); strip.needsUpdate = true;
-      onFrame();
     })).catch(() => { /* the cell keeps NO SIGNAL */ });
   });
 
@@ -660,7 +655,7 @@ export function createMachines(canvas: HTMLCanvasElement, films: MachineFilm[], 
     for (const t of [0, 7.5, 15, 22.5, 30, 37.5, 45, 52.5]) {
       r.group.position.set(0, 0, 0); r.group.scale.setScalar(1);
       r.place(1);
-      r.motion({ t, f: Math.round(t * 12), open: 1, still: false, cue: 0, films, look: null, rig: r });
+      r.motion({ t, f: Math.round(t * 12), open: 1, cue: 0, films, look: null, rig: r });
       r.group.updateMatrixWorld(true);
       r.group.traverse((o) => {
         if (!(o instanceof Mesh) || o.visible === false) return;
@@ -780,22 +775,22 @@ export function createMachines(canvas: HTMLCanvasElement, films: MachineFilm[], 
       const accent = films[st.cue]?.accent ?? '#C8FF00';
       for (const r of Object.values(rigs)) {
         if (!r.shown) continue;
-        const breathe = st.still ? 0.8 : openAt(t, r.period, r.phase);
+        const breathe = openAt(t, r.period, r.phase);
         const open = st.held ? Math.min(breathe, OPEN_HELD + 0.1) : breathe;
         r.place(open);
-        r.motion({ t, f, open, still: st.still, cue: st.cue, films, look: st.look, rig: r });
+        r.motion({ t, f, open, cue: st.cue, films, look: st.look, rig: r });
       }
       // the float: each machine rides on its own beat
       for (const r of Object.values(rigs)) {
         if (!r.shown || r.key === 'sheep') continue;
         const base = r.group.userData.base as Vector3;
-        const dy = st.still ? 0 : bobAt(t, 6 + r.period * 0.3, r.phase);
+        const dy = bobAt(t, 6 + r.period * 0.3, r.phase);
         r.group.position.copy(base).addScaledVector(new Vector3(...ISO.up), dy);
       }
       // the sheep's drift
       if (rigs.sheep.shown && sheepPath) {
-        const sh = sheepAt(st.still ? 13 : t);
-        const x = sheepPath.x0 + (sheepPath.x1 - sheepPath.x0) * sh.u, y = sheepPath.y - (st.still ? 0 : sh.hop);
+        const sh = sheepAt(t);
+        const x = sheepPath.x0 + (sheepPath.x1 - sheepPath.x0) * sh.u, y = sheepPath.y - sh.hop;
         rigs.sheep.group.position.copy(snapV(worldAt(Math.round(x), Math.round(y))));
         rigs.sheep.group.rotation.y = sh.facing === 1 ? Math.PI / 2 : 0; // (its face to the way it goes: +x or +z)
       }
@@ -807,16 +802,15 @@ export function createMachines(canvas: HTMLCanvasElement, films: MachineFilm[], 
           const [hx, hy] = project([hp.x, hp.y, hp.z]);
           d = lookAt(st.look[0] - hx, st.look[1] + hy, 3);
         }
-        paintEye(d[0], d[1], !st.still && blinkAt(f), accent);
+        paintEye(d[0], d[1], blinkAt(f), accent);
       }
       for (const b of loose) {
-        const [dx, dy] = st.still ? [0, 0] : driftAt(t, b.reach, b.period, b.phase);
+        const [dx, dy] = driftAt(t, b.reach, b.period, b.phase);
         b.obj.position.copy(snapV(worldAt(Math.round(b.at[0] + dx), Math.round(b.at[1] - dy))));
-        const tt = st.still ? 2 : t;
         if (b.obj.userData.flat) b.obj.quaternion.copy(camera.quaternion);
-        else b.obj.rotation.set(b.spin[0] * tt + b.phase, b.spin[1] * tt + b.phase * 0.5, b.spin[2] * tt);
+        else b.obj.rotation.set(b.spin[0] * t + b.phase, b.spin[1] * t + b.phase * 0.5, b.spin[2] * t);
       }
-      if (conduitCurve) pulses.forEach((p, i) => p.position.copy(conduitCurve!.getPointAt(pulseAt(st.still ? 0.3 : t, i, pulses.length))));
+      if (conduitCurve) pulses.forEach((p, i) => p.position.copy(conduitCurve!.getPointAt(pulseAt(t, i, pulses.length))));
 
       renderer.setRenderTarget(rt);
       renderer.clear();

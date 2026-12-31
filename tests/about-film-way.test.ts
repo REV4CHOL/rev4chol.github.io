@@ -95,7 +95,7 @@ describe('the hand that holds the camera', () => {
     expect(far).toBeGreaterThan(0.6); expect(far).toBeLessThan(HAND_MOST * 2.4);
     expect(turns).toBeGreaterThan(0.4); expect(turns).toBeLessThan(1.6);
   });
-  it('is still with the motion off', () => {
+  it('stands still with none of it', () => {
     const h = handheld(12.3, 0, 200);
     for (const v of [...h.move, h.yaw, h.pitch, h.roll]) expect(v).toBeCloseTo(0, 12);
   });

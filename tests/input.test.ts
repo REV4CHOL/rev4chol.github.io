@@ -21,7 +21,6 @@ type Listener = (e: FakeEvent) => void;
 
 function makeController(
   bounds: Bounds,
-  inertia = true,
   setPointerCapture: (pointerId: number) => void = () => {},
   zoom?: ZoomHost,
   onGrab?: () => void,
@@ -33,7 +32,7 @@ function makeController(
     },
     setPointerCapture,
   } as unknown as HTMLElement;
-  const pan = new PanController(el, bounds, inertia, zoom, onGrab);
+  const pan = new PanController(el, bounds, zoom, onGrab);
   return { pan, listeners };
 }
 
@@ -100,7 +99,7 @@ describe('PanController dt-independence', () => {
 
     const runFling = (ticks: number, dtMs: number) => {
       clock.set(0);
-      const { pan, listeners } = makeController(bounds, true);
+      const { pan, listeners } = makeController(bounds);
       fireDown(listeners, 0, 0);
       clock.advance(50);
       fireMove(listeners, 500, 0); // dx=500 over 50ms -> vel = (500/50)*16 = 160 px/frame
@@ -122,7 +121,7 @@ describe('PanController distance-proportional rubber band', () => {
     const bounds: Bounds = { minX: -500, maxX: 500, minY: -500, maxY: 500 };
 
     const overshootFor = (steps: number) => {
-      const { pan, listeners } = makeController(bounds, true);
+      const { pan, listeners } = makeController(bounds);
       fireDown(listeners, 0, 0);
       const dxPerStep = 600 / steps; // drag 100px past maxX(500)
       let x = 0;
@@ -145,7 +144,7 @@ describe('PanController distance-proportional rubber band', () => {
 
   it('tracks pos exactly equal to raw while inside bounds', () => {
     const bounds: Bounds = { minX: -500, maxX: 500, minY: -500, maxY: 500 };
-    const { pan, listeners } = makeController(bounds, true);
+    const { pan, listeners } = makeController(bounds);
     fireDown(listeners, 0, 0);
     fireMove(listeners, 200, -80);
     expect(pan.pos.x).toBeCloseTo(200, 5);
@@ -156,7 +155,7 @@ describe('PanController distance-proportional rubber band', () => {
 describe('PanController stale-velocity guard', () => {
   it('drops velocity if the pointer sat still for >80ms before release', () => {
     const clock = stubClock(0);
-    const { pan, listeners } = makeController(WIDE, true);
+    const { pan, listeners } = makeController(WIDE);
 
     fireDown(listeners, 0, 0);
     clock.advance(16);
@@ -176,7 +175,7 @@ describe('PanController stale-velocity guard', () => {
 
   it('keeps velocity (coasts) when release follows the last move within 80ms', () => {
     const clock = stubClock(0);
-    const { pan, listeners } = makeController(WIDE, true);
+    const { pan, listeners } = makeController(WIDE);
 
     fireDown(listeners, 0, 0);
     clock.advance(16);
@@ -194,7 +193,7 @@ describe('PanController stale-velocity guard', () => {
 describe('PanController panBy/panTo', () => {
   it('panBy zeroes velocity so a live fling does not fight a keyboard nudge', () => {
     const clock = stubClock(0);
-    const { pan, listeners } = makeController(WIDE, true);
+    const { pan, listeners } = makeController(WIDE);
     fireDown(listeners, 0, 0);
     clock.advance(16);
     fireMove(listeners, 160, 0); // vel = 160 px/frame
@@ -210,7 +209,7 @@ describe('PanController panBy/panTo', () => {
 
   it('panTo zeroes velocity', () => {
     const clock = stubClock(0);
-    const { pan, listeners } = makeController(WIDE, true);
+    const { pan, listeners } = makeController(WIDE);
     fireDown(listeners, 0, 0);
     clock.advance(16);
     fireMove(listeners, 160, 0);
@@ -225,24 +224,10 @@ describe('PanController panBy/panTo', () => {
   });
 });
 
-describe('PanController inertia disabled', () => {
-  it('never coasts after release', () => {
-    const { pan, listeners } = makeController(WIDE, false);
-    fireDown(listeners, 0, 0);
-    fireMove(listeners, 300, 0);
-    fireUp(listeners);
-
-    const posAfterRelease = pan.pos.x;
-    for (let i = 0; i < 10; i++) pan.tick(16.667);
-
-    expect(Math.abs(pan.pos.x - posAfterRelease)).toBeLessThan(0.01);
-  });
-});
-
 describe('PanController multi-touch safety (the mobile fling bug)', () => {
   it('ignores a second finger completely: its moves add no pan delta', () => {
     const clock = stubClock(0);
-    const { pan, listeners } = makeController(WIDE, true);
+    const { pan, listeners } = makeController(WIDE);
 
     fireDown(listeners, 0, 0, 1);
     clock.advance(16);
@@ -266,7 +251,7 @@ describe('PanController multi-touch safety (the mobile fling bug)', () => {
 
   it('a second finger landing mid-drag does not reset gesture distance', () => {
     const clock = stubClock(0);
-    const { pan, listeners } = makeController(WIDE, true);
+    const { pan, listeners } = makeController(WIDE);
     fireDown(listeners, 0, 0, 1);
     clock.advance(16);
     fireMove(listeners, 40, 0, 1);
@@ -277,7 +262,7 @@ describe('PanController multi-touch safety (the mobile fling bug)', () => {
 
   it('never coasts to extreme distances after a two-finger interleave', () => {
     const clock = stubClock(0);
-    const { pan, listeners } = makeController(WIDE, true);
+    const { pan, listeners } = makeController(WIDE);
     fireDown(listeners, 200, 300, 1);
     clock.advance(16);
     fireDown(listeners, 80, 140, 2);
@@ -299,7 +284,7 @@ describe('PanController multi-touch safety (the mobile fling bug)', () => {
 
   it('hands the drag to a remaining finger without a position jump when the first lifts', () => {
     const clock = stubClock(0);
-    const { pan, listeners } = makeController(WIDE, true);
+    const { pan, listeners } = makeController(WIDE);
     fireDown(listeners, 0, 0, 1);
     clock.advance(16);
     fireMove(listeners, 10, 0, 1);
@@ -316,7 +301,7 @@ describe('PanController multi-touch safety (the mobile fling bug)', () => {
 describe('PanController velocity sanity (burst-delivered events)', () => {
   it('derives velocity from event timeStamps, so coalesced bursts do not inflate it', () => {
     const clock = stubClock(0);
-    const { pan, listeners } = makeController(WIDE, true);
+    const { pan, listeners } = makeController(WIDE);
     fireDown(listeners, 200, 500, 1, undefined, 0);
     clock.advance(16);
     fireMove(listeners, 200, 480, 1, 16);
@@ -337,7 +322,7 @@ describe('PanController velocity sanity (burst-delivered events)', () => {
 
   it('caps release velocity so no gesture can eject the camera more than ~a screen away', () => {
     const clock = stubClock(0);
-    const { pan, listeners } = makeController(WIDE, true);
+    const { pan, listeners } = makeController(WIDE);
     fireDown(listeners, 0, 0, 1);
     clock.advance(16);
     fireMove(listeners, 400, 0, 1); // absurd 400px in 16ms
@@ -354,7 +339,7 @@ describe('PanController pinch zoom', () => {
   it('two fingers spreading symmetrically doubles the scale and holds the camera still', () => {
     stubClock(0);
     const { host, state } = makeZoom({ x: 100, y: 100 });
-    const { pan, listeners } = makeController(WIDE, true, () => {}, host);
+    const { pan, listeners } = makeController(WIDE, () => {}, host);
 
     fireDown(listeners, 80, 100, 1);
     fireDown(listeners, 120, 100, 2); // d = 40, mid (100,100) = screen center
@@ -371,7 +356,7 @@ describe('PanController pinch zoom', () => {
   it('zooms about the finger midpoint: the world point under the fingers stays put', () => {
     stubClock(0);
     const { host, state } = makeZoom({ x: 0, y: 0 });
-    const { pan, listeners } = makeController(WIDE, true, () => {}, host);
+    const { pan, listeners } = makeController(WIDE, () => {}, host);
 
     fireDown(listeners, 100, 0, 1);
     fireDown(listeners, 200, 0, 2); // d = 100, mid (150,0)
@@ -387,7 +372,7 @@ describe('PanController pinch zoom', () => {
   it('clamps scale to [0.5, 2]', () => {
     stubClock(0);
     const { host, state } = makeZoom();
-    const { listeners } = makeController(WIDE, true, () => {}, host);
+    const { listeners } = makeController(WIDE, () => {}, host);
 
     fireDown(listeners, 90, 100, 1);
     fireDown(listeners, 110, 100, 2); // d = 20
@@ -404,7 +389,7 @@ describe('PanController pinch zoom', () => {
     stubClock(0);
     const { host, state } = makeZoom();
     host.min = () => 0.2; // a 375px phone matching a ~1920px desktop view
-    const { listeners } = makeController(WIDE, true, () => {}, host);
+    const { listeners } = makeController(WIDE, () => {}, host);
 
     fireDown(listeners, 90, 100, 1);
     fireDown(listeners, 110, 100, 2); // d = 20
@@ -416,7 +401,7 @@ describe('PanController pinch zoom', () => {
   it('a pinch can never read as a tap', () => {
     stubClock(0);
     const { host } = makeZoom();
-    const { pan, listeners } = makeController(WIDE, true, () => {}, host);
+    const { pan, listeners } = makeController(WIDE, () => {}, host);
     fireDown(listeners, 90, 100, 1);
     fireDown(listeners, 110, 100, 2);
     fireUp(listeners, 2);
@@ -428,7 +413,7 @@ describe('PanController pinch zoom', () => {
     stubClock(0);
     const bounds: Bounds = { minX: -500, maxX: 500, minY: -500, maxY: 500 };
     const { host } = makeZoom({ x: 100, y: 100 }, 1);
-    const { pan, listeners } = makeController(bounds, true, () => {}, host);
+    const { pan, listeners } = makeController(bounds, () => {}, host);
 
     // zoom to 2x with a symmetric pinch (camera stays at 0)
     fireDown(listeners, 80, 100, 1);
@@ -448,7 +433,7 @@ describe('PanController pinch zoom', () => {
   it('lifting one pinch finger returns to a clean one-finger drag', () => {
     stubClock(0);
     const { host, state } = makeZoom({ x: 100, y: 100 });
-    const { pan, listeners } = makeController(WIDE, true, () => {}, host);
+    const { pan, listeners } = makeController(WIDE, () => {}, host);
 
     fireDown(listeners, 80, 100, 1);
     fireDown(listeners, 120, 100, 2);
@@ -472,7 +457,7 @@ describe('PanController drags with the main button only', () => {
   it('a right or a middle press neither drags, nor moves the wall, nor takes the pointer', () => {
     for (const button of [1, 2]) {
       const capture = vi.fn();
-      const { pan, listeners } = makeController(WIDE, true, capture);
+      const { pan, listeners } = makeController(WIDE, capture);
       listeners.pointerdown({ clientX: 0, clientY: 0, pointerId: 1, button });
       expect(pan.dragging, `button ${button}`).toBe(false);
       fireMove(listeners, 240, 96, 1);
@@ -484,7 +469,7 @@ describe('PanController drags with the main button only', () => {
 
   it('the main button drags as before, and so does a press that names no button', () => {
     for (const button of [0, undefined]) {
-      const { pan, listeners } = makeController(WIDE, true);
+      const { pan, listeners } = makeController(WIDE);
       listeners.pointerdown({ clientX: 0, clientY: 0, pointerId: 1, button });
       expect(pan.dragging, `button ${button}`).toBe(true);
       fireMove(listeners, 240, 96, 1);
@@ -508,7 +493,7 @@ describe('PanController pointer capture', () => {
       elCalls.push(pointerId);
       throw new Error('setPointerCapture is not supported on this fake element');
     });
-    const { pan, listeners } = makeController(WIDE, true, elSetPointerCapture);
+    const { pan, listeners } = makeController(WIDE, elSetPointerCapture);
 
     const fakeCanvasTarget = {
       setPointerCapture: vi.fn(),
@@ -547,7 +532,7 @@ describe('PanController pointer capture', () => {
     (globalThis as Record<string, unknown>).Element = FakeElement;
     try {
       const elSetPointerCapture = vi.fn();
-      const { pan, listeners } = makeController(WIDE, true, elSetPointerCapture);
+      const { pan, listeners } = makeController(WIDE, elSetPointerCapture);
       const target = new FakeElement();
 
       fireDown(listeners, 0, 0, 7, target);
@@ -567,7 +552,7 @@ describe("the desktop's zoom (owner, on a Mac Studio: 'I cannot zoom out or in i
 
   it('zooms about the cursor on a trackpad pinch (a wheel with ctrl held): the world point under the cursor stays put', () => {
     const { host, state } = makeZoom({ x: 100, y: 100 }, 1);
-    const { pan, listeners } = makeController({ minX: -1000, maxX: 1000, minY: -1000, maxY: 1000 }, false, () => {}, host);
+    const { pan, listeners } = makeController({ minX: -1000, maxX: 1000, minY: -1000, maxY: 1000 }, () => {}, host);
     pan.panTo(40, -20);
     // the world point under the cursor at (160, 130): (160 - 100 - 40) / 1 = 20, (130 - 100 + 20) / 1 = 50
     wheel(listeners, { ctrlKey: true, deltaY: -50, clientX: 160, clientY: 130 }); // pinch out: zoom in
@@ -584,7 +569,7 @@ describe("the desktop's zoom (owner, on a Mac Studio: 'I cannot zoom out or in i
 
   it("clamps the zoom to the host's range and does nothing past it", () => {
     const { host, state } = makeZoom({ x: 100, y: 100 }, 1);
-    const { pan, listeners } = makeController({ minX: -1000, maxX: 1000, minY: -1000, maxY: 1000 }, false, () => {}, host);
+    const { pan, listeners } = makeController({ minX: -1000, maxX: 1000, minY: -1000, maxY: 1000 }, () => {}, host);
     for (let i = 0; i < 40; i++) wheel(listeners, { ctrlKey: true, deltaY: -100 });
     expect(state.s).toBe(2);
     for (let i = 0; i < 80; i++) wheel(listeners, { ctrlKey: true, deltaY: 100 });
@@ -601,7 +586,7 @@ describe("the desktop's zoom (owner, on a Mac Studio: 'I cannot zoom out or in i
   it('a mouse wheel zooms whatever the size of its step: a notch at any browser zoom, a smooth wheel', () => {
     for (const step of [-100, -90.909, -66.667, -33.333, -111.111, -4.5]) {
       const { host, state } = makeZoom({ x: 100, y: 100 }, 1);
-      const { pan, listeners } = makeController(WALL, false, () => {}, host);
+      const { pan, listeners } = makeController(WALL, () => {}, host);
       wheel(listeners, { deltaY: step }); // up: closer
       expect(state.s, `a step of ${step}`).toBeCloseTo(Math.exp(-step * 0.0025), 9);
       expect(pan.pos.x, `a step of ${step}`).toBeCloseTo(0, 9); // (the cursor is at the middle: nothing moves)
@@ -613,7 +598,7 @@ describe("the desktop's zoom (owner, on a Mac Studio: 'I cannot zoom out or in i
 
   it("a wheel never moves the wall: a two-finger scroll zooms about the cursor too, and its sideways part does nothing", () => {
     const { host, state } = makeZoom({ x: 100, y: 100 }, 1);
-    const { pan, listeners } = makeController(WALL, false, () => {}, host);
+    const { pan, listeners } = makeController(WALL, () => {}, host);
     pan.panTo(40, -20);
     wheel(listeners, { deltaX: 6.5, deltaY: -12.25, clientX: 160, clientY: 130 }); // a trackpad's scroll, up
     expect(state.s).toBeCloseTo(Math.exp(12.25 * 0.0025), 9);
@@ -626,7 +611,7 @@ describe("the desktop's zoom (owner, on a Mac Studio: 'I cannot zoom out or in i
 
   it('a wheel that counts in lines (Firefox) zooms as well', () => {
     const { host, state } = makeZoom({ x: 100, y: 100 }, 1);
-    const { listeners } = makeController(WALL, false, () => {}, host);
+    const { listeners } = makeController(WALL, () => {}, host);
     wheel(listeners, { deltaMode: 1, deltaY: 3 }); // three lines down: out
     expect(state.s).toBeCloseTo(Math.exp(-48 * 0.0025), 9);
   });
@@ -638,7 +623,7 @@ describe("the desktop's zoom (owner, on a Mac Studio: 'I cannot zoom out or in i
 
   it("zooms by Safari's gesture events, whose scale is cumulative from the gesture's start", () => {
     const { host, state } = makeZoom({ x: 100, y: 100 }, 1);
-    const { listeners } = makeController({ minX: -1000, maxX: 1000, minY: -1000, maxY: 1000 }, false, () => {}, host);
+    const { listeners } = makeController({ minX: -1000, maxX: 1000, minY: -1000, maxY: 1000 }, () => {}, host);
     const g = (type: string, scale: number) => listeners[type]({ scale, clientX: 100, clientY: 100, preventDefault: () => {} } as unknown as FakeEvent);
     g('gesturestart', 1);
     g('gesturechange', 1.2);
@@ -660,7 +645,7 @@ describe('while the page itself is zoomed (lib/page-zoom.ts), the wall stands do
   afterEach(() => { vi.unstubAllGlobals(); });
   function safari() {
     const { host, state } = makeZoom({ x: 100, y: 100 }, 1);
-    const { pan, listeners } = makeController(WIDE, true, () => {}, host);
+    const { pan, listeners } = makeController(WIDE, () => {}, host);
     const prevented: string[] = [];
     const g = (type: string, scale: number) => listeners[type]({ scale, clientX: 100, clientY: 100, preventDefault: () => prevented.push(type) } as unknown as FakeEvent);
     return { pan, listeners, state, prevented, g };
@@ -691,7 +676,7 @@ describe('while the page itself is zoomed (lib/page-zoom.ts), the wall stands do
   function wheels() {
     const { host, state } = makeZoom({ x: 100, y: 100 }, 1);
     const grab = vi.fn();
-    const { listeners } = makeController(WIDE, true, () => {}, host, grab);
+    const { listeners } = makeController(WIDE, () => {}, host, grab);
     let prevented = 0;
     const wheel = (deltaY: number, ctrlKey: boolean, timeStamp: number) => listeners.wheel({ deltaMode: 0, deltaX: 0, deltaY, ctrlKey, timeStamp, clientX: 100, clientY: 100, preventDefault: () => { prevented++; } } as unknown as FakeEvent);
     return { state, grab, wheel, prevented: () => prevented };
@@ -742,7 +727,7 @@ describe('while the page itself is zoomed (lib/page-zoom.ts), the wall stands do
 
   it('a finger the browser takes (pointercancel) throws nothing', () => {
     const clock = stubClock(0);
-    const { pan, listeners } = makeController(WIDE, true);
+    const { pan, listeners } = makeController(WIDE);
     fireDown(listeners, 0, 0);
     clock.advance(16);
     fireMove(listeners, 60, 0);
@@ -762,7 +747,7 @@ describe('a finger whose lift never came', () => {
   it('gives way to the next first finger, which drags the wall from where it stands', () => {
     stubClock(0);
     const { host, state } = makeZoom();
-    const { pan, listeners } = makeController(WIDE, false, () => {}, host);
+    const { pan, listeners } = makeController(WIDE, () => {}, host);
     listeners.pointerdown(touch(0, 0, 1, true));
     listeners.pointermove(touch(30, 0, 1, true)); // (and its lift is lost)
     listeners.pointerdown(touch(300, 300, 2, true));
@@ -777,7 +762,7 @@ describe('a finger whose lift never came', () => {
   it('a lost pinch leaves no pinch behind', () => {
     stubClock(0);
     const { host, state } = makeZoom();
-    const { listeners } = makeController(WIDE, false, () => {}, host);
+    const { listeners } = makeController(WIDE, () => {}, host);
     listeners.pointerdown(touch(80, 100, 1, true));
     listeners.pointerdown(touch(120, 100, 2, false));
     listeners.pointerdown(touch(100, 100, 3, true));
@@ -788,7 +773,7 @@ describe('a finger whose lift never came', () => {
   it('a real second finger still begins a pinch', () => {
     stubClock(0);
     const { host, state } = makeZoom();
-    const { listeners } = makeController(WIDE, false, () => {}, host);
+    const { listeners } = makeController(WIDE, () => {}, host);
     listeners.pointerdown(touch(80, 100, 1, true));
     listeners.pointerdown(touch(120, 100, 2, false));
     listeners.pointermove(touch(160, 100, 2, false));
@@ -804,7 +789,7 @@ describe('a glide under the hand', () => {
   function gliding(zoom?: ZoomHost) {
     let running = true;
     const grab = vi.fn(() => { running = false; });
-    const { pan, listeners } = makeController(WIDE, false, () => {}, zoom, grab);
+    const { pan, listeners } = makeController(WIDE, () => {}, zoom, grab);
     let x = 0;
     const frame = () => { if (running) { x += 10; pan.pos.x = x; pan.pos.y = 0; } };
     const wheel = (e: Record<string, unknown>) =>
@@ -855,7 +840,7 @@ describe('a glide under the hand', () => {
 describe('a press that begins on something that keeps it', () => {
   const big = { minX: -1000, maxX: 1000, minY: -1000, maxY: 1000 };
   it('moves the hand and not the wall, and a stroke is no tap', () => {
-    const { pan, listeners } = makeController(big, true);
+    const { pan, listeners } = makeController(big);
     pan.keeps = (x, y) => x === 100 && y === 100;
     fireDown(listeners, 100, 100, 1, undefined, 0);
     expect(pan.held).toEqual({ x: 100, y: 100 });
@@ -874,14 +859,14 @@ describe('a press that begins on something that keeps it', () => {
     expect(pan.lastGestureDist).toBeLessThan(8);
   });
   it('a press beside it moves the wall as ever, also when it passes over it', () => {
-    const { pan, listeners } = makeController(big, false);
+    const { pan, listeners } = makeController(big);
     pan.keeps = (x) => x === 100;
     fireDown(listeners, 60, 100); fireMove(listeners, 100, 100, 1); fireMove(listeners, 140, 100, 1);
     expect([pan.held, pan.pos.x]).toEqual([null, 80]);
   });
   it('a second finger makes it a pinch like any other', () => {
     const { host, state } = makeZoom({ x: 100, y: 100 });
-    const { pan, listeners } = makeController(big, false, () => {}, host);
+    const { pan, listeners } = makeController(big, () => {}, host);
     pan.keeps = () => true;
     fireDown(listeners, 80, 100, 1); fireDown(listeners, 120, 100, 2);
     expect(pan.held).toBe(null);

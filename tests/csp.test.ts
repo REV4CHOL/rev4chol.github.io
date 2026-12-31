@@ -4,7 +4,7 @@ import { UNTOUCHED_PAGES, inlineScriptHashes, policyOf, withCsp } from '../src/l
 
 const sha = (s: string) => `'sha256-${createHash('sha256').update(s, 'utf8').digest('base64')}'`;
 
-const CALM = "document.documentElement.classList.add('calm')";
+const HEAL = "addEventListener('load', heal)";
 const PAGE = [
   '<!doctype html>',
   '<html lang="en">',
@@ -12,7 +12,7 @@ const PAGE = [
   '    <meta charset="utf-8">',
   '    <meta name="viewport" content="width=device-width">',
   '    <title>T</title>',
-  `    <script>${CALM}</script>`,
+  `    <script>${HEAL}</script>`,
   '    <link rel="stylesheet" href="/assets/a.css">',
   '    <script type="module" crossorigin src="/assets/index.js"></script>',
   '  </head>',
@@ -24,7 +24,7 @@ const CSP_META = /\n\s*<meta http-equiv="Content-Security-Policy"[^>]*>\n\s*<met
 
 describe('the Content-Security-Policy (security review 2026-10-07)', () => {
   it('allows each inline script by its sha256, and none of the scripts that come from a file', async () => {
-    expect(await inlineScriptHashes(PAGE)).toEqual([sha(CALM), sha('window.x = 1')]);
+    expect(await inlineScriptHashes(PAGE)).toEqual([sha(HEAL), sha('window.x = 1')]);
   });
 
   it('hashes a script as the browser runs it, with LF line ends, whatever the file on disk has', async () => {
@@ -35,7 +35,7 @@ describe('the Content-Security-Policy (security review 2026-10-07)', () => {
     const policy = await policyOf(PAGE);
     expect(policy.split('; ')).toEqual([
       "default-src 'self'",
-      `script-src 'self' ${sha(CALM)} ${sha('window.x = 1')}`,
+      `script-src 'self' ${sha(HEAL)} ${sha('window.x = 1')}`,
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
       "media-src 'self' data: blob:",

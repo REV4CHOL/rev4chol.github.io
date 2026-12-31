@@ -122,11 +122,11 @@ export function mixOf(h: Heard, m: Mix): Mix {
   return m;
 }
 /** The letters' own field for as long as they stand: up as the first of them lands, gone as they go back; it breathes a little as the heat round them does
- *  (shaders.ts, uAuraT: 3.3 and 2.6). MOTION OFF: they stand, and it is still. */
+ *  (shaders.ts, uAuraT: 3.3 and 2.6). */
 export function auraAt(h: Heard): number {
   const { u, q } = h.facts;
   if (u < 0) return 0;
-  return smooth((u - 1.2) / 1.6) * (1 - smooth(q * 2.5)) * (u > 900 ? 0.8 : 0.8 + 0.12 * Math.sin(h.clock * 3.3) + 0.08 * Math.sin(h.clock * 2.6));
+  return smooth((u - 1.2) / 1.6) * (1 - smooth(q * 2.5)) * (0.8 + 0.12 * Math.sin(h.clock * 3.3) + 0.08 * Math.sin(h.clock * 2.6));
 }
 function lightOf(rooms: readonly number[], of: readonly number[]): number {
   let l = 0;

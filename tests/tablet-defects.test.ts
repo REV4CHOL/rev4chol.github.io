@@ -64,7 +64,7 @@ describe('WORK on a tablet: the legend over the floor fits the screen (800 px: i
   });
 });
 
-describe('touch targets on a tablet: the menu links and the three switches are 44 px tall to a finger', () => {
+describe('touch targets on a tablet: the menu links and the switches are 44 px tall to a finger', () => {
   const components = css('components');
   const head = '@media (pointer: coarse) and (min-width: 641px) {\n  .nav-links a::after, .hud-tr button::after';
   it('an invisible box, 44 px tall, on touch only and not on a phone: no padding, no margin, no layout of its own', () => {

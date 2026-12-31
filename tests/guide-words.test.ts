@@ -46,8 +46,9 @@ describe("the owner's guide quotes the rest of the site as it stands", () => {
     expect(read('src/works/reel-view.ts')).toContain("prepend(fillCrossed(el('span', 'rl-dir'), dir)");
   });
 
-  it('the calm switch is MOTION, as the HUD writes it', () => {
-    expect(flat).toContain('The `MOTION` switch in the top-right HUD');
-    expect(read('src/shell/hud.ts')).toContain("switchLabel('MOTION', !calmActive())");
+  // (owner, 2026-12-31: "remove the motion on-off button entirely from our website", "along with the motion on-off function too")
+  it('no motion switch, in the guide or on the site', () => {
+    expect(flat).toContain('There is no switch for it');
+    expect(flat).not.toMatch(/MOTION O(N|FF)/);
   });
 });

@@ -44,7 +44,7 @@ function shootFigure(studio: Studio, def: FigureDef): Cut {
       const p = c.pose(i, c.frames);
       rig.place(p.open);
       def.rest?.();
-      rig.motion({ t: p.t ?? i / 12, f: p.f ?? i, open: p.open, still: false, cue: 0, films: [], look: null, rig });
+      rig.motion({ t: p.t ?? i / 12, f: p.f ?? i, open: p.open, cue: 0, films: [], look: null, rig });
       c.apply?.(i, c.frames);
       rig.group.rotation.y = p.turn ?? 0;
       shots.push({ clip, img: studio.shoot(rig, CX, CY - Math.round(p.rise ?? 0)) });

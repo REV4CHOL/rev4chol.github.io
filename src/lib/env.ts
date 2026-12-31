@@ -2,14 +2,10 @@ import { POSTER_W } from './poster-lock';
 import { quality, resolutionFor, videoCapFor } from './quality';
 import { NARROW_CLASS, narrowWindow, winPin } from './window-fit';
 
-// Calm mode is a SITE choice, not the OS's. Motion is this site's identity, so it
-// runs full by default: Windows commonly ships with "animation effects" off, which
-// Chrome reports as prefers-reduced-motion — honoring that silently killed every
-// animation for those visitors (including the owner). The HUD MTN toggle
-// (lib/motion.ts) and the pre-paint <head> snippet stamp .rvl-calm on <html>;
-// that class is the single source of truth for stillness.
-export const reducedMotion = (): boolean =>
-  typeof document !== 'undefined' && document.documentElement.classList.contains('rvl-calm');
+// THE SITE ALWAYS MOVES (owner, 2026-12-31: "remove the motion on-off button entirely from our website", "along with
+// the motion on-off function too"), and it never asks the system: Windows commonly ships with "animation effects" off,
+// which Chrome reports as prefers-reduced-motion, and honouring that silently killed every animation for those
+// visitors (the owner among them).
 
 /** The page's media queries, each asked for once: a query answers for the page as it is now however old it is, and the floor
  *  asks at every frame. Only the browser's own are kept (a stand-in's answer may be that moment's alone), and none past a

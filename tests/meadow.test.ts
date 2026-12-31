@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { readPng } from '../scripts/meadow/png.mjs';
 import { toFloor } from '../src/works/life-plan';
 import {
-  BOAT_AT, DAY, FISHING, FPS, H, HOOK, LP, LQ, MARK, movers, OUT, OX, OY, playing, reaches, shore, standing, STILL, W, type Loop, type Pose,
+  BOAT_AT, DAY, FISHING, FPS, H, HOOK, LP, LQ, MARK, movers, OUT, OX, OY, playing, reaches, shore, standing, W, type Loop, type Pose,
 } from '../src/works/meadow/plan';
 import scene from '../src/works/meadow/scene.json';
 import { radiusOf, SLAB, slabBox, slabPlace } from '../src/works/slab';
@@ -40,11 +40,6 @@ describe('the meadow\'s day', () => {
     // (hooked, it fights at the end of the line)
     const p = chased.at(OUT - 10)!, [hx, hy] = [OX + HOOK[0] - HOOK[1], OY + (HOOK[0] + HOOK[1]) / 2];
     expect(Math.hypot(p.x - hx, p.y - hy)).toBeLessThan(16);
-  });
-
-  it('stands still, with MOTION OFF, on a frame where the fish is out of the water', () => {
-    expect(playing(FISHING, STILL).now[0]).toBe('catch');
-    expect(STILL).toBeGreaterThanOrEqual(OUT);
   });
 });
 

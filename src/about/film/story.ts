@@ -23,7 +23,7 @@ export interface Shot {
   light: V3; shade: V3; warm: number;
   /** the hole: how wide it is seen (the tangent of half of it), how bright */
   wide: number; hole: number;
-  /** how far round him the train has ridden with MOTION OFF, degrees (with motion it rides by the clock: `lapAt`) */
+  /** how far round him the train has ridden in a still of this shot, degrees (stage.ts, `still`; the film itself rides by the clock: `lapAt`) */
   lap: number;
   /** 0: the camera rides on the train and the world goes by; 1: it goes along beside the train and keeps its heading in the world, so that the hole
    *  stays before it and the train turns under it */
@@ -99,7 +99,7 @@ export const LAP_SECS = (2 * Math.PI * ROUND) / SPEED;
 export const lapAt = (t: number): number => BEGINS + (360 * t) / LAP_SECS;
 /** WHERE THE TRAIN IS AS THE PAGE BOOTS, by the film's clock, s (owner, 2026-12-31, with a picture of it: "I want About page to start from this angle first, like the train
  *  start here whenever About page boot up"): his great green eye goes by on the left, the hole's light breaks out behind his head, and ten seconds on he stands
- *  before the hole. With MOTION OFF the first stop stands at that place of the lap. (55.2 until the hole went round behind him: the train is as much farther, and the hole's light breaks out
+ *  before the hole. A still of the first stop has the train at that place of the lap. (55.2 until the hole went round behind him: the train is as much farther, and the hole's light breaks out
  *  behind his crown as it did, both his faces to us.) */
 export const STARTS = 55.2 + (BEHIND / 360) * LAP_SECS;
 const STARTS_LAP = Math.round(lapAt(STARTS)) - 360;
@@ -222,7 +222,7 @@ export function flightAt(from: Shot, u: number, lap = 0): Shot {
 
 /** THE HAND AND THE TRAIN (owner, 2026-12-30: "rumble, camera swaying handheld effect to simulate the weight of the train and the entire atmosphere
  *  around us"): somebody stands on a roof with the camera. Slow sway and a tilt of the horizon, a little unrest, the floor's rumble, and the two
- *  beats of the wheels over each joint of the rails. `k` is how much of it (0 with MOTION OFF), `far` how far away the picture is sharp. */
+ *  beats of the wheels over each joint of the rails. `k` is how much of it (0: none), `far` how far away the picture is sharp. */
 export interface Hand { move: V3; yaw: number; pitch: number; /** radians */ roll: number }
 /** the joints of the rails stand this far apart, dots; the second pair of wheels comes this much later, s */
 const JOINT = 31, AXLE = 0.13;

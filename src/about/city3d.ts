@@ -23,8 +23,7 @@
  *  cinematographer's gaze that pans on a damped spring and never whips;
  *  FREE — a rig with mass: drag to look (the head has momentum), WASD to
  *  move (the throttle builds, the rig glides to rest), shift to boost,
- *  walls stop you. Scroll is never hijacked; calm mode stills idle motion,
- *  the visitor still drives. The streets run on a real traffic network
+ *  walls stop you. Scroll is never hijacked. The streets run on a real traffic network
  *  (city-traffic.ts): lanes, lights, queues, turns, on- and off-ramps. */
 import {
   AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, ClampToEdgeWrapping, Color, ConeGeometry, DataTexture,
@@ -40,7 +39,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { isMobile, reducedMotion } from '../lib/env';
+import { isMobile } from '../lib/env';
 import { quality } from '../lib/quality';
 import { mulberry32 } from '../lib/rng';
 import {
@@ -1292,7 +1291,6 @@ export interface CityRide {
 export function mountCity3D(canvas: HTMLCanvasElement, seed: number): CityRide {
   const plan = planCity(seed);
   const rand = mulberry32(seed ^ 0x9e3779b9); // the renderer's own stream; the plan owns the seed
-  const calm = reducedMotion();
   // THE MOVERS (owner: every lane jittered): every buffer a sim writes for the GPU is shown between its last two steps
   // (city-clock.ts) — a driver rolls its movers after writing, render() blends them at the frame's time
   const movers: { m: Mover; attr: { needsUpdate: boolean } }[] = [];
@@ -2179,7 +2177,7 @@ export function mountCity3D(canvas: HTMLCanvasElement, seed: number): CityRide {
   }
   // -- THE CAT (owner: a giant orange cat sitting on one of the skyscrapers in the centre): boxes of orange and cream on
   // the roof the plan chose, sitting up, forepaws together, tail curling over the parapet and down the wall; a lit
-  // green gaze. It blinks, turns its head and swishes its tail now and then (calm: still). Two warm practicals below.
+  // green gaze. It blinks, turns its head and swishes its tail now and then. Two warm practicals below.
   const catRig = { head: null as Group | null, tail: null as Group | null, eyes: [] as Mesh[] };
   if (plan.cat) {
     const c = plan.cat, u = c.w / 16; // sixteen units of roof carry a cat sixteen wide
@@ -2411,7 +2409,7 @@ export function mountCity3D(canvas: HTMLCanvasElement, seed: number): CityRide {
   const match = { ball: new Vector2(0, 0), vel: new Vector2(0.06, 0.02), home: [] as Vector2[] };
   // FIREWORKS over the whole city (owner): a pool of bursts — each a rocket that climbs from a roof site for a second with
   // a short trail, then a hundred sparks flung out, falling, fading in the burst's colour (a few crackle white); a new
-  // rocket every couple of seconds from one of the sites; none by day, none in calm
+  // rocket every couple of seconds from one of the sites; none by day
   const FW_BURSTS = 5, FW_SPARKS = 110, FW_N = FW_BURSTS * FW_SPARKS;
   const fw = { pos: new Float32Array(FW_N * 3), vel: new Float32Array(FW_N * 3), col: new Float32Array(FW_N * 3), next: 120, launched: 0,
     bursts: Array.from({ length: FW_BURSTS }, () => ({ stage: 0 as 0 | 1 | 2, t: 0, x: 0, y: 0, z: 0, vy: 0, top: 0, col: new Color(), crackle: false })) };
@@ -2556,7 +2554,7 @@ export function mountCity3D(canvas: HTMLCanvasElement, seed: number): CityRide {
         touched = true;
       }
     });
-    if (--fw.next <= 0 && lampLevel > 0.5 && !calm) { // a new rocket from one of the sites (none by day, none in calm)
+    if (--fw.next <= 0 && lampLevel > 0.5) { // a new rocket from one of the sites (none by day)
       fw.next = 90 + Math.floor(rand() * 150);
       const b = fw.bursts.find((q) => q.stage === 0);
       if (b) {
@@ -3103,7 +3101,7 @@ export function mountCity3D(canvas: HTMLCanvasElement, seed: number): CityRide {
   });
   if (glows.instanceColor) glows.instanceColor.needsUpdate = true;
   scene.add(glows);
-  const breathe = () => { // smoke over the stacks, steam from the vents: the puffs cycle upward (calm stills them)
+  const breathe = () => { // smoke over the stacks, steam from the vents: the puffs cycle upward
     dummy.rotation.set(0, 0, 0);
     glowSpecs.puffs.forEach((p, i) => {
       p.t = puffAdvance(p.t);
@@ -3124,13 +3122,13 @@ export function mountCity3D(canvas: HTMLCanvasElement, seed: number): CityRide {
   // vanish at the highway's ends): the sim owns it (city-plan's streets run HW_FAR past each end), with vehicles of its
   // own on top of the city's, one every 45 lane-units (the far fleet's density), portalled only at the far ends in the fog
   const onContinuation = (lane: { link: { street: Street; t0: number; t1: number } }) => { const st = lane.link.street; if (st.kind !== 'highway' && st.kind !== 'arterial') return false; const t = (lane.link.t0 + lane.link.t1) / 2; return Math.abs(st.x0 + st.dx * t) > EXT + G; };
-  traffic.populate(calm ? 900 : lean ? 550 : 2000, (lane) => { // (owner: more ground vehicles — the flow test holds at two thousand; a phone carries fewer)
+  traffic.populate(lean ? 550 : 2000, (lane) => { // (owner: more ground vehicles — the flow test holds at two thousand; a phone carries fewer)
     if (onContinuation(lane)) return 0;
     const st = lane.link.street;
     const t = (lane.link.t0 + lane.link.t1) / 2;
     return lane.len * (inCore(st.x0 + st.dx * t, st.z0 + st.dz * t) ? 3 : 0.9) * (st.kind === 'highway' ? 2.2 : st.kind === 'arterial' ? 2.5 : 1);
   });
-  traffic.populate(calm ? 300 : lean ? 260 : 700, (lane) => (onContinuation(lane) ? lane.len : 0)); // the continuation's own
+  traffic.populate(lean ? 260 : 700, (lane) => (onContinuation(lane) ? lane.len : 0)); // the continuation's own
   const cars = traffic.cars;
   const canal = plan.streets.find((s) => s.kind === 'canal')!;
   interface Boat { lane: number; t: number; v: number }
@@ -3502,7 +3500,7 @@ export function mountCity3D(canvas: HTMLCanvasElement, seed: number): CityRide {
   for (const st of plan.stages) zones.push({ x: st.x + Math.sign(st.x) * (st.w / 2 + 6.5), z: st.z, w: 9, d: 16, stalls: [] });
   for (const pz of plan.plazas) zones.push({ x: pz.x, z: pz.z, w: pz.w, d: pz.d, stalls: [] }); // the stadium's forecourt, the wheel's queue
   const walkOK = (x: number, z: number, axis: 'x' | 'z' | 'd', frames: number) => traffic.walkAt(x, z, axis, frames); // the pedestrian signal for crossing the street along axis at the node
-  const people = new People(plan.streets, zones, plan.stalls, mulberry32(seed ^ 0x7e0b1e), calm ? 1400 : lean ? 900 : 3800, crossOK, crossNodes, { // (owner: a city crowded with pedestrians)
+  const people = new People(plan.streets, zones, plan.stalls, mulberry32(seed ^ 0x7e0b1e), lean ? 900 : 3800, crossOK, crossNodes, { // (owner: a city crowded with pedestrians)
     solid: (x, y, z) => plan.grid.hit(x, y, z, 0.3) !== null,
     onRoad: (x, z) => carriagewayAt(plan.streets, x, z) !== null,
     roadClear: (x, z) => traffic.clearAt(x, z),
@@ -4036,7 +4034,7 @@ export function mountCity3D(canvas: HTMLCanvasElement, seed: number): CityRide {
     } else if (mode === 'auto' && flight) {
       autoRamp = Math.min(1, autoRamp + fscale / 150);
       const ramp = 0.1 + 0.9 * ease(autoRamp);
-      flight.step((calm ? 0.11 : 0.18) * ramp * fscale, pos, look); // (owner: zen — a third slower; by the frame's real time, city-clock's frameScale)
+      flight.step(0.18 * ramp * fscale, pos, look); // (owner: zen — a third slower; by the frame's real time, city-clock's frameScale)
       if (!bodied) { body.copy(pos); bodied = true; } else body.lerp(pos, 1 - Math.pow(0.9, fscale)); // the body rounds every knot
       plan.grid.resolve(body, CAM_R);
       camera.position.copy(body);
@@ -4068,13 +4066,13 @@ export function mountCity3D(canvas: HTMLCanvasElement, seed: number): CityRide {
       camera.lookAt(body.x + fwd.x, body.y + fwd.y, body.z + fwd.z);
       // the faintest bank into the pans, and the slow breath of a handheld rig
       bank += (clamp(-cam.yawV * 14, -0.05, 0.05) - bank) * (1 - Math.pow(0.97, fscale));
-      camera.rotateZ(bank + (calm ? 0 : Math.sin(tick * 0.011) * 0.003));
+      camera.rotateZ(bank + Math.sin(tick * 0.011) * 0.003);
     } else {
-      sm += (target - sm) * (1 - Math.pow(1 - (calm ? 0.16 : 0.07), fscale));
+      sm += (target - sm) * (1 - Math.pow(1 - 0.07, fscale));
       const t = Math.min(0.999, Math.max(0, sm)) * 0.985;
       route.getPointAt(t, pos);
       route.getPointAt(Math.min(0.999, t + 0.012), look);
-      if (!calm) pos.x += Math.sin(tick * 0.011) * 0.7;
+      pos.x += Math.sin(tick * 0.011) * 0.7;
       plan.grid.resolve(pos, CAM_R);
       camera.position.copy(pos);
       // the flight's ends aim at WORLD TARGETS, not the route tangent (the
@@ -4090,7 +4088,7 @@ export function mountCity3D(canvas: HTMLCanvasElement, seed: number): CityRide {
     sky.position.copy(camera.position); // the dome is a skybox: infinitely far in every direction
     const T = alpha === undefined ? renderTime(tick, acc) : tick + alpha; // the frame's time in steps: the movers are shown between their last two
     for (const { m, attr } of movers) { blendMover(m, T); attr.needsUpdate = true; }
-    farTime.value = T / 60; // the far fleet's clock: the same time (it drives on, calm or not)
+    farTime.value = T / 60; // the far fleet's clock: the same time
     tendLook();
     aimMoon();
     tendLights();
@@ -4337,10 +4335,8 @@ export function mountCity3D(canvas: HTMLCanvasElement, seed: number): CityRide {
   const tickWorld = () => {
     tick += 1;
     for (const m of farMats) m.uniforms.uLamps.value = lampLevel;
-    // CALM slows the city rather than stopping it (owner: "the whole city frozen" — calm had stilled every vehicle and
-    // walker): the flicker, the sweep, the twinkle and the breathing are stilled; the traffic, the people, the trains,
-    // the flyers and the boats go on
-    if (!calm) {
+    // THE CITY NEVER STANDS STILL (owner: "the whole city frozen", of every vehicle and walker stilled): the traffic, the
+    // people, the trains, the flyers and the boats always go on
     winTime.value = tick / 60;
     sweep();
     (starsA.material as PointsMaterial).opacity = (0.7 + Math.sin(tick * 0.05) * 0.3) * starLevel;
@@ -4363,7 +4359,6 @@ export function mountCity3D(canvas: HTMLCanvasElement, seed: number): CityRide {
     (mirror.material as MeshBasicMaterial).opacity = 0.3 + Math.sin(tick * 0.03) * 0.06;
     craftMat.opacity = tick % 40 < 20 ? 1 : 0.15;
     breathe();
-    }
     let t0 = performance.now();
     driveCars();
     if (tick % 6 === 0) tendSignals();
@@ -4432,7 +4427,7 @@ export function mountCity3D(canvas: HTMLCanvasElement, seed: number): CityRide {
       }
     }
     fscale = frameScale(dt);
-    if (mode !== 'tour' || !calm || tick % 2 === 0 || Math.abs(target - sm) > 0.0004) render(); // (calm: the tour at half rate, never still)
+    render();
   };
   loop();
 

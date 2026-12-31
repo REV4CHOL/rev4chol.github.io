@@ -9,7 +9,7 @@ import { NAV, stubPage, wheel, type GlidePage } from './glide-dom';
 // in at the top of ABOUT or CONTACT went back a page. In a narrow PC window the owner chose "Zoom like any website".
 // A plain wheel goes on exactly as before.
 
-vi.mock('../src/lib/env', () => ({ finePointer: () => true, reducedMotion: () => false }));
+vi.mock('../src/lib/env', () => ({ finePointer: () => true }));
 vi.mock('../src/lib/music', () => ({ music: { leave: () => {} } }));
 vi.mock('../src/lib/sound', () => ({ sound: { whoosh: () => {} } }));
 vi.mock('../src/lib/transitions', () => ({ leaveTo: () => {} }));

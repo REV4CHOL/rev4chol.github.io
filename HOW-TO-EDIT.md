@@ -427,13 +427,12 @@ There isn't one — by design. The homepage is loops only: the first clip to
 arrive is the first paint, and hero images are never probed. (If every loop
 is missing, the page stays on the void and says so in the console.)
 
-## Motion: full by default, CALM one click away
+## Motion: always on
 
-The site plays full motion for everyone — it does NOT follow the operating
-system's "reduce animations" flag (many Windows machines have it off without
-the owner knowing, which would show visitors a frozen site). The `MOTION`
-switch in the top-right HUD (MOTION ON / MOTION OFF) switches any visitor to
-a fully still, calm version, and the choice is remembered on their browser.
+The site plays full motion for everyone. There is no switch for it, and it
+does NOT follow the operating system's "reduce animations" flag (many Windows
+machines have it off without the owner knowing, which would show visitors a
+frozen site).
 
 ## Site text and menu
 
@@ -531,7 +530,7 @@ films on the WORK floor: the electric sheep and thirteen more (a clapperboard
 crow, a chart moth, a camera heron, a fader frog and so on). They wander,
 rest, do a trick when the pointer comes near or when you press one, and
 never stand over a film. A phone shows the film strip instead, so it has
-none. MOTION OFF holds them still.
+none.
 
 Their manners are one table, `MANNERS` in `src/works/life-cast.ts`: one
 line a figure. On each line `count: [1, 2, 3]` says how many of it take
@@ -562,7 +561,7 @@ every figure by name, start the site locally and open
 The green meadow with the steampunk cottage and the lake lies on the
 floor of all three tabs, on a computer and a tablet. A phone has no
 floor, so it is not there. It lives a day of 24 seconds: the robot
-catches one fish in it. MOTION OFF holds it still.
+catches one fish in it.
 
 Who stands where is in `src/works/meadow/plan.ts`: each line has a name
 and two numbers from 0 to 1 (toward the lower right, toward the films).

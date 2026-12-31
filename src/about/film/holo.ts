@@ -111,8 +111,8 @@ export interface Hologram {
   onto(g: CanvasRenderingContext2D, k: number): void;
   hide(): void; destroy(): void;
 }
-/** `came` is called when it can be drawn, and when it no longer can: a page that stands still paints once more then. Null where there is no WebGL 2 for it. */
-export function openHolo(url: string, came: () => void): Hologram | null {
+/** Null where there is no WebGL 2 for it. */
+export function openHolo(url: string): Hologram | null {
   const canvas = document.createElement('canvas');
   canvas.className = 'f-holo';
   canvas.setAttribute('aria-hidden', 'true');
@@ -131,8 +131,8 @@ export function openHolo(url: string, came: () => void): Hologram | null {
     for (const [n, v] of [[gl!.TEXTURE_MIN_FILTER, loops ? gl!.LINEAR : gl!.LINEAR_MIPMAP_LINEAR], [gl!.TEXTURE_MAG_FILTER, gl!.LINEAR], [gl!.TEXTURE_WRAP_S, loops ? gl!.REPEAT : gl!.CLAMP_TO_EDGE], [gl!.TEXTURE_WRAP_T, loops ? gl!.REPEAT : gl!.CLAMP_TO_EDGE]] as const) gl!.texParameteri(gl!.TEXTURE_2D, n, v);
   }
   const photo = new Image();
-  /** no light any more: a page that stands still is told, so that the plain photo comes */
-  const over = (): void => { if (state !== 'gone') { state = 'gone'; canvas.remove(); came(); } };
+  /** no light any more: the plain photo comes */
+  const over = (): void => { if (state !== 'gone') { state = 'gone'; canvas.remove(); } };
   let state: 'waits' | 'stands' | 'gone' = 'waits', small: HTMLCanvasElement | null = null, known = false, made = 0, W = 0, H = 0, was = '', shown = '0', warm = false;
   /** part of the photo that fills its frame, painted at a size */
   const painted = (w: number, h: number, often = false): HTMLCanvasElement => {
@@ -150,7 +150,6 @@ export function openHolo(url: string, came: () => void): Hologram | null {
     known = isKnown(printOf(small.getContext('2d')!.getImageData(0, 0, SMALL[0], SMALL[1]).data));
     texture(1, tile(), true);
     state = 'stands';
-    came();
   }).catch((e: unknown) => { if (state === 'waits') console.warn('[revachol] the photo stands plain', e); over(); });
   canvas.addEventListener('webglcontextlost', over);
   /** The photo at twice the px it is shown in, from the file itself: again only when the window makes it another size. */

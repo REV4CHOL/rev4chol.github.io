@@ -7,7 +7,7 @@ import { NAV, stubPage, wheel, type GlidePage } from './glide-dom';
 // swipe dead, until a reload. The tap's wipe has always undone itself after 4 s (lib/transitions.ts); the glide now
 // does the same, and like the wipe a page hidden at that moment starts a full new 4 s when it shows.
 
-vi.mock('../src/lib/env', () => ({ finePointer: () => true, reducedMotion: () => false }));
+vi.mock('../src/lib/env', () => ({ finePointer: () => true }));
 vi.mock('../src/lib/music', () => ({ music: { leave: () => {} } }));
 vi.mock('../src/lib/sound', () => ({ sound: { whoosh: () => {} } }));
 vi.mock('../src/lib/transitions', () => ({ leaveTo: () => {} }));

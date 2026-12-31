@@ -28,7 +28,6 @@ const h = vi.hoisted(() => {
   return { El, els: new Map<string, El>(), main: null as null | ((ctx: unknown) => void) };
 });
 vi.mock('../src/shell/page', () => ({ startPage: (_key: string, main: (ctx: unknown) => void) => { h.main = main; } }));
-vi.mock('../src/lib/env', () => ({ reducedMotion: () => true }));
 vi.mock('../src/lib/scramble', () => ({ scrambleEl: () => Promise.resolve() }));
 vi.mock('../src/lib/sound', () => ({ sound: { click: () => undefined, level: () => 0 } }));
 vi.mock('../src/lib/poster-lock', () => ({ armPosterLock: () => undefined }));

@@ -1,4 +1,4 @@
-import { finePointer, reducedMotion } from '../lib/env';
+import { finePointer } from '../lib/env';
 import { posterZoom } from '../lib/poster-lock';
 
 let labelEl: HTMLSpanElement | null = null;
@@ -69,7 +69,7 @@ export function cursorParts(s: { moved: boolean; keyed: boolean; onLink: boolean
 export const focusKey = (e: { key: string; repeat: boolean }): boolean => e.key === 'Tab' && !e.repeat;
 
 export function initCursor(): void {
-  if (!finePointer() || reducedMotion()) return;
+  if (!finePointer()) return;
   const c = document.createElement('div');
   c.id = 'cursor';
   // a picture of the pointer, hidden from a screen reader: its tag and its X Y readout are for the eye, and every link

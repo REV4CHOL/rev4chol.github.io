@@ -19,7 +19,7 @@ export const PORT_CLUSTER: Cluster = { k: 0.8, nx: -7, ny: 125, log: [22, 256], 
  *  stage stands `drop` art px lower than centred: the name, the figures and the unseen log alike, nothing moves against
  *  anything else. THE TWO NUMBERS ARE MEASURED, NOT WORKED OUT FROM THE LOG'S PLACE (that was tried first and put a
  *  phone's picture as far under the middle as it had stood over it: the pictures draw well below the log's first line).
- *  The middle of what a visitor sees lies, in art px before the drop: the name alone (Back, Forward, MOTION OFF) at 95
+ *  The middle of what a visitor sees lies, in art px before the drop: the name alone (Back, Forward) at 95
  *  lying and 150 upright; picture A once settled at 99 and 143; picture C at its finale at 97 and 151. Each number is
  *  the middle of what those three ask for, so none stands more than 4 art px off the middle. Picture C before its
  *  finale stands higher (its lower figures have not come yet): not chased, the name is where it is. The lowest thing

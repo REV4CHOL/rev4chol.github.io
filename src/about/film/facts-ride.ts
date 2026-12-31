@@ -126,8 +126,6 @@ export interface Ride {
   sees(corners: ArrayLike<number>): void;
   /** `dt` s have gone by; the camera is at `place` and goes to `to` */
   step(dt: number, place: number, to: number): void;
-  /** MOTION OFF: they stand, or are not there */
-  stand(there: boolean): void;
   /** Writes where everything is at `t`, the lens now at `eye` (in the space of the stop's). */
   pose(t: number, eye: ArrayLike<number>): void;
   /** How far his face still has to go until the letters are half-way over his head, radians of the lens; NaN: no leap is coming. The sound of it starts
@@ -332,7 +330,6 @@ export function openRide(lines: readonly RideLine[], glyphs: readonly RideGlyph[
       if (!e) out.set(TO_HOLE);
       return e;
     },
-    stand(there) { u = there ? 1e3 : -1; q = 0; hides = past = false; },
     rim(out, l, r, a) { const c = Math.cos(a) * r * line.k[l], s = Math.sin(a) * r * line.k[l]; for (let i = 0; i < 3; i++) out[i] = line.mid[l * 3 + i] + line.e1[l * 3 + i] * c + line.e2[l * 3 + i] * s; },
   };
 }

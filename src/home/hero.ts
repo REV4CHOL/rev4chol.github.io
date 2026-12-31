@@ -5,7 +5,7 @@ import { GlitchFilter, RGBSplitFilter } from 'pixi-filters';
 import { imageLoopsWork, isRefusal, loopsAsImages, noteImageLoops, noteRefusal, onRefusal } from '../lib/autoplay';
 import { homeLoopFiles, homeLoopUrl, loadLoopManifest } from '../lib/content';
 import { ditherImageToCanvas } from '../lib/dither';
-import { dprCap, reducedMotion } from '../lib/env';
+import { dprCap } from '../lib/env';
 import { maxFpsFor, quality, tickFps, type Tier } from '../lib/quality';
 import { videoTexture } from '../lib/video-texture';
 import { takeVideo } from '../shell/preload';
@@ -31,7 +31,7 @@ export interface HeroInfo { accent: string; src: string }
 
 let burstNow: () => void = () => {};
 /** Fire one datamosh burst on demand (page binds this to background clicks).
- *  No-op until the full-motion hero is mounted; no-op forever in calm mode. */
+ *  No-op until the hero is mounted. */
 export function triggerBurst(): void {
   burstNow();
 }
@@ -266,14 +266,6 @@ async function discoverLoops(): Promise<FoundLoop[]> {
   return found.filter((c): c is FoundLoop & { slot: number } => c !== null);
 }
 
-/** Load the discovered loops into renderable clips, in slot order. */
-async function loadFound(found: FoundLoop[], autostart: boolean): Promise<Clip[]> {
-  const clips = await Promise.all(
-    found.map((c) => (c.ext === 'gif' ? loadGifClip(c.url, autostart) : loadVideoClip(c.url, autostart))),
-  );
-  return clips.filter((c): c is Clip => c !== null);
-}
-
 export async function mountHero(host: HTMLElement): Promise<HeroInfo | null> {
   // hero images are retired by owner decree: the homepage is loops only —
   // no poster probes, no fallback stills. The reel's first clip is the
@@ -330,30 +322,7 @@ export async function mountHero(host: HTMLElement): Promise<HeroInfo | null> {
     root.addChild(imageSprite);
   }
 
-  const calm = reducedMotion();
   const rgb = new RGBSplitFilter({ red: { x: 1.5, y: 0 }, green: { x: 0, y: 0 }, blue: { x: -1.5, y: 0 } });
-
-  if (calm) {
-    // calm mode: one still frame, one quiet static chromatic fringe — the
-    // image if present, else the first frame of the first loop
-    root.filters = [rgb];
-    if (img) {
-      revealVeil(host, img, accent);
-      return { accent, src: imgSrc };
-    }
-    const found = await loopsPromise;
-    const first = found.length > 0 ? (await loadFound([found[0]], false))[0] : undefined;
-    if (!first) {
-      console.warn('[revachol] missing media: /content/home/{loop-N.*|hero.*} — homepage stays on the void');
-      return null;
-    }
-    fitSprite(first.sprite, first.width, first.height);
-    root.addChild(first.sprite);
-    const frame = first.sample();
-    if (frame) accent = accentFromSource(frame);
-    setAccent(accent);
-    return { accent, src: first.url };
-  }
 
   const glitch = new GlitchFilter({ slices: 10, offset: 0 });
 
@@ -669,7 +638,7 @@ export async function mountHero(host: HTMLElement): Promise<HeroInfo | null> {
       const im = load(i);
       const cut = () => {
         if (!imageReel || at === i) return;
-        if (at >= 0 && !reducedMotion()) { layer.classList.remove('is-cut'); void layer.offsetWidth; layer.classList.add('is-cut'); }
+        if (at >= 0) { layer.classList.remove('is-cut'); void layer.offsetWidth; layer.classList.add('is-cut'); }
         imgs.forEach((x, k) => x?.classList.toggle('is-on', k === i));
         at = i;
         try { setAccent(accentFromSource(im)); } catch { /* keep the colour */ }
@@ -791,5 +760,5 @@ function revealVeil(host: HTMLElement, img: HTMLImageElement, accent: string): v
     veil.style.transition = 'opacity 1.2s';
     veil.style.opacity = '0';
     setTimeout(() => veil.remove(), 1400);
-  }, reducedMotion() ? 60 : 420);
+  }, 420);
 }

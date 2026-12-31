@@ -41,17 +41,15 @@ function fakeWindow() {
 }
 
 let win: ReturnType<typeof fakeWindow>;
-let calm = false;
 
 beforeEach(() => {
   // (every timer on vitest's clock, and every one dropped after the test: none may fire once the stand-ins are gone)
   vi.useFakeTimers();
-  calm = false;
   win = fakeWindow();
   vi.stubGlobal('window', win);
   vi.stubGlobal('document', {
     hidden: false,
-    documentElement: { classList: { contains: (c: string) => calm && c === 'rvl-calm' } },
+    documentElement: { classList: { contains: () => false } },
     getElementById: () => null,
   });
 });
@@ -94,36 +92,31 @@ function liveFloor() {
 const back = () => win.fire('pageshow', { persisted: true });
 
 describe('a floor a chapter flip destroyed while its film was opening is never restored', () => {
-  for (const motion of ['full', 'calm'] as const) {
-    it(`on a Back from the back cache (motion ${motion})`, () => {
-      calm = motion === 'calm';
-      const { w, pan, unhover } = liveFloor();
-      w.enter('a');
-      w.destroy();
-      expect(back).not.toThrow();
-      expect(pan.panTo).not.toHaveBeenCalled();
-      expect(unhover).not.toHaveBeenCalled();
-    });
+  it('on a Back from the back cache', () => {
+    const { w, pan, unhover } = liveFloor();
+    w.enter('a');
+    w.destroy();
+    expect(back).not.toThrow();
+    expect(pan.panTo).not.toHaveBeenCalled();
+    expect(unhover).not.toHaveBeenCalled();
+  });
 
-    it(`nothing of the dead floor is left listening for a Back (motion ${motion})`, () => {
-      calm = motion === 'calm';
-      const { w } = liveFloor();
-      w.enter('a');
-      expect([win.count('pageshow'), win.count('pagehide')]).toEqual([1, 1]);
-      w.destroy();
-      expect([win.count('pageshow'), win.count('pagehide')]).toEqual([0, 0]);
-    });
+  it('nothing of the dead floor is left listening for a Back', () => {
+    const { w } = liveFloor();
+    w.enter('a');
+    expect([win.count('pageshow'), win.count('pagehide')]).toEqual([1, 1]);
+    w.destroy();
+    expect([win.count('pageshow'), win.count('pagehide')]).toEqual([0, 0]);
+  });
 
-    it(`when the navigation stalls past the 4 s failsafe (motion ${motion})`, () => {
-      calm = motion === 'calm';
-      const { w, pan, unhover } = liveFloor();
-      w.enter('a');
-      w.destroy();
-      expect(() => vi.advanceTimersByTime(4100)).not.toThrow();
-      expect(pan.panTo).not.toHaveBeenCalled();
-      expect(unhover).not.toHaveBeenCalled();
-    });
-  }
+  it('when the navigation stalls past the 4 s failsafe', () => {
+    const { w, pan, unhover } = liveFloor();
+    w.enter('a');
+    w.destroy();
+    expect(() => vi.advanceTimersByTime(4100)).not.toThrow();
+    expect(pan.panTo).not.toHaveBeenCalled();
+    expect(unhover).not.toHaveBeenCalled();
+  });
 });
 
 it('a floor that goes mid-burst takes the burst off the engine, which the next floor will stand on', () => {
@@ -171,19 +164,12 @@ describe('a live floor still comes back as the visitor left it (as before)', () 
     expect(w.hoveredSlug).toBeNull();
   });
 
-  it('with MOTION OFF on a Back, and by the failsafe when the navigation stalls', () => {
-    calm = true;
-    const first = liveFloor();
-    first.w.enter('a');
-    back();
-    expect(first.unhover).toHaveBeenCalledTimes(1);
-    expect(first.w.hoveredSlug).toBeNull();
-    vi.clearAllTimers(); // (the first floor's own failsafe is not this case's)
-    const second = liveFloor();
-    second.w.enter('a');
+  it('and by the failsafe when the navigation stalls', () => {
+    const { w, unhover } = liveFloor();
+    w.enter('a');
     vi.advanceTimersByTime(4100);
-    expect(second.unhover).toHaveBeenCalledTimes(1);
-    expect(second.w.hoveredSlug).toBeNull();
+    expect(unhover).toHaveBeenCalledTimes(1);
+    expect(w.hoveredSlug).toBeNull();
   });
 
   // (the failsafe left the Back's restore armed: the visitor went on, moved the wall, opened another page, and Back put

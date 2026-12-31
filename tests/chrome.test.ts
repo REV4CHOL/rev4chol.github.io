@@ -69,7 +69,7 @@ describe('the switches say their state', () => {
     expect(switchLabel('MUSIC', false)).toBe('MUSIC OFF');
     const hud = readFileSync('src/shell/hud.ts', 'utf8');
     expect(hud).not.toMatch(/[●○]/);
-    expect(hud).toContain("switchLabel('MOTION', !calmActive())");
+    expect(hud).toContain("switchLabel('MUSIC', music.enabled)");
   });
 
   it('a switch that is off looks off', () => {

@@ -1,9 +1,8 @@
 /** THE COURIER: the sheep on CONTACT's hazard stripe. It waits at the left; when the address is copied it takes a pixel
- *  envelope, runs the stripe's length once and walks back in from the left. MOTION OFF: it stands. */
+ *  envelope, runs the stripe's length once and walks back in from the left. */
 import { mountPixelStage, type PixelFrame } from '../lib/pixel-stage';
 import { posterZoom } from '../lib/poster-lock';
 import { quality } from '../lib/quality';
-import { reducedMotion } from '../lib/env';
 import { C, D, dimC, dust, fig, figAnchor, figSize, sq, step, type FigOpts, type G2 } from '../shell/loader/engine';
 import type { Stage } from '../shell/loader/layout';
 
@@ -49,8 +48,7 @@ export function mountCourier(host: HTMLElement): Courier {
 
   const draw = (f: PixelFrame): void => {
     const { g, L, t } = f, s = step(t), ground = L.ah - 2;
-    if (f.still) { sent = false; start = -1; } // (MOTION OFF: it stands, and nothing waits to be run later)
-    else if (sent) {
+    if (sent) {
       sent = false;
       if (start < 0 || at.phase === 'idle' || at.phase === 'back') { from = at.x; start = s; }
     }
@@ -78,7 +76,7 @@ export function mountCourier(host: HTMLElement): Courier {
   const stage = mountPixelStage(host, { spec, draw, cast: true });
   return {
     // (off screen the clock stands: a dash asked for then is run when the lane comes into view)
-    dash() { if (!reducedMotion()) sent = true; },
+    dash() { sent = true; },
     resync() { stage.redraw(); },
     destroy() { stage.destroy(); },
   };

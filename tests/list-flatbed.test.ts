@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Mesh, ShaderMaterial, Texture, Vector3, type CanvasTexture } from 'three';
 import { describe, expect, it } from 'vitest';
 import { FRAME_H, FRAME_W, ISO } from '../src/works/machines';
@@ -46,7 +45,7 @@ const flatbed = (): { rig: Rig; film: Mesh; at: (open: number) => void } => {
   const t = new Texture() as CanvasTexture, strip = new Texture() as CanvasTexture;
   const rig = buildFlatbed(new Kit(t, 256, 256, strip, t, t, t, t, t), 23);
   const film = rig.group.children.find((o): o is Mesh => o instanceof Mesh && o.material instanceof ShaderMaterial && o.geometry.getAttribute('position').count === 240)!;
-  return { rig, film, at: (open) => rig.motion({ t: open * 7, f: 9, open, still: false, cue: 0, films: [], look: null, rig } as Ctx) };
+  return { rig, film, at: (open) => rig.motion({ t: open * 7, f: 9, open, cue: 0, films: [], look: null, rig } as Ctx) };
 };
 
 describe("the flatbed's film", () => {
@@ -76,14 +75,5 @@ describe("the flatbed's film", () => {
     expect(pos.version).toBe(sent);
     at(0.41);
     expect(pos.version).toBe(sent + 1);
-  });
-});
-
-describe("the machines' screens with motion off", () => {
-  // (every machine's screen kept its NO SIGNAL bars, the films' frames in hand, until a film was pointed at)
-  it("a film's frame that comes in is drawn, though nothing else moves", () => {
-    const text = (f: string) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
-    expect(text('src/works/list-deco.ts')).toContain('createMachines(gl, films, session, () => { if (still()) kick(); })');
-    expect(text('src/works/list-machines.ts')).toMatch(/strip\.needsUpdate = true;\n\s+onFrame\(\);/);
   });
 });

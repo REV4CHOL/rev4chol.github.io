@@ -141,7 +141,7 @@ describe('he is measured beside the films on the owner\'s PC, and has one size t
       for (let i = 0; i < 200 * seed; i++) stepBear(d, look({ toys: near(d), view: viewOf(f), dot: K * 0.6 }));
       stepBear(d, look({ toys: [], view: viewOf(f), dot: K }));
       expect(d.z).toBe(1);
-      expect([sized(d, K), sized(d, K * 0.7), d.z]).toEqual([false, true, 0.7]); // (the motion off: the view asks by itself)
+      expect([sized(d, K), sized(d, K * 0.7), d.z]).toEqual([false, true, 0.7]);
       sized(d, K);
       expect(clearOf(d.panes, { up: REACH.up - 90, down: 0, half: REACH.half - 90 }, d.bear), `${f.key} ${seed}`).toBe(true);
     }

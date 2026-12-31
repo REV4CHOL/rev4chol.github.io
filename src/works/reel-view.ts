@@ -10,7 +10,6 @@
  *    stutters the strip (owner, 2026-10-20: "I want the auto scrolling to happen instantly, but slower and smoother").
  *  - A finger takes it: the timelines pause and follow the finger; a release throws the strip, and the throw eases
  *    straight back into the roll, where the clock takes it again. A tap opens the film under it; a drag opens none.
- *    Under CALM it never rolls by itself.
  *  - A pane: the film's poster, then its loop, covering it around the film's focus point; on it only the film's name
  *    and its roles, and the accent tab (no
  *    viewfinder: owner, 2026-11-25, "Remove the camera frame viewfinder in the WORK section scroll"). The words fade as they pass under the header and the foot. A vertical film on a phone held on its
@@ -26,7 +25,6 @@
  *    loopsPin). The page (pages/works.ts) runs the channel change and the list. */
 import { aspectRatio, loopSrcChain, projectAssetUrl, type Project } from '../lib/content';
 import { autoplayRefused, imageLoopsWork, isRefusal, loopsAsImages, noteImageLoops, noteRefusal, onRefusal } from '../lib/autoplay';
-import { reducedMotion } from '../lib/env';
 import { pageScale } from '../lib/page-zoom';
 import { directedLine, houseLine } from '../lib/roles';
 import { fillCrossed } from '../lib/cross';
@@ -252,7 +250,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
   let parked = false, pinned = false, touching = false, pointer: number | null = null, startY = 0, startOffset = 0, moved = false, dragged = false;
   let fingerAt = -Infinity; // (when a finger last landed on the strip or left it: a focus just after it is the finger's own)
   const moves: [number, number][] = [];
-  const rollSpeed = () => (reducedMotion() ? 0 : rollPace(view)); // (CALM: it never rolls by itself)
+  const rollSpeed = () => rollPace(view);
   /** the two heights, and every pane's units and place as the screen stands */
   const measure = () => {
     view = strip.ol.clientHeight || window.innerHeight; // (no height yet under the LIST: the window's)
@@ -263,7 +261,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     strip.total = lapUnits(strip.units);
   };
   /** the heights measured anew, the strip keeping its place: the same film under the screen's middle. A strip still
-   *  standing where it arrived (CALM, or under the LIST) arrives again: turned on its side, film 1 fills the screen */
+   *  standing where it arrived (under the LIST) arrives again: turned on its side, film 1 fills the screen */
   const remeasure = () => {
     const arrived = offset === arrivalOffset(strip.units, unit, view);
     const [pane, part] = stripPlace(offset, unit, view, strip.units);
@@ -323,7 +321,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
   };
   /** the clock takes the strip, from where it stands — at once, at the roll's pace */
   const roll = () => {
-    if (rolling || parked || pinned || touching || document.hidden || reducedMotion() || !lanes.length) return;
+    if (rolling || parked || pinned || touching || document.hidden || !lanes.length) return;
     sleep();
     v = rollSpeed();
     setTimes(true);
@@ -562,7 +560,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     setTimes();
     plan();
     if (target > 0 && Math.abs(v - target) < 2) { roll(); return; }
-    if (target === 0 && Math.abs(v) < 1) { v = 0; return; } // (CALM, or held: at rest)
+    if (target === 0 && Math.abs(v) < 1) { v = 0; return; } // (held: at rest)
     wake(now); // (the next step is timed from this frame's time, not from when this frame's work ended: so each step is
     // the whole time between two frames, however long the work took)
   };
@@ -576,10 +574,6 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     raf = requestAnimationFrame(frame);
   };
   const sleep = () => { if (raf) cancelAnimationFrame(raf); raf = 0; };
-  // the MOTION switch: CALM stops the roll where it stands; off again, the strip eases back into it
-  new MutationObserver(() => {
-    if (reducedMotion()) { hold(); v = 0; } else wake();
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
   /* ------------------------------------------------------------ the finger -- */
 
@@ -759,10 +753,8 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
   document.fonts?.addEventListener('loadingdone', refit); // (a face that loads late, as the Vietnamese ones)
 
   show(active);
-  if (!reducedMotion()) {
-    main.classList.add('is-arriving');
-    window.setTimeout(() => main.classList.remove('is-arriving'), 900);
-  }
+  main.classList.add('is-arriving');
+  window.setTimeout(() => main.classList.remove('is-arriving'), 900);
   (window as unknown as { rvlWorkReel: unknown }).rvlWorkReel = { // a debug handle for verification (rvlReel is the homepage's)
     offset: () => offsetNow(),
     speed: () => (rolling ? rollSpeed() : v),
@@ -780,7 +772,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
     pin: () => pin,
     refused: () => autoplayRefused(),
     /** what holds the strip, flag by flag, how many lifts had to be healed, and the page's own zoom: lib/readout.ts heldBy, reelLine */
-    held: () => ({ rolling, touching, pointer, pinned, parked, hidden: document.hidden, calm: reducedMotion(), lost: lostLifts, zoom: pageScale() }),
+    held: () => ({ rolling, touching, pointer, pinned, parked, hidden: document.hidden, lost: lostLifts, zoom: pageScale() }),
     /** hold the strip at `px` (a screenshot's still frame); null lets it roll again */
     hold: (px: number | null) => {
       if (px === null) { pinned = false; roll(); wake(); return; }

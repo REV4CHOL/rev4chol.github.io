@@ -1,5 +1,4 @@
 import { ditherImageToCanvas } from '../lib/dither';
-import { reducedMotion } from '../lib/env';
 import { mulberry32 } from '../lib/rng';
 import { burstLength, nextBurstDelay, slicePlan } from './operator';
 
@@ -80,7 +79,6 @@ function channel(master: HTMLCanvasElement, tint: string): HTMLCanvasElement {
  * The glitch portrait. Resting state: signal-green Bayer dither with a slow
  * scan sweep. Bursts (ambient every 4–9s, on hover, on click): treatment
  * flips, slice displacement, block corruption, chromatic splits.
- * Calm mode: one static dither, nothing ever moves.
  */
 export function mountSpecimen(
   canvas: HTMLCanvasElement,
@@ -105,16 +103,14 @@ export function mountSpecimen(
   const chB = channel(master, '#2418ff');
   const flips: CanvasImageSource[] = [tSignal, tAlert, tField, master, tSignal];
 
-  const drawResting = (sweepY: number | null, cursor: { x: number; y: number } | null) => {
+  const drawResting = (sweepY: number, cursor: { x: number; y: number } | null) => {
     ctx.clearRect(0, 0, FRAME_W, FRAME_H);
     ctx.drawImage(tSignal, 0, 0, FRAME_W, FRAME_H);
-    if (sweepY !== null) {
-      const g = ctx.createLinearGradient(0, sweepY - 40, 0, sweepY + 4);
-      g.addColorStop(0, 'rgba(200,255,0,0)');
-      g.addColorStop(1, 'rgba(200,255,0,0.28)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, sweepY - 40, FRAME_W, 44);
-    }
+    const g = ctx.createLinearGradient(0, sweepY - 40, 0, sweepY + 4);
+    g.addColorStop(0, 'rgba(200,255,0,0)');
+    g.addColorStop(1, 'rgba(200,255,0,0.28)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, sweepY - 40, FRAME_W, 44);
     if (cursor) drawReticle(cursor.x, cursor.y);
   };
 
@@ -161,12 +157,6 @@ export function mountSpecimen(
     }
     if (cursor) drawReticle(cursor.x, cursor.y);
   };
-
-  // calm: a single still dither and we are done — the engine never starts
-  if (reducedMotion()) {
-    drawResting(null, null);
-    return { burst: () => {}, destroy: () => {} };
-  }
 
   let raf = 0;
   let burstUntil = 0;

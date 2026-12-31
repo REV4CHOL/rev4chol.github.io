@@ -6,7 +6,7 @@
  *  the robots that stand before him join him; both lie under the films, so no act of his can cover one.
  *
  *  THE SHEETS COME AS HE NEEDS THEM: the first (how he gets about) and the opening act's at once, the petting's and the
- *  box's a few seconds on, the others when the plan first asks for one. MOTION OFF: he sits, one picture.
+ *  box's a few seconds on, the others when the plan first asks for one.
  *
  *  ONE SIZE (`dotFor` in plan.ts), never rounded to the canvas's pixels: at rest a dot of his is not quite two of them, or
  *  not quite three. Then his picture is drawn first with its dots a whole number of pixels large (`big`), the number next to
@@ -16,13 +16,12 @@
  *  His outlines are drawn finer there (fine.ts), always at the same number of pixels a dot. */
 import { Container, Graphics, Rectangle, RenderTexture, Sprite, Texture } from 'pixi.js';
 import type { Application, Renderer } from 'pixi.js';
-import { reducedMotion } from '../../lib/env';
 import { K } from '../life-cast';
 import { stream, STEPS, toFloor, toWorld, type Box, type Senses, type WorldRect } from '../life-plan';
 import type { FloorLife } from '../life';
 import { changes } from '../rest';
 import { radiusOf } from '../slab';
-import { BACK, before, calm, chase, createDen, dotFor, GAITS, giant, nearestToy, NEEDS, OPENINGS, perform, poke, relight, sized, stepBear, touches, type Act, type BearSenses, type Den, type Mask } from './plan';
+import { BACK, before, calm, chase, createDen, dotFor, GAITS, giant, nearestToy, NEEDS, OPENINGS, perform, poke, relight, stepBear, touches, type Act, type BearSenses, type Den, type Mask } from './plan';
 import { BEAR, design } from '../designs';
 import { canFine, FinePen } from './fine';
 import sheet from './sheet.json';
@@ -196,7 +195,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
   const n = turn(), opening = OPENINGS[n % OPENINGS.length];
   front.once('destroyed', () => { for (const pen of desk.pens.children) pen.rest(); desk.inked = ''; for (const c of [hole, cord]) if (!c.destroyed) c.destroy(); }); // (the desk stays for the next floor; what hangs nowhere at that moment nobody else would end)
   fetchSheet(0);
-  if (!reducedMotion()) fetchSheet(sheetOf(NEEDS[opening] ?? opening));
+  fetchSheet(sheetOf(NEEDS[opening] ?? opening));
 
   function wake(): void {
     if (front.destroyed || den) return;
@@ -283,21 +282,16 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       if (!den) return;
       const s = worldC.scale.x || 1;
       if (s !== zoomWas) { zoomWas = s; moving = SETTLE_MS; } else if (moving > 0) moving -= dtMs;
-      if (reducedMotion()) {
-        if (sized(den, dotFor(o.home))) touch();
-        if (den.bear.clip !== 'rest' || den.bear.frame) { calm(den); touch(); }
-      } else {
-        clock += Math.min(dtMs, 250);
-        if (clock >= STEP_MS) {
-          const now = senses();
-          for (let k = 0; clock >= STEP_MS && k < 3; k++) { clock -= STEP_MS; stepBear(den, now); touch(); if (++steps === 48) for (const c of ['nuzzle', 'box.on', 'melt']) ready(c); }
-          if (clock >= STEP_MS) clock = 0;
-        }
+      clock += Math.min(dtMs, 250);
+      if (clock >= STEP_MS) {
+        const now = senses();
+        for (let k = 0; clock >= STEP_MS && k < 3; k++) { clock -= STEP_MS; stepBear(den, now); touch(); if (++steps === 48) for (const c of ['nuzzle', 'box.on', 'melt']) ready(c); }
+        if (clock >= STEP_MS) clock = 0;
       }
       place(moving <= 0);
     },
-    poke: (x, y) => { stepped = true; return den && !reducedMotion() ? poke(den, x, y) : false; },
-    under: (x, y) => den !== null && !reducedMotion() && den.bear.fx.mask === null && touches(den, x, y) !== null,
+    poke: (x, y) => { stepped = true; return den ? poke(den, x, y) : false; },
+    under: (x, y) => den !== null && den.bear.fx.mask === null && touches(den, x, y) !== null,
     letGo: () => { if (den && relight(den)) { touch(); place(moving <= 0); } },
     who() {
       if (!den) return null;

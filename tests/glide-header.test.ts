@@ -7,7 +7,7 @@ import { NAV, stubPage, type GlidePage } from './glide-dom';
 // jumped to the top of the whole document, off the screen, for as long as the finger held the page. They are now moved
 // down by the scroll while it glides (components.css, `.is-gliding`). What a browser draws is checked on a build.
 
-vi.mock('../src/lib/env', () => ({ finePointer: () => false, reducedMotion: () => false }));
+vi.mock('../src/lib/env', () => ({ finePointer: () => false }));
 vi.mock('../src/lib/music', () => ({ music: { leave: () => {} } }));
 vi.mock('../src/lib/sound', () => ({ sound: { whoosh: () => {} } }));
 vi.mock('../src/lib/transitions', () => ({ leaveTo: () => {} }));

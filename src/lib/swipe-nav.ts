@@ -4,33 +4,19 @@
  * station card shows through behind it, and releasing past the threshold
  * commits the move. Finger up = onward through the nav, finger down = back.
  *
- * Pure math lives up top (`classifySwipe`, `glideCommit`, `navNeighbors` — all
+ * Pure math lives up top (`glideCommit`, `navNeighbors` — all
  * unit-tested); `armGlideNav` is the one DOM armer, called per page.
  */
-import { finePointer, reducedMotion } from './env';
+import { finePointer } from './env';
 import { music } from './music';
 import { onPageEnd, pageSignal } from './page-end';
 import { pageOf } from './page-path';
 import { pageZoomed } from './page-zoom';
 import { sound } from './sound';
-import { leaveTo } from './transitions';
 
 export interface NavStop { label: string; href: string }
 
-const MIN_SWIPE = 70; // px of net rise for an unhurried swipe (calm-mode path)
-const MIN_FLICK = 45; // px floor for the fast-flick path
-const MAX_MS = 900; // slower than this is a drift, not a swipe
-const FLICK_V = 0.35; // px/ms — flick speed threshold
 const INTENT = 1.5; // travel must beat |cross-axis| by this ratio
-
-/** Does this net pointer travel read as a deliberate vertical swipe up? */
-export function classifySwipe(dx: number, dy: number, dtMs: number): boolean {
-  if (dy >= 0) return false; // downward or flat
-  const rise = -dy;
-  if (rise < Math.abs(dx) * INTENT) return false; // sideways intent
-  if (rise >= MIN_SWIPE && dtMs <= MAX_MS) return true;
-  return rise >= MIN_FLICK && dtMs > 0 && rise / dtMs >= FLICK_V;
-}
 
 /** Release decision for a glide: deep enough drag, or a genuine flick. */
 export function glideCommit(dragPx: number, vh: number, vel: number): boolean {
@@ -125,7 +111,7 @@ export function armScrollCue(): HTMLElement {
   onPageEnd(() => cue.remove());
   cue.addEventListener('click', (e) => {
     e.preventDefault();
-    window.scrollBy({ top: window.innerHeight * 0.85, behavior: reducedMotion() ? 'auto' : 'smooth' });
+    window.scrollBy({ top: window.innerHeight * 0.85, behavior: 'smooth' });
   });
   return cue;
 }
@@ -186,11 +172,9 @@ export function armGlideNav(opts: GlideOptions): void {
   panel.append(kicker, name);
   document.documentElement.append(panel);
 
-  const calm = reducedMotion();
   let id: number | null = null;
   let sx = 0;
   let sy = 0;
-  let t0 = 0;
   let poisoned = false;
   let engaged: 1 | -1 | 0 = 0; // direction of the live glide, 0 = none
   let inert = false; // gesture judged not-ours (scrolling, no neighbor) — stand down
@@ -233,7 +217,7 @@ export function armGlideNav(opts: GlideOptions): void {
       if (cue.dataset.state === 'scroll') {
         e.preventDefault();
         e.stopPropagation();
-        window.scrollBy({ top: window.innerHeight * 0.85, behavior: calm ? 'auto' : 'smooth' });
+        window.scrollBy({ top: window.innerHeight * 0.85, behavior: 'smooth' });
       }
     });
   }
@@ -358,7 +342,6 @@ export function armGlideNav(opts: GlideOptions): void {
       id = e.pointerId;
       sx = e.clientX;
       sy = e.clientY;
-      t0 = e.timeStamp;
       lastY = prevY = e.clientY;
       lastT = prevT = e.timeStamp;
       poisoned = false;
@@ -386,7 +369,7 @@ export function armGlideNav(opts: GlideOptions): void {
         if (Math.abs(dy) < 10) return; // not yet a gesture
         if (Math.abs(dy) < Math.abs(dx) * INTENT) { inert = true; return; } // sideways
         dir = dy < 0 ? 1 : -1;
-        if (calm || !may(dir)) { inert = true; return; } // scrolling / nowhere to go
+        if (!may(dir)) { inert = true; return; } // scrolling / nowhere to go
         engage(dir);
       }
       setDrag(Math.max(0, -dy * dir), dir);
@@ -413,17 +396,6 @@ export function armGlideNav(opts: GlideOptions): void {
       const vel = ((prevY - e.clientY) * dir) / dt;
       if (glideCommit(drag, window.innerHeight, vel)) commit(dir);
       else settleBack();
-      return;
-    }
-    // calm mode still navigates — the completed gesture takes the standard wipe
-    if (calm && !inert) {
-      const dx = e.clientX - sx;
-      const dy = e.clientY - sy;
-      const dir: 1 | -1 = dy < 0 ? 1 : -1;
-      const stop = stopFor(dir);
-      if (stop && may(dir) && classifySwipe(dx, -Math.abs(dy), e.timeStamp - t0)) {
-        leaveTo(stop.href);
-      }
     }
   };
   document.addEventListener('pointerup', release, { passive: true, signal });
@@ -449,7 +421,7 @@ export function armGlideNav(opts: GlideOptions): void {
     if (top !== lastTop) { lastTop = top; restAt = performance.now(); }
   }, { passive: true, signal });
   window.addEventListener('wheel', (e) => {
-    if (committed || calm) return;
+    if (committed) return;
     // a zoom is not counted, and it ends a scroll counted before it, so a notch after the zoom starts a fresh count
     // (nor is a wheel over a page zoomed by a pinch: it moves the zoomed view)
     if (wheelIsZoom(e) || pageZoomed()) { wheelSum = 0; return; }

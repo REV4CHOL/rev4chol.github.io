@@ -166,7 +166,7 @@ vi.mock('../src/lib/content', async (importOriginal) => ({
   loadLoopManifest: () => { h.manifestAsked++; return h.manifestHeld ?? Promise.resolve(); },
   projectAssetUrl: (slug: string, file: string) => `/content/${slug}/${file}`,
 }));
-vi.mock('../src/lib/env', () => ({ finePointer: () => true, touchLayout: () => false, reducedMotion: () => true }));
+vi.mock('../src/lib/env', () => ({ finePointer: () => true, touchLayout: () => false }));
 vi.mock('../src/lib/cross', () => ({ fillCrossed: (el: unknown) => el }));
 vi.mock('../src/lib/escape', () => ({ softBreaks: (s: string) => s }));
 vi.mock('../src/lib/title', async (importOriginal) => ({
@@ -205,6 +205,10 @@ const proj = (slug: string, category: 'human' | 'machine'): Project => ({
 // three films in COLORIST, two in AI: five in THE LIST
 const FILMS = [proj('a-one', 'human'), proj('b-two', 'machine'), proj('c-three', 'human'), proj('d-four', 'machine'), proj('e-five', 'human')];
 
+/** A flip holds its static for 240 ms, then 380 ms: 60 and 80 here, so that the tests need not sit through them. */
+const wait = globalThis.setTimeout;
+const quickFlip = (f: () => void, ms?: number) => wait(f, ms === 240 ? 60 : ms === 380 ? 80 : ms);
+
 /** One visit to WORK, on a PC (or a phone: the strip), at the address given: the page run as its boot runs it. */
 async function visit(search: string, phone = false, opts: { create?: Promise<void>; fails?: boolean; start?: number; state?: unknown; nav?: string } = {}) {
   h.worlds.length = 0;
@@ -241,6 +245,7 @@ async function visit(search: string, phone = false, opts: { create?: Promise<voi
   };
   const store = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
   vi.stubGlobal('window', win);
+  vi.stubGlobal('setTimeout', quickFlip);
   vi.stubGlobal('document', {
     getElementById: (id: string) => ids.get(id) ?? null,
     createElement: (tag: string) => new h.El(tag),
@@ -295,7 +300,7 @@ async function boot(search: string, phone = false, films: Project[] = FILMS, opt
   return asked.map((url) => /^\/content\/([^/]+)\/poster\.jpg$/.exec(url)?.[1] ?? url);
 }
 
-/** Lets every pending step of the page run: its promises, and its short waits (MOTION OFF here: 60 and 80 ms). */
+/** Lets every pending step of the page run: its promises, and a flip's two waits (60 and 80 ms here: `quickFlip`). */
 const settle = (ms = 0) => new Promise<void>((r) => setTimeout(r, ms));
 const held = () => { let open!: () => void; const p = new Promise<void>((r) => { open = r; }); return { p, open }; };
 const running = (w: World) => !w.paused && w.ticking && w.videos;

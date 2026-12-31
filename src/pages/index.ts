@@ -1,4 +1,3 @@
-import { reducedMotion } from '../lib/env';
 import { armPosterLock, posterZoom } from '../lib/poster-lock';
 import { scrambleEl } from '../lib/scramble';
 import { sound } from '../lib/sound';
@@ -139,7 +138,7 @@ startPage('home', async ({ site }) => {
 
 /** Every text reacts, the room reacts: hover scrambles any [data-glitch],
  *  ambient jolts keep the chrome alive, clicking the void fires a datamosh
- *  burst on the hero. All of it stands down under reduced motion. */
+ *  burst on the hero. */
 function initHomeEffects(workHref: string): void {
   document.addEventListener('pointerover', (e) => {
     const t = (e.target as Element).closest?.('[data-glitch]') as HTMLElement | null;
@@ -155,8 +154,6 @@ function initHomeEffects(workHref: string): void {
       setTimeout(() => clash?.classList.remove('rip'), 140);
     });
   });
-
-  if (reducedMotion()) return;
 
   // the pointer shifts the whole poster in depth — a slow chase (the CSS
   // transition is the ease), never a rotation

@@ -94,13 +94,12 @@ describe('how it turns', () => {
 
 describe('its place on the page', () => {
   const designs = readFileSync('src/works/designs.ts', 'utf8');
-  it('is for the strong machines alone, and holds still for a film, for MOTION OFF and out of the window', () => {
-    expect(draws).toContain('const goes = quality.tier() === 2 && !calm && !halt && seen;');
+  it('is for the strong machines alone, and holds still for a film and out of the window', () => {
+    expect(draws).toContain('const goes = quality.tier() === 2 && !halt && seen;');
     expect(draws).toContain('if (goes && !asked) void ask();'); expect(draws.match(/ask\(\)/g)).toHaveLength(2); // (made, and asked for there alone)
-    expect(draws).toContain('if (!asked && quality.tier() === 2 && !reducedMotion()) warm();'); // (nothing of it is made for the others)
-    expect(draws).toContain('if (calm) { turned = 0; stands = false; }');
+    expect(draws).toContain('if (!asked && quality.tier() === 2) warm();'); // (nothing of it is made for the others)
     expect(draws).toContain('if (goes && stands) { turned = (turned + dtMs / 1000 / TURN) % 1;'); // (a time of its own: it starts where the still one stands)
-    expect(hole).toContain('turning!.disc.tick(dt, turning!.hole, view, calm, film || there < 1);');
+    expect(hole).toContain('turning!.disc.tick(dt, turning!.hole, view, film || there < 1);');
     expect(hole.indexOf('if (out) {')).toBeLessThan(hole.indexOf('turning!.disc.tick(')); // (nothing is painted where he is not seen)
   });
   it('is waited for by nothing: not on the list the floor opens on, and without it the still one stays', () => {

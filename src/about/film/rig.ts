@@ -150,7 +150,7 @@ export interface Rig {
   readonly fronts: Float32Array;
   /** 0..1 how fast his head turns */ readonly turning: number;
   /** `look`: the way his eyes draw his head, at any moment */
-  pose(t: number, look: (t: number) => ArrayLike<number>, calm: boolean): void;
+  pose(t: number, look: (t: number) => ArrayLike<number>): void;
 }
 export function openRig(names: readonly string[], mids: readonly (readonly number[])[]): Rig {
   const moves = names.map(still), fronts = new Float32Array(FRONTS * 2), first = names.indexOf('ring'), a = still(), b = still(), arm = still(), palm = still(), night = still(), metal = still(), spot = [0, 0, 0], by = [0, 0, 0];
@@ -160,36 +160,36 @@ export function openRig(names: readonly string[], mids: readonly (readonly numbe
   return {
     moves, fronts,
     get turning() { return turning; },
-    pose(t, look, calm) {
-      if (calm) fronts.fill(0); else frontsAt(t, fronts);
-      const now = aim(look(t)), was = aim(look(t - AFTER)), tilt = calm ? 0 : 1.4 * wave(t, 41);
-      turning = calm ? 0 : fast(now, was);
+    pose(t, look) {
+      frontsAt(t, fronts);
+      const now = aim(look(t)), was = aim(look(t - AFTER)), tilt = 1.4 * wave(t, 41);
+      turning = fast(now, was);
       head(night, now, tilt);
       head(metal, was, tilt * 0.6);
-      const on = calm ? 0 : 1, raised = armAt(t), hand = handAt(t);
-      after(arm, turn(a, AHEAD, on * DEG * raised[0], SHOULDER), turn(b, ALONG, on * DEG * raised[1], SHOULDER));
-      after(palm, arm, after(b, turn(a, UP, on * DEG * hand[0], WRIST), turn(b, AHEAD, on * DEG * hand[1], WRIST)));
+      const raised = armAt(t), hand = handAt(t);
+      after(arm, turn(a, AHEAD, DEG * raised[0], SHOULDER), turn(b, ALONG, DEG * raised[1], SHOULDER));
+      after(palm, arm, after(b, turn(a, UP, DEG * hand[0], WRIST), turn(b, AHEAD, DEG * hand[1], WRIST)));
       names.forEach((n, i) => {
         const to = moves[i], p = i * 1.7;
         if (n === 'ring') {
-          const at = RING.from + (2 * Math.PI * (i - first)) / 24, go = on * (t / RING.secs) * 2 * Math.PI, m = mids[i];
+          const at = RING.from + (2 * Math.PI * (i - first)) / 24, go = (t / RING.secs) * 2 * Math.PI, m = mids[i];
           onRing(at + go, spot);
-          for (let r = 0; r < 3; r++) by[r] = spot[r] - m[r] + (r === 1 ? on * 1.8 * Math.sin(t * 0.45 + p) : 0);
+          for (let r = 0; r < 3; r++) by[r] = spot[r] - m[r] + (r === 1 ? 1.8 * Math.sin(t * 0.45 + p) : 0);
           turn(to, AHEAD, go, m, by);
         } else if (n.startsWith('stray')) {
           // (the black ones are pushed off as a front reaches them)
           const e = i < 6 ? energy(Math.hypot(mids[i][0] - CORE[0], mids[i][1] - CORE[1], mids[i][2] - CORE[2]), fronts) : 0, m = mids[i];
-          by[0] = on * 1.6 * Math.sin(t * 0.147 + p) + (e * 7 * (m[0] - CORE[0])) / 400; by[1] = on * 3.4 * Math.sin(t * 0.21 + p) + (e * 7 * (m[1] - CORE[1])) / 400; by[2] = (e * 7 * (m[2] - CORE[2])) / 400;
-          turn(to, UP, i < 6 ? on * 0.16 * Math.sin(t * 0.11 + p) : 0, m, by);
+          by[0] = 1.6 * Math.sin(t * 0.147 + p) + (e * 7 * (m[0] - CORE[0])) / 400; by[1] = 3.4 * Math.sin(t * 0.21 + p) + (e * 7 * (m[1] - CORE[1])) / 400; by[2] = (e * 7 * (m[2] - CORE[2])) / 400;
+          turn(to, UP, i < 6 ? 0.16 * Math.sin(t * 0.11 + p) : 0, m, by);
         } else if (n.startsWith('cube')) {
-          by[0] = on * 0.8 * Math.sin(t * 0.189 + p); by[1] = on * 2.2 * Math.sin(t * 0.27 + p); by[2] = 0;
+          by[0] = 0.8 * Math.sin(t * 0.189 + p); by[1] = 2.2 * Math.sin(t * 0.27 + p); by[2] = 0;
           after(to, night, turn(b, UP, 0, ZERO, by));
         } else if (n === 'nighthead') to.set(night);
         else if (n === 'machinehead' || n === 'crown') to.set(metal);
         else if (n === 'nightarm') to.set(arm);
         else if (n === 'palm') to.set(palm);
         else if (FINGERS[n]) {
-          const [knuckle, way, most] = FINGERS[n], shut = on * shutAt(t, LATE[n]);
+          const [knuckle, way, most] = FINGERS[n], shut = shutAt(t, LATE[n]);
           after(to, palm, turn(b, cross(way, PALM), shut * most * DEG, knuckle));
         }
       });

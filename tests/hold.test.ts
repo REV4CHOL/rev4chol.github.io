@@ -277,10 +277,6 @@ describe('the page', () => {
     expect(css).toMatch(/\.p-film-hold\[hidden\] \{ display: none; \}/);
   });
 
-  it('its dots stand still in calm mode', () => {
-    expect(css).toMatch(/\.rvl-calm \.p-film-hold-dots i \{ animation: none; \}/);
-  });
-
   it('a film that got the plain player is never held', () => {
     expect(bar).toMatch(/if \(plain \|\| !holds\) return;/);
   });

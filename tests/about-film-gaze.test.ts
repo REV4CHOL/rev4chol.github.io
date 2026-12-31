@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { EYES, looks, openGaze, spotOf, type Eye } from '../src/about/film/gaze';
 import { blocksOf, carrierOf, openRig } from '../src/about/film/rig';
-import { HOLE, LAP_SECS, STORY, lapAt } from '../src/about/film/story';
+import { HOLE, LAP_SECS, lapAt } from '../src/about/film/story';
 import { read, type Head } from '../src/about/film/world';
 
 /** THE GOD'S EYES (owner, 2026-12-30: "his eyes looking elsewhere around the universe, never at our train"), with the train's own way round him. */
@@ -79,7 +79,7 @@ describe('his eyes never look at the train', () => {
     const gaze = openGaze(THINGS);
     let least = 180, where = '', turned = 0;
     for (let t = 0; t < LAPS; t += 1 / 12) {
-      rig.pose(t, (q) => gaze.follow(q, train), false);
+      rig.pose(t, (q) => gaze.follow(q, train));
       for (const i of all) {
         const l = look(i, t), d = carried(i, l.dir, 0), a = l.open > 0 ? angle(d, toTrain(carried(i, EYES[i].at, 1), t)) : 180;
         turned = Math.max(turned, angle(d, l.dir));
@@ -110,14 +110,6 @@ describe('his eyes never look at the train', () => {
       was = d;
     }
     expect(least).toBeGreaterThan(60); expect(fastest).toBeGreaterThan(2); expect(fastest).toBeLessThan(25);
-  });
-
-  it('turns it away from the train without motion too, wherever a stop has the train stand', () => {
-    const gaze = openGaze(THINGS), face = [0, 1, 2].map((r) => EYES[10].at[r] / 2 + EYES[16].at[r] / 2);
-    for (const { lap } of STORY) for (const t of [0, -0.35]) {
-      const here = placeAt(lap);
-      expect(angle(gaze.follow(t, () => here), unit(less(here, face))), `lap ${lap}`).toBeGreaterThan(60);
-    }
   });
 });
 
@@ -181,11 +173,11 @@ describe('his eyes are alive', () => {
 describe('the sheet of his eyes', () => {
   it('is the same picture at the same moment, whatever came before, whichever function says where the train is', () => {
     const a = openGaze(THINGS), b = openGaze(THINGS), other = (t: number): number[] => placeAt(lapAt(t) + 90);
-    for (let t = 0; t < 8; t += 1 / 60) a.tick(t, train, false);
+    for (let t = 0; t < 8; t += 1 / 60) a.tick(t, train);
     // (99 s of the other way plans the acts that come after 33, 61 and 70 s of this one)
     for (const t of [33.3, 5, 61.2, 70.5, 140, 12.7]) {
-      a.tick(t, (q) => train(q), false);
-      b.tick(99, other, false); b.tick(3, train, true); b.tick(t, train, false);
+      a.tick(t, (q) => train(q));
+      b.tick(99, other); b.tick(3, train); b.tick(t, train);
       expect(Buffer.compare(a.px, b.px), `at ${t} s`).toBe(0);
     }
   });
@@ -205,7 +197,7 @@ describe('the sheet of his eyes', () => {
   it('paints every open eye as that drawing does, for whatever it looks at', () => {
     const gaze = openGaze(THINGS), seen = new Set<number>();
     for (let t = 0.4; t < 90; t += 1.7) {
-      gaze.tick(t, train, false);
+      gaze.tick(t, train);
       const sheet = new Uint32Array(gaze.px.buffer);
       for (const i of all) {
         const l = look(i, t), e = EYES[i], [x, y] = spotOf(i, l.dir);
@@ -222,10 +214,10 @@ describe('the sheet of his eyes', () => {
 
   it('paints only what changed, at most 24 pictures a second', () => {
     const gaze = openGaze(THINGS);
-    expect(gaze.tick(0, train, false)).toHaveLength(EYES.length);
+    expect(gaze.tick(0, train)).toHaveLength(EYES.length);
     let painted = 0;
     for (let f = 1; f < 60 * 60; f++) {
-      const n = gaze.tick(f / 60, train, false).length;
+      const n = gaze.tick(f / 60, train).length;
       if (Math.floor(f / 2.5 + 1e-6) === Math.floor((f - 1) / 2.5 + 1e-6)) expect(n).toBe(0);
       painted += n;
     }
@@ -261,33 +253,5 @@ describe('the sheet of his eyes', () => {
     const { px, w, rects } = openGaze(THINGS), r = rects[19], sheet = new Uint32Array(px.buffer), cut = new Uint32Array(r.w * r.h);
     for (let j = 0; j < r.h; j++) cut.set(sheet.subarray((r.y + j) * w + r.x, (r.y + j) * w + r.x + r.w), j * r.w);
     expect([rects.length, r.w, r.h, sum(cut)]).toEqual([20, 120, 90, 3578346917]);
-  });
-
-  it('is one still look without motion, away from wherever the train then stands', () => {
-    for (const lap of [...STORY.map((q) => q.lap), 30, 150, 270, 300, 315, 330]) {
-      const gaze = openGaze(THINGS), here = placeAt(lap), stands = (): number[] => here;
-      expect(gaze.tick(0, stands, true)).toHaveLength(19);
-      const px = gaze.px.slice();
-      for (const t of [0.5, 9, 70]) expect(gaze.tick(t, stands, true)).toHaveLength(0);
-      expect(Buffer.compare(px, gaze.px)).toBe(0);
-      // (read off the sheet: which drawing of the eye it is; small eyes, whose places are few)
-      const sheet = new Uint32Array(gaze.px.buffer);
-      rig.pose(0, (q) => gaze.follow(q, stands), true);
-      for (const i of [6, 12, 14]) {
-        const e = EYES[i], r = gaze.rects[i], tried = new Map<string, P>();
-        for (let a = 0; a <= 40; a += 2) for (let q = 0; q < 48; q++) {
-          const s = (q * Math.PI) / 24, d = tilted(e.n, e.u.map((v, c) => v * Math.cos(s) + e.v[c] * Math.sin(s)), (a * Math.PI) / 180);
-          if (!tried.has(String(spotOf(i, d)))) tried.set(String(spotOf(i, d)), d);
-        }
-        const like = [...tried].filter(([at]) => {
-          const [x, y] = at.split(',').map(Number), { px: p } = drawn(e, x / 1.5, y / 1.5);
-          let off = 0;
-          for (let j = 0; j < r.h; j++) for (let c = 0; c < r.w; c++) if (sheet[(r.y + j) * gaze.w + r.x + c] !== p[j * r.w + c]) off++;
-          return off < 4;
-        });
-        expect(like, `eye ${i}, lap ${lap}`).toHaveLength(1); 
-        expect(angle(carried(i, like[0][1], 0), unit(less(here, carried(i, e.at, 1)))), `eye ${i}, lap ${lap}`).toBeGreaterThan(32);
-      }
-    }
   });
 });

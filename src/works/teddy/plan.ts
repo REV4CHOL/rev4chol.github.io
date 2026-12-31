@@ -302,7 +302,7 @@ function groundFor(o: { panes: Box[]; closed: Box[]; world: WorldRect }, z: numb
   return { grid, blocked, area, sizes, home, best: null, ground: [...blocked.keys()].filter((i) => !blocked[i]) };
 }
 /** The floor opens at another scale (the window's new size): he is another size to it, and starts again from where he is.
- *  True when he had to; asked at every step, and with the motion off too. */
+ *  True when he had to; asked at every step. */
 export function sized(d: Den, dot = K): boolean {
   const z = dot / K;
   if (Math.abs(z - d.z) < 0.001) return false;

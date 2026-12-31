@@ -43,8 +43,8 @@ describe('the energy in the black half of him', () => {
 describe('his body', () => {
   it('turns its head after what he looks at, both halves round one neck, slowly and not far', () => {
     const rig = openRig(names, mids);
-    rig.pose(7, () => AHEAD, false); const ahead = angle(rig.moves[of('machinehead')]);
-    rig.pose(7, () => SIDE, false); const turned = angle(rig.moves[of('machinehead')]);
+    rig.pose(7, () => AHEAD); const ahead = angle(rig.moves[of('machinehead')]);
+    rig.pose(7, () => SIDE); const turned = angle(rig.moves[of('machinehead')]);
     expect(ahead).toBeLessThan(3); expect(turned).toBeGreaterThan(8); expect(turned).toBeLessThan(18);
     expect(angle(rig.moves[of('nighthead')])).toBeCloseTo(turned, 0);
     for (const n of ['trunk', 'legs', 'machinearm', 'machinehand']) expect(angle(rig.moves[of(n)]), n).toBeLessThan(0.01);
@@ -53,27 +53,19 @@ describe('his body', () => {
   it('never jumps: a sixtieth of a second later every part is a hair from where it was, for ever', () => {
     const rig = openRig(names, mids), look = (t: number): number[] => [0.6 * Math.sin(t * 0.3), 0.3, 0.8];
     for (const t of [0, 7.7, 66, 149.98, 150.02, 903.3]) {
-      rig.pose(t, look, false);
+      rig.pose(t, look);
       const was = rig.moves.map((m) => m.slice());
-      rig.pose(t + 1 / 60, look, false);
+      rig.pose(t + 1 / 60, look);
       rig.moves.forEach((m, i) => { const p = mids[i], at = (q: ArrayLike<number>, r: number): number => q[r * 4] * p[0] + q[r * 4 + 1] * p[1] + q[r * 4 + 2] * p[2] + q[r * 4 + 3]; expect(Math.hypot(...[0, 1, 2].map((r) => at(m, r) - at(was[i], r))), `${names[i]} at ${t}`).toBeLessThan(0.9); });
     }
   });
 
   it('takes the ring of blocks round his head, each to the place of the one before it', () => {
     const rig = openRig(names, mids), first = of('ring'), at = (i: number): number[] => [0, 1, 2].map((r) => { const m = rig.moves[first + i], p = mids[first + i]; return m[r * 4] * p[0] + m[r * 4 + 1] * p[1] + m[r * 4 + 2] * p[2] + m[r * 4 + 3]; });
-    rig.pose(0, () => AHEAD, false);
+    rig.pose(0, () => AHEAD);
     for (const i of [4, 9, 15, 20]) expect(Math.hypot(...at(i).map((v, r) => v - mids[first + i][r]))).toBeLessThan(3);
-    rig.pose(150 / 24, () => AHEAD, false);
+    rig.pose(150 / 24, () => AHEAD);
     for (const i of [4, 9, 15]) expect(Math.hypot(...at(i).map((v, r) => v - mids[first + i + 1][r]))).toBeLessThan(5);
-  });
-
-  it('stands still with MOTION OFF, at any time', () => {
-    const rig = openRig(names, mids);
-    rig.pose(3, () => AHEAD, true); const was = rig.moves.map((m) => [...m]);
-    rig.pose(88, () => AHEAD, true);
-    rig.moves.forEach((m, i) => m.forEach((v, k) => expect(v).toBeCloseTo(was[i][k], 4)));
-    expect([...rig.fronts].every((v) => v === 0)).toBe(true);
   });
 });
 

@@ -1,11 +1,9 @@
-import { reducedMotion } from '../lib/env';
 import { escapeHtml } from '../lib/escape';
 import { scrambleEl } from '../lib/scramble';
 
 // ABOUT's own motion: the hero's entrance and the reveals on scroll (owner, 2026-12-23: "more artsy, with more animated
 // motions and stuff"). Both are classes and attributes that about.css moves with clip-path, opacity and translate: no
-// box changes its size, and each ends in the page as it stands with MOTION OFF. With MOTION OFF nothing here runs, and
-// the page is in its final place from the first paint.
+// box changes its size, and each ends in the page in its final place.
 
 /** The entrance begins once the loading screen has faded (shell/boot.ts takes it away 450 ms into the page's start). */
 export const ENTRANCE_AFTER = 450;
@@ -16,7 +14,7 @@ export const ENTRANCE_MS = 1950;
  *  what stands under it (or, on ABOUT's hero, lift the name over it). */
 export function scrambleHeld(el: HTMLElement, ms: number): Promise<void> {
   const text = el.textContent ?? '';
-  if (!text || reducedMotion()) return Promise.resolve();
+  if (!text) return Promise.resolve();
   el.style.height = getComputedStyle(el).height;
   return scrambleEl(el, text, ms).then(() => { el.style.height = ''; });
 }
@@ -24,7 +22,6 @@ export function scrambleHeld(el: HTMLElement, ms: number): Promise<void> {
 /** THE HERO'S ENTRANCE, once: `is-wait` holds its pieces back (never the photo), `is-in` plays them, and at the end
  *  both are gone and `ended` runs: the boxes stand in their final places, to be read again. */
 export function playEntrance(main: HTMLElement, ended: () => void): void {
-  if (reducedMotion()) return;
   const words = (id: string, ms: number) => {
     const el = document.getElementById(id);
     if (el) void scrambleHeld(el, ms);
@@ -56,7 +53,7 @@ export const wordStep = (words: number): number => Math.min(40, Math.round(1200 
 /** THE REVEALS ON SCROLL, each once, as the entry stamps are armed (lib/stamps.ts): the calibration swatches wipe in, the lead paragraph lights up word by word, the facts' values wipe in, the rack's two plates
  *  flick. What enters together goes one after another. */
 export function armReveals(root: HTMLElement): void {
-  if (reducedMotion() || typeof IntersectionObserver === 'undefined') return;
+  if (typeof IntersectionObserver === 'undefined') return;
   const lead = root.querySelector<HTMLElement>('.a-bio-lead');
   if (lead) {
     lead.innerHTML = wordSpans(lead.textContent ?? '');

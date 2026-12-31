@@ -5,7 +5,6 @@ import { mulberry32 } from '../lib/rng';
 import { crossedHtml } from '../lib/cross';
 import { DIRECTED_BY, directorOf, houseOf, PRODUCTION_HOUSE, rolesShown } from '../lib/roles';
 import { escapeHtml, softBreaks } from '../lib/escape';
-import { reducedMotion } from '../lib/env';
 import { within } from '../lib/list-wait';
 import { armPosterLock, posterZoom } from '../lib/poster-lock';
 import { scrambleEl } from '../lib/scramble';
@@ -166,7 +165,7 @@ function render(p: Project, all: Project[], idx: number): void {
 
 /** The cue stands where ABOUT's does, at the screen's foot, except where the intake sheet's first row would stand there
  *  too: a tall touch screen (a portrait Android tablet, 800 x 1152) caps the hero at 980 px and the sheet starts in view
- *  (its first row under the mark, measured; it fades in as the page moves, and stands at once in CALM). There the cue
+ *  (its first row under the mark, measured; it fades in as the page moves). There the cue
  *  stands midway between the hero's foot and the sheet (project/cue-place.ts). Read as the page stands at its top, at
  *  arming, on a resize and once the display face is in. */
 function placeCue(cue: HTMLElement): void {
@@ -627,7 +626,7 @@ function mountFilmSection(p: Project, stamp: string): void {
     sound.zap();
     for (const f of frames) f.loading = 'eager'; // (a lazy frame not yet near the screen starts loading now)
     wake();
-    player.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    player.scrollIntoView({ block: 'center', behavior: 'smooth' });
     if (videos[0]) void videos[0].play().catch(() => {});
     else programme.play();
   };

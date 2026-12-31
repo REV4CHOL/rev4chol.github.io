@@ -225,13 +225,7 @@ describe('it moves, and never jumps', () => {
     way = run(setOut(way, 2, 2), 0.3); expect(R.up).toBe(true); expect(R.line.e[0]).toBeGreaterThan(0.5);
     way = run(way, 0.5); expect(R.up).toBe(false);
     // (turned round on the way: they come out again as the camera comes back)
-    way = run(setOut(still(FACTS_AT), 9), 0.2); R.stand(false); way = run(setOut(way, FACTS_AT, 2), 5); expect(resting(way)).toBe(true); expect([...R.line.e]).toEqual([1, 1, 1]);
-  });
-  it('MOTION OFF: they stand at once and stay as they are', () => {
-    const c = CUTS.today, R = open(c); moment(R, LAP_SECS + 1.5, 0); R.stand(true); R.pose(1.5, [0, 0, 0]); const a = [...R.bones];
-    expect(R.up).toBe(true); expect([...R.line.e]).toEqual([1, 1, 1]); expect([...R.line.word]).toEqual([1, 1, 1]);
-    R.stand(true); R.pose(1.5, [0, 0, 0]); expect([...R.bones]).toEqual(a);
-    R.stand(false); expect(R.up).toBe(false);
+    way = run(setOut(still(FACTS_AT), 9), 0.2); way = run(setOut(way, FACTS_AT, 2), 5); expect(resting(way)).toBe(true); expect([...R.line.e]).toEqual([1, 1, 1]);
   });
 });
 

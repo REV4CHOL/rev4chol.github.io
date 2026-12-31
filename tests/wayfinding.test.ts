@@ -140,7 +140,6 @@ describe('the signposts are wired (pins)', () => {
     // (the switches say their state in words too, through one function: shell/switches.ts, 2026-09-30)
     ['src/shell/hud.ts', "switchLabel('SFX', "],
     ['src/shell/hud.ts', "switchLabel('MUSIC', "],
-    ['src/shell/hud.ts', "switchLabel('MOTION', "],
   ];
   for (const [file, needle] of pins) {
     it(`${file} carries ${needle}`, () => {

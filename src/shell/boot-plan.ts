@@ -2,7 +2,7 @@
  *
  *  - Which picture plays (owner, 2026-11-30, of the two drafts: "I love both A and C. We can switch between these two
  *    in-between the website loading"; 2026-12-09: "Switch on every page"): A "THE ORBIT WAKES" and C "THE CAST BUILDS
- *    THE NAME" take turns on every load that plays the whole picture (every new page, motion on), remembered in
+ *    THE NAME" take turns on every load that plays the whole picture (every new page), remembered in
  *    localStorage; the first ever is A.
  *  - How long (owner, 2026-12-09: "minimum 4 seconds", "Every new page; Back stays quick", "Up to 10 s, then open",
  *    "No skip"): bootMode below. Nothing skips the screen.
@@ -13,7 +13,7 @@
 
 export type SceneKey = 'A' | 'C';
 export const SCENE_KEY = 'rvl-loader-v1';
-/** where the four beats fall on every new page with motion on (the whole picture: `BootMode.full`), seconds from the
+/** where the four beats fall on every new page (the whole picture: `BootMode.full`), seconds from the
  *  loader's start */
 export const BEATS_FIRST = [0.45, 1.25, 2.05, 2.85] as const;
 
@@ -46,11 +46,9 @@ export interface BootMode {
 
 /** Every new page (any navigation but Back or Forward, a reload included) plays the whole picture for at least 4 s and
  *  waits for its preload; Back, Forward and the checks' pin `?boot=quick` pass in 250 ms with no log and no preload (a
- *  page the browser restores from its back cache runs no script and shows no screen at all); MOTION OFF waits for the
- *  preload with the name standing still, at least 250 ms. */
-export function bootMode(navType: string, calm: boolean, quick: boolean): BootMode {
+ *  page the browser restores from its back cache runs no script and shows no screen at all). */
+export function bootMode(navType: string, quick: boolean): BootMode {
   if (quick || navType === 'back_forward') return { min: MIN_QUICK_MS, full: false, log: false, preload: false, finale: 0, release: 0 };
-  if (calm) return { min: MIN_QUICK_MS, full: false, log: true, preload: true, finale: 0, release: CAP_MS };
   return { min: MIN_NEW_MS, full: true, log: true, preload: true, finale: FINALE_MS, release: CAP_MS - FINALE_MS };
 }
 
@@ -96,8 +94,8 @@ interface Store { getItem(k: string): string | null; setItem(k: string, v: strin
 /** The scene after `last` (A when nothing was played before, or the note cannot be read). */
 export const nextScene = (last: string | null): SceneKey => (last === 'A' ? 'C' : 'A');
 
-/** Picks this page's scene. Only a load that plays the whole picture (`full`: a new page, motion on: owner, 2026-12-09, "Switch on every page")
- *  takes the next turn and notes it; Back, Forward and a MOTION OFF load show the scene last played and
+/** Picks this page's scene. Only a load that plays the whole picture (`full`: a new page: owner, 2026-12-09, "Switch on every page")
+ *  takes the next turn and notes it; Back and Forward show the scene last played and
  *  write nothing (so a 250 ms pass never uses up a turn the owner would not see). Storage that throws (a private
  *  window) never breaks the page: then A. */
 export function pickScene(store: () => Store | null, full = true): SceneKey {
@@ -122,7 +120,7 @@ export interface Shown { beats: Beat[]; lines: LineState[]; failAt: number | nul
 
 /**
  * Where the picture and the log stand at t (seconds), from the tasks as they ran.
- * `first`: the whole picture plays (every new page with motion on, `BootMode.full`): the beats on their times;
+ * `first`: the whole picture plays (every new page, `BootMode.full`): the beats on their times;
  * otherwise every beat comes with its tasks.
  * `rushAt`: set by runBoot (shell/boot.ts) when a task fails, or when the screen closes: from then on no beat waits for
  * its time. Nothing else sets it (there is no skip).

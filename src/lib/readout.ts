@@ -157,9 +157,9 @@ export interface ReelReading {
 }
 /** What keeps the strip from rolling, for the line below (owner, 2026-12-23: "The conveyor belt freeze"): null while it
  *  rolls, and while it only coasts. */
-export function heldBy(h: { rolling: boolean; touching: boolean; pinned: boolean; parked: boolean; calm: boolean }): string | null {
+export function heldBy(h: { rolling: boolean; touching: boolean; pinned: boolean; parked: boolean }): string | null {
   if (h.rolling) return null;
-  return h.parked ? 'THE LIST' : h.touching ? 'A FINGER' : h.pinned ? 'FOCUS' : h.calm ? 'CALM' : null;
+  return h.parked ? 'THE LIST' : h.touching ? 'A FINGER' : h.pinned ? 'FOCUS' : null;
 }
 /** The strip's line: its loops' kind, how many are loaded and playing, whether the clock or a hand moves it or what
  *  holds it, the lifts it lost, the page's own zoom, and the address's pin (`?loops=`). null where there is no strip: the

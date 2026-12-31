@@ -184,7 +184,7 @@ describe('the one-time quick note', () => {
     leaveQuickNote(() => s, '/about.html');
     expect(takeQuickNote(() => s, '/about.html')).toBe(true);
     expect(takeQuickNote(() => s, '/about.html')).toBe(false);
-    expect(bootMode('navigate', false, true).min).toBe(250);
+    expect(bootMode('navigate', true).min).toBe(250);
   });
 
   it('is for the page it names: another page clears it and takes the whole screen', () => {
@@ -286,8 +286,8 @@ describe('CONTACT opened by its own address', () => {
     expect(page).toContain("startPage('contact', ({ site }) => { mountContact(site); });");
     expect(page).not.toContain('settled');
     expect(read('contact.html')).toContain('<script type="module" src="/src/pages/contact.ts"></script>');
-    expect(bootMode('navigate', false, false)).toMatchObject({ min: 4000, full: true });
-    expect(bootMode('reload', false, false)).toMatchObject({ min: 4000, full: true });
+    expect(bootMode('navigate', false)).toMatchObject({ min: 4000, full: true });
+    expect(bootMode('reload', false)).toMatchObject({ min: 4000, full: true });
     expect(read('src/contact/mount.ts')).not.toMatch(/QuickNote|sessionStorage/);
   });
 });

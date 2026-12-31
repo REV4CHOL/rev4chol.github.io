@@ -19,7 +19,6 @@ vi.mock('gsap', () => ({
     killTweensOf: () => {},
   },
 }));
-vi.mock('../src/lib/env', () => ({ reducedMotion: () => false }));
 vi.mock('../src/lib/music', () => ({ music: { leave: () => { h.leaves++; } } }));
 vi.mock('../src/lib/sound', () => ({ sound: { click: () => { h.clicks++; }, whoosh: () => { h.whooshes++; } } }));
 

@@ -255,8 +255,8 @@ class Quiet {
   on(t: number) { this.currentTime = t; for (const n of Node_.all) if (n.kind === 'source' && n.until <= t && n.onended) { const f = n.onended; n.onended = null; f(); } }
 }
 const FILES = Object.fromEntries([...LOOPS.map((n) => [n, { secs: 12, loop: [0.1, 11.9], db: -10, hit: 0, rate: 24000, ch: 1 }]), ...CUES.map((n) => { const hit = HITS[n] ?? (n === 'surge' ? 4 : 1), takes = n.startsWith('pulse') ? 4 : n === 'line-land' ? 6 : 0; return [n, { secs: takes ? takes * 5 : n === 'fly' ? TAKEN + 1.8 : 5, ...(n === 'fly' ? { loop: [TAKEN, TAKEN + 1.4] } : {}), db: -8, hit, rate: 24000, ch: 1, ...(takes ? { takes: Array.from({ length: takes }, (_, i) => [i * 5, 4.9]) } : {}) }]; })]) as unknown as Record<Loop | Cue, Sounding>;
-function desk(more: { plain?: boolean; calm?: boolean; without?: (Loop | Cue)[] } = {}) {
-  const ctx = new Quiet(), d = new Desk(ctx as unknown as BaseAudioContext, ctx.destination as unknown as AudioNode, FILES, { calm: more.calm ?? false, plain: more.plain, dice: (() => { let s = 5; return () => (s = (s * 16807) % 2147483647) / 2147483647; })() });
+function desk(more: { plain?: boolean; without?: (Loop | Cue)[] } = {}) {
+  const ctx = new Quiet(), d = new Desk(ctx as unknown as BaseAudioContext, ctx.destination as unknown as AudioNode, FILES, { plain: more.plain, dice: (() => { let s = 5; return () => (s = (s * 16807) % 2147483647) / 2147483647; })() });
   for (const n of [...LOOPS, ...CUES]) if (!more.without?.includes(n)) d.give(n, { name: n, duration: FILES[n].secs } as unknown as AudioBuffer);
   const heardOf = () => Node_.all.filter((n) => n.kind === 'source' && n.buffer?.name).map((n) => ({ name: n.buffer!.name as Loop | Cue, from: n.from, node: n }));
   /** every sound that was begun, with its beginning */
@@ -295,12 +295,10 @@ describe('the desk', () => {
     // a sound under way goes with the picture: the same voices, another side
     run(9, 9.2, () => ({ him: ear(0.9, 0.3, 0.9) })); expect(ears[0].positionX.value).toBeGreaterThan(0.85);
   });
-  it('a weak machine: left and right alone, no space; MOTION OFF: nothing comes by itself', () => {
+  it('a weak machine: left and right alone, no space', () => {
     const w = desk({ plain: true }); w.d.start(0.6); w.run(0, 5, () => ({ him: ear(-1, 0, 0.9) }));
     expect(w.d.wantsSpace).toBe(false); expect(Node_.all.some((n) => n.kind === 'ears' && n.to.size)).toBe(false); expect(Node_.all.some((n) => n.kind === 'space')).toBe(false);
     expect(strip(w.playing().find((q) => q.name === 'him')!.node).find((n) => n.kind === 'side')!.pan.value).toBeLessThan(-0.8);
-    const c = desk({ calm: true }); c.d.start(0.6); c.run(0, 40, () => ({ place: 8, facts: { u: 1e3, q: 0, many: 3, near: [1, 1, 1], over: NaN } }));
-    expect(c.log.every((q) => (LOOPS as readonly string[]).includes(q.name))).toBe(true); expect(c.log.some((q) => q.name === 'aura')).toBe(true);
   });
   it('his pulse and its near layer: the same take from the same moment; from afar the body alone', () => {
     const n = desk(); n.d.start(0.6); n.run(0, 60, () => ({ him: ear(0, 1, 0.95) }));

@@ -65,12 +65,10 @@ describe('at rest', () => {
 
 describe("the page's loop", () => {
   const TS = readFileSync('src/contact/mount.ts', 'utf8').replace(/\r\n/g, '\n');
-  it('runs only in view, on a page that is shown, with MOTION on, and follows the switch live', () => {
-    expect(TS).toContain('const running = () => meterSeen && !document.hidden && !reducedMotion();');
+  it('runs only in view, on a page that is shown', () => {
+    expect(TS).toContain('const running = () => meterSeen && !document.hidden;');
     expect(TS).toContain('if (!running()) { raf = 0; return; }');
     expect(TS).toContain("document.addEventListener('visibilitychange', syncMeter);");
-    expect(TS).toContain('new MutationObserver(syncMeter)');
-    expect(TS).toMatch(/marks\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \['class'\] \}\)/);
   });
   it('writes a bar only when its level changed', () => {
     expect(TS).toContain('if (shown[i] === levels[i]) continue;');

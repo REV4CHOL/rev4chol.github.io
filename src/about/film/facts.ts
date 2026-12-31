@@ -27,7 +27,7 @@ export interface Facts {
   /** what the letters do to the sky behind them (shaders.ts INKF) */
   aura: Values;
   /** after the lens is focused: their light, then the small words */
-  light(depth: WebGLTexture, near: number, far: number, ss: number, calm: boolean): void;
+  light(depth: WebGLTexture, near: number, far: number, ss: number): void;
 }
 
 /** the letters' sides, from the face to the back */
@@ -138,7 +138,7 @@ export async function openFacts(kit: Kit, facts: readonly AboutFact[]): Promise<
       gl.bindTexture(gl.TEXTURE_2D, bonesT); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 4, n, gl.RGBA, gl.FLOAT, ride.bones);
     },
     solid() { set('letter', letterV); gl.bindVertexArray(solidA); gl.drawElements(gl.TRIANGLES, mesh.quads * 6, gl.UNSIGNED_SHORT, 0); },
-    light(depth, near, far, ss, calm) {
+    light(depth, near, far, ss) {
       for (const v of all) { v.uDepth = depth; (v.uNF as number[])[0] = near; (v.uNF as number[])[1] = far; v.uSS = ss; }
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(none);
       // (the disc itself, for as long as they are there; then what each line stands on)
@@ -150,11 +150,9 @@ export async function openFacts(kit: Kit, facts: readonly AboutFact[]): Promise<
         arc[0] = line.r[l]; arc[1] = (line.to[l] - line.from[l]) / 2; arc[2] = (line.to[l] + line.from[l]) / 2; arc[3] = line.near[l];
         span[0] = arc[0] - 9; span[1] = arc[0] + 9; span[2] = arc[2] - arc[1] - 0.12; span[3] = arc[2] + arc[1] + 0.12; set('fire', fireV); gl.drawArrays(gl.TRIANGLES, 0, 72 * 6);
       }
-      if (!calm) {
-        set('ring', ringV); gl.drawArrays(gl.TRIANGLES, 0, (many + 1) * 6);
-        if (bolts) { set('bolt', boltV); gl.drawArrays(gl.TRIANGLES, 0, bolts * S.SEGS * 6); }
-        set('spark', sparkV); gl.drawArrays(gl.TRIANGLES, 0, sparks * 6);
-      }
+      set('ring', ringV); gl.drawArrays(gl.TRIANGLES, 0, (many + 1) * 6);
+      if (bolts) { set('bolt', boltV); gl.drawArrays(gl.TRIANGLES, 0, bolts * S.SEGS * 6); }
+      set('spark', sparkV); gl.drawArrays(gl.TRIANGLES, 0, sparks * 6);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); set('label', labelV); gl.drawArrays(gl.TRIANGLES, 0, many * 6); gl.disable(gl.BLEND);
     },
   };

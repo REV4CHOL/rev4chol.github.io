@@ -1,5 +1,3 @@
-import { reducedMotion } from './env';
-
 export const GLYPHS = '░▒▓█<>/|\\=+*#@$%&0123456789';
 
 export function scrambleFrame(target: string, progress: number, rand: () => number): string {
@@ -26,7 +24,7 @@ export function stopScramble(el: HTMLElement): void {
 
 export function scrambleEl(el: HTMLElement, text?: string, durationMs = 700): Promise<void> {
   const target = text ?? el.textContent ?? '';
-  if (reducedMotion() || durationMs <= 0) {
+  if (durationMs <= 0) {
     runs.delete(el);
     el.textContent = target;
     return Promise.resolve();

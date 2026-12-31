@@ -1,11 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-// CONTACT'S ENTRANCES PLAY ONCE (the design's shared rule, 2026-12-23). A piece kept its `is-in` for good, and its
-// animation asks for MOTION ON: so MOTION OFF and then ON opened the radar and flicked the pills in all over again.
-const calm = vi.hoisted(() => ({ on: false }));
-vi.mock('../src/lib/env', () => ({ reducedMotion: () => calm.on }));
 import { ENTRY_MS, TWIN_MS, stepIn } from '../src/contact/entrance';
+
+// CONTACT'S ENTRANCES PLAY ONCE (the design's shared rule, 2026-12-23): a piece's `is-in` goes when its steps are over.
 
 const piece = (...names: string[]) => {
   const has = new Set(names);
@@ -17,22 +14,11 @@ beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('window', { setTimeout }); 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("a piece's entry", () => {
-  it('plays with MOTION ON, then leaves no class behind for a later MOTION ON to play again', () => {
-    calm.on = false;
+  it('plays, then leaves no class behind for anything to play again', () => {
     const { has, el } = piece('is-wait');
     stepIn(el, ENTRY_MS);
     expect([...has]).toEqual(['is-in']);
     vi.advanceTimersByTime(ENTRY_MS);
-    expect([...has]).toEqual([]);
-  });
-
-  it('with MOTION OFF the piece simply stands: it neither waits nor steps in when MOTION comes on', () => {
-    calm.on = true;
-    const { has, el } = piece('is-wait');
-    stepIn(el, ENTRY_MS);
-    expect([...has]).toEqual([]);
-    calm.on = false;
-    vi.runAllTimers();
     expect([...has]).toEqual([]);
   });
 

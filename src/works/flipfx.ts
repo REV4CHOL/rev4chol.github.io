@@ -11,8 +11,7 @@ import { dropSpareSoon } from './spare';
    tears along the iso grain while the signal misregisters — RGB plates
    drift apart, glitch slices jump every frame, comic speed lines rip
    through the void, the camera takes stepped kicks. Everything here is
-   called from WorksWorld.exit()/arrive(), which gate on reducedMotion —
-   nothing in this module runs in calm mode. */
+   called from WorksWorld.exit()/arrive(). */
 
 const G_LEN = Math.hypot(ISO.a, ISO.b);
 /** Unit vector of the floor's iso grain — every flip motion runs along it. */

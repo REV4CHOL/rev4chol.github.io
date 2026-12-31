@@ -6,11 +6,11 @@ import { NAV, stubPage, type GlidePage } from './glide-dom';
 // round's keyboard check, Chrome's accessibility tree, headless on a PC). The cue is a link to the next page. As a plain
 // scroll hint its label is not shown and its kicker and mark are hidden from a screen reader, so a screen reader met an
 // unnamed link at the top of ABOUT and of CONTACT, and Enter on it scrolled the page instead of leaving. On CONTACT on a
-// 1366 x 768 laptop the hint is not drawn at all, so a keyboard's last Tab stop, after MOTION, was invisible. Now the
+// 1366 x 768 laptop the hint is not drawn at all, so a keyboard's last Tab stop, after the switches, was invisible. Now the
 // cue is in the Tab order and read only while it names the next page; a focus it holds when it stands down is let go.
 // A mouse and a finger press it as before.
 
-vi.mock('../src/lib/env', () => ({ finePointer: () => true, reducedMotion: () => false }));
+vi.mock('../src/lib/env', () => ({ finePointer: () => true }));
 vi.mock('../src/lib/music', () => ({ music: { leave: () => {} } }));
 vi.mock('../src/lib/sound', () => ({ sound: { whoosh: () => {} } }));
 vi.mock('../src/lib/transitions', () => ({ leaveTo: () => {} }));

@@ -17,7 +17,7 @@ describe('which picture plays: A and C take turns', () => {
     expect(nextScene(null)).toBe('A');
     expect(nextScene('junk')).toBe('A');
   });
-  it('only a load that plays the whole picture takes a turn: Back, Forward and MOTION OFF show the last and write nothing', () => {
+  it('only a load that plays the whole picture takes a turn: Back and Forward show the last and write nothing', () => {
     const s = memory();
     expect(pickScene(() => s, true)).toBe('A'); // visit 1, first page
     expect(pickScene(() => s, false)).toBe('A'); // visit 1, WORK (250 ms)
@@ -47,37 +47,33 @@ describe('how long it stands', () => {
 describe('how long it stands, from 2026-12-09 (owner: "minimum 4 seconds", "Every new page; Back stays quick", "Up to 10 s, then open", "No skip")', () => {
   it('a new page (a link, a typed address, a new tab, a reload): 4 s, the whole picture, the log, the preload', () => {
     for (const nav of ['navigate', 'reload', 'prerender', '']) {
-      expect(bootMode(nav, false, false), nav).toEqual({ min: 4000, full: true, log: true, preload: true, finale: 1150, release: 8850 });
+      expect(bootMode(nav, false), nav).toEqual({ min: 4000, full: true, log: true, preload: true, finale: 1150, release: 8850 });
     }
   });
   it("Back or Forward, and the checks' pin ?boot=quick: 250 ms, no log, no preload, no turn", () => {
     const quick = { min: 250, full: false, log: false, preload: false, finale: 0, release: 0 };
-    expect(bootMode('back_forward', false, false)).toEqual(quick);
-    expect(bootMode('back_forward', true, false)).toEqual(quick);
-    expect(bootMode('navigate', false, true)).toEqual(quick);
+    expect(bootMode('back_forward', false)).toEqual(quick);
+    expect(bootMode('navigate', true)).toEqual(quick);
   });
   it('the screen never closes a fraction early: the wait before the close is rounded up (a timer drops the fraction)', () => {
     // closeWait hands back what is left to the least time, to the fraction (ready at 500.4 ms: 3499.6 ms); setTimeout
     // would wait 3499 ms and the screen would close at 3999.4 ms, under the owner's "at least 4 s"
-    const m = bootMode('navigate', false, false);
+    const m = bootMode('navigate', false);
     expect(closeWait(m, 500.4)).toBeCloseTo(3499.6);
     expect(500.4 + Math.ceil(closeWait(m, 500.4))).toBeGreaterThanOrEqual(m.min);
     const src = readFileSync('src/shell/boot.ts', 'utf8');
     expect(src).toContain('await wait(Math.ceil(closeWait(mode, performance.now() - t0)));');
     expect(src).not.toContain('await wait(closeWait(');
   });
-  it('MOTION OFF: at least 250 ms, the log and the preload, no finale, released at 10 s', () => {
-    expect(bootMode('navigate', true, false)).toEqual({ min: 250, full: false, log: true, preload: true, finale: 0, release: 10000 });
-  });
   it('the closing rule: the later of the least time and the finale after ready; gone by 10 s once released', () => {
-    const m = bootMode('navigate', false, false);
+    const m = bootMode('navigate', false);
     expect(closeWait(m, 500)).toBe(3500); // ready at 0.5 s: closes at 4 s
     expect(closeWait(m, 3900)).toBe(1150); // ready at 3.9 s: the finale's room
     expect(closeWait(m, 6000)).toBe(1150); // ready at 6 s: closes at 7.15 s
     expect(m.release + closeWait(m, m.release)).toBe(CAP_MS); // released at 8.85 s: gone at 10 s
-    const calm = bootMode('navigate', true, false);
-    expect(closeWait(calm, 100)).toBe(150);
-    expect(closeWait(calm, 7000)).toBe(0);
+    const back = bootMode('back_forward', false);
+    expect(closeWait(back, 100)).toBe(150);
+    expect(closeWait(back, 7000)).toBe(0);
     expect(BEATS_FIRST[3] + FINALE_MS / 1000).toBeCloseTo(4); // (the finale's room is what the 4 s left after the last beat)
   });
   it('the pin is read from the address only', () => {
@@ -174,7 +170,7 @@ describe('the stage: the inlined name stands where the picture draws it', () => 
     const FOOT = { land: 195, port: 266 };
     for (const [w, h, d] of [[1920, 1080, 1], [1920, 945, 1], [2560, 1300, 1.5], [1600, 960, 1], [1366, 768, 1], [844, 390, 3], [430, 739, 3], [390, 844, 3], [320, 568, 2], [820, 1180, 2], [1366, 939, 2]]) {
       const L = stageFor(w, h, d), n = nameBox(L);
-      // the name is the one thing every loading screen shows (Back, Forward and MOTION OFF show it alone)
+      // the name is the one thing every loading screen shows (Back and Forward show it alone until the picture is in)
       expect(Math.abs(n.y + n.h / 2 - h / 2), `${w}x${h}`).toBeLessThanOrEqual((4 * L.U + 1) / d);
       expect(n.y, `${w}x${h}`).toBeGreaterThanOrEqual(0);
       expect(n.y + n.h, `${w}x${h}`).toBeLessThanOrEqual(h);
@@ -288,15 +284,6 @@ describe('runBoot: the contract kept', () => {
     expect(r.at).toBeLessThan(300);
     expect(pre.run).not.toHaveBeenCalled();
   });
-  it('MOTION OFF: no picture fetched; waits for the preload, with no finale', async () => {
-    html.classList.add('rvl-calm');
-    const stage = vi.fn(neverStage);
-    const run = await boot();
-    const r = await settleTime(run([quick('A'), preload(1000)], stage));
-    expect(stage).not.toHaveBeenCalled();
-    expect(r.at).toBeGreaterThanOrEqual(1000);
-    expect(r.at).toBeLessThan(1200);
-  });
   it('a preload slower than 4 s: the screen closes 1.15 s after the page is ready', async () => {
     const run = await boot();
     const r = await settleTime(run([quick('A'), quick('B'), preload(6000)], neverStage));
@@ -337,7 +324,7 @@ describe('runBoot: the contract kept', () => {
     expect(r.at).toBeGreaterThanOrEqual(9900);
     expect(r.at).toBeLessThanOrEqual(10060);
   });
-  it('the ceiling holds on Back and with MOTION OFF too, and quick typefaces are still waited for there', async () => {
+  it('the ceiling holds on Back too, and quick typefaces are still waited for there', async () => {
     const run = await boot();
     const stuck = { label: 'MOUNT TYPEFACES', optional: true, run: () => new Promise<never>(() => {}) };
     nav = 'back_forward';
@@ -345,9 +332,6 @@ describe('runBoot: the contract kept', () => {
     const back = await settleTime(run([quick('A'), { ...quick('MOUNT TYPEFACES', 900), optional: true }, quick('B')], neverStage));
     expect(back.at).toBeGreaterThanOrEqual(920);
     expect(back.at).toBeLessThan(1000);
-    nav = 'navigate';
-    html.classList.add('rvl-calm');
-    expect((await settleTime(run([quick('A'), stuck, quick('B')], neverStage), 20000)).at).toBeLessThanOrEqual(10060);
   });
   it('typefaces that come late, or fail late, change nothing: each task runs once, a content failure is still shown', async () => {
     const run = await boot();
@@ -372,18 +356,16 @@ describe('runBoot: the contract kept', () => {
     expect(el.listeners.pointerdown ?? []).toEqual([]);
     expect(winListeners.keydown ?? []).toEqual([]);
   });
-  it('the pictures take turns on every new page; Back and MOTION OFF take none (owner: "Switch on every page")', async () => {
+  it('the pictures take turns on every new page; Back takes none (owner: "Switch on every page")', async () => {
     const run = await boot();
     const scenes: string[] = [];
-    const page = async (how: 'new' | 'back' | 'calm') => {
+    const page = async (how: 'new' | 'back') => {
       nav = how === 'back' ? 'back_forward' : 'navigate';
-      html.classList.set.clear();
-      if (how === 'calm') html.classList.add('rvl-calm');
       const p = run([quick('A')], neverStage);
       scenes.push(html.children[html.children.length - 1].dataset.scene);
       await settleTime(p);
     };
-    await page('new'); await page('new'); await page('back'); await page('new'); await page('calm'); await page('new');
+    await page('new'); await page('new'); await page('back'); await page('new'); await page('back'); await page('new');
     expect(scenes).toEqual(['A', 'C', 'C', 'A', 'A', 'C']);
     expect(local.getItem(SCENE_KEY)).toBe('C');
   });
@@ -574,7 +556,6 @@ describe('the loader gives back its own pictures when it closes, never the ones 
     vi.stubGlobal('ResizeObserver', Watch); vi.stubGlobal('MutationObserver', Watch);
     vi.stubGlobal('IntersectionObserver', class extends Watch { constructor(cb: (e: unknown[]) => void) { super(); seen.push(cb); } });
     vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f)); vi.stubGlobal('cancelAnimationFrame', () => {});
-    vi.doMock('../src/lib/env', async (orig) => ({ ...(await orig<object>()), reducedMotion: () => false }));
     vi.doMock('../src/lib/poster-lock', () => ({ posterZoom: () => 1 }));
     vi.doMock('../src/lib/quality', () => ({ quality: { tier: () => 2, on: () => () => {} } }));
     const E = await import('../src/shell/loader/engine');
@@ -590,7 +571,7 @@ describe('the loader gives back its own pictures when it closes, never the ones 
       second: () => { const was = drawn; for (let i = 0; i < 10; i++) { now += 100; frames.splice(0).forEach((f) => f(now)); } return drawn - was; },
     };
   };
-  afterEach(() => { for (const m of ['env', 'poster-lock', 'quality']) vi.doUnmock(`../src/lib/${m}`); vi.resetModules(); });
+  afterEach(() => { for (const m of ['poster-lock', 'quality']) vi.doUnmock(`../src/lib/${m}`); vi.resetModules(); });
 
   it('the sheet already in: the page\'s art plays on after the loader has gone; the name is given back', async () => {
     const o = await both(), loader = o.loader();

@@ -1,5 +1,4 @@
 import { ContentError } from '../lib/content';
-import { reducedMotion } from '../lib/env';
 import { escapeHtml } from '../lib/escape';
 import { CAP_MS, bootMode, closeWait, countWords, pickScene, quickPin, shownAt, takeQuickNote, type PreloadCount, type SceneKey, type TaskRun } from './boot-plan';
 import { FLAT_URL } from './loader/name';
@@ -67,8 +66,7 @@ function settleHeld(came: boolean): void {
  * only follows them. This shell is what every page downloads first: the inlined lime name (frame 0 already shows
  * it), the log, the preload's count, the clock and the beats (boot-plan.ts). The picture (A or C, its figures and the
  * card's pictures) is fetched after, joins when it arrives, and is never waited for: if it never comes, the name
- * stands alone and the page boots on time. MOTION OFF fetches no picture: the name stands still, alone,
- * and the screen waits for the preload as a new page does (released at 10 s), at least 250 ms.
+ * stands alone and the page boots on time.
  * THE LOG AND THE COUNT ARE NOT SEEN while a page loads (owner, 2026-12-23: "Across all loading screens: Remove this
  * too"): base.css clips their column, so a screen reader still hears the log and the checks still read it; only a load
  * that failed shows it, with the error. With the log unseen the name and the picture stand lower, at the screen's
@@ -84,8 +82,7 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage, alone
   })();
   const noted = typeof location !== 'undefined' && takeQuickNote(() => sessionStorage, location.pathname);
   const quick = noted || (typeof location !== 'undefined' && quickPin(location.search ?? ''));
-  const calm = reducedMotion();
-  const mode = bootMode(navType, calm, quick);
+  const mode = bootMode(navType, quick);
   const scene = pickScene(() => localStorage, mode.full);
   const run = mode.preload ? tasks : tasks.filter((t) => !t.release);
   const pre = run.find((t) => t.release) ?? null;
@@ -161,19 +158,17 @@ export function runBoot(tasks: BootTask[], stage: StageLoader = loadStage, alone
   const stop = () => { ended = true; cancelAnimationFrame(raf); clearInterval(timer); window.removeEventListener('resize', place); picture?.destroy(); picture = null; };
 
   // the picture: fetched now, joined when it comes; a failure leaves the name and the log as they stand
-  if (!calm) {
-    held = [];
-    stagePending = true;
-    const gen = ++holdGen;
-    setTimeout(() => { if (gen === holdGen && stagePending) settleHeld(true); }, STAGE_HOLD_MS);
-    stage().then((m) => { settleHeld(!!m); return m; }, (e: unknown) => { settleHeld(false); throw e; }).then((m) => {
-      if (ended || !el.isConnected) return;
-      picture = m.mountStage(el, scene, nameEl, `${import.meta.env.BASE_URL}content/loader/`, alone);
-      arrive = now();
-      handle.picture = true;
-      tick();
-    }).catch(() => { /* the page never waits for the picture */ });
-  }
+  held = [];
+  stagePending = true;
+  const gen = ++holdGen;
+  setTimeout(() => { if (gen === holdGen && stagePending) settleHeld(true); }, STAGE_HOLD_MS);
+  stage().then((m) => { settleHeld(!!m); return m; }, (e: unknown) => { settleHeld(false); throw e; }).then((m) => {
+    if (ended || !el.isConnected) return;
+    picture = m.mountStage(el, scene, nameEl, `${import.meta.env.BASE_URL}content/loader/`, alone);
+    arrive = now();
+    handle.picture = true;
+    tick();
+  }).catch(() => { /* the page never waits for the picture */ });
 
   // THE CEILING (the audit of 2026-12-23: one typeface request that never answered held the screen for as long as the
   // browser waited). What the page can open without is waited for until the finale's room before 10 s, on Back and

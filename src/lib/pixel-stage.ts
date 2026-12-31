@@ -4,28 +4,25 @@
  *
  *  THE HOST is the caller's: it must be POSITIONED (relative, absolute...) and have a size of its own. The canvas lies
  *  over its padding box, takes no press, and never changes its size.
- *  THE CLOCK steps 12 times a second (6 at LITE) and only while the host is on screen, the page is shown and MOTION is
- *  on; at any other time no frame is asked for. MOTION OFF draws one still picture.
+ *  THE CLOCK steps 12 times a second (6 at LITE) and only while the host is on screen and the page is shown; at any other
+ *  time no frame is asked for.
  *  FOR THE CALLER: move things by `f.t` (seconds), not `f.n`: a step is twice as long at LITE. Hand `t: f.t` to `fig`:
  *  its own shared clock belongs to the loading screen. */
 import { LAND_CLUSTER, PORT_CLUSTER, type Stage } from '../shell/loader/layout';
 import { figReady, loadAssets, sheetReady } from '../shell/loader/engine';
-import { reducedMotion } from './env';
 import { posterZoom } from './poster-lock';
 import { quality } from './quality';
 
 /** the picture's size in art pixels */
 export interface PixelSpec { w: number; h: number }
-/** One frame. The object is reused: read it, never keep it. t: seconds of running time; n: the step; still: MOTION OFF */
-export interface PixelFrame { g: CanvasRenderingContext2D; L: Stage; t: number; n: number; still: boolean; tier: 0 | 1 | 2 }
+/** One frame. The object is reused: read it, never keep it. t: seconds of running time; n: the step */
+export interface PixelFrame { g: CanvasRenderingContext2D; L: Stage; t: number; n: number; tier: 0 | 1 | 2 }
 export interface PixelStageOpts {
   /** the picture's size in art px for a host box of this many CSS px (called again when the box changes). The px are the
    *  page's own (the plate's, on a poster-locked page), so browser zoom never changes the answer */
   spec(cssW: number, cssH: number): PixelSpec;
   /** draw one frame; the canvas is already cleared (transparent) and imageSmoothing is off */
   draw(f: PixelFrame): void;
-  /** the time (s) drawn while MOTION is OFF. Default 6. */
-  stillAt?: number;
   /** needs the loader's sprite sheet: nothing is drawn until it is in. Default false. */
   cast?: boolean;
   /** 'contain' (default): the whole picture inside the box, centred. 'cover': fills the box, centred, overflow cut. */
@@ -57,9 +54,6 @@ function askCast(): void {
   asked = true;
   loadAssets(`${import.meta.env.BASE_URL}content/loader/`);
 }
-const POLL_MS = 200;
-/** under MOTION OFF the wait ends after 30 s: a picture that has not come by then is not coming */
-const POLLS = 150;
 
 export function mountPixelStage(host: HTMLElement, opts: PixelStageOpts): PixelStage {
   const canvas = document.createElement('canvas');
@@ -68,12 +62,11 @@ export function mountPixelStage(host: HTMLElement, opts: PixelStageOpts): PixelS
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated';
   host.append(canvas);
   const g = canvas.getContext('2d');
-  const stillAt = opts.stillAt ?? 6;
 
-  let L: Stage | null = null, tier = quality.tier(), calm = reducedMotion(), zoom = posterZoom();
+  let L: Stage | null = null, tier = quality.tier(), zoom = posterZoom();
   let seen = false, dead = false, dirty = true;
   let t = 0, last = -1, lastN = -1; // (last: the previous frame's stamp, -1 after a pause, so t never jumps)
-  let raf = 0, layoutRaf = 0, poll = 0, polls = 0, got = 0;
+  let raf = 0, layoutRaf = 0;
   let f: PixelFrame | null = null;
 
   const paint = (at: number): void => {
@@ -81,8 +74,8 @@ export function mountPixelStage(host: HTMLElement, opts: PixelStageOpts): PixelS
     const n = Math.floor(at * stepsFor(tier) + 1e-6);
     if (!dirty && n === lastN) return;
     dirty = false; lastN = n;
-    if (!f) f = { g, L, t: at, n, still: calm, tier };
-    f.L = L; f.t = at; f.n = n; f.still = calm; f.tier = tier;
+    if (!f) f = { g, L, t: at, n, tier };
+    f.L = L; f.t = at; f.n = n; f.tier = tier;
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, L.dw, L.dh); g.imageSmoothingEnabled = false;
     try { opts.draw(f); } catch (e) { fail(e); }
@@ -96,26 +89,9 @@ export function mountPixelStage(host: HTMLElement, opts: PixelStageOpts): PixelS
   };
   const stop = (): void => { if (raf) cancelAnimationFrame(raf); raf = 0; last = -1; };
 
-  /** MOTION OFF: the one picture, drawn again as each part of the cast arrives */
-  const still = (): void => {
-    paint(stillAt);
-    if (dead || !opts.cast || poll || polls >= POLLS || castIn() === 3) return;
-    poll = window.setTimeout(() => {
-      poll = 0; polls++;
-      const now = castIn();
-      if (now !== got) { got = now; dirty = true; }
-      still();
-    }, POLL_MS);
-  };
-
-  /** runs, stands still or waits: whatever the page asks for now */
+  /** runs or waits: whatever the page asks for now */
   const sync = (): void => {
     if (dead) return;
-    const was = calm;
-    calm = reducedMotion();
-    if (calm !== was) dirty = true;
-    if (calm) { stop(); still(); return; }
-    clearTimeout(poll); poll = 0;
     if (seen && L && !document.hidden) { if (!raf) raf = requestAnimationFrame(frame); } else stop();
   };
 
@@ -143,12 +119,8 @@ export function mountPixelStage(host: HTMLElement, opts: PixelStageOpts): PixelS
   const onShown = (): void => { dirty = true; sync(); }; // (a phone may empty a canvas behind a hidden page)
   const sizes = new ResizeObserver(layout);
   const sight = new IntersectionObserver((es) => { seen = es[es.length - 1].isIntersecting; sync(); }, { rootMargin: '100px' });
-  // <html>'s classes carry the MOTION switch; <body>'s style carries the poster lock's zoom, which can change with no
-  // resize event (Back, a monitor change)
-  const marks = new MutationObserver(() => {
-    if (reducedMotion() !== calm) sync();
-    if (posterZoom() !== zoom) askLayout();
-  });
+  // <body>'s style carries the poster lock's zoom, which can change with no resize event (Back, a monitor change)
+  const marks = new MutationObserver(() => { if (posterZoom() !== zoom) askLayout(); });
   const offTier = quality.on((next) => { tier = next; dirty = true; askLayout(); });
 
   const halt = (): void => {
@@ -156,7 +128,6 @@ export function mountPixelStage(host: HTMLElement, opts: PixelStageOpts): PixelS
     dead = true;
     stop();
     if (layoutRaf) cancelAnimationFrame(layoutRaf);
-    clearTimeout(poll);
     sizes.disconnect(); sight.disconnect(); marks.disconnect(); offTier();
     window.removeEventListener('resize', askLayout);
     document.removeEventListener('visibilitychange', onShown);
@@ -170,10 +141,9 @@ export function mountPixelStage(host: HTMLElement, opts: PixelStageOpts): PixelS
 
   if (!g) halt();
   else {
-    if (opts.cast) { askCast(); got = castIn(); }
+    if (opts.cast) askCast();
     window.addEventListener('resize', askLayout);
     document.addEventListener('visibilitychange', onShown);
-    marks.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     marks.observe(document.body, { attributes: true, attributeFilter: ['style'] });
     sizes.observe(host);
     sight.observe(host);
@@ -183,7 +153,7 @@ export function mountPixelStage(host: HTMLElement, opts: PixelStageOpts): PixelS
   return {
     canvas,
     get L() { return L; },
-    redraw() { dirty = true; if (!dead && calm) still(); }, // (running: the next frame draws it; paused: the first one back)
+    redraw() { dirty = true; }, // (running: the next frame draws it; paused: the first one back)
     destroy() { halt(); canvas.remove(); },
   };
 }

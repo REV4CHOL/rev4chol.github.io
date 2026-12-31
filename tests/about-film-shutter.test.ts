@@ -22,7 +22,7 @@ describe('the shutter', () => {
     const was = opened(at(0, 1 / 60, { yaw: 179.5, lean: 0.5, hold: 0.5, focal: 900 }), at(0, 0, { yaw: -179.5, lean: 0.4, hold: 0.4, focal: 890 }))!, k = OPEN * 60;
     expect(was.yaw).toBeCloseTo(179.5 + k, 6); expect(was.lean).toBeCloseTo(0.5 - 0.1 * k, 6); expect(was.hold).toBeCloseTo(0.5 - 0.1 * k, 6); expect(was.focal).toBeLessThan(890);
   });
-  it('is never worked out with MOTION OFF, and draws nothing longer than a small part of the picture', () => { expect(stage).toContain('since_ = calm ? null : opened('); expect(LONGEST).toBeLessThan(0.1); });
+  it('is worked out for every picture, and draws nothing longer than a small part of it', () => { expect(stage).toContain('since_ = opened(stands, stood_, open)'); expect(LONGEST).toBeLessThan(0.1); });
 });
 
 /** RACCORD WITH WORK (owner, 2026-12-31): the hole behind him and as close as there; "not as tilted and uneven like the Work section reference" */

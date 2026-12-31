@@ -6,14 +6,11 @@ import { NAV, stubPage, wheel, type GlidePage } from './glide-dom';
 // finger past the page's end glides to the next page and cancels the touch's moves. While the page is zoomed that
 // finger is moving the zoomed view: the glide stole it, and could leave the page.
 
-const calm = vi.hoisted(() => ({ on: false }));
-const left = vi.hoisted(() => ({ to: [] as string[] }));
-vi.mock('../src/lib/env', () => ({ finePointer: () => false, reducedMotion: () => calm.on }));
+vi.mock('../src/lib/env', () => ({ finePointer: () => false }));
 vi.mock('../src/lib/music', () => ({ music: { leave: () => {} } }));
 vi.mock('../src/lib/sound', () => ({ sound: { whoosh: () => {} } }));
-vi.mock('../src/lib/transitions', () => ({ leaveTo: (href: string) => { left.to.push(href); } }));
 
-beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }); calm.on = false; left.to = []; });
+beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] }); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 function armed(): GlidePage & { zoom(scale: number): void } {
@@ -63,17 +60,6 @@ describe('the glide while the page is zoomed', () => {
     expect(page.body.style.transform).toBe('');
   });
 
-  it('MOTION OFF: a swipe on a zoomed page does not leave either', () => {
-    calm.on = true;
-    const page = armed();
-    page.zoom(2);
-    swipeCalm(page);
-    expect(left.to).toEqual([]);
-    page.zoom(1);
-    swipeCalm(page);
-    expect(left.to).toEqual(['/contact.html']);
-  });
-
   it('a wheel moves the zoomed view too, and turns no page', () => {
     const page = armed();
     page.zoom(2);
@@ -90,9 +76,3 @@ describe('the glide while the page is zoomed', () => {
     expect(before).toBe('next');
   });
 });
-
-/** (with MOTION OFF the finished swipe is judged at its lift alone) */
-function swipeCalm(page: GlidePage): void {
-  page.document('pointerdown', at(700, 0));
-  page.document('pointerup', at(300, 205));
-}

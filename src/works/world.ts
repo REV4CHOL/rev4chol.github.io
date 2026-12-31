@@ -5,7 +5,7 @@ import gsap from 'gsap';
 import { GlitchFilter, RGBSplitFilter } from 'pixi-filters';
 import type { FloorItem, Project } from '../lib/content';
 import { isBlank, wallFor } from '../lib/content';
-import { dprCap, finePointer, isMobile, reducedMotion } from '../lib/env';
+import { dprCap, finePointer, isMobile } from '../lib/env';
 import { textureBytes } from '../lib/meter';
 import { posterZoom } from '../lib/poster-lock';
 import {
@@ -488,7 +488,6 @@ export class WorksWorld {
     w.pan = new PanController(
       host,
       { minX: -Math.max(maxX, w.seat.at.far), maxX: -minX, minY: -maxY, maxY: -minY }, // (as far right as the overseer needs)
-      !reducedMotion(),
       // pinch-to-zoom drives the world container's scale; the controller keeps the
       // point under the fingers fixed and scales the pan bounds to match
       {
@@ -815,7 +814,7 @@ export class WorksWorld {
     }
     // sleeping posters get occasional glitch ticks — the floor never looks frozen
     this.shimmerClock += dtMs;
-    if (this.shimmerClock > 380 && !reducedMotion() && quality.tier() > 0) { // (LITE: the loops are the life)
+    if (this.shimmerClock > 380 && quality.tier() > 0) { // (LITE: the loops are the life)
       this.shimmerClock = 0;
       // (a pane showing its tile of the wall is moving already: the tick is for a pane resting on its poster)
       const sleeping = [...this.tiles.values()].filter((t) => t.mode === 'sleep' && !t.hasWall());
@@ -890,7 +889,7 @@ export class WorksWorld {
     const home = nearestPane(this.viewRect(), rects);
     if (!home) return;
     const zs = this.worldC.scale.x || 1;
-    gsap.to(this.pan.pos, { x: -home.cx * zs, y: -home.cy * zs, duration: reducedMotion() ? 0 : 0.7, ease: 'power2.out' });
+    gsap.to(this.pan.pos, { x: -home.cx * zs, y: -home.cy * zs, duration: 0.7, ease: 'power2.out' });
   }
 
   /** The floor stands still while the page shows its list: no pane awake, the ticker stopped, and every video given
@@ -1100,7 +1099,7 @@ export class WorksWorld {
       gsap.killTweensOf(this.pan.pos);
       gsap.to(this.pan.pos, {
         x: cx - sw / 2 - tile.x * zs, y: cy - sh / 2 - (tile.y - HOVER_LIFT) * zs,
-        duration: reducedMotion() ? 0 : 0.45, ease: 'power2.out',
+        duration: 0.45, ease: 'power2.out',
       });
     }
     document.getElementById('app')?.classList.add('is-awake'); // (a phone's legend stands down: components.css)
@@ -1142,7 +1141,7 @@ export class WorksWorld {
     }
     if (pivot.x === x && pivot.y === y && !tile.hitArea) return;
     gsap.to(pivot, {
-      x, y, duration: reducedMotion() ? 0.05 : zs === null ? 0.4 : 0.5, ease: 'expo.out',
+      x, y, duration: zs === null ? 0.4 : 0.5, ease: 'expo.out',
       onComplete: () => { if (zs === null) tile.hitArea = null; },
     });
   }
@@ -1203,14 +1202,6 @@ export class WorksWorld {
       window.addEventListener('pagehide', gone, { once: true });
       this.offEnter.push(() => { gone(); window.removeEventListener('pagehide', gone); });
     };
-    if (reducedMotion()) {
-      // no burst runs on this path, but `entering` still must not survive a bfcache
-      // Back-restore — otherwise hover/unhover/focusProject stay guarded off forever.
-      this.armRestore(() => { this.disarm(); this.entering = false; this.unhover(); });
-      armFailsafe(() => { this.disarm(); this.entering = false; this.unhover(); });
-      leaveTo(dest);
-      return;
-    }
     setCursorLabel(null);
     this.hideLabel();
     const glitch = new GlitchFilter({ slices: 12, offset: 60 });
@@ -1295,7 +1286,7 @@ export class WorksWorld {
     gsap.killTweensOf(this.pan.pos);
     gsap.to(this.pan.pos, {
       x: -tile.x * zs, y: -tile.y * zs,
-      duration: reducedMotion() ? 0 : 0.5, ease: 'power2.out',
+      duration: 0.5, ease: 'power2.out',
       // (a glide whose focus has gone wakes nothing; a pane awake already, the pointer's, stays the pointer's)
       onComplete: () => {
         if (this.entering || this.focusSlug !== mySlug || this.hoveredSlug === mySlug) return;
@@ -1364,7 +1355,6 @@ export class WorksWorld {
     this.quietTeddy();
     this.exiting = true;
     this.overseer?.leave();
-    if (reducedMotion()) return Promise.resolve();
     // world-unit travel: divide by the pinch scale so the screen distance covered
     // stays the same however far the visitor is zoomed in or out
     const span = (Math.max(this.app.screen.width, this.app.screen.height) * 1.7) / (this.worldC.scale.x || 1);
@@ -1404,7 +1394,6 @@ export class WorksWorld {
    *  and snapping into register as everything lands. */
   arrive(): void {
     this.strayHold = 1200; // (the panes are in flight: the floor is judged once they have landed)
-    if (reducedMotion()) return;
     const span = Math.max(this.app.screen.width, this.app.screen.height) * 1.5;
     if (quality.tier() > 0) { // (LITE: the plain slide, as in exit())
       this.misreg?.dispose();

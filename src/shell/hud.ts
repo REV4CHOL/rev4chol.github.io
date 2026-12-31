@@ -1,4 +1,3 @@
-import { calmActive, toggleCalm } from '../lib/motion';
 import { music } from '../lib/music';
 import { sound } from '../lib/sound';
 import { sessionTag } from './session-tag';
@@ -40,6 +39,8 @@ export function writer(el: Element): (text: string) => void {
 }
 
 export function mountHud(): Hud {
+  // (the MOTION switch left the site on 2026-12-31: what a visitor once chose with it goes from their browser too)
+  try { localStorage.removeItem('rvl-motion'); } catch { /* a browser that keeps nothing */ }
   // The foot readouts (the pointer's X:Y; a timecode rewritten 24 times a second and the session tag) are decoration,
   // hidden from a screen reader (the review's walkthroughs, 2026-12-08). Never on `tr` or on the `.hud` class: the
   // switch row must stay reachable and say its state.
@@ -62,12 +63,12 @@ export function mountHud(): Hud {
 
   const tr = document.createElement('div');
   tr.className = 'hud hud-tr micro';
-  // the switches in full words (owner 2026-09-28, plain words: MUS and MTN were the house's abbreviations), each
+  // the switches in full words (owner 2026-09-28, plain words: MUS was the house's abbreviation), each
   // saying its state in words too (switchLabel; the review's walkthroughs, 2026-09-30), a mark between them. To a screen
   // reader each keeps one name and aria-pressed says the state (as the player's bar does): "MUSIC OFF, not pressed"
   // could be heard as on
   const sep = '<span class="hud-sep" aria-hidden="true">▪</span>';
-  tr.innerHTML = `<button id="hud-snd" aria-label="SFX" aria-pressed="${sound.enabled}" title="Sound effects: on / off">${switchLabel('SFX', sound.enabled)}</button>${sep}<button id="hud-mus" aria-label="MUSIC" aria-pressed="${music.enabled}" title="Music: on / off">${switchLabel('MUSIC', music.enabled)}</button>${sep}<button id="hud-mtn" aria-label="MOTION" aria-pressed="${!calmActive()}" title="Motion: full / calm (the page reloads)">${switchLabel('MOTION', !calmActive())}</button>`;
+  tr.innerHTML = `<button id="hud-snd" aria-label="SFX" aria-pressed="${sound.enabled}" title="Sound effects: on / off">${switchLabel('SFX', sound.enabled)}</button>${sep}<button id="hud-mus" aria-label="MUSIC" aria-pressed="${music.enabled}" title="Music: on / off">${switchLabel('MUSIC', music.enabled)}</button>`;
 
   document.body.append(bl, br);
   // the switches stand right under the menu, so Tab reaches them right after it, not after the whole page
@@ -103,25 +104,14 @@ export function mountHud(): Hud {
     sound.click();
   });
   // A page shown again from the back cache keeps the switches it was put away with, though a choice may have changed on
-  // another page meanwhile, and no page head runs to read them again (the quality-of-life round's check: SFX and MOTION
-  // pressed on CONTACT, then Back, and ABOUT still said ON to both and still sounded). page.ts has the music read its
-  // choice afresh first (its listener stands from before the shell mounted). The effects read theirs here, from the
-  // key lib/sound.ts keeps. Motion is wired as each page mounts, so a motion choice changed elsewhere (the key
-  // lib/motion.ts and every page head read) reloads the page: the same honest re-wire as the switch's own press.
+  // another page meanwhile, and no page head runs to read them again (the quality-of-life round's check: SFX pressed on
+  // CONTACT, then Back, and ABOUT still said ON and still sounded). page.ts has the music read its choice afresh first
+  // (its listener stands from before the shell mounted). The effects read theirs here, from the key lib/sound.ts keeps.
   window.addEventListener('pageshow', (e) => {
     if (!e.persisted) return;
-    let calm = calmActive();
-    try { calm = localStorage.getItem('rvl-motion') === 'calm'; } catch { /* the choice as it was */ }
-    if (calm !== calmActive()) { location.reload(); return; }
     try { sound.enabled = localStorage.getItem('rvl-sound-v2') !== 'off'; } catch { /* the choice as it was */ }
     showSound(sound.enabled);
     showMusic(music.enabled);
-  });
-  const mtn = tr.querySelector('#hud-mtn') as HTMLButtonElement;
-  mtn.addEventListener('click', () => {
-    toggleCalm();
-    // every page wires its motion at mount — a reload is the honest re-wire
-    location.reload();
   });
 
   const coords = writer(bl.querySelector('#hud-coords')!);

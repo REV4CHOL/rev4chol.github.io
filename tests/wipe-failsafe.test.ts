@@ -10,7 +10,6 @@ const h = vi.hoisted(() => ({ kills: 0 }));
 
 // (the tweens never complete: the navigation that does not land)
 vi.mock('gsap', () => ({ default: { set: () => {}, to: () => {}, fromTo: () => {}, killTweensOf: () => { h.kills++; } } }));
-vi.mock('../src/lib/env', () => ({ reducedMotion: () => false }));
 vi.mock('../src/lib/music', () => ({ music: { leave: () => {} } }));
 vi.mock('../src/lib/sound', () => ({ sound: { click: () => {}, whoosh: () => {} } }));
 
@@ -37,7 +36,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 const leave = async () => (await import('../src/lib/transitions')).leaveTo('/works.html');
 const hide = () => { doc.hidden = true; doc.dispatchEvent(new Event('visibilitychange')); };
 const show = () => { doc.hidden = false; doc.dispatchEvent(new Event('visibilitychange')); };
-/** The rescue kills the wipe's two sets of tweens. */
+/** The rescue kills the tweens of the wipe's slices. */
 const healed = () => h.kills > 0;
 
 describe("the wipe's 4 s rescue", () => {
@@ -46,7 +45,7 @@ describe("the wipe's 4 s rescue", () => {
     vi.advanceTimersByTime(3999);
     expect(healed()).toBe(false);
     vi.advanceTimersByTime(1);
-    expect(h.kills).toBe(2);
+    expect(h.kills).toBe(1);
   });
 
   it('hidden at 4 s: waits for the page to show, then a full new 4 s', async () => {
@@ -58,11 +57,11 @@ describe("the wipe's 4 s rescue", () => {
     vi.advanceTimersByTime(3999);
     expect(healed()).toBe(false);
     vi.advanceTimersByTime(1);
-    expect(h.kills).toBe(2);
+    expect(h.kills).toBe(1);
     hide();
     show();
     vi.advanceTimersByTime(60_000);
-    expect(h.kills).toBe(2); // (once healed, nothing is left pending)
+    expect(h.kills).toBe(1); // (once healed, nothing is left pending)
   });
 
   it('hidden again when the new 4 s end: it waits again', async () => {
@@ -76,7 +75,7 @@ describe("the wipe's 4 s rescue", () => {
     expect(healed()).toBe(false);
     show();
     vi.advanceTimersByTime(4000);
-    expect(h.kills).toBe(2);
+    expect(h.kills).toBe(1);
   });
 
   it('can be taken again once healed', async () => {
@@ -87,7 +86,7 @@ describe("the wipe's 4 s rescue", () => {
     vi.advanceTimersByTime(4000);
     await leave();
     vi.advanceTimersByTime(4000);
-    expect(h.kills).toBe(4);
+    expect(h.kills).toBe(2);
   });
 
   it('a page that leaves takes its pending timer with it', async () => {

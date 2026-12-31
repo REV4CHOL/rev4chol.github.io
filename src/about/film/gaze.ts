@@ -22,9 +22,8 @@ export interface Gaze {
   /** The nineteen quads as he stands at rest, in the order of `EYES`; and a twentieth, which never changes: the grille and the lamps under the great lens
    *  of the metal head (baked with the eyes; it goes where that lens goes). */
   readonly pieces: Pieces;
-  /** paints what has changed at `t` and says which eyes (the first time: all; the list is written over by the next call). With `calm` one still look, away
-   *  from where `trainAt(0)` says the train stands */
-  tick(t: number, trainAt: TrainAt, calm: boolean): readonly number[];
+  /** paints what has changed at `t` and says which eyes (the first time: all; the list is written over by the next call) */
+  tick(t: number, trainAt: TrainAt): readonly number[];
   /** what his head turns after: a unit direction in the world, slow, never within 60 degrees of the train */
   follow(t: number, trainAt: TrainAt): V3;
 }
@@ -195,15 +194,15 @@ class Plan {
 
   /** A look for eye `i`: the first that is free of the train (`near` gives the cosine for a place of the iris), differs from the one before and after and is
    *  not the middle while the train is before the eye; else the freest. `mind` is what his head follows: near to it every second look falls. */
-  private choose(i: number, seed: number, near: (at: Spot) => number, facing: boolean, before: Spot | null, after: Spot | null, mind: Dir | null): Spot {
+  private choose(i: number, seed: number, near: (at: Spot) => number, facing: boolean, before: Spot, after: Spot | null, mind: Dir): Spot {
     const { n } = EYES[i], free = Math.cos(FREE * RAD);
     let best: Spot = [0, 0], least = 2;
-    const other = (at: Spot): number => Math.min(before ? apart(i, at, before) : 99, after ? apart(i, at, after) : 99);
-    for (let q = mind && hash(i, seed, 21) < 0.5 ? -1 : 0; q < 14; q++) {
+    const other = (at: Spot): number => Math.min(apart(i, at, before), after ? apart(i, at, after) : 99);
+    for (let q = hash(i, seed, 21) < 0.5 ? -1 : 0; q < 14; q++) {
       const h = hash(i * 31 + q, seed, 22), g = hash(i * 31 + q, seed, 23), turn = g * 2 * Math.PI;
       let at: Spot;
       if (q < 0) {
-        const w = spotOf(i, mind!), k = 9 * hash(i, seed, 24);
+        const w = spotOf(i, mind), k = 9 * hash(i, seed, 24);
         at = spotAt(i, (w[0] / ROOM[i].x) * RIM + k * Math.cos(turn), (w[1] / ROOM[i].y) * RIM + k * Math.sin(turn));
       } else if (h < 0.5 && this.things.length) {
         const d = this.things[Math.floor(g * this.things.length)];
@@ -288,7 +287,7 @@ class Plan {
     const ways = new Float32Array(EYES.length * SAMPLES * 3), head = (t: number): V3 => this.headAt(legs, t);
     for (let q = 0; q < SAMPLES; q++) {
       const t = from + q / EACH, p = this.trainAt(t);
-      this.rig.pose(t, head, false);
+      this.rig.pose(t, head);
       for (let i = 0; i < EYES.length; i++) this.carried(i, p, ways, (i * SAMPLES + q) * 3);
     }
     return (act.ways = ways);
@@ -350,17 +349,6 @@ class Plan {
     to[0] = x; to[1] = y; to[2] = Math.min(open, blinking(i, frame));
   }
   head(t: number): V3 { return this.headAt(this.legs(this.actAt(Math.floor(t * FPS))), t); }
-
-  /** the looks of a house without motion: open, and away from where the train stands, his head as it is then */
-  still(train: Dir): Spot[] {
-    const to = new Float32Array(3);
-    this.rig.pose(0, (t) => this.head(t), true);
-    return EYES.map((e, i) => {
-      this.carried(i, train, to, 0);
-      const way = [...to];
-      return this.choose(i, 5, (p) => dot(lookOf(i, ...p), way), dot(e.n, way) > BEFORE, null, null, null);
-    });
-  }
 }
 
 /* ---------------------------------------------------------------- the painting: his own way of drawing them, a texel at a time */
@@ -507,7 +495,7 @@ export function openGaze(things: readonly Dir[]): Gaze {
   const news: number[] = [], now = new Int16Array(3);
   /** what is on the sheet, an eye a number */
   const on = new Int32Array(EYES.length).fill(-1);
-  let plan: Plan | null = null, last = NaN, stood: readonly number[] | null = null;
+  let plan: Plan | null = null, last = NaN;
   const put = (i: number, x: number, y: number, step: number): void => {
     const key = ((x + 128) << 12) | ((y + 128) << 4) | step;
     if (on[i] === key) return;
@@ -518,15 +506,8 @@ export function openGaze(things: readonly Dir[]): Gaze {
   const planned = (trainAt: TrainAt): Plan => { plan?.use(trainAt); return (plan ??= new Plan(things, trainAt)); };
   return {
     w: WIDE_SHEET, h, px, rects, pieces: quadsOf(rects),
-    tick(t, trainAt, calm) {
+    tick(t, trainAt) {
       news.length = 0;
-      if (calm) {
-        const p = trainAt(0);
-        if (stood && last === -1 && p[0] === stood[0] && p[1] === stood[1] && p[2] === stood[2]) return news;
-        stood = [p[0], p[1], p[2]]; last = -1;
-        planned(trainAt).still(stood).forEach((at, i) => put(i, at[0], at[1], WIDE));
-        return news;
-      }
       const frame = Math.floor(t * FPS + 1e-6);
       if (frame === last) return news;
       const s = planned(trainAt);

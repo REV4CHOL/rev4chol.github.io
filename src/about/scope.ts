@@ -101,13 +101,12 @@ export function makePics(px: Px, w: number, h: number, modes: readonly Mode[]): 
 export function drawScope(f: PixelFrame, P: Pics, t: number): Mode {
   const { g, L } = f, U = L.U, w = P.w, h = P.h;
   const turn = Math.floor(t / MODE_S), m = turn % P.modes.length, grain = (f.n >> 1) & 1;
-  const s = step(t - turn * MODE_S), cut = f.still ? w : Math.min(w, Math.round(((s + 1) / SCAN) * w));
+  const s = step(t - turn * MODE_S), cut = Math.min(w, Math.round(((s + 1) / SCAN) * w));
   if (cut < w && turn > 0) { // the trace before stands until the scan has passed it
     const was = P.of[(m + P.modes.length - 1) % P.modes.length][grain];
     g.drawImage(was, cut, 0, w - cut, h, L.ox + cut * U, L.oy, (w - cut) * U, h * U);
   }
   g.drawImage(P.of[m][grain], 0, 0, cut, h, L.ox, L.oy, cut * U, h * U);
-  if (f.still) return P.modes[m];
   if (cut < w) { // the beam
     for (let y = 0; y < h; y += 2) sq(g, L, cut, y, 1, C.lime);
     for (let y = 1; y < h; y += 3) sq(g, L, cut - 2, y, 1, D.lime);
@@ -158,8 +157,8 @@ export function mountScope(host: HTMLElement): { destroy(): void } {
     },
     draw(f) {
       if (!pics || pics.w !== f.L.aw || pics.h !== f.L.ah) return;
-      if (from < 0 && !f.still) from = f.t; // (the first trace scans in when there is one, not while the photo loads)
-      const mode = drawScope(f, pics, f.still ? 0 : f.t - from);
+      if (from < 0) from = f.t; // (the first trace scans in when there is one, not while the photo loads)
+      const mode = drawScope(f, pics, f.t - from);
       if (word && mode !== shown) { shown = mode; word.textContent = mode; }
     },
   });

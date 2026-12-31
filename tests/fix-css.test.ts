@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// The audit of 2026-12-23: the shared sheet's small faults (press areas, MOTION OFF, THE LIST on upright tablets).
+// The audit of 2026-12-23: the shared sheet's small faults (press areas, THE LIST on upright tablets).
 const css = readFileSync('src/styles/components.css', 'utf8').replace(/\r\n/g, '\n');
 /** The text of the first block that opens with `head` (up to its matching brace). */
 const block = (head: string) => {
@@ -23,13 +23,7 @@ describe('the FILM LIST / FILM WALL button is 44 px tall to a finger on a touch 
   });
 });
 
-describe('MOTION OFF stops the colour-split flick under a pointer', () => {
-  it('on the menu, the buttons, the wordmark and the homepage\'s door', () => {
-    expect(css).toContain('.rvl-calm .nav-links a:hover, .rvl-calm .btn:hover, .rvl-calm .brand:hover, .rvl-calm .home-door:hover { animation: none; }');
-  });
-});
-
-describe("the phone's three switches are 44 px tall to a finger", () => {
+describe("the phone's two switches are 44 px tall to a finger", () => {
   it('by an invisible box that starts at the switch\'s own top and reaches under it, never over the menu\'s links', () => {
     const phone = css.slice(css.indexOf("/* A PHONE'S CHROME"), css.indexOf('/* A PHONE HELD ON ITS SIDE'));
     expect(phone).toContain('.hud-tr button { position: relative; }');

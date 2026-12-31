@@ -92,7 +92,6 @@ dd .rvl-x { filter: drop-shadow(0 0 0.4em rgba(255, 46, 99, 0.5)); }
   position: fixed; inset: 0; z-index: 9000; pointer-events: none; opacity: 0.12;
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.5) 0 1px, transparent 1px 4px);
 }
-.rvl-calm #grain { opacity: 0.22; }
 
 /* an open transmission window is raw glass: the film layers carry a punched
    hole tracking its rect (vars set from JS), so no grain or scanlines land

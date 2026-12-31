@@ -174,11 +174,6 @@ export function sceneAt(secs: number, size = TALL, laps: Laps = STEADY): Scene {
   }
   return { clip: b.clip, frame, at: b.to, heads: null, toy: -1 };
 }
-/** With MOTION OFF he sits and waves at the edge the train sees just there, or before the mast: one picture, no act in the middle of something. */
-export function calmAt(secs: number): Scene {
-  const t = ((secs % LAP_SECS) + LAP_SECS) % LAP_SECS, at: At = t < 3 || t > 60 ? FRONT : t < 12 ? BESIDE : t < 21 ? BEYOND : t < 31 ? LEADS : t < 48 ? TRAILS : START;
-  return { clip: 'wave', frame: 20, at, heads: null, toy: -1 };
-}
 
 /** THE TURNS HE HAS (never from the side: owner, 2026-12-28, "Stop using the side angle in all animations"). `to`: the way to the lens on the roof. Walking he comes
  *  three-quarter towards us or goes three-quarter away, to the left or to the right; in an act he turns to whoever looks at him: no

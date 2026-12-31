@@ -1,5 +1,5 @@
 /** THE COURIER on the rule over ABOUT's finale: the sheep waits at the left; when its lane first comes into view it trots
- *  to the right end, once, and idles there (the way to CONTACT, where it carries the letter). MOTION OFF: it stands. */
+ *  to the right end, once, and idles there (the way to CONTACT, where it carries the letter). */
 import { D, fig, sq, step, type FigOpts } from '../shell/loader/engine';
 import { mountPixelStage, type PixelFrame } from '../lib/pixel-stage';
 import { deviceScale } from './art-grid';
@@ -16,7 +16,7 @@ export const courierAt = (s: number, way: number): number => (s <= 0 ? 0 : Math.
 const o: FigOpts = {};
 export function drawCourier(f: PixelFrame, out: number): void {
   const { g, L, t } = f, ink = INK.sheep, way = Math.max(0, L.aw - ink.w - EDGE * 2), n = step(t);
-  const u = f.still ? 0 : courierAt(out, way), runs = u > 0 && u < 1;
+  const u = courierAt(out, way), runs = u > 0 && u < 1;
   const x = EDGE + Math.round(way * u), y = L.ah - ink.h + 1;
   if (runs) for (let i = 1; i <= 6; i++) { // blocks thrown up behind it
     const bx = x - i * 5 - (n % 2);

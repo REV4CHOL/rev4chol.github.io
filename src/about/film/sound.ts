@@ -63,7 +63,7 @@ const saves = (): boolean => dataSaver({ connection: (navigator as Partial<Pick<
 type Device = Parameters<typeof dataSaver>[0];
 
 /** Opened under the loading screen, before the film itself; not heard before `lift`. `heard`: null for as long as nothing is drawn; `at`: the stop the film opens at. */
-export function openSound(heard: () => Heard | null, { calm, light = false, at = 0, after }: { calm: boolean; /** a tablet: unpacked as on a weak machine */ light?: boolean; at?: number; /** the film's own pictures have come: no sound is asked for before that */ after?: Promise<void> }): FilmSound {
+export function openSound(heard: () => Heard | null, { light = false, at = 0, after }: { /** a tablet: unpacked as on a weak machine */ light?: boolean; at?: number; /** the film's own pictures have come: no sound is asked for before that */ after?: Promise<void> }): FilmSound {
   now?.destroy();
   let read: (() => Heard | null) | null = heard, desk: Desk | null = null, ended = false, hushed = false, away = false, left = 0, tail = 0, goes = 0;
   let timer = 0, pace = 0, unplugs = 0, frees = 0, goneBy = 0, to = at;
@@ -142,7 +142,7 @@ export function openSound(heard: () => Heard | null, { calm, light = false, at =
   function lay(): Desk | null {
     const bus = desk ? null : sound.bus(true);
     if (!bus) return desk;
-    desk = new Desk(bus.ctx, bus.out, SOUNDS, { calm, plain });
+    desk = new Desk(bus.ctx, bus.out, SOUNDS, { plain });
     openSpace(desk, bus.ctx);
     for (const [n, b] of buffers) desk.give(n, b);
     return desk;

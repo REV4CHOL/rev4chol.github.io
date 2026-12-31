@@ -2,7 +2,6 @@ import { Container, Graphics, Matrix, Sprite, Text, Texture } from 'pixi.js';
 import gsap from 'gsap';
 import type { Project } from '../lib/content';
 import { aspectRatio, hasHoverClip, isPlaceholder, loopSrcChain, projectAssetUrl } from '../lib/content';
-import { reducedMotion } from '../lib/env';
 import { quality } from '../lib/quality';
 import { videoTexture } from '../lib/video-texture';
 import { HOVER_LIFT, HOVER_M, ISO, cardSize, floorToWorld } from './constants';
@@ -350,7 +349,7 @@ export class ProjectTile extends Container {
   enterHover(fit = 1): void {
     gsap.killTweensOf(this.m);
     gsap.killTweensOf(this.card);
-    const d = reducedMotion() ? 0.05 : 0.5;
+    const d = 0.5;
     const m = { a: HOVER_M.a * fit, b: HOVER_M.b, c: HOVER_M.c, d: HOVER_M.d * fit };
     gsap.to(this.m, { ...m, duration: d, ease: 'expo.out', onUpdate: () => this.applyMatrix() });
     gsap.to(this.card, { y: -HOVER_LIFT, duration: d, ease: 'expo.out' });
@@ -363,7 +362,7 @@ export class ProjectTile extends Container {
   exitHover(): void {
     gsap.killTweensOf(this.m);
     gsap.killTweensOf(this.card);
-    const d = reducedMotion() ? 0.05 : 0.4;
+    const d = 0.4;
     gsap.to(this.m, { ...ISO, duration: d, ease: 'expo.out', onUpdate: () => this.applyMatrix() });
     gsap.to(this.card, { y: 0, duration: d, ease: 'expo.out' });
     this.glow?.fadeTo(quality.tier() > 0 ? this.baseGlowAlpha : 0, d);

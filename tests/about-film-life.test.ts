@@ -33,7 +33,7 @@ describe('the house is alive', () => {
   it('never lets a room stand still for a second and a half, for a minute', () => {
     const life = open(), last = ROOMS.map(() => ({ print: 0, at: 0 }));
     for (let i = 0; i <= 60 * 12; i++) {
-      life.tick(i / 12, all, false);
+      life.tick(i / 12, all);
       ROOMS.forEach((r, n) => { const p = print(life, n); if (p !== last[n].print) last[n] = { print: p, at: i }; expect(i - last[n].at, `${r.id} at ${(i / 12).toFixed(1)} s`).toBeLessThan(18); });
     }
   });
@@ -42,7 +42,7 @@ describe('the house is alive', () => {
     const life = open(), seen = new Map<string, { at: number; now: number }>(), { A, P, T } = life.pieces;
     let worst = 0, who = '';
     for (let i = 0; i <= 60 * 12; i++) {
-      life.tick(i / 12, all, false);
+      life.tick(i / 12, all);
       for (let q = 0; q < life.solid; q++) {
         // (a figure's picture: a board of more than a few texels)
         if ((life.pieces.N[q * 16 + 3] & 3) !== 1 || Math.abs(T[q * 8 + 2] - T[q * 8]) < 12) continue;
@@ -57,7 +57,7 @@ describe('the house is alive', () => {
     const life = open(), { P, A, N } = life.pieces, out = new Map<string, string>();
     const inside = (room: string, what: string, is: number, low: number, high: number, t: number) => { if ((is < low || is > high) && !out.has(`${room} ${what}`)) out.set(`${room} ${what}`, `${is.toFixed(1)} at ${t.toFixed(2)} s, not within ${low} and ${high}`); };
     for (let i = 0; i < 60 * 12; i++) {
-      const quads = life.tick(i / 12, all, false), t = i / 12;
+      const quads = life.tick(i / 12, all), t = i / 12;
       for (let q = 0; q < quads; q++) {
         const n = body(life, q) - 5010; if (n < 0) continue;
         const r = ROOMS[n], board = (N[q * 16 + 3] & 3) === 1, c = q * 12;
@@ -79,7 +79,7 @@ describe('the house is alive', () => {
   it('holds its budget, a room’s and the house’s, and everything it draws is on the sheet', () => {
     const life = open();
     for (let i = 0; i < 120 * 12; i++) {
-      const quads = life.tick(i / 12, all, false), of = new Array<number>(ROOMS.length).fill(0);
+      const quads = life.tick(i / 12, all), of = new Array<number>(ROOMS.length).fill(0);
       expect(quads).toBeLessThan(1500); expect(quads - life.solid).toBeLessThan(SEE); expect(quads).toBeLessThan(MOST);
       for (let q = 0; q < quads; q++) if (body(life, q) >= 5010) of[body(life, q) - 5010]++;
       of.forEach((n, r) => expect(n, ROOMS[r].id).toBeLessThanOrEqual(260));
@@ -89,7 +89,7 @@ describe('the house is alive', () => {
   });
 
   it('keeps everybody in a room that is only dimmed, leaves out a room without light, and draws the roof always', () => {
-    const life = open(), bodies = (lit: number[]) => { life.tick(3, none, false); life.tick(3, lit, false); return new Set(Array.from({ length: life.pieces.quads }, (_, q) => body(life, q))); };
+    const life = open(), bodies = (lit: number[]) => { life.tick(3, none); life.tick(3, lit); return new Set(Array.from({ length: life.pieces.quads }, (_, q) => body(life, q))); };
     expect([...bodies(none)].sort()).toEqual([5004, 5005, 5008]);
     expect([...bodies(only(5, 0.05))].sort()).toEqual([5004, 5005, 5008, 5015]);
     // (the rooms beside the one the camera stands before burn at a fifth: nobody may be gone from them, or they would pop up when it leaves)
@@ -98,21 +98,14 @@ describe('the house is alive', () => {
 
   it('answers 0 while nothing changes: inside a twelfth of a second, unless a light goes on or off', () => {
     const life = open();
-    expect(life.tick(5, all, false)).toBeGreaterThan(300);
-    expect(life.tick(5.04, all, false)).toBe(0); expect(life.tick(5.079, all, false)).toBe(0);
-    expect(life.tick(5.079, none, false)).toBeGreaterThan(20);
-    expect(life.tick(5.09, none, false)).toBeGreaterThan(20);
-  });
-
-  it('is one still picture for a house without motion', () => {
-    const life = open(), n = life.tick(0, all, true), before = life.pieces.P.slice(0, n * 12);
-    expect(n).toBeGreaterThan(300);
-    for (const t of [0.5, 3, 40]) expect(life.tick(t, all, true)).toBe(0);
-    expect(life.pieces.P.slice(0, n * 12)).toEqual(before);
+    expect(life.tick(5, all)).toBeGreaterThan(300);
+    expect(life.tick(5.04, all)).toBe(0); expect(life.tick(5.079, all)).toBe(0);
+    expect(life.tick(5.079, none)).toBeGreaterThan(20);
+    expect(life.tick(5.09, none)).toBeGreaterThan(20);
   });
 
   it('puts the solid pieces first and what is seen through after them, each at a place that is a number', () => {
-    const life = open(), { T, P } = life.pieces, n = life.tick(7, all, false), see = new Set<number>();
+    const life = open(), { T, P } = life.pieces, n = life.tick(7, all), see = new Set<number>();
     ATLAS.colours.forEach((_, i) => { if (i >= ATLAS.opaque) see.add(i); });
     for (let q = 0; q < life.solid; q++) { const x = Math.floor(T[q * 8]), y = Math.floor(T[q * 8 + 1]); if (y * ATLAS.across + x < ATLAS.colours.length && x < ATLAS.across && y < 2) expect(see.has(y * ATLAS.across + x)).toBe(false); }
     for (let i = 0; i < n * 12; i++) expect(Number.isFinite(P[i])).toBe(true);
@@ -139,6 +132,6 @@ describe('who stands on the sign', () => {
   it('shares when there are one or two, and nothing is drawn nowhere', () => {
     expect(all([{ y: 144, z: 589 }])).toEqual(['96 144 589']);
     const life = openLife(head, null as unknown as ImageBitmap, [{ y: 144, z: 589 }]);
-    for (let i = 0; i < 40 * 12; i++) { const n = life.tick(i / 12, none, false) || life.pieces.quads; expect(life.pieces.P.subarray(0, n * 12).every(Number.isFinite)).toBe(true); }
+    for (let i = 0; i < 40 * 12; i++) { const n = life.tick(i / 12, none) || life.pieces.quads; expect(life.pieces.P.subarray(0, n * 12).every(Number.isFinite)).toBe(true); }
   });
 });

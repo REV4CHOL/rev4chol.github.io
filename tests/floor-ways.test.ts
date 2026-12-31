@@ -415,7 +415,7 @@ describe('a phone gets the reel, never the floor (pins)', () => {
   it('at arrival film 1 stands in the lower half; the gate wipe covers every pane on the screen, and their posters load at once', () => {
     expect(view).toMatch(/fit\(strip\);\s+offset = arrivalOffset\(strip\.units, unit, view\);/); // (the first show, and a channel change)
     expect(view).not.toContain('offset = 0;');
-    // a strip still standing where it arrived (CALM, or under the LIST) arrives again when the screen is measured anew
+    // a strip still standing where it arrived (under the LIST) arrives again when the screen is measured anew
     expect(view).toContain('const arrived = offset === arrivalOffset(strip.units, unit, view);');
     expect(view).toContain('if (arrived) offset = arrivalOffset(strip.units, unit, view);');
     expect(css).toContain('.works-main.is-arriving .rl-strip:not([hidden]) .rl-frame.is-gate .rl-pane { animation: rl-gate 0.42s steps(7) both; }');
@@ -450,14 +450,14 @@ describe('a phone gets the reel, never the floor (pins)', () => {
 
   // (owner, 2026-10-20: "The moment we enter the work section, we can see the already continously scrolling down to the
   // next film in a continuous strips. And we can slide our finger up and down to scroll through the strip")
-  it('the strip rolls on its own, endless, and a finger takes it; CALM never rolls it; a drag opens no film', () => {
+  it('the strip rolls on its own, endless, and a finger takes it; a drag opens no film', () => {
     expect(css).toMatch(/\n\.rl-strip \{[^}]*overflow: hidden;[^}]*touch-action: none;/); // (at the page's own size every touch is the strip's; zoomed, two fingers are the browser's: tests/page-zoom.test.ts)
     expect(css).not.toContain('scroll-snap');
     // (owner, 2026-10-20: "I want the auto scrolling to happen instantly, but slower and smoother") — on the compositor
     expect(view).toContain('pane: li.animate(paneKeyframes(strip.units[i], strip.total), lane),');
     expect(view).toContain('cap: strip.caps[i].animate(capKeyframes(strip.units[i], unit, strip.total, strip.spans[i], [bandTop, bandBottom]), lane),'); // (its words never print over the chrome)
     expect(view).toContain('roll(); // (from the first frame, at its pace)');
-    expect(view).toContain('const rollSpeed = () => (reducedMotion() ? 0 : rollPace(view));'); // (one screen's height every 18 s, whatever a pane's height)
+    expect(view).toContain('const rollSpeed = () => rollPace(view);'); // (one screen's height every 18 s, whatever a pane's height)
     expect(view).toContain('v = moved ? releaseSpeed(moves, e.timeStamp) : 0;');
     expect(view).toContain('if (target > 0 && Math.abs(v - target) < 2) { roll(); return; }'); // (the throw eases straight into the roll)
     expect(view).not.toContain('style.transform');
@@ -520,8 +520,7 @@ describe('a phone gets the reel, never the floor (pins)', () => {
     expect(view).toContain('if (!isRefusal(e)) return; // (a load cut short: the poster stands, and the plan offers it again)');
     expect(view).toMatch(/if \(!isRefusal\(e\)\) return;[^\n]*\n\s+noteRefusal\(\);/);
     expect(view).toContain("window.addEventListener('touchend', kick, { passive: true });");
-    expect(view).toContain('if (!reducedMotion()) {');
-    expect(css).toContain('.rvl-calm .works-main.is-arriving .rl-pane, .rvl-calm .works-main.is-arriving .rl-foot { animation: none; }');
+    expect(view).toContain("main.classList.add('is-arriving');");
   });
 
   // (owner, 2026-10-20: "i dont care which power mode iphone is on, but I want all the sections in both the homepage

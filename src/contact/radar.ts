@@ -7,7 +7,6 @@
 import { mountPixelStage, type PixelFrame } from '../lib/pixel-stage';
 import { posterZoom } from '../lib/poster-lock';
 import { quality } from '../lib/quality';
-import { reducedMotion } from '../lib/env';
 import { C, D, fig, figAnchor, figSize, hash, sq, type FigOpts, type G2, type Ink } from '../shell/loader/engine';
 import type { Stage } from '../shell/loader/layout';
 import { FREQ_KEY, type ContactChannel } from './art-contract';
@@ -89,8 +88,8 @@ export function mountRadar(host: HTMLElement, labelHost: HTMLElement | null, cha
 
   const draw = (f: PixelFrame): void => {
     const { g, L, t } = f, s = armStep(t), now = armDeg(s);
-    if (asked >= 0) { if (!f.still && performance.now() - asked < 1500) from = s; asked = -1; }
-    const age = from < 0 || f.still ? PING : s - from, wide = 3 + age * GROW;
+    if (asked >= 0) { if (performance.now() - asked < 1500) from = s; asked = -1; }
+    const age = from < 0 ? PING : s - from, wide = 3 + age * GROW;
     if (age >= PING) from = -1;
 
     for (let i = 0; i < dots; i++) sq(g, L, px[i], py[i], 1, inks[pi[i]], pa[i]);
@@ -129,7 +128,7 @@ export function mountRadar(host: HTMLElement, labelHost: HTMLElement | null, cha
       sq(g, L, x - 1, y - 1, 3, full, lit);
       const arm = own ? lit : lit * lit; // (the address is always a cross, a channel mostly as it lights)
       { sq(g, L, x, y - 3, 1, full, arm); sq(g, L, x, y + 3, 1, full, arm); sq(g, L, x - 3, y, 1, full, arm); sq(g, L, x + 3, y, 1, full, arm); }
-      if (held) for (let k = 0; k < FINE; k += 12) sq(g, L, x + sin[k] * 7, y + cos[k] * 7, 1, full, ((k / 12 + s) & 3) === 0 && !f.still ? 0.35 : 1);
+      if (held) for (let k = 0; k < FINE; k += 12) sq(g, L, x + sin[k] * 7, y + cos[k] * 7, 1, full, ((k / 12 + s) & 3) === 0 ? 0.35 : 1);
     }
 
     const deg = Math.round(now); // the arm's bearing, read out under its word
@@ -170,9 +169,7 @@ export function mountRadar(host: HTMLElement, labelHost: HTMLElement | null, cha
     askLabel();
     return { w: a, h: a };
   };
-  // the still picture: the arm just past the address, the runner on the free rim between it and north (its place four turns in)
-  const pass = freq < 0 ? 0 : Math.ceil(blips[freq].deg / (360 / TURN)) + 1;
-  const stage = mountPixelStage(host, { spec, draw, cast: true, stillAt: (pass + 4 * TURN) / 12 });
+  const stage = mountPixelStage(host, { spec, draw, cast: true });
   document.fonts?.ready.then(askLabel).catch(() => {});
 
   return {
@@ -183,7 +180,7 @@ export function mountRadar(host: HTMLElement, labelHost: HTMLElement | null, cha
       tags.forEach((el, k) => el.classList.toggle('is-lit', k === i));
       stage.redraw();
     },
-    ping() { if (!reducedMotion()) asked = performance.now(); },
+    ping() { asked = performance.now(); },
     resync() { askLabel(); stage.redraw(); },
     destroy() { dead = true; stage.destroy(); tags.forEach((el) => el.remove()); },
   };

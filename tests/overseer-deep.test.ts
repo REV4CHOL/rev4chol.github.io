@@ -135,9 +135,9 @@ describe('the light of it all', () => {
     }
     expect(dark).toBeGreaterThan(5000); expect(most).toBe(0);
   });
-  it('hangs in the air as beams that swell and thin once in nine seconds, and stand still with MOTION OFF', () => {
+  it('hangs in the air as beams that swell and thin once in nine seconds', () => {
     expect(layer('shafts').breath).toBeGreaterThan(0.3); expect(layer('shafts').tier).toBe(1); // (left out at LITE)
-    expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('* (calm ? 0.5 : 0.5 + 0.5 * Math.sin((2 * Math.PI * round) / 9))'); // (still, they stand at their middle)
+    expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('* (0.5 + 0.5 * Math.sin((2 * Math.PI * round) / 9))');
   });
 });
 
@@ -163,7 +163,7 @@ describe('what moves in it', () => {
     for (const n of COUNT.stars) expect(starsOf(n)).toEqual(starsOf(COUNT.stars[2]).slice(0, n));
     expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('sky.addChildAt(s, stars.length);'); // (under the comet)
     expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('if (stars.length < shown) starsFor(shown);'); // (worked out once, not at every frame of a drag)
-    expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('moved = looked(view.x, view.y, view.w, view.h, scale, at, tier, calm)'); // (motion switched off stills them at once)
+    expect(readFileSync('src/works/overseer/deep.ts', 'utf8')).toContain('moved = looked(view.x, view.y, view.w, view.h, scale, at, tier)');
   });
   it('a comet comes about once a minute, on one line through the sky, and is never all at once there or gone', () => {
     let came = 0, was = cometAt(0), first: { x: number; y: number } | null = null;
@@ -228,8 +228,8 @@ describe('its place on the floor', () => {
     expect(focus).toContain('slight.padding = HEM;');
     for (const [w, dpr, fine] of [[1366, 1, 1], [1600, 1, 1], [1920, 1.25, 1.25], [2560, 1, 1], [1440, 2, 1], [3440, 1, 0.5], [2560, 1.5, 0.75], [3840, 2, 0.5]]) { expect(fineOf(w, dpr), `${w} at ${dpr}`).toBe(fine); expect(64 * fine % 1).toBe(0); }
     // he and what is round him hold still while it is awake; the sky goes on
-    expect(view).toContain('if (!calm && !s.film) clock += dt / 1000;');
-    expect(draws).toContain('if (!calm) { clock += dt / 1000; if (!film) round += dt / 1000; }');
+    expect(view).toContain('if (!s.film) clock += dt / 1000;');
+    expect(draws).toMatch(/\n\s+clock \+= dt \/ 1000;\s+if \(!film\) round \+= dt \/ 1000;/);
   });
   it('gives back what the blur left behind once it has settled, and one blur does for every floor of a visit', () => {
     // (2026-12-29: on a wide screen it went from the screen's own fineness to half of it, and three buffers of 4096 x 2048 stayed)

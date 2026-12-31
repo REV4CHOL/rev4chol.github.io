@@ -174,7 +174,7 @@ describe('what is whole at each stop', () => {
   it('the facts\' stop looks where it looked: they are laid out about the middle of its lens', () => {
     for (const [w, h] of SIZES) { const q = fitsFor(w, h, tabletFrame(w, h, HEAD))[FACTS_AT]; expect([q.yaw, q.pitch]).toEqual([0, 0]); }
     // (and for the lens that stop has at rest: laid out once, not at every picture of a way on which the lens widens; on a PC for the window's own)
-    expect(openFraming(false).wide(FACTS_AT)).toBe(1);
+    expect(openFraming().wide(FACTS_AT)).toBe(1);
     expect(stage).toContain('fit ? ((boxW / 2) * framing.wide(FACTS_AT)) / composed : tx');
   });
 });
@@ -261,7 +261,7 @@ describe('a phone (owner, 2026-12-31: "start adapting About page onto Phone")', 
     expect(css.match(/\.f-signal::after \{ height: max\(calc\(var\(--dot, 4px\) \* 34\), 30px\); \}/g)).toHaveLength(2);
   });
   it('a turn of it, upright to its side and back, glides from the one framing to the other', () => {
-    const fit = (w: number, h: number, top: number) => { const f = handFrame(w, h, top, true); return fitsFor(w, h, f, saidIn(f)); }, up = fit(390, 664, HEAD_UP), lie = fit(844, 342, HEAD_SIDE), g = openFraming(false);
+    const fit = (w: number, h: number, top: number) => { const f = handFrame(w, h, top, true); return fitsFor(w, h, f, saidIn(f)); }, up = fit(390, 664, HEAD_UP), lie = fit(844, 342, HEAD_SIDE), g = openFraming();
     for (let n = 0; n <= LAST; n++) {
       g.set(up, 0); g.settle(); const was = g.at(n, 664 / 2 / HALF, -1, 10)!; g.set(lie, 10.01);
       expect(g.at(n, 342 / 2 / HALF, -1, 10.011)!.focal / was.focal).toBeCloseTo(1, 1);
@@ -273,7 +273,7 @@ describe('a phone (owner, 2026-12-31: "start adapting About page onto Phone")', 
 describe('the lens on its way', () => {
   const fits = fitsFor(1024, 1281, tabletFrame(1024, 1281, HEAD)), on = fitsFor(1366, 939, tabletFrame(1366, 939, HEAD)), tall = 1281 / 2 / HALF, flat = 939 / 2 / HALF;
   it('is as composed on a PC: nothing is ever said to it there', () => {
-    expect(openFraming(false).at(3, 1280, -1, 5)).toBeNull();
+    expect(openFraming().at(3, 1280, -1, 5)).toBeNull();
     expect(stage).toContain('focal = fit?.focal ?? composed;');
     expect(page.match(/stage\.frame\(/g)).toHaveLength(1);
     expect(page).toContain('if (tablet) stage.frame('); expect(page).toContain('hangsOn(way, W < TALL * frame.h, frame.phone, W / frame.h)');
@@ -313,17 +313,15 @@ describe('the lens on its way', () => {
     expect(page).toContain('way.leap ? shotOn(way) : undefined, tablet && way.leap ? fitOn(fits, way) : undefined);');
     expect(stage).toContain('leaping = shot ?? null; leapt = lens ?? null;');
   });
-  it('a turn of the screen keeps the place and glides to the other framing in about 0.6 s; with MOTION OFF at once', () => {
-    const lensOf = (calm: boolean) => { const g = openFraming(calm); g.set(fits, 0); g.at(5, tall, -1, 40); g.set(on, 40.01); return g; };
-    const g = lensOf(false), before = tall / fits[5].wide;
+  it('a turn of the screen keeps the place and glides to the other framing in about 0.6 s', () => {
+    const g = openFraming(), before = tall / fits[5].wide; g.set(fits, 0); g.at(5, tall, -1, 40); g.set(on, 40.01);
     expect(g.at(5, flat, -1, 40.011)!.focal / before).toBeCloseTo(1, 2);
     let last = g.at(5, flat, -1, 40.02)!;
     for (let t = 40.03; t < 40 + GLIDE; t += 0.016) { const q = g.at(5, flat, -1, t)!; expect(q.focal).toBeLessThanOrEqual(last.focal); expect(q.yaw).toBeLessThanOrEqual(last.yaw); last = q; }
     expect(g.at(5, flat, -1, 40.02 + GLIDE)).toEqual({ focal: flat, yaw: 0, pitch: 0 });
-    expect(lensOf(true).at(5, flat, -1, 40.011)).toEqual({ focal: flat, yaw: 0, pitch: 0 });
   });
   it('flies into the hole as composed: neither wider nor to its side by then', () => {
-    const g = openFraming(false);
+    const g = openFraming();
     g.set(fits, 0);
     expect(g.at(LAST, tall, 0, 5)!.focal).toBeCloseTo(tall / fits[LAST].wide, 9);
     for (const u of [0.5, 0.8, 1]) { const q = g.at(LAST, tall, u, 5)!; expect(q.focal).toBeCloseTo(tall, 9); expect(q.yaw).toBeCloseTo(0, 12); }

@@ -26,7 +26,7 @@ const soft = (v: number, lo: number, hi: number): number => { const q = Math.min
 
 /** Dots a second along the track: the clouds, the haze over them. */
 export const RIDES = 5, DRIFTS = 8;
-/** The clouds' time as the floor opens, s: what MOTION OFF and LITE show for good. */
+/** The clouds' time as the floor opens, s: what LITE shows for good. */
 export const STILL = 9;
 /** Each layer is painted this often, a second, at LITE, BALANCED and FULL (0: once). A cloud steps a whole px of its own, less
  *  than twice a second: more pictures than this would show the same thing again. */

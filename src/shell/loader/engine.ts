@@ -28,8 +28,7 @@ export const okOf = (S: Sched, i: number): number => (S.tasks[i] && !S.tasks[i].
 /** 0 before t0, then rises to 1 over n steps, on the clock. */
 export const rise = (t: number, t0: number, n: number): number => (t0 === Infinity || t < t0 ? 0 : clamp01((step(t) - step(t0)) / n));
 
-/** One frame's state, handed to a scene. t: the picture's time (it stops where a load failed; CALM never reaches
- *  here: MOTION OFF shows the inlined name alone). arrive: when this picture joined (the cast enters from then). */
+/** One frame's state, handed to a scene. t: the picture's time (it stops where a load failed). arrive: when this picture joined (the cast enters from then). */
 export interface St { S: Sched; L: Stage; t: number; n: number; first: boolean; arrive: number }
 
 /* ---------- pictures */

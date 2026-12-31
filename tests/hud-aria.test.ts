@@ -7,7 +7,7 @@ import { sound } from '../src/lib/sound';
 // The review's walkthroughs, 2026-12-08, read Chrome's accessibility tree: the site's cursor (its tag, ENTER ▸, and its
 // X Y readout) and the HUD's foot readouts (the pointer's X:Y and a timecode rewritten 24 times a second) stood in it as
 // the page's own text. They are pictures for the eye, so they are hidden from a screen reader; the switch row (SFX,
-// MUSIC, MOTION) must stay reachable, pressable and say its state.
+// MUSIC) must stay reachable, pressable and say its state.
 
 /** A stand-in element: enough of the DOM for the HUD and the cursor to mount in node. Markup handed to innerHTML is
  *  parsed into child elements, so what a screen reader is shown can be read off the tree. */
@@ -89,24 +89,26 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("a screen reader is not read the HUD's foot readouts, and keeps the switches", () => {
-  it("the pointer's X:Y and the running timecode are hidden; SFX, MUSIC and MOTION stay buttons that say their state", () => {
+  it("the pointer's X:Y and the running timecode are hidden; SFX and MUSIC stay buttons that say their state", () => {
     const hud = mountHud();
     hud.setCoords(412, 96);
     vi.advanceTimersByTime(500); // (the timecode has been rewritten a dozen times)
     const read = exposed(body);
     expect(read).not.toMatch(/X:\d{4} Y:\d{4}/);
     expect(read).not.toMatch(/\d\d:\d\d:\d\d:\d\d/);
-    for (const id of ['hud-snd', 'hud-mus', 'hud-mtn']) {
+    for (const id of ['hud-snd', 'hud-mus']) {
       const b = body.querySelector(`#${id}`);
       expect(b?.tag, id).toBe('button');
       expect(hidden(b!), id).toBe(false);
       expect(b!.getAttribute('aria-pressed'), id).toMatch(/^(true|false)$/);
     }
     // one name each, whatever the state: aria-pressed alone carries it
-    expect(['hud-snd', 'hud-mus', 'hud-mtn'].map((id) => body.querySelector(`#${id}`)!.getAttribute('aria-label'))).toEqual(['SFX', 'MUSIC', 'MOTION']);
+    expect(['hud-snd', 'hud-mus'].map((id) => body.querySelector(`#${id}`)!.getAttribute('aria-label'))).toEqual(['SFX', 'MUSIC']);
     expect(read).toMatch(/SFX (ON|OFF)/);
     expect(read).toMatch(/MUSIC (ON|OFF)/);
-    expect(read).toContain('MOTION ON');
+    // (owner, 2026-12-31: "remove the motion on-off button entirely from our website")
+    expect(read).not.toContain('MOTION');
+    expect(body.all().filter((e) => e.tag === 'button')).toHaveLength(2);
     for (const e of body.all()) if (hidden(e)) expect(pressable(e), `${e.tag}#${e.id}`).toBe(false); // (nothing pressable is hidden)
   });
 });
@@ -160,14 +162,13 @@ describe('after Back or Forward the MUSIC switch says the choice as it is now', 
   });
 });
 
-// The quality-of-life round's check, read headless in Chrome's engine on a PC and on a touch phone: SFX and MOTION
-// pressed on CONTACT, then Back to ABOUT from the back cache. ABOUT still said SFX ON and MOTION ON, its effects still
-// sounded with 'off' stored, and its motion ran with 'calm' stored: no page head runs on such a show, the effects read
-// their choice only as the site loads, and each page wires its motion as it mounts.
-describe('after Back or Forward the SFX and MOTION switches follow a choice made on another page', () => {
+// The quality-of-life round's check, read headless in Chrome's engine on a PC and on a touch phone: SFX pressed on
+// CONTACT, then Back to ABOUT from the back cache. ABOUT still said SFX ON and its effects still sounded with 'off'
+// stored: no page head runs on such a show, and the effects read their choice only as the site loads.
+describe('after Back or Forward the SFX switch follows a choice made on another page', () => {
   let reload: ReturnType<typeof vi.fn>;
   /** The stored choices as another page left them. */
-  const stored = (m: Record<string, string>) => vi.stubGlobal('localStorage', { getItem: (k: string) => m[k] ?? null, setItem: (k: string, v: string) => { m[k] = v; } });
+  const stored = (m: Record<string, string>) => vi.stubGlobal('localStorage', { getItem: (k: string) => m[k] ?? null, setItem: (k: string, v: string) => { m[k] = v; }, removeItem: (k: string) => { delete m[k]; } });
   /** The page's own listener comes first, as page.ts registers it before the shell mounts. */
   const mountAsPageDoes = () => {
     window.addEventListener('pageshow', (e) => { if ((e as PageTransitionEvent).persisted) music.restored(); });
@@ -200,37 +201,30 @@ describe('after Back or Forward the SFX and MOTION switches follow a choice made
     expect(reload).not.toHaveBeenCalled(); // (the effects need no reload)
   });
 
-  it('MOTION switched to calm elsewhere: the restored page reloads once, the re-wire a press of the switch does', () => {
+  // (owner, 2026-12-31: "along with the motion on-off function too": a browser that still holds an old choice plays on)
+  it("an old MOTION choice left in a visitor's browser is cleared away: no reload, no still page", () => {
+    const kept: Record<string, string> = { 'rvl-motion': 'calm' };
+    stored(kept);
     mountAsPageDoes();
-    expect(switchOf('hud-mtn').textContent).toBe('MOTION ON');
-    stored({ 'rvl-motion': 'calm' });
+    expect(kept).toEqual({});
     fireWindow('pageshow', { persisted: true });
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  it('MOTION switched back to full elsewhere: a page mounted calm reloads once too', () => {
-    (document.documentElement as unknown as El).classList.add('rvl-calm'); // (the head stamped it at this page's load)
-    mountAsPageDoes();
-    expect(switchOf('hud-mtn').textContent).toBe('MOTION OFF');
-    stored({ 'rvl-motion': 'full' });
-    fireWindow('pageshow', { persisted: true });
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
+    expect((document.documentElement as unknown as El).classList.contains('rvl-calm')).toBe(false);
   });
 
   it('nothing changed elsewhere: no reload, and every switch says what it said', () => {
     mountAsPageDoes();
-    stored({ 'rvl-motion': 'full', 'rvl-sound-v2': 'on' });
+    stored({ 'rvl-sound-v2': 'on' });
     fireWindow('pageshow', { persisted: true });
     stored({}); // (a visitor who never pressed a switch)
     fireWindow('pageshow', { persisted: true });
     expect(reload).not.toHaveBeenCalled();
     expect(switchOf('hud-snd').textContent).toBe('SFX ON');
-    expect(switchOf('hud-mtn').textContent).toBe('MOTION ON');
   });
 
   it("a fresh show (not from the back cache) is left alone: the page's load has just read every choice", () => {
     mountAsPageDoes();
-    stored({ 'rvl-motion': 'calm', 'rvl-sound-v2': 'off' });
+    stored({ 'rvl-sound-v2': 'off' });
     fireWindow('pageshow', { persisted: false });
     expect(reload).not.toHaveBeenCalled();
     expect(sound.enabled).toBe(true);
@@ -244,7 +238,6 @@ describe('after Back or Forward the SFX and MOTION switches follow a choice made
     expect(reload).not.toHaveBeenCalled();
     expect(sound.enabled).toBe(true);
     expect(switchOf('hud-snd').textContent).toBe('SFX ON');
-    expect(switchOf('hud-mtn').textContent).toBe('MOTION ON');
   });
 });
 

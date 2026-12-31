@@ -1,8 +1,7 @@
 import { onPageEnd } from './page-end';
 
 /** Entry-stamp reveal: every [data-stamp] element fades/rises in when it
- *  first scrolls into view, staggered in small waves. Calm mode neutralizes
- *  the effect in CSS (.rvl-calm [data-stamp] is always visible). */
+ *  first scrolls into view, staggered in small waves. */
 export function armStamps(): void {
   const els = [...document.querySelectorAll<HTMLElement>('[data-stamp]')];
   const io = new IntersectionObserver(

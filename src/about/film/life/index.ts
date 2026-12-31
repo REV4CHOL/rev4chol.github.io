@@ -9,8 +9,8 @@ import { ROOMS } from './rooms';
 
 /** no more pieces than this, whatever is lit; no more of them see-through than that */
 export const MOST = 1900, SEE = 300;
-/** pictures a second; a room darker than this has nobody to be seen in it; the one moment of a house without motion */
-const RATE = 12, DARK = 0.1, STILL = 31.4;
+/** pictures a second; a room darker than this has nobody to be seen in it */
+const RATE = 12, DARK = 0.1;
 
 export interface Life {
   sheet: HTMLCanvasElement | ImageBitmap;
@@ -18,7 +18,7 @@ export interface Life {
   /** how many of them, from the first, are solid; the rest are seen through and belong in the see-through pass */
   solid: number;
   /** fills the pieces for the moment `t`: 0 when nothing changed since the last call, else how many there are */
-  tick(t: number, lit: readonly number[], calm: boolean): number;
+  tick(t: number, lit: readonly number[]): number;
 }
 /** `tops`: the painted sign's letters (painted.ts), for those who stand on them. */
 export function openLife(head: Pick<Head, 'base' | 'fr'>, sheet: ImageBitmap, tops?: readonly Top[], atlas: Atlas = ATLAS): Life & { live: Live } {
@@ -27,10 +27,10 @@ export function openLife(head: Pick<Head, 'base' | 'fr'>, sheet: ImageBitmap, to
   let moment = -1, lights = -1;
   const life = {
     sheet, pieces, live, solid: 0,
-    tick(t: number, lit: readonly number[], calm: boolean): number {
+    tick(t: number, lit: readonly number[]): number {
       let on = 0;
       for (let n = 0; n < ROOMS.length; n++) if (lit[n] > DARK) on |= 1 << n;
-      const now = calm ? STILL * RATE : Math.floor(t * RATE + 1e-6);
+      const now = Math.floor(t * RATE + 1e-6);
       if (now === moment && on === lights) return 0;
       moment = now; lights = on;
       live.t = now / RATE; pieces.quads = glass.quads = 0;

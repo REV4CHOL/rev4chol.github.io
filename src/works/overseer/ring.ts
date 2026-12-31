@@ -9,7 +9,7 @@
  *
  *  ALL OF IT IS DONE IN HIS DOTS, never in the screen's px (an eighth of them), and only as often as something in it has
  *  moved: one layer of cloud at a time, and the side of him the city is on. The floor's own sixty frames a second pay for
- *  two plain pictures. Out of sight, while a film is awake, at LITE and under MOTION OFF nothing is painted.
+ *  two plain pictures. Out of sight, while a film is awake and at LITE nothing is painted.
  *
  *  ONE FOR THE ENGINE (works/engine.ts), as the meadow is: it goes from floor to floor. Without WebGL 2 the track stands
  *  alone in the dark. */

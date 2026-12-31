@@ -15,7 +15,6 @@
 
 @keyframes p-caret-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 .p-caret { display: inline-block; margin-left: 6px; animation: p-caret-blink 1.1s steps(1) infinite; }
-.rvl-calm .p-caret { animation: none; }
 
 /* -------------------------------------------------------------- hero -- */
 
@@ -105,7 +104,7 @@
 /* narrow: layout */
 @media (max-width: 760px) and (pointer: coarse) {
   /* a phone's top band is the menu's, the switches', the status line's and the index's: no room for the stamp (it sat
-     on MOTION and on the status line) */
+     on the switches and on the status line) */
   .p-band-t::after { display: none; }
 }
 /* a portrait tablet's top band is tall enough to reach the status line (PROCEDURE :: SLUG // ONLINE, 106 to 118 px down):
@@ -183,7 +182,7 @@
   98.2% { transform: none; filter: none; }
 }
 #p-hero-video, #p-hero-img { animation: p-vhs 13s steps(2) infinite; }
-.rvl-calm #p-hero-video, .rvl-lite #p-hero-video, .rvl-calm #p-hero-img, .rvl-lite #p-hero-img { animation: none; }
+.rvl-lite #p-hero-video, .rvl-lite #p-hero-img { animation: none; }
 
 /* blueprint ring — the machine's lens, half off-frame like the reference (/--plate, here and on the arc below: under
    browser zoom both drew small and shifted while the page round them held still) */
@@ -196,7 +195,7 @@
 .p-ring circle:first-child { stroke-width: 0.55; stroke-dasharray: 2 4 14 4; }
 .p-ring circle:last-child { stroke-width: 0.3; stroke-dasharray: 0.6 5.4; }
 @keyframes p-ring-spin { to { rotate: 360deg; } }
-.rvl-calm .p-ring, .rvl-lite .p-ring { animation: none; }
+.rvl-lite .p-ring { animation: none; }
 
 /* scan frame — corner ticks + hairline, the works-tile grammar writ large */
 .p-scanframe {
@@ -519,7 +518,6 @@
 .p-film-hold-dots i:nth-child(2) { animation-delay: 0.2s; }
 .p-film-hold-dots i:nth-child(3) { animation-delay: 0.4s; }
 @keyframes p-hold-dot { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.25; } }
-.rvl-calm .p-film-hold-dots i { animation: none; }
 .p-bar {
   container-type: inline-size; display: flex; align-items: center; height: 40px; padding: 0 4px; margin: 0;
   background: rgba(10, 10, 18, 0.92); border: 1px solid rgba(200, 255, 0, 0.4); border-top-color: rgba(200, 255, 0, 0.18);
@@ -612,7 +610,7 @@
       scroll-margin-top: 66px;
     }
     /* over 760 px wide the player starts at 192 px, and on a phone about 850 px wide its right end stood under the
-       SFX / MUSIC / MOTION row, 100 px down (project.ts, armTurn, then puts it under that row and its bar is cut): it
+       SFX / MUSIC row, 100 px down (project.ts, armTurn, then puts it under that row and its bar is cut): it
        ends left of the row, which is at most 290 px from the screen's edge; under 301 px its bar would take two rows */
     @media (min-width: 761px) {
       .p-player:not(.p-player--tall):has(> .p-film--android) {
@@ -686,7 +684,7 @@
 .p-ticker-track { display: flex; width: max-content; animation: p-tick 26s linear infinite; }
 .p-ticker-half { display: flex; align-items: baseline; gap: 38px; padding-right: 38px; }
 @keyframes p-tick { to { translate: -50% 0; } }
-.rvl-calm .p-ticker-track, .rvl-lite .p-ticker-track { animation: none; }
+.rvl-lite .p-ticker-track { animation: none; }
 .p-ticker .tk, .p-ticker .tk-sep {
   font-family: var(--f-display); font-weight: 500; font-size: var(--t-lg);
   line-height: 1; text-transform: uppercase; white-space: nowrap;
@@ -738,8 +736,6 @@
    stays clean: no scanlines, no grain anywhere on the wall (the global
    overlays also carve this section out — see armEffectHoles). */
 @media (hover: hover) { .p-still:hover img { transform: scale(1.02); } }
-.rvl-calm .p-still img { transition: none; transform: none; }
-@media (hover: hover) { .rvl-calm .p-still:hover img { transition: none; transform: none; } }
 
 .p-still-num {
   position: absolute; left: 14px; top: 8px; z-index: 2; pointer-events: none;

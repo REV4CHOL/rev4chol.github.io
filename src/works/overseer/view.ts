@@ -6,7 +6,6 @@
  *  them or through one that stands back. All of it waits for his sheet: without it the floor is as it was. */
 import { Container, Graphics, Rectangle, Sprite, Texture, type Application } from 'pixi.js';
 import gsap from 'gsap';
-import { reducedMotion } from '../../lib/env';
 import type { ViewRect } from '../priority';
 import { changes } from '../rest';
 import { mountDeep, type Deep } from './deep';
@@ -110,9 +109,8 @@ export function mountOverseer(app: Application, worldC: Container, seat: Seat, m
     foot.scale.y = -1;
     shade.addChild(top, foot);
     stands = layer.visible = shade.visible = true;
-    const calm = reducedMotion();
-    gsap.to(rise, { v: 1, duration: calm ? 0 : 1.1, delay: calm ? 0 : 0.3, ease: 'power1.inOut' });
-    landing = gsap.delayedCall(calm ? 0 : LANDED, () => { plate.visible = true; });
+    gsap.to(rise, { v: 1, duration: 1.1, delay: 0.3, ease: 'power1.inOut' });
+    landing = gsap.delayedCall(LANDED, () => { plate.visible = true; });
   }
   void design(GOD).then((sheet) => {
     if (gone) return;
@@ -126,9 +124,9 @@ export function mountOverseer(app: Application, worldC: Container, seat: Seat, m
     light(v) { light = v; },
     tick(dtMs, s) {
       if (!stands) return;
-      const calm = reducedMotion(), dt = Math.min(dtMs, 100), size = DOT * seat.k, at = standAt(seat, s.view);
-      if (!calm && !s.film) clock += dt / 1000; // (he holds still while a film is awake: only his eyes turn)
-      swell += ((s.dark ? 1 : 0) - swell) * (calm ? 1 : 1 - Math.exp(-dt / 400));
+      const dt = Math.min(dtMs, 100), size = DOT * seat.k, at = standAt(seat, s.view);
+      if (!s.film) clock += dt / 1000; // (he holds still while a film is awake: only his eyes turn)
+      swell += ((s.dark ? 1 : 0) - swell) * (1 - Math.exp(-dt / 400));
       // WHERE THE FILMS FILL THE WINDOW nothing of him is placed or drawn, as nothing of him is seen. His time goes on, and
       // the picture that shows an edge of the wall again has all of him in his place already.
       const z = worldC.scale.x || 1, out = plate.visible && sheets.some((b) => hiddenBy(b, s.view, WELL_IN / z));
@@ -139,10 +137,10 @@ export function mountOverseer(app: Application, worldC: Container, seat: Seat, m
       away = 0;
       layer.position.set(at.x, at.y);
       layer.tint = grey(light * rise.v);
-      aura!.alpha = deep.his * rise.v * (0.86 + 0.14 * swell + (calm ? 0 : 0.08 * (1 - swell) * Math.sin((2 * Math.PI * clock) / 11)));
-      if (first || (!calm && drifted(clock, swell))) {
+      aura!.alpha = deep.his * rise.v * (0.86 + 0.14 * swell + 0.08 * (1 - swell) * Math.sin((2 * Math.PI * clock) / 11));
+      if (first || drifted(clock, swell)) {
         // (whole dots, all on his one grid: a dot between two would change its width as it goes)
-        for (const f of floats) f.box.y = calm ? 0 : Math.round(driftBy(f.waves, clock));
+        for (const f of floats) f.box.y = Math.round(driftBy(f.waves, clock));
         ring.forEach((b, i) => {
           const r = ringAt(i, clock), roll = god.ring.rolls[r.roll], bright = Math.max(r.bright, swell * 0.6);
           b.texture = rolls[r.roll];
@@ -150,10 +148,10 @@ export function mountOverseer(app: Application, worldC: Container, seat: Seat, m
           b.tint = DIM.reduce((c, d) => c * 256 + Math.round(d + (255 - d) * bright), 0);
         });
       }
-      const to = (!calm && s.at) || seat.house;
+      const to = s.at || seat.house;
       for (const y of eyes) {
         const box = y.iris.parent!, want = lookAt(y.e, (to.x - at.x) / size - (y.e.at[0] - MID.x), (to.y - at.y) / size - (y.e.at[1] - MID.y + box.y));
-        const by = calm || first ? 1 : 1 - Math.exp(-late / y.slow);
+        const by = first ? 1 : 1 - Math.exp(-late / y.slow);
         y.now.x += (want.x - y.now.x) * by;
         y.now.y += (want.y - y.now.y) * by;
         y.iris.position.set(y.e.iris[4] - MID.x + Math.round(y.now.x), y.e.iris[5] - MID.y + Math.round(y.now.y));

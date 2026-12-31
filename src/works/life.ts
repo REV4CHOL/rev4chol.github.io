@@ -12,7 +12,6 @@
 import { Container, Rectangle, Sprite, Texture } from 'pixi.js';
 import type { Application } from 'pixi.js';
 import cast from '../lib/cast.json';
-import { reducedMotion } from '../lib/env';
 import { CAST, design } from './designs';
 import { castFor, K, spotsFor, type BakedFigure, type Density } from './life-cast';
 import { changes } from './rest';
@@ -141,18 +140,15 @@ export function mountLife(app: Application, worldC: Container, o: LifeOptions): 
       if (!life) return;
       const s = worldC.scale.x || 1;
       if (s !== zoomWas) { zoomWas = s; moving = SETTLE_MS; } else if (moving > 0) moving -= dtMs;
-      // MOTION OFF: the cast stands where it was put, on its first frame
-      if (!reducedMotion()) {
-        clock += Math.min(dtMs, 250);
-        if (clock >= STEP_MS) {
-          const senses = { ...o.senses(), giant };
-          for (let n = 0; clock >= STEP_MS && n < 3; n++) { clock -= STEP_MS; stepLife(life, senses); stepped = true; }
-          if (clock >= STEP_MS) clock = 0;
-        }
+      clock += Math.min(dtMs, 250);
+      if (clock >= STEP_MS) {
+        const senses = { ...o.senses(), giant };
+        for (let n = 0; clock >= STEP_MS && n < 3; n++) { clock -= STEP_MS; stepLife(life, senses); stepped = true; }
+        if (clock >= STEP_MS) clock = 0;
       }
       place(moving <= 0);
     },
-    poke: (x, y) => { stepped = true; return life && !reducedMotion() ? poke(life, x, y) : false; },
+    poke: (x, y) => { stepped = true; return life ? poke(life, x, y) : false; },
     census() {
       if (!life) return { cast: 0, overFilms: 0 };
       let over = 0;

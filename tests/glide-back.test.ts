@@ -10,7 +10,7 @@ import { NAV, stubPage, wheel, type GlidePage } from './glide-dom';
 // ABOUT on a screen it fits now). Read headless in Chrome's engine on a PC; Safari's back cache was
 // not run, so the owner's iPhone and iPad are the test there.
 
-vi.mock('../src/lib/env', () => ({ finePointer: () => true, reducedMotion: () => false }));
+vi.mock('../src/lib/env', () => ({ finePointer: () => true }));
 vi.mock('../src/lib/music', () => ({ music: { leave: () => {} } }));
 vi.mock('../src/lib/sound', () => ({ sound: { whoosh: () => {} } }));
 vi.mock('../src/lib/transitions', () => ({ leaveTo: () => {} }));

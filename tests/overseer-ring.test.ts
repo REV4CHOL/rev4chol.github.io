@@ -134,9 +134,9 @@ describe('what it costs', () => {
     expect(DRAWN[0]).toBe(0); expect(DRAWN[1]).toBeLessThan(DRAWN[2]); expect(DRAWN[2]).toBeLessThanOrEqual(12);
     expect(draws).toMatch(/if \(at < 0\) all\(t\);\s+if \(still\) return;/); expect(draws).toContain('rate > 0 && waited'); expect(draws).toContain('changed[paint(t)] = true;');
     expect(draws).toContain('sides.forEach((q, i) => { if (changed[i]) { q.draw(t); at = t; } });'); // (a side nothing has changed in is not made again)
-    expect(deepTs).toContain('ring!.tick(dt, STILL + round, calm || film, low);');
+    expect(deepTs).toContain('ring!.tick(dt, STILL + round, film, low);');
     expect(deepTs.indexOf('if (out) { pull(dt, view, scale, true); return; }')).toBeLessThan(deepTs.indexOf('ring!.tick('));
-    expect(deepTs).toContain('ring.tick(0, STILL + round, reducedMotion());'); // (the first under the loading screen)
+    expect(deepTs).toContain('ring.tick(0, STILL + round, false);'); // (the first under the loading screen)
   });
   it('is one for the engine: it goes from floor to floor, back on the card after a loss, and ends with the engine', () => {
     expect(draws).toContain('return (made ??= build(app, soft, dots, clouds));');

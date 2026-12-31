@@ -5,7 +5,7 @@ import { openGaze } from '../src/about/film/gaze';
 import { openRig, swell } from '../src/about/film/rig';
 import { LAP_SECS, STARTS, lapAt } from '../src/about/film/story';
 import { HUGS, eachShape, openBear, pushOf } from '../src/about/film/teddy';
-import { FROM, HELD, MAST, PACE, PLACES, PLAIN, POST, RATE, REACHES, ROOF, SITS, SIX, STANDS, STEADY, TALL, calmAt, clear, heldAt, may, openLaps, sceneAt, toyAt, turnOf, type At, type Clip, type Scene, type Timed } from '../src/about/film/teddy-plan';
+import { FROM, HELD, MAST, PACE, PLACES, PLAIN, POST, RATE, REACHES, ROOF, SITS, SIX, STANDS, STEADY, TALL, clear, heldAt, may, openLaps, sceneAt, toyAt, turnOf, type At, type Clip, type Scene, type Timed } from '../src/about/film/teddy-plan';
 import sheet from '../src/about/film/teddy-sheet.json';
 import { blocks, data, head, mids } from './film-solids';
 
@@ -50,7 +50,6 @@ describe('his place', () => {
     let least = 1e9;
     for (const t of every()) { const s = sceneAt(t), free = clear(s.at) - half(s); least = Math.min(least, free); expect(free, `${t} ${s.clip} ${s.frame} ${s.at}`).toBeGreaterThan(0.3); }
     expect(least).toBeLessThan(3); // (and he does play at the mast)
-    for (let t = -80; t < 80; t += 1) { const s = calmAt(t); expect(clear(s.at) - half(s), `calm ${t}`).toBeGreaterThan(0.3); }
   });
 
   it('and so it is with every act the die may deal him, in every place: none is done where it reaches farther than the mast is', () => {
@@ -74,7 +73,7 @@ describe('his place', () => {
     const there = [[0, 18], [0, 18], [0, 18], [10, 23], [20, 40], [15, 26], [24, 40], [33, 45], [41, 57]];
     let least = 1e9;
     for (let t = FROM; t < FROM + laps; t += 0.75) {
-      rig.pose(t, (q) => gaze.follow(q, train), false);
+      rig.pose(t, (q) => gaze.follow(q, train));
       const m = rig.moves[CROWN], s = sceneAt(t), into = (t - FROM) % LAP_SECS, may_ = Math.round((t - FROM) / 0.75) % 4 ? [] : PLACES.map((_, i) => i).filter((i) => into > there[i][0] && into < there[i][1]), points = allOf(s).flatMap((q) => [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => [(q.ox + (q.w * i) / 2) * k, 0.05 - (q.oy + (q.h * j) / 2) * k])));
       blocks.forEach((q, b) => {
         if (b === slab) return; // (he stands on that one)
@@ -109,9 +108,9 @@ describe('his place', () => {
     let at: ArrayLike<number> = [], up: ArrayLike<number> = [];
     const bear = openBear((p, v) => { if (p === 'bear' && v.uAt) { at = [...(v.uAt as number[])]; up = [...(v.uY as number[])]; } }, {}, {}), VP = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1e4]);
     for (let t = FROM; t < FROM + laps; t += 1.7) {
-      rig.pose(t, (q) => gaze.follow(q, train), false);
+      rig.pose(t, (q) => gaze.follow(q, train));
       const m = rig.moves[CROWN];
-      bear.pose(lapAt(t), false, m, train(t), [0.8, 0.1, -0.5]); bear.solid({ uVP: VP });
+      bear.pose(lapAt(t), m, train(t), [0.8, 0.1, -0.5]); bear.solid({ uVP: VP });
       // back into the head's own space: a move is a turn and a place
       const d = [0, 1, 2].map((r) => at[r] - m[r * 4 + 3]), own = [0, 1, 2].map((c) => m[c] * d[0] + m[4 + c] * d[1] + m[8 + c] * d[2]).map((v, r) => v - [31.6, 357.2, 267.8][r]);
       expect(Math.abs(dot(own, UP)), `${t}`).toBeLessThan(0.05);
@@ -175,10 +174,6 @@ describe('what he does', () => {
       for (let t = 37; t < 42.3; t += 0.5) expect(at(t), `${i} ${t}`).toEqual([-67, 16]);
       for (let t = 31.5; t < 42.3; t += 0.5) expect(at(t)[0], `${i} ${t}`).toBeLessThan(-60);
     });
-  });
-
-  it('with MOTION OFF he sits and waves, on the same roof', () => {
-    for (let t = -80; t < 80; t += 3) { const s = calmAt(t); expect([s.clip, s.frame, s.toy, s.heads]).toEqual(['wave', 20, -1, null]); expect(Math.abs(s.at[0])).toBeLessThan(ROOF[0]); }
   });
 
   it('his little cube comes from outside, is at his paw when he hops, and is gone at the end', () => {

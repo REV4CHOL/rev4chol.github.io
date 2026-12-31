@@ -4,7 +4,7 @@
  *  burns along his outline there. What he does is teddy-plan.ts. Without his file the film goes on without him. */
 import sheet from './teddy-sheet.json';
 import { BEARV, BEARF, BEARSHADEF, BEARSHADEV } from './teddy-shaders';
-import { HELD, ROOF, SITS, STANDS, TALL, calmAt, heldAt, sceneAt, toyAt, turnOf, type At, type Laps, type Scene } from './teddy-plan';
+import { HELD, ROOF, SITS, STANDS, TALL, heldAt, sceneAt, toyAt, turnOf, type At, type Laps, type Scene } from './teddy-plan';
 import { BEGINS, LAP_SECS } from './story';
 import type { Move } from './rig';
 import type { Head } from './world';
@@ -71,7 +71,7 @@ export function openToy(gl: WebGL2RenderingContext, head: Head, data: ArrayBuffe
 
 export interface Bear {
   /** where he is and what he does now; `lap` in degrees, as the train has it. Called once the head has its place */
-  pose(lap: number, calm: boolean, head: Move, eye: ArrayLike<number>, holeDir: ArrayLike<number>): void;
+  pose(lap: number, head: Move, eye: ArrayLike<number>, holeDir: ArrayLike<number>): void;
   /** himself, among the solid things */ solid(common: Values): void;
   /** the shadow under him, among what lies over them */ shade(common: Values): void;
   /** the little cube's place this moment, three rows of four; null: it is not there */ readonly toy: Float32Array | null;
@@ -80,7 +80,7 @@ export interface Bear {
 /** `laps`: what he does in this visit (teddy-plan.ts) */
 export function openBear(paint: (program: 'bear' | 'bearShade', v: Values) => void, pic: WebGLTexture, ink: WebGLTexture, laps?: Laps): Bear {
   const ways = { a: [0, 0, 0], l: [0, 0, 0], u: [0, 0, 0] }, foot: Vec = [0, 0, 0], X: Vec = [0, 0, 0], Y: Vec = [0, 0, 0], shadeAt: Vec = [0, 0, 0], lit: Vec = [0, 0, 0], cube = new Float32Array(12), seen = new Float32Array(3);
-  let now: Scene = calmAt(0), size = TALL, k = 1, flip = false, name = '', toy = false, there = false;
+  let now!: Scene, size = TALL, k = 1, flip = false, name = '', toy = false, there = false;
   const turned = (m: Move, v: Vec, to: Vec): void => { for (let r = 0; r < 3; r++) to[r] = m[r * 4] * v[0] + m[r * 4 + 1] * v[1] + m[r * 4 + 2] * v[2]; };
   /** he is kept whole on the roof whatever his size */
   const inside = (p: At): At => { const e = size * 0.17; return [Math.max(e - ROOF[0], Math.min(ROOF[0] - e, p[0])), Math.max(e - ROOF[1], Math.min(ROOF[1] - e, p[1]))]; };
@@ -90,9 +90,9 @@ export function openBear(paint: (program: 'bear' | 'bearShade', v: Values) => vo
     seen,
     get size() { return size; },
     set size(v) { size = v; },
-    pose(lap, calm, head, eye, holeDir) {
+    pose(lap, head, eye, holeDir) {
       const secs = ((lap - BEGINS) / 360) * LAP_SECS;
-      now = calm ? calmAt(secs) : sceneAt(secs, size, laps);
+      now = sceneAt(secs, size, laps);
       k = size / SITS;
       turned(head, AHEAD, ways.a); turned(head, ALONG, ways.l); turned(head, UP, ways.u);
       const [a, l] = inside(now.at), { a: wa, l: wl, u: wu } = ways;
@@ -106,7 +106,7 @@ export function openBear(paint: (program: 'bear' | 'bearShade', v: Values) => vo
       const front = [to[0] - wu[0] * dot(to, wu), to[1] - wu[1] * dot(to, wu), to[2] - wu[2] * dot(to, wu)].map((v) => v / far);
       lit[0] = dot(holeDir, X); lit[1] = dot(holeDir, Y); lit[2] = dot(holeDir, front);
       for (let r = 0; r < 3; r++) shadeAt[r] = foot[r] + wu[r] * 0.3 + (front[r] * 0.05 - (wa[r] * dot(holeDir, wa) + wl[r] * dot(holeDir, wl)) * 0.03) * size;
-      toy = now.toy >= 0 && !calm;
+      toy = now.toy >= 0;
       if (toy && now.clip === 'hug') {
         // (in his arms: it turns with him, as he turns to whoever looks)
         const q = heldAt(now.toy), c = Math.cos(q.sway), s = Math.sin(q.sway), big = q.big * size * HELD.big;

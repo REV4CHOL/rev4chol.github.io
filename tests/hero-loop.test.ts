@@ -108,11 +108,11 @@ describe('the page wires it', () => {
     expect(page).toContain('heroMode({ playing, refused: autoplayRefused(), imageLoops: imageLoopsWork() })');
   });
 
-  it('the image is the video\'s twin: same box, same fit, same hiccup, the same calm', () => {
+  it('the image is the video\'s twin: same box, same fit, same hiccup, the same rest at LITE', () => {
     expect(css).toContain('.p-hero video, .p-hero #p-hero-img, .p-hero #p-hero-veil {');
     expect(css).toContain('.p-hero--fit video, .p-hero--fit #p-hero-img, .p-hero--fit #p-hero-veil {');
     expect(css).toContain('#p-hero-video, #p-hero-img { animation: p-vhs 13s steps(2) infinite; }');
-    expect(css).toContain('.rvl-calm #p-hero-video, .rvl-lite #p-hero-video, .rvl-calm #p-hero-img, .rvl-lite #p-hero-img { animation: none; }');
+    expect(css).toContain('.rvl-lite #p-hero-video, .rvl-lite #p-hero-img { animation: none; }');
   });
 
   it("iOS's own start glyph is never drawn on the hero video (its own rule: a selector list would drop it elsewhere)", () => {

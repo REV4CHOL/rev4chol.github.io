@@ -5,7 +5,7 @@
  *  into the pictures. `sky`, the stars and the comet, lies under it all and out of the blur, which would leave nothing of a
  *  point one px wide: it only dims while a film is awake. All wait for their three sheets (scripts/overseer/deep.py); without them he is as he was. */
 import { Container, Rectangle, Sprite, Texture, type Application } from 'pixi.js';
-import { dprCap, reducedMotion } from '../../lib/env';
+import { dprCap } from '../../lib/env';
 import { quality } from '../../lib/quality';
 import type { ViewRect } from '../priority';
 import { CITY, citySolids, CLOUDS, design, DOTS, LIGHTS, staysUp } from '../designs';
@@ -88,7 +88,7 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
 
   function build(soft: Texture, dots: Texture, clouds: Texture): void {
     ring = ringOf(app, soft, dots, clouds);
-    ring.tick(0, STILL + round, reducedMotion()); // (its first picture now, under the loading screen, not in the frame that first shows him)
+    ring.tick(0, STILL + round, false); // (its first picture now, under the loading screen, not in the frame that first shows him)
     comet = new Sprite(cut(soft, deep.soft, 'comet'));
     comet.anchor.set(281 / 300, 0.5);
     comet.blendMode = 'add';
@@ -155,16 +155,17 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
     get his() { return 1 - (1 - HIS_LIGHT) * there; },
     tick(dtMs, view, scale, his, film, out) {
       if (!stands) return;
-      const calm = reducedMotion(), tier = quality.tier(), dt = Math.min(dtMs, 100), at = open(), W = view.w * scale;
-      if (!calm) { clock += dt / 1000; if (!film) round += dt / 1000; }
-      there = calm ? 1 : Math.min(1, there + dt / 900);
-      pulled += ((film ? 1 : 0) - pulled) * (calm ? 1 : 1 - Math.exp(-dt / PULLS));
+      const tier = quality.tier(), dt = Math.min(dtMs, 100), at = open(), W = view.w * scale;
+      clock += dt / 1000;
+      if (!film) round += dt / 1000;
+      there = Math.min(1, there + dt / 900);
+      pulled += ((film ? 1 : 0) - pulled) * (1 - Math.exp(-dt / PULLS));
       if (out) { pull(dt, view, scale, true); return; }
       back.alpha = front.alpha = there;
       back.tint = front.tint = grey(his);
       sky.alpha = there * his * (1 - 0.6 * pulled);
       // (the stars stand still for a visitor who does, and what drifts round him holds still while a film is awake)
-      const shown = COUNT.stars[tier], moved = looked(view.x, view.y, view.w, view.h, scale, at, tier, calm), drifts = went(round);
+      const shown = COUNT.stars[tier], moved = looked(view.x, view.y, view.w, view.h, scale, at, tier), drifts = went(round);
       if (moved) {
         if (stars.length < shown) starsFor(shown); // (not at every frame of a drag: each star is worked out for it)
         const him = (placeOf(seat, view, scale, at, [60, 0], 0.3).x - view.x) * scale, px = Math.max(1, Math.round(dot * at * 0.8));
@@ -179,7 +180,7 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
           star.lit = q.light * Math.max(0.62, 1 - Math.abs(p.x - him) / (W * 1.4));
         });
       }
-      const even = calm || !tier;
+      const even = !tier;
       if (moved || (!even && clock - twinkled >= TWINKLES)) {
         twinkled = clock;
         for (let i = 0; i < shown; i++) { const { s, q, lit } = stars[i]; s.alpha = lit * (even ? 1 : 0.8 + 0.2 * Math.sin(2 * Math.PI * (clock / (3 + 5 * q.from) + q.from))); }
@@ -188,13 +189,13 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
       if (moved || drifts) for (const { s, l } of things) {
         s.visible = tier >= l.tier && (l.pic !== 'lens' || lens++ < COUNT.lenses[tier]);
         if (!s.visible) continue;
-        let [x, y] = calm ? [0, 0] : swayAt(l, round);
+        let [x, y] = swayAt(l, round);
         if (l.dots) { x = Math.round(x); y = Math.round(y); }
         const p = placeOf(seat, view, scale, at, [l.at[0] + x, l.at[1] + y], l.follows, l.grows);
         s.position.set(p.x, p.y);
         s.scale.set(l.size * dot * p.by);
-        if (l.turn && !calm) s.rotation = (2 * Math.PI * round) / l.turn;
-        s.alpha = (l.alpha ?? 1) * (1 - (l.breath ?? 0) * (calm ? 0.5 : 0.5 + 0.5 * Math.sin((2 * Math.PI * round) / 9)));
+        if (l.turn) s.rotation = (2 * Math.PI * round) / l.turn;
+        s.alpha = (l.alpha ?? 1) * (1 - (l.breath ?? 0) * (0.5 + 0.5 * Math.sin((2 * Math.PI * round) / 9)));
       }
       if (moved) for (const c of [ring!.back, ring!.front]) {
         const p = placeOf(seat, view, scale, at, [0, 0], FOLLOWS);
@@ -202,14 +203,14 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
         c.scale.set(dot);
         low = (view.y + view.h - p.y) / dot;
       }
-      ring!.tick(dt, STILL + round, calm || film, low);
-      turning!.disc.tick(dt, turning!.hole, view, calm, film || there < 1);
+      ring!.tick(dt, STILL + round, film, low);
+      turning!.disc.tick(dt, turning!.hole, view, film || there < 1);
       if (moved || drifts) ships.forEach((s, i) => {
-        const p = shipAt(i, calm ? 0 : round), q = placeOf(seat, view, scale, at, [p.x, p.y], 0.56);
+        const p = shipAt(i, round), q = placeOf(seat, view, scale, at, [p.x, p.y], 0.56);
         s.position.set(q.x, q.y);
         s.scale.set((p.back ? -1 : 1) * dot, dot);
       });
-      const c = calm || !tier ? null : cometIn(seat, view, scale, at, clock);
+      const c = !tier ? null : cometIn(seat, view, scale, at, clock);
       comet!.visible = c !== null;
       if (c) {
         comet!.position.set(c.x, c.y);

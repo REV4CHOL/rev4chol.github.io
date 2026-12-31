@@ -81,7 +81,7 @@ describe('the film opens large', () => {
 
   it('the page travels to the open player', () => {
     const src = readFileSync('src/pages/project.ts', 'utf8');
-    expect(src).toContain("player.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })");
+    expect(src).toContain("player.scrollIntoView({ block: 'center', behavior: 'smooth' })");
     expect(src).toContain("player.style.setProperty('--player-ratio'");
   });
 });

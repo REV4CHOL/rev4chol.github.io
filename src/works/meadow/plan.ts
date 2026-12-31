@@ -13,8 +13,6 @@ export const LP = 347, LQ = 387, W = 782, H = 510, OX = 411, OY = 118;
 export const BANK = 5, LIP = 7;
 /** The day: 288 frames, twelve a second, and it closes on itself. */
 export const DAY = 288, FPS = 12;
-/** The frame it stands on with MOTION OFF: the fish is out of the water. */
-export const STILL = 99;
 /** The first pixel of light.png, where nothing is: three numbers the page reads back to know that the rest came whole.
  *  (The first of them says "nothing" in the shader's list too: its low three bits are 0.) */
 export const MARK = [200, 77, 133] as const;

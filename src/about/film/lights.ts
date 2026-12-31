@@ -2,7 +2,6 @@
  *  projection in the film's own light since 2026-12-31: holo.ts, and where that cannot be drawn the plain photo), their beams, each put where page.ts says it is, frame by frame, writing only what has changed; and what stands
  *  still at the picture's foot: the sign that a click goes on (the row of the stops is trail.ts). */
 import { aboutPortrait, type SiteContent } from '../../lib/content';
-import { reducedMotion } from '../../lib/env';
 import type { FilmStage, Glow, Mark, Sky } from './contract';
 import { handStrip } from './hand';
 import { fitOf, leanOf, lightOf, openHolo, powerOf, REST, riser, sheetOf } from './holo';
@@ -40,7 +39,6 @@ export function photo(site: SiteContent): { put(x: number, foot: number, w: numb
   img.src = url;
   fig.style.setProperty('--src', `url("${url}")`);
   fig.replaceChildren(img, deco('f-sheen'), deco('f-slip'), deco('f-slip'), deco('f-corners'));
-  const calm = reducedMotion();
   let set = 0;
   return {
     put(x, foot, w, on, rest) {
@@ -50,7 +48,7 @@ export function photo(site: SiteContent): { put(x: number, foot: number, w: numb
       const laid = faceLaid(set, w);
       if (laid !== set) { set = laid; style(fig, '--w', `${set}px`); }
       // (it floats by whole px, and rests on whole px of the screen: as sharp afloat as standing)
-      const d = devicePixelRatio, px = (v: number) => (rest ? Math.round(v * d) / d : v), float = calm ? 0 : Math.round(1.6 * Math.sin(performance.now() / 1100));
+      const d = devicePixelRatio, px = (v: number) => (rest ? Math.round(v * d) / d : v), float = Math.round(1.6 * Math.sin(performance.now() / 1100));
       // (scaled about the middle of its foot, film.css: what is seen is `w` wide and stands there)
       style(fig, 'transform', `translate(${px(x - set / 2)}px, ${px(foot - set * 1.25 + float)}px) scale(${(w / set).toFixed(4)})`);
     },
@@ -68,22 +66,20 @@ export interface Holograms {
   onto(g: CanvasRenderingContext2D, k: number): void;
   end(): void;
 }
-/** THE PHOTO AND THE BOARD AS LIGHT. `again`: the photo can be drawn now, a page that stands still is to paint once more. */
-export function hologram(again: () => void): Holograms {
-  const url = aboutPortrait(), calm = reducedMotion(), made = url ? openHolo(url, again) : null, rises = [riser(), riser()] as const, board: Glow['board'] = { on: 0, x: 0, y: 0, fromX: 0, fromY: 0, power: 1, hw: 1, hh: 1, unit: 1 };
+/** THE PHOTO AND THE BOARD AS LIGHT. */
+export function hologram(): Holograms {
+  const url = aboutPortrait(), made = url ? openHolo(url) : null, rises = [riser(), riser()] as const, board: Glow['board'] = { on: 0, x: 0, y: 0, fromX: 0, fromY: 0, power: 1, hw: 1, hh: 1, unit: 1 };
   const glow: Glow = { on: 0, x: 0, y: 0, w: 1, fromX: 0, fromY: 0, power: 1, lean: [0, 0], small: null, board };
   let fit = REST, sheet = 0;
   if (made) id('f-face').after(made.canvas);
-  /** how far one of them is turned on: all of it at once with MOTION OFF */
-  const up = (i: 0 | 1, on: number, t: number): number => (calm ? (on > 0.5 ? 1 : 0) : rises[i].step(on, t));
   return {
     shine(at, m, sky) {
       if (!made || made.state === 'gone') return null;
-      const t = sky.clock, far = up(0, made.state === 'stands' ? Math.min(m.face.on, m.roofFace.on) : 0, t);
-      fit = calm ? REST : fitOf(t); sheet = sheetOf(far);
-      glow.on = lightOf(far); glow.x = at.x; glow.y = at.y; glow.w = at.w; glow.fromX = m.roofFace.x; glow.fromY = m.roofFace.y; glow.power = calm ? 1 : powerOf(t, fit); glow.small = made.small;
+      const t = sky.clock, far = rises[0].step(made.state === 'stands' ? Math.min(m.face.on, m.roofFace.on) : 0, t);
+      fit = fitOf(t); sheet = sheetOf(far);
+      glow.on = lightOf(far); glow.x = at.x; glow.y = at.y; glow.w = at.w; glow.fromX = m.roofFace.x; glow.fromY = m.roofFace.y; glow.power = powerOf(t, fit); glow.small = made.small;
       leanOf(at.x, at.w, sky, glow.lean);
-      board.on = lightOf(up(1, Math.min(m.signal.on, m.roofSignal.on), t)); board.x = at.bx; board.y = at.by; board.hw = at.bw / 2; board.hh = at.bh / 2; board.unit = at.w; board.fromX = m.roofSignal.x; board.fromY = m.roofSignal.y; board.power = calm ? 1 : powerOf(t);
+      board.on = lightOf(rises[1].step(Math.min(m.signal.on, m.roofSignal.on), t)); board.x = at.bx; board.y = at.by; board.hw = at.bw / 2; board.hh = at.bh / 2; board.unit = at.w; board.fromX = m.roofSignal.x; board.fromY = m.roofSignal.y; board.power = powerOf(t);
       return glow;
     },
     put(at, most, sky) { made?.put(at.x, at.y, at.w, most, sheet, sky, fit, glow); },

@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import { isPlaceholder, loadFloor, loadLoopManifest, loadProjects, projectAssetUrl, type Project } from '../lib/content';
-import { finePointer, reducedMotion, touchLayout } from '../lib/env';
+import { finePointer, touchLayout } from '../lib/env';
 import { fillCrossed } from '../lib/cross';
 import { softBreaks } from '../lib/escape';
 import { within } from '../lib/list-wait';
@@ -388,7 +388,7 @@ startPage(
       history.replaceState(history.state, '', searchForChannel(location.search, key) || location.pathname);
       // the channel ident stamps over the static while the floor swaps —
       // the words scramble in while the plate copies (data-text) show the
-      // tuned-in name underneath; scrambleEl self-gates on calm mode
+      // tuned-in name underneath
       const ch = CHANNELS.find((c) => c.key === key)!;
       const nameEl = document.getElementById('ch-ident-name')!;
       nameEl.dataset.text = ch.name;
@@ -409,7 +409,7 @@ startPage(
       staticEl.classList.add('on');
       if (reel) {
         // the reel: the other chapter's strip under the static, from its first film
-        await new Promise((r) => setTimeout(r, reducedMotion() ? 60 : 240));
+        await new Promise((r) => setTimeout(r, 240));
         reel.tune(key);
       } else {
         // the whole world leaves physically — panes, furniture and lattice
@@ -427,7 +427,7 @@ startPage(
         if (view === 'list') world!.pause();
         else world!.arrive();
       }
-      await new Promise((r) => setTimeout(r, reducedMotion() ? 80 : 380));
+      await new Promise((r) => setTimeout(r, 380));
     };
 
     paint();

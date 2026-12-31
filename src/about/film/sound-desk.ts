@@ -31,7 +31,6 @@ interface Bed { at: number; file: Sounding; buffer: AudioBuffer; gain: GainNode;
 interface Voice { cue: Cue; src: AudioBufferSourceNode; gain: GainNode; starts: number; ends: number; hit: number; due: Back | null; moment: number; itself: boolean }
 interface How { wait?: number; skip?: number; rate?: number; gain?: number; until?: number; pan?: number; take?: number; under?: boolean; itself?: boolean }
 export interface Means {
-  /** MOTION OFF: nothing comes by itself */ calm: boolean;
   /** a weak machine: left and right alone, and no open space */ plain?: boolean;
   dice?: () => number;
 }
@@ -54,10 +53,10 @@ export class Desk {
   private readonly lastTake = new Map<Cue, number>(); private lastWords = -Infinity;
   private moving: Voice | null = null; private landing: Voice | null = null; private flight: Voice | null = null; private goes = NaN; private there = -Infinity;
   private open = false; private shut = -Infinity; /** the first look after a silence: nothing is heard yet, so everything stands where it belongs at once */ private fresh = false; private taken = false; private lettersOut = false;
-  private readonly calm: boolean; private readonly dice: () => number;
+  private readonly dice: () => number;
 
-  constructor(private readonly ctx: BaseAudioContext, private readonly out: AudioNode, private readonly files: Files, { calm, plain = false, dice = Math.random }: Means) {
-    this.calm = calm; this.dice = dice;
+  constructor(private readonly ctx: BaseAudioContext, private readonly out: AudioNode, private readonly files: Files, { plain = false, dice = Math.random }: Means) {
+    this.dice = dice;
     const gain = (v: number): GainNode => { const g = ctx.createGain(); g.gain.value = v; return g; };
     // (-3 is a filter without a hump at its corner)
     const lowpass = (): BiquadFilterNode => { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = -3; f.frequency.value = OPEN_HZ; return f; };
@@ -154,8 +153,6 @@ export class Desk {
     const under = this.duck.level(now);
     if (!this.taken && Math.abs(under - this.sentUnder) > 0.004) { this.lower(under, now, under < this.sentUnder ? 0.09 : 0.9); this.sentUnder = under; }
     if (!this.taken && Math.abs(m.steps - this.sentSteps) > 0.01) { this.places.gain.setTargetAtTime(m.steps, now, 0.25); this.sentSteps = m.steps; }
-    // (MOTION OFF: the train stands, and nothing comes by itself)
-    if (this.calm) return;
     this.rails.follow(h.clock, now);
     // (a knock's own weight comes a little after its file begins: that is what meets the joint)
     const first = now + this.hitOf('knock-a');
@@ -271,7 +268,6 @@ export class Desk {
     this.fade(this.moving, 0.12); this.fade(this.landing, 0.05);
     this.moving = this.landing = null; this.goes = to; this.duck.forget(now);
     if (!again && to < from) this.play('back', { gain: BACKS_BY });
-    if (this.calm) return;
     if (secs > SHORTEST) { const m = moveAt(from, to, secs, this.hitOf); this.moving = this.play(m.cue, m); }
     // (its weight comes down as the camera stands, not after it)
     const hit = this.hitOf('land'), wait = secs - hit;
@@ -284,7 +280,7 @@ export class Desk {
     this.goes = NaN; this.there = -Infinity;
     if (due > -1 && due < 0.3) return;
     this.fade(this.landing, 0.05);
-    this.landing = this.play('land', { gain: LANDS_BY * (this.calm ? 0.8 : 1), skip: Math.max(0, this.hitOf('land') - 0.05) });
+    this.landing = this.play('land', { gain: LANDS_BY, skip: Math.max(0, this.hitOf('land') - 0.05) });
   }
   words(): void {
     const now = this.ctx.currentTime;

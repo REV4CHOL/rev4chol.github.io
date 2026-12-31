@@ -71,7 +71,7 @@ function standing(f: PixelFrame, P: Plan, n: number): void {
   }
   for (let i = 0; i < P.stands.length; i++) {
     const s = P.stands[i];
-    if (s.name === 'plus') { if (f.still || hash(i, n >> 1) < 0.92) place(g, L, 'plus', s.x, s.y, t, false, 1); continue; }
+    if (s.name === 'plus') { if (hash(i, n >> 1) < 0.92) place(g, L, 'plus', s.x, s.y, t, false, 1); continue; }
     place(g, L, s.name, s.x, s.y + (s.name === 'moon' && (n >> 3) % 2 ? 1 : 0), t, false, 1);
   }
 }
@@ -100,7 +100,6 @@ export function mountOrrery(host: HTMLElement): { resync(): void; destroy(): voi
   const stage = mountPixelStage(host, {
     cast: true,
     fit: 'cover',
-    stillAt: 5.34, // (the step at which both small sets show their faces)
     spec(w, h) { later(); return gridFor(w, h, deviceScale(), h > w ? 2 : 3, 'cover'); }, // (a new size: planned anew in the next frame)
     draw(f) { if (plan && same(forL, f.L)) drawOrrery(f, plan); },
   });

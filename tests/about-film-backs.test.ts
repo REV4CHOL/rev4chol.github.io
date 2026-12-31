@@ -43,7 +43,7 @@ describe('the back walls', () => {
 });
 
 describe('what lives on them', () => {
-  it('stands still at the first moment, for MOTION OFF', () => { expect(made.tick(0)).toBe(0); });
+  it('is painted as it stands at the first moment: nothing changes then', () => { expect(made.tick(0)).toBe(0); });
   it('changes at most six times a second, and all of a change is in the quads it says', () => {
     let sent = 0, before = state();
     const old = p.T.slice(), was = p.P.slice();

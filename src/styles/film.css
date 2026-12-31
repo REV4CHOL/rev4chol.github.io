@@ -168,8 +168,7 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 5.1
 .f-trail.is-bare .f-mark { font: 500 calc(12px * var(--f-k)) / 1 var(--f-micro); }
 .f-trail.is-bare .f-mark::after { top: 50%; height: calc(2 * var(--d)); left: calc(4 * var(--d)); width: calc(14 * var(--d)); background: var(--bone); }
 .f-trail.is-bare .f-mark[aria-current]::after { background: var(--f-lime); }
-.rvl-calm .f-trail .f-mark::after { transition: none; }
-.rvl-calm .film .f-ties::before, .rvl-lite .film .f-ties::before { animation: none; }
+.rvl-lite .film .f-ties::before { animation: none; }
 
 /* ---- the facts are letters in the picture (src/about/film/facts.ts), and this is their text for a reader. Only where no letters can be
    made, or the graphics are gone (page.ts), is it seen: at their own stop, on a ground dark enough over whatever comes by ---- */
@@ -314,11 +313,7 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 5.1
   html.rvl-rim:not(.rvl-film) .contact-main { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 }
 
-/* ---- MOTION OFF: everything stands, whole ---- */
-.rvl-calm :is(.f-box, .f-sub, .f-sub.is-up, .f-cue, .f-cue.is-up) { transition: none; }
-.rvl-calm :is(.f-face, .f-sheen::before, .f-slip, .f-beams g, .f-signal .f-sheet, .f-signal .f-corners, .f-signal .f-word, .f-hand) { animation: none !important; }
-.rvl-calm .f-hand { background-position: 54.55% 0; }
-.rvl-lite :is(.f-sheen::before, .f-slip) { animation: none; }
+.rvl-lite .f-sheen::before, .rvl-lite .f-slip { animation: none; }
 
 /* ---- the way out: the words and the lights go at once ---- */
 .film.is-leaving :is(.f-face, .f-holo, .f-facts, .f-signal, .f-beams, .f-sub, .f-cue, .f-trail) { opacity: 0 !important; pointer-events: none; transition: opacity 0.22s linear; }

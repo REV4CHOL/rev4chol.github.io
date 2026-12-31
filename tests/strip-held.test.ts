@@ -53,16 +53,15 @@ describe('the strip lets the finger go (works/reel-view.ts)', () => {
 });
 
 describe('the readout says what holds the strip', () => {
-  const free = { rolling: false, touching: false, pinned: false, parked: false, calm: false };
+  const free = { rolling: false, touching: false, pinned: false, parked: false };
   const line = { mode: 'video' as const, loaded: 4, playing: 3, rolling: false, pin: null };
   it('names it, the outermost first; a coast is nobody\'s', () => {
     expect(heldBy(free)).toBeNull();
     expect(heldBy({ ...free, touching: true })).toBe('A FINGER');
     expect(heldBy({ ...free, pinned: true })).toBe('FOCUS');
-    expect(heldBy({ ...free, calm: true })).toBe('CALM');
-    expect(heldBy({ ...free, parked: true, pinned: true, calm: true })).toBe('THE LIST');
-    expect(heldBy({ ...free, touching: true, pinned: true, calm: true })).toBe('A FINGER');
-    expect(heldBy({ ...free, rolling: true, calm: true })).toBeNull();
+    expect(heldBy({ ...free, parked: true, pinned: true })).toBe('THE LIST');
+    expect(heldBy({ ...free, touching: true, pinned: true })).toBe('A FINGER');
+    expect(heldBy({ ...free, rolling: true, pinned: true })).toBeNull();
   });
   it('the REEL line carries it, and the lifts that had to be healed', () => {
     expect(reelLine({ ...line, held: 'A FINGER', lost: 0 })).toBe('REEL       VIDEO LOOPS · 4 LOADED · 3 PLAYING · HELD BY A FINGER');

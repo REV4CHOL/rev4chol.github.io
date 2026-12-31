@@ -28,7 +28,7 @@ const node = () => ({ gain: { value: 1 }, fftSize: 0, connect: (n: unknown) => n
 async function open(at = 0, after?: Promise<void>) {
   const { openSound } = await import('../src/about/film/sound'), { sound } = await import('../src/lib/sound');
   let drawn: ReturnType<typeof openEars> | null = null;
-  const heard = openSound(() => drawn, { calm: false, at, after });
+  const heard = openSound(() => drawn, { at, after });
   return { heard, sound, draw: () => { drawn = { ...openEars(), place: at }; } };
 }
 beforeEach(() => {

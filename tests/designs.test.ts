@@ -10,8 +10,6 @@ import city from '../src/works/overseer/city.json';
 const load = vi.fn<(address: string, options?: unknown) => Promise<unknown>>();
 vi.mock('pixi.js', () => ({ Assets: { load: (a: string, o?: unknown) => load(a, o), setPreferences: vi.fn() } }));
 const saver = vi.hoisted(() => ({ on: false }));
-const calm = vi.hoisted(() => ({ on: false }));
-vi.mock('../src/lib/env', async (real) => ({ ...(await real<Record<string, unknown>>()), reducedMotion: () => calm.on }));
 vi.mock('../src/lib/quality', async (real) => {
   const all = await real<Record<string, unknown>>();
   return { ...all, dataSaverNow: () => saver.on };
@@ -22,7 +20,7 @@ const fetched: string[] = [], solids: string[] = [];
 const whole = city.bytes.vertices + city.bytes.indices + city.bytes.poses;
 beforeEach(() => {
   load.mockReset().mockResolvedValue({});
-  saver.on = calm.on = false;
+  saver.on = false;
   fetched.length = solids.length = 0;
   vi.stubGlobal('fetch', (a: string) => { (a.includes(city.solids) ? solids : fetched).push(a); return Promise.resolve({ ok: true, blob: () => Promise.resolve(), arrayBuffer: () => Promise.resolve(new ArrayBuffer(whole)) }); });
 });
@@ -80,16 +78,14 @@ describe("the floor's designs come before its films", () => {
     expect(d.designsCome()).toBe(true);
   });
 
-  it("the teddy's later sheets are fetched after the opening, undecoded, and not on a saver's line nor under MOTION OFF", async () => {
+  it("the teddy's later sheets are fetched after the opening, undecoded, and not on a saver's line", async () => {
     let d = await fresh();
     await d.readyDesigns();
     expect(fetched).toEqual(d.BEAR.slice(1));
-    for (const why of [saver, calm]) {
-      fetched.length = 0; saver.on = calm.on = false; why.on = true;
-      d = await fresh();
-      await d.readyDesigns();
-      expect(fetched).toEqual([]);
-    }
+    fetched.length = 0; saver.on = true;
+    d = await fresh();
+    await d.readyDesigns();
+    expect(fetched).toEqual([]);
   });
 
   it('the loading screen waits for them with the floor, on Back too; the films wait where its ceiling came first', () => {

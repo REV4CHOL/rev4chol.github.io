@@ -201,7 +201,7 @@
 /* the reel as images (src/home/hero.ts, lib/autoplay.ts): a battery saver refused the videos' play() (iOS Low Power
    Mode), and Safari shows each loop in an <img>, outside the video rules (owner, 2026-10-20: "i dont care which power
    mode iphone is on, but I want all the sections in both the homepage and work section to play all video right
-   away"). One stands at a time; a cut is a short tear; under CALM a plain cut */
+   away"). One stands at a time; a cut is a short tear */
 .hero-imgs { position: absolute; inset: 0; overflow: hidden; }
 .hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
 .hero-img.is-on { opacity: 1; }
@@ -211,7 +211,6 @@
   100% { transform: none; filter: none; }
 }
 .hero-imgs.is-cut { animation: hero-cut 0.24s steps(3) 1; }
-.rvl-calm .hero-imgs.is-cut { animation: none; }
 .hero-veil {
   position: absolute; inset: 0; width: 100%; height: 100%;
   image-rendering: pixelated; opacity: 1;
@@ -345,7 +344,7 @@
 /* ---- home corner furniture: the frame is part of the poster ---- */
 .hk-spine {
   /* 8 px from the edge, not 14 (the review's walkthroughs, 2026-11-25: on an Android tablet the spine's line reached 3 px
-     into MOTION ON): with its own drift (3 px left) its box ends where the switch row's (28 px in) begins, at any size */
+     into the switches): with its own drift (3 px left) its box ends where the switch row's (28 px in) begins, at any size */
   position: fixed; right: 8px; top: 50%; transform: translateY(-50%); z-index: 3;
   writing-mode: vertical-rl; white-space: nowrap; pointer-events: none;
   font-family: var(--f-micro); font-size: 10px; letter-spacing: 0.32em;
@@ -449,7 +448,7 @@
      foot at 141 px), centred lower on a screen too short for both (the review's walkthroughs, 2026-11-25) */
   .hk-spine { opacity: 0.35; top: max(50%, 440px); }
   /* the phone poster drops the bottom telemetry (owner decree): no X:Y, no
-     timecode, no session id — SFX/MTN top-right stay, they're controls */
+     timecode, no session id — SFX/MUSIC top-right stay, they're controls */
   .page-home .hud-bl, .page-home .hud-br { display: none; }
   .home-main { padding-bottom: 84px; }
   .home-door { padding: 14px 20px; } /* a thumb's target: 44px tall */
@@ -505,25 +504,9 @@
   .home-data, .home-cta-row { margin-top: 10px; }
 }
 
-/* calm mode (html.rvl-calm, set by the MTN toggle / pre-paint snippet):
-   the whole scene stands still */
-.rvl-calm .scan-sweep { display: none; }
-.rvl-calm .caret { animation: none; }
-.rvl-calm .is-revealed .st-clash::after { animation: none; clip-path: inset(34% 0 48% 0); transform: translateX(6px); }
-.rvl-calm .st-row, .rvl-calm .hk-kicker, .rvl-calm .home-data,
-.rvl-calm .home-cta-row { transform: none; transition: none; }
-.rvl-calm .st-clash, .rvl-calm .st-outline, .rvl-calm .st-plate, .rvl-calm .hk-kicker .gl,
-.rvl-calm .home-cta, .rvl-calm .home-data, .rvl-calm .amp-bg,
-.rvl-calm .hk-spine, .rvl-calm .hk-ticks, .rvl-calm .home-vignette,
-.rvl-calm .page-home .hud-bl, .rvl-calm .page-home .hud-br, .rvl-calm .page-home .hud-tr { animation: none; }
-/* (and the colour-split flick under a pointer: the hover's colours stay) */
-@media (hover: hover) {
-  .rvl-calm .nav-links a:hover, .rvl-calm .btn:hover, .rvl-calm .brand:hover, .rvl-calm .home-door:hover { animation: none; }
-}
-
 /* LITE tier (html.rvl-lite, stamped by lib/quality.ts on a weak machine or after a slow verdict — owner 2026-09-28:
    "weaker PCs and laptops and phones"): the two film layers and the idle decor stand down; the reel, the loops, the
-   hover lifts, the wipes and the carets stay. Not calm mode — the site still moves. */
+   hover lifts, the wipes and the carets stay: the site still moves. */
 .rvl-lite #grain { display: none; }
 .rvl-lite .scan-layer { display: none; }
 .rvl-lite .scan-sweep { display: none; }
@@ -959,15 +942,12 @@
   .rl-chap-name { font-size: 16px; }
   .rl-foot .rl-allbtn { padding: 9px 8px 8px; letter-spacing: 0.12em; }
 }
-/* arrival: the pictures on the screen come up through the gate, the foot rises; under CALM it all simply stands (and the
-   strip never rolls by itself: works/reel-view.ts). The view marks the panes on the screen as the strip arrives with
+/* arrival: the pictures on the screen come up through the gate, the foot rises. The view marks the panes on the screen as the strip arrives with
    .is-gate: upright, the chapter's last film and film 1 below it (owner, 2026-11-24: "Film 1 in the lower half") */
 @keyframes rl-gate { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes rl-rise { from { transform: translateY(100%); } to { transform: none; } }
 .works-main.is-arriving .rl-strip:not([hidden]) .rl-frame.is-gate .rl-pane { animation: rl-gate 0.42s steps(7) both; }
 .works-main.is-arriving .rl-foot { animation: rl-rise 0.36s var(--ease-out) both; }
-.rvl-calm .works-main.is-arriving .rl-pane, .rvl-calm .works-main.is-arriving .rl-foot { animation: none; }
-.rvl-calm .rl-loop { transition: none; }
 /* a phone on its side: every pane is the whole screen (half of a sideways screen would be a band about 195 px high),
    its dark as it was; a vertical film stands whole in the middle, never cropped wide
    (the owner's standing rule: vertical footage gets vertical treatment); the words keep to the left; the foot slims.
@@ -1044,7 +1024,6 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
 }
 .ld-cue { overflow: hidden; text-overflow: ellipsis; color: var(--ld-accent, var(--signal)); }
 .ld-cue::after { content: '▮'; margin-left: 6px; animation: caret-blink 1.1s steps(1) infinite; }
-.rvl-calm .ld-cue::after { animation: none; }
 .ld-right .ld-tag, .ld-right .ld-cue { text-align: right; }
 .ld-call { line-height: 1.55; overflow: hidden; text-overflow: ellipsis; color: color-mix(in srgb, var(--bone) 88%, transparent); }
 .ld-call b { font-weight: inherit; color: var(--signal); }
@@ -1123,13 +1102,6 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
   100% { clip-path: inset(70% 0 12% 0); translate: -6px 2px; }
 }
 
-.rvl-calm .ch-static { transition: opacity 0.2s; }
-.rvl-calm .ch-ident { filter: none; transform: none; transition: opacity 0.2s; }
-.rvl-calm .ch-static.on .ch-ident { animation: none; }
-.rvl-calm .ch-static.on .ch-ident-idx { animation: none; }
-.rvl-calm .ch-ident-name { text-shadow: none; }
-.rvl-calm .ch-ident-name::before,
-.rvl-calm .ch-ident-name::after { display: none; }
 /* LITE: the ident holds still (the slicing plates are two more full-width text layers a frame) */
 .rvl-lite .ch-static.on .ch-ident { animation: none; }
 .rvl-lite .ch-static.on .ch-ident-idx { animation: none; }
@@ -1168,7 +1140,6 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
   transition: opacity 0.55s var(--ease-out) var(--d, 0ms), translate 0.55s var(--ease-out) var(--d, 0ms);
 }
 [data-stamp].in { opacity: 1; translate: 0 0; }
-.rvl-calm [data-stamp] { opacity: 1; translate: none; transition: none; }
 
 /* ---- physical swipe navigation (touch devices) and the scroll-on cue ----
    Touch visitors glide the whole page with their thumb; the destination's
@@ -1200,7 +1171,7 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
 }
 /* (the coarse-pointer rule that hid .home-cta-row — the retired weather line — is gone: the row now holds THE DOOR,
    which a thumb needs most; owner's testers, 2026-09-27) */
-.rvl-calm .swc-chevron, .rvl-lite .swc-chevron { animation: none; }
+.rvl-lite .swc-chevron { animation: none; }
 /* the cue follows the page (lib/swipe-nav.ts, cueState; the review's walkthroughs, 2026-09-30: "SCROLL DOWN ▾ CONTACT" rode
    over the ABOUT page's text all the way down): it names the next page only when scrolling on would leave for it; at
    the top of a page with more of itself below it is a plain scroll hint; mid-page it stands down */
@@ -1278,7 +1249,7 @@ body.is-gliding > #grain, body.is-gliding > .scan-layer { display: none; }
 }
 
 /* A TABLET'S FINGER (touch, wider than a phone; the phone's own rules stand above): the menu's links were 30 px tall and
-   the three switches 16 px, a finger misses them. The HIT AREA grows to 44 px: an invisible box with no layout of its
+   the switches 16 px, a finger misses them. The HIT AREA grows to 44 px: an invisible box with no layout of its
    own, so not one visible pixel moves. The two rows share the space between them, and no box crosses into the other's:
    the switches' row stands 18 px under the links' at 1024 px and 10 px at 1280 and up (the menu's type grows with the
    screen), so a link's box ends 7 px under its words and a switch's starts 10 px over its own (1100 px and up: 4 and 4),

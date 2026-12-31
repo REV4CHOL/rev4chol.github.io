@@ -136,8 +136,7 @@ describe('the row on the page', () => {
     expect(css).toContain('html.rvl-rim .f-trail { --d: var(--f-row-dot, 1.5px); left: var(--f-row-left, 8px); }');
     expect(css).toContain('html.rvl-rim .f-trail .f-back { display: none; }'); // (it stays in its shed: the stop before is on the row itself)
   });
-  it('with motion off nothing of it moves', () => {
-    expect(css).toContain('.rvl-calm .f-trail .f-mark::after { transition: none; }');
-    expect(css).toContain('.rvl-calm .film .f-ties::before, .rvl-lite .film .f-ties::before { animation: none; }');
+  it('on a weak machine its rails lie still', () => {
+    expect(css).toContain('.rvl-lite .film .f-ties::before { animation: none; }');
   });
 });

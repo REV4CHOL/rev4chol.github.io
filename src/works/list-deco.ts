@@ -16,10 +16,10 @@
  *  300 it keeps the city and the hardware but no machines. A laptop's plate (under 1,792) narrows the column to leave its
  *  margins 300 (works/list-art.ts columnFor; 2026-11-24), and so does a tablet's screen held on its side, down to a
  *  column of 560 (COLUMN_TOUCH_MIN): the page sets that layout, never this. A phone's reel builds none. On touch the
- *  machines cue the row a finger is on and go back to their own round when it lifts. CALM draws one still
- *  frame; the LITE tier draws the city's still, the machines moving over it (owner, 2026-11-24: "Animate them
+ *  machines cue the row a finger is on and go back to their own round when it lifts.
+ *  The LITE tier draws the city's still, the machines moving over it (owner, 2026-11-24: "Animate them
  *  anyway"); the list's closing, or a hidden tab, stops it all. */
-import { reducedMotion, touchLayout } from '../lib/env';
+import { touchLayout } from '../lib/env';
 import { posterZoom } from '../lib/poster-lock';
 import { quality } from '../lib/quality';
 import { sessionTag } from '../shell/session-tag';
@@ -62,10 +62,8 @@ export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDe
   let pointed: number | null = null, lookAt: [number, number] | null = null;
 
   const lite = () => quality.tier() === 0;
-  // the machines move at every tier (owner, 2026-11-24: "Animate them anyway"): CALM alone stills them. The city keeps
+  // the machines move at every tier (owner, 2026-11-24: "Animate them anyway"). The city keeps
   // LITE's still, drawn once a build and held (`cityF`), so the lightest tier pays only for the machines
-  const still = () => reducedMotion();
-  const cityStill = () => still() || lite();
   let cityF = -1, accent = '';
 
   /* ------------------------------------------------------------ the build -- */
@@ -116,7 +114,7 @@ export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDe
     loading = true;
     import('./list-machines').then(({ createMachines }) => {
       loading = false;
-      machines = createMachines(gl, films, session, () => { if (still()) kick(); });
+      machines = createMachines(gl, films, session);
       if (!machines) { machinesOff = true; gl.hidden = true; return; }
       gl.addEventListener('webglcontextlost', () => { machines = null; machinesOff = true; gl.hidden = true; });
       if (stage) machines.layout(stage);
@@ -197,9 +195,8 @@ export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDe
   const cueNow = (f: number) => (pointed ?? cueAt(f, films.length));
   const draw = (f: number) => {
     if (!plan || !cctx) return;
-    const s = still();
-    const cf = cityStill() ? 60 : f;
-    if (cf !== cityF || !cityStill()) { cityF = cf; drawCity(cf, cf / STEPS); }
+    const cf = lite() ? 60 : f;
+    if (cf !== cityF || !lite()) { cityF = cf; drawCity(cf, cf / STEPS); }
     const cue = cueNow(f);
     const film = films[cue];
     const line = film ? `CUE ▸ ${film.slug.toUpperCase()}` : 'CUE ▸ STANDING BY';
@@ -207,7 +204,7 @@ export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDe
     const ink = film?.accent ?? INK.signal;
     if (ink !== accent) { accent = ink; root.style.setProperty('--ld-accent', ink); } // (a write restyles all that reads it)
     if (machines && stage && !gl.hidden) {
-      machines.draw(f, { cue, held: pointed !== null, look: lookAt, still: s });
+      machines.draw(f, { cue, held: pointed !== null, look: lookAt });
       drawCallouts(machines.anchors());
     } else if (ictx) { ictx.clearRect(0, 0, inkC.width, inkC.height); for (const side of ['left', 'right'] as const) for (const e of labels[side]) e.hidden = true; }
   };
@@ -217,13 +214,12 @@ export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDe
   const tick = () => {
     raf = 0;
     if (!running) return;
-    const f = still() ? 60 : frameAt((performance.now() - t0) / 1000);
+    const f = frameAt((performance.now() - t0) / 1000);
     if (f !== lastF) { lastF = f; draw(f); }
-    if (!still()) raf = requestAnimationFrame(tick);
+    raf = requestAnimationFrame(tick);
   };
   const kick = () => { if (running && !raf) { lastF = -1; raf = requestAnimationFrame(tick); } };
   quality.on(() => { if (running) { build(); kick(); } });
-  new MutationObserver(() => kick()).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   let resizeT = 0;
   window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = window.setTimeout(() => { if (running) { build(); kick(); } }, 150); });
 
@@ -236,7 +232,6 @@ export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDe
       const r = row.getBoundingClientRect();
       lookAt = [((r.left + r.width / 2) * DPR) / D, ((r.top + r.height / 2) * DPR) / D];
     } else lookAt = null;
-    if (still()) kick();
   };
   listEl.addEventListener('pointerover', (e) => point((e.target as Element).closest<HTMLElement>('.fl-row')));
   listEl.addEventListener('pointerleave', () => point(null));
@@ -257,7 +252,7 @@ export function mountListDeco(listEl: HTMLElement, films: MachineFilm[]): ListDe
       running = true;
       root.hidden = false;
       build();
-      t0 = performance.now() - 4000; // (a still lands mid-scene: the first train under way)
+      t0 = performance.now() - 4000; // (it opens mid-scene: the first train under way)
       kick();
     },
     stop() {

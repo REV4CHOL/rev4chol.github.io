@@ -1,4 +1,3 @@
-import { reducedMotion } from '../lib/env';
 import { escapeHtml } from '../lib/escape';
 import { scrambleEl } from '../lib/scramble';
 import { onPageEnd } from '../lib/page-end';
@@ -142,8 +141,7 @@ export function mountContact(site: SiteContent, opts: ContactOptions = {}): Cont
 
   // -- the signal meter --------------------------------------------------
   // A stepped instrument (contact/meter.ts): a carrier wave walks along its bars twelve times a second and the page's
-  // own sounds push it up. It runs only in view, on a page that is shown, with MOTION on (the switch is followed live);
-  // with MOTION OFF it stands on its seeded skyline.
+  // own sounds push it up. It runs only in view, on a page that is shown; until then it stands on its seeded skyline.
   const meter = document.getElementById('c-meter')!;
   const levels = restLevels(METER_BARS);
   const shown: number[] = [];
@@ -160,7 +158,7 @@ export function mountContact(site: SiteContent, opts: ContactOptions = {}): Cont
   drawMeter();
   if (typeof IntersectionObserver !== 'undefined') {
     let meterSeen = false, raf = 0, lastStep = -1;
-    const running = () => meterSeen && !document.hidden && !reducedMotion();
+    const running = () => meterSeen && !document.hidden;
     const tick = (now: number) => {
       if (!running()) { raf = 0; return; } // (a frame that came through although it was called off ends here)
       raf = requestAnimationFrame(tick);
@@ -174,16 +172,12 @@ export function mountContact(site: SiteContent, opts: ContactOptions = {}): Cont
       if (running()) { if (!raf) raf = requestAnimationFrame(tick); return; }
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
-      if (reducedMotion()) { levels.set(restLevels(METER_BARS)); drawMeter(); }
     };
     const sight = new IntersectionObserver((es) => { meterSeen = es[es.length - 1].isIntersecting; syncMeter(); });
     sight.observe(meter);
     document.addEventListener('visibilitychange', syncMeter);
-    const marks = new MutationObserver(syncMeter);
-    marks.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     undo.push(() => {
       sight.disconnect();
-      marks.disconnect();
       document.removeEventListener('visibilitychange', syncMeter);
       cancelAnimationFrame(raf);
     });
@@ -194,7 +188,7 @@ export function mountContact(site: SiteContent, opts: ContactOptions = {}): Cont
 
   // -- the entrance ------------------------------------------------------
   // The radar's frame and the pills wait unseen under the loading screen and step in, once, as each comes
-  // into view after that screen has faded (450 ms). The steps are contact.css's, and only while MOTION is on.
+  // into view after that screen has faded (450 ms). The steps are contact.css's.
   if (!settled && typeof IntersectionObserver !== 'undefined') {
     const pieces = ['c-radar', 'c-socials'].map((id) => document.getElementById(id)!).filter(Boolean);
     const seen = new IntersectionObserver((entries) => {
