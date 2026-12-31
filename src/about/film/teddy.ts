@@ -16,7 +16,7 @@ type Values = Record<string, number | ArrayLike<number> | WebGLTexture>;
 const AHEAD: Vec = [-0.70711, -0.35355, 0.61237], ALONG: Vec = [0.70711, -0.35355, 0.61237], UP: Vec = [0, 0.86603, 0.5], TOP: Vec = [31.6, 357.2, 267.8];
 const PICS = sheet.pics as readonly (readonly number[])[], CLIPS = sheet.clips as unknown as Record<string, readonly (number | readonly number[])[]>;
 /** what is nearer to us of the hug than the mast, in dots of the world: his head and his arms */
-const HUGS = [0, 11, 12] as const;
+const HUGS = [0, 19, 20] as const;
 const dot = (a: ArrayLike<number>, b: ArrayLike<number>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 export const askBear = (): Promise<ImageBitmap | null> => fetch('/content/film/teddy.png?v=1').then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.blob(); }).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).catch((e: unknown) => { console.warn('[revachol] the film goes on without the bear', e); return null; });
@@ -51,26 +51,27 @@ export function openToy(gl: WebGL2RenderingContext, head: Head, data: ArrayBuffe
 }
 
 export interface Bear {
-  /** where he is and what he does now; `lap` in degrees, as the train has it. Called once the head has its place */
-  pose(lap: number, calm: boolean, head: Move, eye: ArrayLike<number>, holeDir: ArrayLike<number>): void;
+  /** where he is and what he does now; `lap` in degrees, as the train has it, and where the train is. Called once the head has its place */
+  pose(lap: number, calm: boolean, head: Move, eye: ArrayLike<number>, train: ArrayLike<number>, holeDir: ArrayLike<number>): void;
   /** himself, among the solid things */ solid(common: Values): void;
   /** the shadow under him, among what lies over them */ shade(common: Values): void;
   /** the little cube's place this moment, three rows of four; null: it is not there */ readonly toy: Float32Array | null;
-  /** (for the checks) */ size: number; readonly now: Scene; /** where his feet stand on the glass, 0..1 each way, and how much of its height he sits tall */ readonly seen: Float32Array;
+  /** (for the checks) */ size: number; readonly now: Scene; /** the picture of his that is shown */ readonly shown: string; /** where his feet stand on the glass, 0..1 each way, and how much of its height he sits tall */ readonly seen: Float32Array;
 }
 export function openBear(paint: (program: 'bear' | 'bearShade', v: Values) => void, pic: WebGLTexture, ink: WebGLTexture): Bear {
   const ways = { a: [0, 0, 0], l: [0, 0, 0], u: [0, 0, 0] }, foot: Vec = [0, 0, 0], X: Vec = [0, 0, 0], Y: Vec = [0, 0, 0], shadeAt: Vec = [0, 0, 0], lit: Vec = [0, 0, 0], cube = new Float32Array(12), seen = new Float32Array(3);
-  let now: Scene = calmAt(0), size = TALL, k = 1, flip = false, name = '', toy = false;
+  let now: Scene = calmAt(0), size = TALL, k = 1, flip = false, name = '', frame = 0, toy = false, there = false;
   const turned = (m: Move, v: Vec, to: Vec): void => { for (let r = 0; r < 3; r++) to[r] = m[r * 4] * v[0] + m[r * 4 + 1] * v[1] + m[r * 4 + 2] * v[2]; };
   /** he is kept whole on the roof whatever his size */
   const inside = (p: At): At => { const e = size * 0.17; return [Math.max(e - ROOF[0], Math.min(ROOF[0] - e, p[0])), Math.max(e - ROOF[1], Math.min(ROOF[1] - e, p[1]))]; };
   return {
     get toy() { return toy ? cube : null; },
     get now() { return now; },
+    get shown() { return `${name} ${frame}${flip ? ' turned' : ''}`; },
     seen,
     get size() { return size; },
     set size(v) { size = v; },
-    pose(lap, calm, head, eye, holeDir) {
+    pose(lap, calm, head, eye, train, holeDir) {
       const secs = ((lap - BEGINS) / 360) * LAP_SECS;
       now = calm ? calmAt(secs) : sceneAt(secs, size);
       k = size / SITS;
@@ -81,11 +82,16 @@ export function openBear(paint: (program: 'bear' | 'bearShade', v: Values) => vo
       const to = [eye[0] - foot[0], eye[1] - foot[1], eye[2] - foot[2]], look: At = [dot(to, wa), dot(to, wl)], far = Math.hypot(look[0], look[1]) || 1;
       for (let r = 0; r < 3; r++) { X[r] = (wl[r] * look[0] - wa[r] * look[1]) / far; Y[r] = wu[r]; }
       const { heads, clip } = now, turn = heads ? turnOf(heads, look) : null;
-      flip = !!turn?.flip; name = turn?.back ? `${clip}.b` : clip;
+      flip = !!turn?.flip; name = turn?.back ? `${clip}.b` : clip; frame = now.frame;
+      // (in an act he faces the train; a lens that has left it, on its way into the hole, sees him from the side he turns to it: three-quarter, then his back)
+      if (!heads) {
+        const face: At = [dot(train, wa) - dot(foot, wa), dot(train, wl) - dot(foot, wl)];
+        if (face[0] * look[0] + face[1] * look[1] < 0.5 * far * Math.hypot(face[0], face[1])) { const t = turnOf(face, look), stands = clip === 'reach' || clip === 'giggle'; flip = t.flip; name = stands ? (t.back ? 'waddle.b' : 'waddle') : t.back ? 'sit.b' : 'sit.tq'; frame = 0; }
+      }
       // the hole's light on him: from which side it comes on his picture, and how much of it from the front
       const front = [to[0] - wu[0] * dot(to, wu), to[1] - wu[1] * dot(to, wu), to[2] - wu[2] * dot(to, wu)].map((v) => v / far);
       lit[0] = dot(holeDir, X); lit[1] = dot(holeDir, Y); lit[2] = dot(holeDir, front);
-      for (let r = 0; r < 3; r++) shadeAt[r] = foot[r] + wu[r] * 0.3 + (front[r] * 0.05 - (wa[r] * dot(holeDir, wa) + wl[r] * dot(holeDir, wl)) * 0.06) * size;
+      for (let r = 0; r < 3; r++) shadeAt[r] = foot[r] + wu[r] * 0.3 + (front[r] * 0.05 - (wa[r] * dot(holeDir, wa) + wl[r] * dot(holeDir, wl)) * 0.03) * size;
       toy = now.toy >= 0 && !calm;
       if (toy) {
         const q = toyAt(now.toy), c = Math.cos(q.turn), s = Math.sin(q.turn), big = q.big * size * 0.2;
@@ -94,8 +100,11 @@ export function openBear(paint: (program: 'bear' | 'bearShade', v: Values) => vo
     },
     solid(common) {
       const M = common.uVP as Float32Array, on = (r: number, up: number): number => M[r] * (foot[0] + Y[0] * up) + M[4 + r] * (foot[1] + Y[1] * up) + M[8 + r] * (foot[2] + Y[2] * up) + M[12 + r], w = on(3, 0);
+      // (nothing is painted where the lens does not look: his box, with room for his little cube's side of him)
+      there = w > 8 && Math.abs(on(0, 0)) < w * 1.25 + size && Math.abs(on(1, 0)) < w * 1.7 + size;
+      if (!there) return;
       seen[0] = 0.5 + on(0, 0) / w / 2; seen[1] = 0.5 - on(1, 0) / w / 2; seen[2] = w > 4 ? on(1, size) / on(3, size) / 2 - on(1, 0) / w / 2 : 0;
-      const f = CLIPS[name][now.frame], layers = typeof f === 'number' ? [f] : f;
+      const f = CLIPS[name][frame], layers = typeof f === 'number' ? [f] : f;
       layers.forEach((i, n) => {
         if (i < 0) return;
         const [x, y, w, h, ox, oy] = PICS[i];
@@ -103,6 +112,7 @@ export function openBear(paint: (program: 'bear' | 'bearShade', v: Values) => vo
       });
     },
     shade(common) {
+      if (!there) return;
       const walks = !!now.heads || now.clip === 'reach' || now.clip === 'giggle', wide = (walks ? 25 : now.clip === 'roll' ? 44 : 36) * k;
       paint('bearShade', { ...common, uAt: shadeAt, uX: X, uY: [ways.u[1] * X[2] - ways.u[2] * X[1], ways.u[2] * X[0] - ways.u[0] * X[2], ways.u[0] * X[1] - ways.u[1] * X[0]], uBox: [wide, wide * 0.52], uK: k });
     },

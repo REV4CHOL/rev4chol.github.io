@@ -5,11 +5,13 @@
  *  THE ROOF is the slab on the metal head. Its own two ways: `a` towards where his face looks, `l` along his shoulders; dots from the slab's middle. The
  *  mast stands towards one side of it. Most cameras look at the roof from a little below, and its edge then hides what stands far back on it: so what he
  *  does is tied to the train's lap, and he always plays at the edge the train sees; close to the mast's foot while the lens is as high as the roof is
- *  (from about 4 to 25 s of a lap). Three quiet rounds of about 22 s make a lap, and no act comes twice running. */
+ *  (from about 3 to 20 s of a lap). Where nobody can see him (21 to 31 s he is out at the left, 44 to 54 s the black head stands before him) he only gets
+ *  from one place to the next. Two laps take turns, so that he is not found at the same thing each time round; no act comes twice running. */
 import { LAP_SECS } from './story';
 
-/** how tall he sits, dots of the world (the mast is 74 with its lamp). ONE NUMBER: all else follows it */
-export const TALL = 38;
+/** how tall he sits, dots of the world; the mast is 74 with its lamp (owner, 2026-12-31, of three sizes on pictures: "A: Small"). The places and the times below
+ *  are laid out for his step at this size */
+export const TALL = 26;
 /** ...and the same in his own dots */
 export const SITS = 107;
 /** his pictures a second, as on WORK */
@@ -26,44 +28,55 @@ const LONG: Record<Clip, number> = { waddle: 10, run: 6, down: 6, up: 5, peek: 5
 export const PACE: Partial<Record<Clip, number>> = { waddle: 2, run: 5 };
 /** the round begins at this second of the lap: the film opens on it */
 export const FROM = 55;
-/** What he does in a lap of the train, one after the other. (The last run takes what time is left.) */
-const ROUND: readonly Beat[] = [
-  // at the front edge, as the film opens on him from below: well away from the other head; he waves as the hole comes up behind him
-  { clip: 'reach', n: 40, toy: true }, { clip: 'waddle', way: [[64, 0]] }, { clip: 'down' }, { clip: 'wave' }, { clip: 'up' },
-  // the train comes by as high as the roof: at the mast's foot
-  { clip: 'run', way: [[18, 4], [-3.5, 12.3]] }, { clip: 'down' }, { clip: 'peek' }, { clip: 'up' },
-  { clip: 'waddle', way: [[-22, 20], [-20, 36]] }, { clip: 'waddle', way: [[-1, 21]] }, { clip: 'down' }, { clip: 'hug' }, { clip: 'up' },
-  { clip: 'waddle', way: [[-17, 33]] }, { clip: 'down' }, { clip: 'doze', skip: [30, 36] }, { clip: 'up' },
-  // behind him: along the back edge, after the train
-  { clip: 'run', way: [[-64, 12]] }, { clip: 'giggle' }, { clip: 'waddle', way: [[-64, -22]] }, { clip: 'reach', n: 40, toy: true },
-  { clip: 'run', way: [[-22, -42]] }, { clip: 'down' }, { clip: 'roll' }, { clip: 'up' }, { clip: 'run', way: [[58, -36]] },
+const act = (clip: Clip, more: Partial<Beat> = {}): Beat => ({ clip, ...more }), go = (clip: 'waddle' | 'run', ...way: At[]): Beat => ({ clip, way });
+/** he sits down for it and gets up again */
+const sits = (clip: Clip, more: Partial<Beat> = {}): Beat[] => [act('down'), act(clip, more), act('up')];
+/** the front edge, where the film opens on him from below: well away from the black head, on which he never plays; the edge behind; and by the mast's far side, where
+ *  he is out of every lens while the black head goes by before him */
+const START: At = [68.7, -16], FRONT: At = [68, -4], BACK: At = [-65, 12], AWAY: At = [-30, 32];
+const bats = act('reach', { n: 40, toy: true }), nap = sits('doze', { skip: [30, 36] });
+/** What he does in a lap, one after the other, by turns. (The last run takes what time is left.) */
+const ROUNDS: readonly (readonly Beat[])[] = [
+  [
+    // a little cube floats by, and he waves as the hole comes up behind him
+    bats, go('waddle', FRONT), ...sits('wave'),
+    // the train comes by as high as the roof is: peek-a-boo at the mast, then behind it, out on its other side, and back to hug it
+    go('run', [24, 4], [-4.2, 15]), ...sits('peek'), go('waddle', [-8, 14.5], [-18.4, 17], [-9.2, 18.5]), ...sits('hug'),
+    // the back edge, after the train
+    go('run', [-22, 24], BACK), ...nap, act('giggle'), go('waddle', [-66, -4]), bats, go('run', AWAY), ...sits('roll'), go('run', [10, 8], START),
+  ],
+  [
+    ...sits('peek'), go('run', FRONT), bats, act('giggle'),
+    // he hugs the mast, goes behind it and round, and sits down against its foot
+    go('run', [24, 4], [-9.8, 18.7]), ...sits('hug'), go('waddle', [-17, 20], [-17, 33], [-10.5, 33.5]), ...nap,
+    go('run', BACK), ...sits('wave'), ...sits('roll'), go('run', AWAY), ...nap, act('giggle'), go('run', [10, 8], START),
+  ],
 ];
-const START: At = [58, -36];
 const steps = (from: At, way: readonly At[]): number => way.reduce<[number, At]>(([d, p], q) => [d + Math.hypot(q[0] - p[0], q[1] - p[1]), q], [0, from])[0];
 export interface Timed extends Beat { at: number; long: number; from: At; to: At }
-/** the round laid out in frames, from its own beginning */
-export const BEATS: readonly Timed[] = (() => {
-  const dot = TALL / SITS, all: Timed[] = [], lap = LAP_SECS * RATE;
+/** the rounds laid out in frames, each from its own beginning */
+export const BEATS: readonly (readonly Timed[])[] = ROUNDS.map((round) => {
+  const all: Timed[] = [];
   let at = 0, p = START;
-  for (const b of ROUND) {
-    const long = b.way ? Math.round(steps(p, b.way) / (PACE[b.clip]! * dot)) : (b.n ?? LONG[b.clip] - (b.skip?.[1] ?? 0)), to = b.way?.at(-1) ?? p;
+  for (const b of round) {
+    const long = b.way ? Math.round(steps(p, b.way) / (PACE[b.clip]! * (TALL / SITS))) : (b.n ?? LONG[b.clip] - (b.skip?.[1] ?? 0)), to = b.way?.at(-1) ?? p;
     all.push({ ...b, at, long, from: p, to });
     at += long; p = to;
   }
-  all[all.length - 1].long += lap - at;
+  all[all.length - 1].long += LAP_SECS * RATE - at;
   return all;
-})();
+});
 
 export interface Scene {
   clip: Clip; /** which of its frames */ frame: number; at: At;
   /** which way he walks; null in an act: he turns to whoever looks */ heads: At | null;
   /** 0..1 of the act, and its little cube is there */ toy: number;
 }
-/** What he does when the train has ridden `lap` seconds of its lap. (`size`: how tall he is; his feet never slide whatever it is.) */
-export function sceneAt(lap: number, size = TALL): Scene {
-  const f = ((((lap - FROM) % LAP_SECS) + LAP_SECS) % LAP_SECS) * RATE;
-  let b = BEATS[0];
-  for (const q of BEATS) if (q.at <= f) b = q;
+/** What he does when the train has ridden for `secs` seconds. (`size`: how tall he is; his feet never slide whatever it is.) */
+export function sceneAt(secs: number, size = TALL): Scene {
+  const laps = Math.floor((secs - FROM) / LAP_SECS), f = (secs - FROM - laps * LAP_SECS) * RATE, round = BEATS[((laps % BEATS.length) + BEATS.length) % BEATS.length];
+  let b = round[0];
+  for (const q of round) if (q.at <= f) b = q;
   const k = Math.min(Math.floor(f - b.at), Math.ceil(b.long) - 1);
   if (!b.way) { const n = k % LONG[b.clip]; return { clip: b.clip, frame: b.skip && n >= b.skip[0] ? n + b.skip[1] : n, at: b.to, heads: null, toy: b.toy ? Math.min(1, (f - b.at) / b.long) : -1 }; }
   // (he goes by whole pictures, as he does on WORK: a step and its place are one)
@@ -76,8 +89,11 @@ export function sceneAt(lap: number, size = TALL): Scene {
   }
   return { clip: b.clip, frame, at: b.to, heads: null, toy: -1 };
 }
-/** With MOTION OFF he sits and waves where the train is just now: one picture, no act in the middle of something. */
-export const calmAt = (lap: number): Scene => { const s = sceneAt(lap); return { clip: 'wave', frame: 20, at: s.at, heads: null, toy: -1 }; };
+/** With MOTION OFF he sits and waves at the edge the train sees just there, or before the mast: one picture, no act in the middle of something. */
+export function calmAt(secs: number): Scene {
+  const t = ((secs % LAP_SECS) + LAP_SECS) % LAP_SECS, at: At = t < 3 || t > 60 ? FRONT : t < 21 ? [-10.5, 33.5] : t < 48 ? [-66, -4] : START;
+  return { clip: 'wave', frame: 20, at, heads: null, toy: -1 };
+}
 
 /** THE TURNS HE HAS (never from the side: owner, 2026-12-28, "Stop using the side angle in all animations"). `to`: the way to the lens on the roof. Walking he comes
  *  three-quarter towards us or goes three-quarter away, to the left or to the right; in an act he faces the train, and one who looks at him from
