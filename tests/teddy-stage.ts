@@ -17,7 +17,7 @@ export function stage(key: (typeof CHANNELS)[number]['key'], w: number, h: numbe
   const life = createLife(f.panes, f.world, kinds, counts, o.view, seed, spotsFor(c), o.avoid, closed);
   const toys = (): Toy[] => life.actors.map((a) => { const k = kinds[a.kind]; return { figure: k.figure, u: a.u, v: a.v, walks: k.gait === 'walk', body: k.body }; });
   const senses = (): BearSenses => ({ pointer: null, awake: null, ...o.his, toys: toys(), dot: o.dot, toyDot: o.toyDot }); // (he has the whole window, the cast the clear strip of it)
-  const bear = createDen({ panes: f.panes, films: f.films, closed, world: f.world, ring: { ...m, r: (1.58 * radiusOf(c)) / 0.8 }, len: (k) => clips[k].length, rand: stream(seed), senses: senses(), ...over })!;
+  const bear = createDen({ panes: f.panes, round: f.round, films: f.films, closed, world: f.world, ring: { ...m, r: (1.58 * radiusOf(c)) / 0.8 }, len: (k) => clips[k].length, rand: stream(seed), senses: senses(), ...over })!;
   return {
     life, bear, toys, senses,
     step() { // (the order of a frame: works/world.ts ticks the cast, then him)

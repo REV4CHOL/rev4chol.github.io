@@ -43,7 +43,7 @@ export function directedLine(p: { role: string; director: string }): string {
  *  keeps its place on EDITOR, and its credit still reads Colorist wherever its roles are shown. FILMMAKER is archived since the morning after (no tab; works/channels.ts), and
  *  is still answered for here so it can be relit. The keys `human` (COLORIST) and `machine` (AI) are the two chapters'
  *  old ones, so every shared link, history entry and wall file keeps working. */
-export type ChannelKey = 'human' | 'editor' | 'filmmaker' | 'machine';
+export type ChannelKey = 'human' | 'editor' | 'filmmaker' | 'machine' | 'coder';
 
 const ROLE_OF: readonly (readonly [ChannelKey, RegExp])[] = [
   ['human', /^colorist$/i], ['editor', /^editor$/i], ['filmmaker', /^director$/i],

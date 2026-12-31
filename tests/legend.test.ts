@@ -20,6 +20,9 @@ describe("the floor's legend (owner's testers, 2026-09-27: 'not knowing what to 
     expect(legendText(true)).toBe('LEFT-CLICK DRAG TO MOVE ▪ SCROLL TO ZOOM ▪ HOVER A FILM TO PREVIEW IT ▪ CLICK IT TO OPEN');
     expect(legendText(false)).toBe('DRAG TO MOVE ▪ PINCH TO ZOOM ▪ TAP A FILM TO PREVIEW IT ▪ TAP IT AGAIN TO OPEN');
     expect(FLOOR_LEGEND.fine).toBe(legendText(true));
+    // (a category with nothing in it yet has no film to preview or to open)
+    expect(legendText(true, true)).toBe('LEFT-CLICK DRAG TO MOVE ▪ SCROLL TO ZOOM');
+    expect(legendText(false, true)).toBe('DRAG TO MOVE ▪ PINCH TO ZOOM');
   });
 
   // (the roles A to Z, without Director: owner, 2026-11-25, lib/roles.ts; the DIRECTED BY line is world.ts's own)

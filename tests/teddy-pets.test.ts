@@ -20,7 +20,7 @@ type Room = { d: Den; s: BearSenses };
 function room(n: number, seed: number, w = 1440, h = 790, fine = true, over: Partial<Parameters<typeof createDen>[0]> = {}): Room {
   const f = floors[n], c = f.carpet, m = toFloor((c.minX + c.maxX) / 2, (c.minY + c.maxY) / 2), o = opened(chapterFloor(f.key), w, h, fine);
   const s: BearSenses = { pointer: null, hand: null, awake: null, ...o.his, toys: [], dot: o.dot, toyDot: o.toyDot };
-  return { d: createDen({ panes: f.panes, films: f.films, closed: [slabBox(c)], world: f.world, ring: { ...m, r: (1.58 * radiusOf(c)) / 0.8 }, len: (k) => clips[k].length, rand: stream(seed), senses: s, ...over })!, s };
+  return { d: createDen({ panes: f.panes, round: f.round, films: f.films, closed: [slabBox(c)], world: f.world, ring: { ...m, r: (1.58 * radiusOf(c)) / 0.8 }, len: (k) => clips[k].length, rand: stream(seed), senses: s, ...over })!, s };
 }
 /** A place on him, dots from his foot. */
 const on = (d: Den, dx: number, up: number): { x: number; y: number } => { const w = toWorld(d.bear.u, d.bear.v), dot = K * d.z; return { x: w.x + dx * dot, y: w.y - up * dot }; };

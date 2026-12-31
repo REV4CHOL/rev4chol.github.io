@@ -326,9 +326,17 @@ build step, no terminal.
   | `EDITOR` | a `role` with `Editor` in it | `works.html?ch=editor` |
   | `COLORIST` | a `role` with `Colorist` in it, AI films left out | `works.html` |
   | `AI` | `"category": "machine"` | `works.html?ch=machine` |
+  | `CODER` | nobody yet: it is kept for your apps | `works.html?ch=coder` |
 
   `?ch=human` and `?ch=colorist` open COLORIST too, and `?ch=ai` opens AI.
   A link without `?ch=` opens COLORIST.
+
+  **CODER has no way to put an app in it yet**: how your apps come in is still
+  to be decided, so no field in `projects.json` leads there, and no film can
+  land there by its `role`. Until then it is an open floor: on a computer and a
+  tablet the god, the train and the clouds with no screens in front, on a phone
+  a black screen over the tabs. The line over its name reads `APPS`, with no
+  number, and THE LIST has no heading for it.
 
   An AI film (`"category": "machine"`) never stands on COLORIST, even with
   `Colorist` in its `role`: its page and its pane still show the credit.
@@ -344,12 +352,12 @@ build step, no terminal.
   `?ch=filmmaker` or `?ch=director` address opens COLORIST. Directed films still
   say **DIRECTED BY**. To bring the tab back, open `src/works/channels.ts`,
   find the line with `FILMMAKER` and delete `archived: true` from it (or ask
-  Claude). It returns between COLORIST and AI, and on a phone the four
-  tabs stand two and two (three stand with AI on top, EDITOR and COLORIST
-  under it). It
+  Claude). It returns between COLORIST and AI, and there are five tabs then: on
+  a phone four stand two and two (AI and CODER on top, EDITOR and COLORIST
+  under them), and five have no arrangement of their own yet. It
   needs a new build, the checks that list the tabs need the new one added, and
-  a tablet's row of four is wider than the row of three, so ask Claude to look
-  at the tabs on a tablet afterwards.
+  a tablet's row of five is wider than the row of four, so ask Claude to look
+  at the tabs on a phone and a tablet afterwards.
 
   A tab's name is always set bigger than the count over it (on a computer 2.4
   times, `--ch-k` in components.css). Give each category a few `"large"` films
@@ -559,7 +567,7 @@ every figure by name, start the site locally and open
 ## The meadow on WORK's floor
 
 The green meadow with the steampunk cottage and the lake lies on the
-floor of all three tabs, on a computer and a tablet. A phone has no
+floor of every tab, on a computer and a tablet. A phone has no
 floor, so it is not there. It lives a day of 24 seconds: the robot
 catches one fish in it.
 

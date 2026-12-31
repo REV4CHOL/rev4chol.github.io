@@ -32,6 +32,8 @@ const frames = sheet.frames as number[][];
 export interface TeddyOptions {
   /** the films first (`films` of them), then the places held open */
   panes: Box[];
+  /** what his home lies round (plan.ts) */
+  round: Box[];
   films: number;
   closed: Box[];
   carpet: WorldRect;
@@ -201,7 +203,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
     if (front.destroyed || den) return;
     const mid = toFloor((o.carpet.minX + o.carpet.maxX) / 2, (o.carpet.minY + o.carpet.maxY) / 2);
     den = createDen({
-      panes: o.panes, films: o.films, closed: o.closed, world: o.world, senses: senses(), rand: stream(o.seed),
+      panes: o.panes, round: o.round, films: o.films, closed: o.closed, world: o.world, senses: senses(), rand: stream(o.seed),
       ring: { ...mid, r: (1.58 * radiusOf(o.carpet)) / 0.8 }, // (the lime ring of works/fields.ts)
       len: (clip) => clips[clip].length, ready, opening, gait: GAITS[n % GAITS.length],
     });

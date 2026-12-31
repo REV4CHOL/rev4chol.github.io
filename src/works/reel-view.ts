@@ -191,7 +191,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-pressed', String(on));
       (b.querySelector('.rl-chap-mark') as HTMLElement).textContent = on ? '▸ ' : '';
-      (b.querySelector('.rl-chap-idx') as HTMLElement).textContent = REEL_WORDS.chapterLine(channelProjects(projects, ch.key).length);
+      (b.querySelector('.rl-chap-idx') as HTMLElement).textContent = REEL_WORDS.chapterLine(channelProjects(projects, ch.key).length, ch.key);
     }
   };
 
@@ -569,7 +569,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
    *  each step was short of a frame by however long the frame's work had taken, and the first after a release short
    *  by a third: the strip faltered as the finger let go, the more the busier the phone.) */
   const wake = (since?: number) => {
-    if (raf || rolling || parked || document.hidden) return;
+    if (raf || rolling || parked || document.hidden || !lanes.length) return; // (a category with nothing in it yet has nothing to move)
     last = since ?? (Number(document.timeline?.currentTime ?? Number.NaN) || performance.now());
     raf = requestAnimationFrame(frame);
   };

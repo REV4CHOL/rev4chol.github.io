@@ -4,6 +4,7 @@ import { DESKTOP_VIEW_W, desktopOpening, openingFor, openingFrame, pcOpening, re
 import { reelMode } from '../src/works/reel';
 import { parseFloor, parseJson } from '../src/lib/content';
 import { CHANNELS, channelProjects, type ChannelKey } from '../src/works/channels';
+import { floorStream } from '../src/works/open-floor';
 import { floorToWorld, ISO } from '../src/works/constants';
 import { floorLayout } from '../src/works/layout';
 import { chromeOf } from './floor-view';
@@ -12,7 +13,7 @@ const pane = (x: number, y: number, featured = true, halfW = 460) => ({ x, y, ha
 
 // THE FLOORS AS THEY SHIP, their panes as world.ts stands them.
 const stream = parseFloor(parseJson(readFileSync('public/content/projects.json', 'utf8'), 'projects.json'));
-const floorOf = (key: ChannelKey) => floorLayout(channelProjects(stream, key)).map((b) => ({
+const floorOf = (key: ChannelKey) => floorLayout(floorStream(channelProjects(stream, key))).map((b) => ({
   slug: b.slug, ...floorToWorld(b.u, b.v), halfW: (ISO.a * (b.w + b.h)) / 2, halfH: (ISO.b * (b.w + b.h)) / 2, card: { w: b.w, h: b.h }, featured: false,
 }));
 const TABLETS = [[641, 960], [653, 1000], [744, 1053], [768, 954], [800, 1152], [820, 1106], [1024, 1281], [1180, 735], [1280, 672], [1366, 939]] as const;

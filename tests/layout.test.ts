@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { aspectRatio, isBlank, parseFloor, parseJson, type Project } from '../src/lib/content';
 import { CHANNELS, channelProjects, type ChannelKey } from '../src/works/channels';
+import { floorStream } from '../src/works/open-floor';
 import { CARD_H, cardSize } from '../src/works/constants';
 import { AIR, floorLayout, wallBox, wallPlan, wallSheets, type Berth, type WallItem } from '../src/works/layout';
 import { toWorld } from '../src/works/life-plan';
@@ -20,7 +21,7 @@ const left = (b: Berth): number => b.u - b.w / 2, right = (b: Berth): number => 
 const rowsOf = (all: readonly Berth[]): Berth[][] => { const out: Berth[][] = []; for (const b of all) if (!b.tall) (out[b.row] ??= []).push(b); return out.map((r) => r.sort((a, b) => a.u - b.u)); };
 
 const stream = parseFloor(parseJson(readFileSync('public/content/projects.json', 'utf8'), 'projects.json'));
-const shipped = CHANNELS.map(({ key }) => ({ key, films: channelProjects(stream, key), wall: floorLayout(channelProjects(stream, key)) }));
+const shipped = CHANNELS.map(({ key }) => ({ key, films: floorStream(channelProjects(stream, key)) })).map(({ key, films }) => ({ key, films, wall: floorLayout(films) }));
 
 describe('the wall', () => {
   it('is the same at every visit, its middle on the floor\'s origin, its films in the order they were handed in', () => {
@@ -58,6 +59,7 @@ describe('the wall', () => {
   });
   it('a 4:3 film has about as much room as the others (owner: "4:3 get hit the hardest")', () => {
     for (const { key, films, wall } of shipped) {
+      if (films.every(isBlank)) continue;
       const area = (b: Berth): number => b.w * b.h, wide = wall.filter((b) => !b.tall), mean = wide.reduce((t, b) => t + area(b), 0) / wide.length;
       const of = (r: string): number[] => wide.filter((b) => (films.find((f) => f.slug === b.slug) as { aspect: string }).aspect === r).map((b) => area(b) / mean);
       const four = of('4:3');
@@ -128,6 +130,7 @@ describe('films are larger than they were, a 4:3 one by a quarter at the least (
   it.each(Object.keys(WAS))('on a computer, %s', (size) => {
     const [w, h] = size.split(' x ').map(Number), shares: number[] = [];
     for (const { key, films, wall } of shipped) {
+      if (!(key in WAS[size])) continue; // (a category there was not then)
       const s = opened(chapterFloor(key), w, h, true).scale;
       for (const b of wall) {
         const it = films.find((f) => f.slug === b.slug)!, { cw, ch } = cardSize(aspectRatio((it as Project).aspect), b.tall), was = cw * ch * 4 * WAS[size][key] ** 2;

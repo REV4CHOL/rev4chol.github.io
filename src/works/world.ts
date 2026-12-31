@@ -42,6 +42,7 @@ import { endFilter, endFilters, GRAIN, joltCamera, misregister, streakBurst, typ
 import { paneToWake } from './hover';
 import { PanController } from './input';
 import { BlankPane } from './blank';
+import { floorStream } from './open-floor';
 import { floorLayout, wallBox, wallSheets, type Berth } from './layout';
 
 import { mountLife, type FloorLife } from './life';
@@ -316,13 +317,13 @@ export class WorksWorld {
 
   /** A floor on the page's engine. One that fails half-way takes itself down again, and the engine with it: the next try
    *  starts from nothing. */
-  static async create(host: HTMLElement, stream: FloorItem[], hooks: WorldHooks, chapter: string): Promise<WorksWorld> {
+  static async create(host: HTMLElement, items: FloorItem[], hooks: WorldHooks, chapter: string): Promise<WorksWorld> {
     const w = new WorksWorld();
     w.hooks = hooks;
     w.chapter = chapter;
     w.wallMem = readWallMemory(sessionStore());
     try {
-      await w.build(host, stream);
+      await w.build(host, items);
       return w;
     } catch (e) {
       if (w.app) w.destroy();
@@ -331,8 +332,10 @@ export class WorksWorld {
     }
   }
 
-  private async build(host: HTMLElement, stream: FloorItem[]): Promise<void> {
+  private async build(host: HTMLElement, items: FloorItem[]): Promise<void> {
     const w = this;
+    /** a category with nothing in it yet: its wall is measured and not drawn (works/open-floor.ts) */
+    const bare = !items.length, stream = floorStream(items);
     quality.floorBuilt(); // (the long frames of a build are its own work, not stalls: lib/quality.ts)
 
     const { app, camera } = await takeEngine(host);
@@ -511,6 +514,7 @@ export class WorksWorld {
     // phone-shaped touch screen on one whole featured pane (owner's testers, 2026-09-27).
     // (the panes as they rest, measured before any is lifted: the same ones open the floor again when the screen turns)
     const rests = [...w.tiles.values()].map((t) => ({ x: t.x, y: t.y, halfW: t.extentX(), halfH: t.extentY(), card: { w: t.cw * t.sizeMul, h: t.ch * t.sizeMul }, featured: t.project.tileSize === 'large' }));
+    if (bare) rests.push(...w.gaps.map((g) => ({ x: g.x, y: g.y, halfW: g.extentX(), halfH: g.extentY(), card: { w: CARD_W * g.sizeMul, h: CARD_H * g.sizeMul }, featured: false })));
     const opening = () => openingFor(
       rests,
       { w: app.screen.width, h: app.screen.height },
@@ -586,7 +590,7 @@ export class WorksWorld {
     // water's edge and where his eyes show with the lights out.
     const home = atHome(rests);
     w.teddy = mountTeddy(app, w.worldC, {
-      panes: ground.panes, films: w.tiles.size, closed: ground.closed, carpet, world: ground.world, life: w.life,
+      panes: ground.panes, round: bare ? w.gaps.map((g) => paneBox(g.x, g.y, CARD_W, CARD_H, g.sizeMul)) : ground.panes, films: w.tiles.size, closed: ground.closed, carpet, world: ground.world, life: w.life,
       seed: (Math.random() * 0xffffffff) >>> 0,
       senses: () => w.senses(true),
       hand: () => w.hand(),
@@ -598,10 +602,10 @@ export class WorksWorld {
     await breath();
     // THE OVERSEER (works/overseer/; owner 2026-12-29: "an impossible giant ... looking down on the panes and everything
     // we've built"): far beyond the house in a deep of his own, over the furniture and under all who live here; the shade under the page's words
-    // over him alone; a dark plate right under the films, as far as there are films.
+    // over him alone; a dark plate right under the films, as far as there are films. With none he has no plate over him, and the focus.
     const wall = carpet.wall!, IN = 6; // (a little inside the films' own edge)
-    const sheets = wallSheets(placed).map(({ u0, u1, v0, v1 }) => [floorToWorld(u0 + IN, v0 + IN), floorToWorld(u1 - IN, v0 + IN), floorToWorld(u1 - IN, v1 - IN), floorToWorld(u0 + IN, v1 - IN)]);
-    w.overseer = mountOverseer(app, w.worldC, w.seat.at, floorToWorld((wall.u0 + wall.u1) / 2, (wall.v0 + wall.v1) / 2).x, sheets, () => opensAt || w.worldC.scale.x || 1);
+    const sheets = (bare ? [] : wallSheets(placed)).map(({ u0, u1, v0, v1 }) => [floorToWorld(u0 + IN, v0 + IN), floorToWorld(u1 - IN, v0 + IN), floorToWorld(u1 - IN, v1 - IN), floorToWorld(u0 + IN, v1 - IN)]);
+    w.overseer = mountOverseer(app, w.worldC, w.seat.at, bare ? null : floorToWorld((wall.u0 + wall.u1) / 2, (wall.v0 + wall.v1) / 2).x, sheets, () => opensAt || w.worldC.scale.x || 1);
     w.worldC.addChildAt(w.overseer.space, 2);
     w.worldC.addChildAt(w.overseer.shade, 3);
     w.worldC.addChildAt(w.overseer.plate, w.worldC.getChildIndex(w.tilesLayer));

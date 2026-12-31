@@ -384,8 +384,8 @@ describe('a phone gets the reel, never the floor (pins)', () => {
 
   // (owner, 2026-12-23: "I should sort my work through categories (Colorist, editor, etc.)")
   // (owner, 2026-12-30: "EDITOR AND COLORIST SHOULD BE BOTTOM, and AI on top"; the counts "on left aligned")
-  it('the foot holds AI, EDITOR and COLORIST under it, and LIST beside, each press area 44 px or more, each count at the left', () => {
-    expect(css).toContain('.rl-chap:first-child:nth-last-child(even) { grid-column: 1 / span 2; }'); // (three tabs and LIST: relit, four make two rows of two)
+  it('the foot holds AI and CODER, EDITOR and COLORIST under them, and LIST beside, each press area 44 px or more, each count at the left', () => {
+    expect(css).toContain('.rl-chap:first-child:nth-last-child(even) { grid-column: 1 / span 2; }'); // (three tabs and LIST; four make two rows of two)
     expect(view).toContain('const chapterButtons = footTabs().map((ch) => {');
     expect(css).toMatch(/\n\.rl-chap \{\s+display: grid; justify-items: start;[^}]*text-align: left;/);
     expect(css).not.toContain('.rl-chap-name { font-size: 14px; }'); // (never under 15 px: 18 px, 16 under 375 and on its side)
@@ -395,7 +395,7 @@ describe('a phone gets the reel, never the floor (pins)', () => {
     expect(css).toContain('.works-main.is-reel { --reel-foot: 98px; }'); // (the words, the rail and the dark follow it)
     const side = css.slice(css.indexOf('/* a phone on its side'));
     expect(side).toContain('.rl-foot { display: flex; }'); // (on its side one row again, however many tabs there are)
-    expect(side).toContain('.rl-chap:first-child:nth-last-child(even) { order: 1; }'); // (in the tabs' own order there)
+    expect(side).toContain('.rl-chap:nth-child(-n+2):nth-last-child(n+4) { order: 1; }'); // (in the tabs' own order there: the top row of four, or the one of three, goes behind the other)
     expect(side).toContain('.rl-foot .rl-allbtn { order: 2; }');
     expect(side).toContain('.rl-chap { flex: none; min-height: 44px; }');
     expect(side).toContain('.rl-foot .rl-allbtn { margin-left: auto; }');

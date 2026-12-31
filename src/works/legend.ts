@@ -15,8 +15,10 @@ export const FLOOR_LEGEND = {
 /** On a touch screen the first tap only selects (wakes and captions) a pane; the caption says what the second does. */
 export const OPEN_VERB = { fine: 'CLICK TO OPEN', coarse: 'TAP AGAIN TO OPEN' } as const;
 
-export function legendText(fine: boolean): string {
-  return fine ? FLOOR_LEGEND.fine : FLOOR_LEGEND.coarse;
+/** `bare`: a category with nothing in it yet has nothing to preview or to open, and its legend says only how to move. */
+export function legendText(fine: boolean, bare = false): string {
+  const all = fine ? FLOOR_LEGEND.fine : FLOOR_LEGEND.coarse;
+  return bare ? all.split(' ▪ ').slice(0, 2).join(' ▪ ') : all;
 }
 
 /** A pane's strip: the owner's `short` name is the whole strip (APL 2026 TEASER already carries its year); otherwise

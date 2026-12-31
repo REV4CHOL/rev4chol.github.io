@@ -59,8 +59,8 @@ describe('WORK on a tablet: the legend over the floor fits the screen (800 px: i
     expect(src).toContain("className = 'fh-seg'");
     expect(src).toContain("legend.split(' ▪ ')");
     expect(src).toContain('if (!touchLayout()) { words.textContent = legend; return; }'); // a wide PC window keeps its one text
-    expect(src).toContain('const legend = legendText(finePointer());'); // a narrow PC window: a mouse's words, a tablet's pieces
-    expect(src).toContain('window.addEventListener(NARROW_EVENT, fillLegend);'); // set again when the window crosses the floor
+    expect(src).toContain('const legend = legendText(finePointer(), !channelProjects(projects, active).length);'); // a narrow PC window: a mouse's words, a tablet's pieces
+    expect(src).toContain('window.addEventListener(NARROW_EVENT, () => fillLegend());'); // set again when the window crosses the floor
   });
 });
 

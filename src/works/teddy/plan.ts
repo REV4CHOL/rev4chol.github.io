@@ -159,6 +159,8 @@ export interface Den {
   /** his size: a dot of his over K */
   z: number;
   panes: Box[]; films: number; closed: Box[]; world: WorldRect;
+  /** what his home lies round: the films, or on a floor without any the room they would take */
+  round: Box[];
   grid: Grid; blocked: Uint8Array; area: Int32Array;
   /** the cells he may stand on, one after the other */
   ground: number[];
@@ -280,9 +282,9 @@ export function homeOf(panes: Box[], z: number): Box {
   return { u0: Math.min(...panes.map((p) => p.u0)) - far, v0: Math.min(...panes.map((p) => p.v0)) - far, u1: Math.max(...panes.map((p) => p.u1)) + near, v1: Math.max(...panes.map((p) => p.v1)) + near };
 }
 /** The ground he may stand on at his size, in pieces he can walk about in: his home, off the films and the meadow. */
-function groundFor(o: { panes: Box[]; closed: Box[]; world: WorldRect }, z: number): Pick<Den, 'grid' | 'blocked' | 'area' | 'home' | 'ground' | 'best'> & { sizes: number[] } {
+function groundFor(o: { panes: Box[]; round: Box[]; closed: Box[]; world: WorldRect }, z: number): Pick<Den, 'grid' | 'blocked' | 'area' | 'home' | 'ground' | 'best'> & { sizes: number[] } {
   // (the floor's bounds are the camera's, not his: his home alone holds him, and the grid is as large as that)
-  const h = homeOf(o.panes, z), a = reach(z), corners = [toWorld(h.u0, h.v0), toWorld(h.u1, h.v0), toWorld(h.u0, h.v1), toWorld(h.u1, h.v1)], xs = corners.map((p) => p.x), ys = corners.map((p) => p.y);
+  const h = homeOf(o.round, z), a = reach(z), corners = [toWorld(h.u0, h.v0), toWorld(h.u1, h.v0), toWorld(h.u0, h.v1), toWorld(h.u1, h.v1)], xs = corners.map((p) => p.x), ys = corners.map((p) => p.y);
   const roam = { minX: Math.min(...xs) - a.half - CELL, maxX: Math.max(...xs) + a.half + CELL, minY: Math.min(...ys) - a.up - CELL, maxY: Math.max(...ys) + a.down + CELL };
   const grid = gridFor(roam), n = grid.cols * grid.rows, blocked = new Uint8Array(n), area = new Int32Array(n).fill(-1), r = a, feet = by(z, FEET), home = h;
   for (let i = 0; i < n; i++) { const p = mid(grid, i); if (!within(home, p) || !mayStand([], roam, r, p.u, p.v) || !clearOf(o.panes, r, p) || o.closed.some((c) => within(keepOut(c, feet), p))) blocked[i] = 1; }
@@ -313,10 +315,10 @@ export function sized(d: Den, dot = K): boolean {
 }
 
 export function createDen(o: {
-  panes: Box[]; films: number; closed: Box[]; world: WorldRect; ring: Den['ring'];
+  panes: Box[]; round?: Box[]; films: number; closed: Box[]; world: WorldRect; ring: Den['ring'];
   len: Den['len']; ready?: Den['ready']; rand: () => number; senses: BearSenses; opening?: Act; gait?: (typeof GAITS)[number];
 }): Den | null {
-  const z = sizeOf(o.senses), { grid, blocked, area, sizes, home, ground } = groundFor(o, z);
+  const z = sizeOf(o.senses), round = o.round ?? o.panes, { grid, blocked, area, sizes, home, ground } = groundFor({ ...o, round }, z);
   // where he is first seen: whole, in the middle of things, on ground wide enough to wander
   let best = -1, score = 0;
   const seat = { z, toys: o.senses.toys, toy: (o.senses.toyDot ?? K) / K, bear: { fx: noFx() } } as unknown as Den; // (what `roomy` reads)
@@ -330,7 +332,7 @@ export function createDen(o: {
   const at = mid(grid, best);
   return {
     bear: { ...at, sunk: 0, clip: 'rest', frame: 0, flip: false, pose: 'sit', queue: [], at: 0, fx: noFx(), startle: null, act: 'rest', done: [] },
-    z, panes: o.panes, films: o.films, closed: o.closed, world: o.world, grid, blocked, area, home, ground, best: null, ring: o.ring, len: o.len, ready: o.ready ?? (() => true), rand: o.rand,
+    z, panes: o.panes, round, films: o.films, closed: o.closed, world: o.world, grid, blocked, area, home, ground, best: null, ring: o.ring, len: o.len, ready: o.ready ?? (() => true), rand: o.rand,
     deck: [], last: '', hailed: false, opening: o.opening ?? null, patience: 60, flood: null, gait: o.gait ?? null, cool: { pointer: 60, film: 0, chase: 0, box: 240, nose: 0 }, hand: null, strokes: 0, rub: 99, sides: [], vanish: 'box.none', still: 0, was: null, woke: 0, awake: null, roused: null,
     toys: o.senses.toys, toy: (o.senses.toyDot ?? K) / K, claims: [], wait: 0, bar: null, lair: null,
   };

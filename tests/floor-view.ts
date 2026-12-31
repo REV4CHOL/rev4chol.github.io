@@ -17,7 +17,7 @@ export const chromeOf = (w: number, h: number, fine: boolean): Chrome[] => {
  *  tabs, and how large a dot of the bear's and of the robots' is there. `his`: what the bear is told, the window down to its foot and
  *  every word in it, the readouts too (works/world.ts `senses`). */
 export function opened(f: ReturnType<typeof chapterFloor>, w = 1920, h = 950, fine = true): { scale: number; home: number; view: Rect; avoid: Rect[]; dot: number; toyDot: number; castDot: number; his: { view: Rect; avoid: Rect[] } } {
-  const panes = f.panes.map((p) => ({ ...toWorld((p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2), halfW: (ISO.a * (p.u1 - p.u0 + p.v1 - p.v0)) / 2, halfH: (ISO.b * (p.u1 - p.u0 + p.v1 - p.v0)) / 2, card: { w: p.u1 - p.u0, h: p.v1 - p.v0 }, featured: false }));
+  const panes = f.round.map((p) => ({ ...toWorld((p.u0 + p.u1) / 2, (p.v0 + p.v1) / 2), halfW: (ISO.a * (p.u1 - p.u0 + p.v1 - p.v0)) / 2, halfH: (ISO.b * (p.u1 - p.u0 + p.v1 - p.v0)) / 2, card: { w: p.u1 - p.u0, h: p.v1 - p.v0 }, featured: false }));
   const at = openingFor(panes, { w, h }, fine, Math.max(0.16, Math.min(0.5, w / 1920)), chromeOf(w, h, fine))!, s = at.scale;
   const top = 96, foot = 40, x = -w / 2 - at.x, y = -h / 2 - at.y;
   const word = (b: Chrome): Rect => ({ x: (x + b.x - 10) / s, y: (y + b.y - 10) / s, w: (b.w + 20) / s, h: (b.h + 20) / s }), avoid = chromeOf(w, h, false).map(word);

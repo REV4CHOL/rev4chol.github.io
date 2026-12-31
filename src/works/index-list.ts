@@ -2,7 +2,7 @@ import type { Project } from '../lib/content';
 import { aspectRatio } from '../lib/content';
 import { directedLine, houseLine, rolesShown } from '../lib/roles';
 import { splitTitle } from '../lib/title';
-import { CHANNELS, channelProjects, type ChannelKey } from './channels';
+import { CHANNELS, channelProjects, countLine, type ChannelKey } from './channels';
 import { REEL_WORDS } from './reel';
 
 /** THE LIST (owner's testers, 2026-09-30: "they dont know how to navigate the website … they feel lost, as they have
@@ -28,13 +28,11 @@ export function searchForView(search: string, view: WorkView): string {
   return s ? `?${s}` : '';
 }
 
-const films = (n: number) => `${n} ${n === 1 ? 'FILM' : 'FILMS'}`;
-
-/** A category tab's small line: how many films stand in it, on every tab. (Until 2026-12-23 the tab not
+/** A category tab's small line: how many stand in it, on every tab (channels.ts countLine). (Until 2026-12-23 the tab not
  *  shown said how many MORE stood behind it; a film stands in every category it belongs to now, so none are "more"; until
  *  2026-12-30 a code stood before it, CH·01 to CH·03.) */
-export function chapterTabLabel(count: number): string {
-  return films(count);
+export function chapterTabLabel(count: number, key?: ChannelKey): string {
+  return countLine(count, key);
 }
 
 /** The control that changes the view says what it gives (owner, 2026-12-29: "LIST ALL 23 FILMS" is "LIST"); the way back says where it leads — on a phone, the reel
@@ -100,7 +98,7 @@ export function listGroups(projects: Project[]): ListGroup[] {
     const list = [...channelProjects(projects, ch.key)].sort((a, b) => titleOrder(a.title, b.title));
     return {
       key: ch.key,
-      heading: `${ch.name} ▪ ${films(list.length)}`,
+      heading: `${ch.name} ▪ ${countLine(list.length, ch.key)}`,
       rows: list.map((p) => ({
         slug: p.slug,
         href: `/project.html?p=${encodeURIComponent(p.slug)}`,

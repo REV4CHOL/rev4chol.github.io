@@ -27,7 +27,7 @@ const viewOf = ({ carpet: c }: Floor): BearSenses['view'] => ({ x: c.minX - 0.25
 const VIEW = viewOf(floors[0]);
 function den(f: Floor, seed: number, over: Partial<Parameters<typeof createDen>[0]> & { dot?: number } = {}): Den {
   const c = f.carpet, m = toFloor((c.minX + c.maxX) / 2, (c.minY + c.maxY) / 2);
-  return createDen({ panes: f.panes, films: f.films, closed: [slabBox(c)], world: f.world, ring: { ...m, r: (1.58 * radiusOf(c)) / 0.8 }, len, rand: stream(seed), senses: look({ view: viewOf(f), dot: over.dot }), ...over })!;
+  return createDen({ panes: f.panes, round: f.round, films: f.films, closed: [slabBox(c)], world: f.world, ring: { ...m, r: (1.58 * radiusOf(c)) / 0.8 }, len, rand: stream(seed), senses: look({ view: viewOf(f), dot: over.dot }), ...over })!;
 }
 /** The sizes he is drawn at: as large as a dot of K, as on a wall that opens at 0.38, and as on the widest screens (0.7), where the owner's PC has him. */
 const SIZES = [1, dotFor(0.38) / K, dotFor(0.7) / K];
@@ -108,7 +108,7 @@ describe('he is measured beside the films on the owner\'s PC, and has one size t
   });
   it('and everywhere else a film and he shrink and grow as one: the same share of a film\'s width, to a hundredth', () => {
     for (const { key } of floors) {
-      const film = Math.max(...chapterFloor(key).panes.map((p) => p.u1 - p.u0)), share = (w: number, h: number, fine: boolean): number => tall(key, w, h, fine) / (film * openedAt(chapterFloor(key), w, h, fine).scale), pc = share(2560, 1300, true);
+      const film = Math.max(...chapterFloor(key).round.map((p) => p.u1 - p.u0)), share = (w: number, h: number, fine: boolean): number => tall(key, w, h, fine) / (film * openedAt(chapterFloor(key), w, h, fine).scale), pc = share(2560, 1300, true);
       for (const [name, w, h, fine] of SCREENS) expect(share(w, h, fine) / pc, `${key}, ${name}`).toBeCloseTo(1, 2);
     }
   });
@@ -218,7 +218,9 @@ describe('each mischief', () => {
       if (ok < 4) none.push(`${f.key} ${act}: ${ok} of 24`);
       }
     }
-    expect(none).toEqual([]);
+    // (four of them are played at a film's edge: a floor with no film on it has none of those, and he goes on to another)
+    const bare = floors.filter((f) => !f.films).flatMap((f) => ['under', 'pop', 'film', 'tug'].map((act) => `${f.key} ${act}: 0 of 24`));
+    expect(none.sort()).toEqual(bare.sort());
   }, 60_000);
   it('gives back what it took: the film to its place, the lights, the robot', () => {
     for (const act of ['tug', 'light', 'hug'] as Act[]) {

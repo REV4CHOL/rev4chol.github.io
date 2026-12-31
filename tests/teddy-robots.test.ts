@@ -4,6 +4,7 @@ import { CHANNELS } from '../src/works/channels';
 import { airTo, girth, keep, startle, stepLife, type Giant, type Life } from '../src/works/life-plan';
 import { ACTS, chase, giant, nearestToy, perform, SHELVED, stepBear, type Act, type BearSenses, type Den, type Toy } from '../src/works/teddy/plan';
 import { EDGE, LIFTED, overFilm } from './teddy-outline';
+import { chapterFloor } from './chapter-floor';
 import { stage, type Stage } from './teddy-stage';
 
 /** THE TEDDY AND THE ROBOTS, one floor, both plans as the page runs them (owner, 2026-12-29: "make the bear have a hitbox
@@ -126,15 +127,17 @@ function heldUp(s: Stage, steps: number): Held[] {
   return out;
 }
 describe('neither holds the other up', () => {
-  const all: { room: string; held: Held[] }[] = [], hours = (CHANNELS.length * 3 * 2 * 28_800) / 43_200;
+  const all: { room: string; bare: boolean; held: Held[] }[] = [], hours = (CHANNELS.length * 3 * 2 * 28_800) / 43_200;
   it.concurrent.each(CHANNELS.flatMap(({ key }) => [[key, 1920, 950, true, 1], [key, 1440, 790, true, 2], [key, 1366, 939, false, 3], [key, 1920, 950, true, 4], [key, 1440, 790, true, 5], [key, 1366, 939, false, 6]] as const))('%s in a window of %i x %i: he stands before a robot a second at the most', async (key, w, h, fine, seed) => {
     const held = heldUp(stage(key, w, h, fine, seed), 28_800);
-    all.push({ room: `${key} ${w} ${seed}`, held });
+    all.push({ room: `${key} ${w} ${seed}`, bare: !chapterFloor(key).films, held });
     expect(held.filter((e) => e.stood > 13 || e.steps > 36).map((e) => `${e.what} at ${e.from}: ${(e.steps / 12).toFixed(1)} s`)).toEqual([]);
   }, 60_000);
   it('robots do come in his way, and he does not set out only to be stopped again', () => {
     const held = all.flatMap((r) => r.held);
-    expect(held.length / hours, 'met').toBeGreaterThan(8);
+    // (round a wall: a floor with no film on it has room for them all)
+    const walled = all.filter((r) => !r.bare);
+    expect(walled.flatMap((r) => r.held).length / ((walled.length * 28_800) / 43_200), 'met').toBeGreaterThan(8);
     expect(held.filter((e) => e.steps > 18).length / hours, 'over a second and a half with the starts between, an hour').toBeLessThan(0.7);
     expect(held.reduce((n, e) => n + e.again, 0) / hours, 'stopped again at once, an hour').toBeLessThan(6);
   });

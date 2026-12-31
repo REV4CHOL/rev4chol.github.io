@@ -467,10 +467,10 @@ describe('shipped content files', () => {
     ]);
   });
 
-  it('projects.json is valid: EDITOR holds 12 films (5 featured), COLORIST 15 (6), AI 8 (5); 23 in all', () => {
+  it('projects.json is valid: EDITOR holds 12 films (5 featured), COLORIST 15 (6), AI 8 (5); 23 in all; no film is on CODER', () => {
     const at = CHANNELS.map((c) => channelProjects(parseProjects(rawProjects()), c.key));
-    expect(at.map((list) => list.length)).toEqual([12, 15, 8]);
-    expect(at.map((list) => list.filter((p) => p.tileSize === 'large').length)).toEqual([5, 6, 5]);
+    expect(at.map((list) => list.length)).toEqual([12, 15, 8, 0]);
+    expect(at.map((list) => list.filter((p) => p.tileSize === 'large').length)).toEqual([5, 6, 5, 0]);
   });
   it('by kind the file holds 15 human films (6 featured) and 8 machine ones (5 featured)', () => {
     const films = parseProjects(rawProjects());

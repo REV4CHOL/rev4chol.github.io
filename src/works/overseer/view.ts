@@ -70,8 +70,8 @@ function veilOf(): Texture {
   return veil;
 }
 
-/** `mid`: the middle of the films' wall, `sheets`: the corners of each box of films on it (layout.ts wallSheets), world px; `open`: the scale the floor opened at. */
-export function mountOverseer(app: Application, worldC: Container, seat: Seat, mid: number, sheets: readonly Point[][], open: () => number): Overseer {
+/** `mid`: the middle of the films' wall (null: a floor without films), `sheets`: the corners of each box of films on it (layout.ts wallSheets), world px; `open`: the scale the floor opened at. */
+export function mountOverseer(app: Application, worldC: Container, seat: Seat, mid: number | null, sheets: readonly Point[][], open: () => number): Overseer {
   const space = new Container(), plane = new Container(), layer = new Container(), shade = new Container(), plate = new Graphics();
   const deep = mountDeep(app, plane, seat, mid, open);
   plane.addChild(deep.back, layer, deep.front);

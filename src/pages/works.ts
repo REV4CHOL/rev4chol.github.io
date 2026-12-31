@@ -93,6 +93,8 @@ startPage(
     // THE LEGEND (owner's testers, 2026-09-27: "not knowing what to do … what to click on"): the floor's controls in
     // one line, lit until the visitor has opened a pane once (world.enter dims it), then a quiet reminder
     const hint = document.getElementById('floor-hint');
+    /** the legend's words, for the category on show */
+    let fillLegend = (): void => {};
     // …and under its words the control that turns the floor into a plain list of every film (works/index-list.ts;
     // owner's testers, 2026-09-30: "they dont know how to navigate … they feel lost")
     const toggle = document.createElement('button');
@@ -106,8 +108,8 @@ startPage(
       // same words. A fine pointer's legend stays one text (its measure is the lock's, to the pixel). A narrow PC window
       // (owner, 2026-11-25: "Tablet layout") takes a tablet's pieces with a mouse's words, again whenever it crosses the
       // floor (lib/window-fit.ts)
-      const fillLegend = () => {
-        const legend = legendText(finePointer());
+      fillLegend = () => {
+        const legend = legendText(finePointer(), !channelProjects(projects, active).length);
         if (!touchLayout()) { words.textContent = legend; return; }
         words.replaceChildren();
         const pieces = legend.split(' ▪ ');
@@ -118,8 +120,7 @@ startPage(
           words.append(seg, i < pieces.length - 1 ? ' ' : '');
         });
       };
-      fillLegend();
-      window.addEventListener(NARROW_EVENT, fillLegend);
+      window.addEventListener(NARROW_EVENT, () => fillLegend());
       hint.replaceChildren(words, toggle);
       let opened = false;
       try { opened = floorOpened(localStorage); } catch { /* no storage: stays lit */ }
@@ -335,15 +336,16 @@ startPage(
     // section"); the nav's own name says what they are to a screen reader
     const sw = document.getElementById('ch-switch')!;
     const paint = () => {
+      fillLegend();
       for (const b of sw.querySelectorAll<HTMLButtonElement>('button')) {
         const on = b.dataset.ch === active;
         b.classList.toggle('is-on', on);
         b.setAttribute('aria-pressed', String(on));
         const mark = b.querySelector('.ch-mark') as HTMLElement;
         mark.textContent = on ? '▸ ' : '';
-        // the small line counts the films behind the tab, on every tab (works/index-list.ts)
+        // the small line counts what stands behind the tab, on every tab (works/channels.ts countLine)
         const ch = CHANNELS.find((c) => c.key === b.dataset.ch)!;
-        (b.querySelector('.ch-idx') as HTMLElement).textContent = chapterTabLabel(channelProjects(projects, ch.key).length);
+        (b.querySelector('.ch-idx') as HTMLElement).textContent = chapterTabLabel(channelProjects(projects, ch.key).length, ch.key);
       }
     };
     for (const ch of CHANNELS) {

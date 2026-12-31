@@ -66,8 +66,8 @@ function crossOf(): Texture {
   return cross;
 }
 
-/** `plane`: what holds him and the deep, and takes the blur; `mid`: the middle of the films, world px; `open`: the scale the floor opened at. */
-export function mountDeep(app: Application, plane: Container, seat: Seat, mid: number, open: () => number): Deep {
+/** `plane`: what holds him and the deep, and takes the blur; `mid`: the middle of the films, world px (null: there are none, and the focus is his from the start); `open`: the scale the floor opened at. */
+export function mountDeep(app: Application, plane: Container, seat: Seat, mid: number | null, open: () => number): Deep {
   const sky = new Container(), back = new Container(), front = new Container(), dot = DOT * seat.k;
   sky.visible = back.visible = front.visible = false;
   const stars: { s: Sprite; q: Star; lit: number }[] = [], things: { s: Sprite; l: Layer }[] = [], ships: Sprite[] = [];
@@ -139,7 +139,7 @@ export function mountDeep(app: Application, plane: Container, seat: Seat, mid: n
   /** the focus: on the films as WORK opens, on him by the house, on a film that is awake */
   function pull(dt: number, view: ViewRect, scale: number, out: boolean): void {
     const full = quality.tier() === 2;
-    const rest = SOFT.open * awayFrom(seat, view, mid);
+    const rest = mid === null ? 0 : SOFT.open * awayFrom(seat, view, mid);
     blur = full && !out ? (rest + (SOFT.film - rest) * pulled) * there * ((view.h * scale) / 900) : 0;
     if (blur < NONE) { blur = 0; if (plane.filters?.length) plane.filters = []; drawsAt(0, dt); return; }
     // (a slight blur on every px the screen has, or he would jump as it comes and goes)

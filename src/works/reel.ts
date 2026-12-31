@@ -14,7 +14,7 @@
  *  strip's arithmetic, its words, the loops' rule; works/reel-view.ts builds it. */
 
 import { directorOf, houseOf, rolesShown } from '../lib/roles';
-import { channelProjects, type ChannelKey } from './channels';
+import { channelProjects, countLine, type ChannelKey } from './channels';
 
 /** A phone: touch, and narrow (portrait) or short (landscape). A tablet and a desktop keep the floor. */
 export function reelMode(m: { coarse: boolean; width: number; height: number }): boolean {
@@ -386,12 +386,11 @@ export function lanesToRetime(at: readonly number[], units: readonly number[], o
   return out;
 }
 
-const films = (n: number) => `${n} ${n === 1 ? 'FILM' : 'FILMS'}`;
 /** The reel's words: its controls in plain sentences, the house's codes as they are. None of them stands on a pane. */
 export const REEL_WORDS = {
   all: 'LIST ▸',
   allLabel: (total: number): string => `List all ${total} ${total === 1 ? 'film' : 'films'}`,
   /** a chapter's small line in the foot: its count */
-  chapterLine: (count: number): string => films(count),
+  chapterLine: (count: number, key?: ChannelKey): string => countLine(count, key),
   back: '◂ BACK TO THE REEL',
 };
