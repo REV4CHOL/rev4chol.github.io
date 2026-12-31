@@ -13,27 +13,6 @@ export type State = (typeof STATES)[number];
 /** The ten buildings, in the story's order. #: the dark edge, b B r: body, its lit side, its rim. The rest are lights: w windows,
  *  k bone, y lime, m amber, p red, a c blue and cyan, v lavender; and l the lamp, lime where the visitor is. */
 export const CITY: readonly (readonly string[])[] = [
-  /* the whole building, his photo over its roof */ [
-    '.yy#####yy............',
-    '.y#######y............',
-    '.###kkk###..........l.',
-    '.###kkk###..........#.',
-    '.###kkk###.yyyyyyyy.#.',
-    '.####k####.yyyyyyyy.#.',
-    '.y#kkkkk#y..#....#..#.',
-    '.yykkkkkyy..#....#..#.',
-    '...#....#############.',
-    '...#....#rrrrrrrrrrrr#',
-    '...#....#rBwwBwwBwwbb#',
-    '...#....#rBwwBwwBwwbb#',
-    '...#....#rBBBBBBBBBbb#',
-    '.########rppBaaBmmBbb#',
-    '.#rrrrrr#rppBaaBmmBbb#',
-    '.#rwwBwB#rBBBBBBBBBbb#',
-    '.#rwwBwB#rBwwBwwBwwbb#',
-    '.#rBBBBB#rBwwBwwBwwbb#',
-    '.#rBBBBB#rBBBBBBBBBbb#',
-  ],
   /* up to him */ [
     '..#################...',
     '..#rrrrrrrrrrrrrrr#...',
@@ -54,6 +33,27 @@ export const CITY: readonly (readonly string[])[] = [
     '#######BBBBBBBBBBb#Bw#',
     '#rwBwb#BBBBBBBB####Bb#',
     '#rwBwb#BBBBBBBB#rwBwb#',
+  ],
+  /* the whole building, his photo over its roof */ [
+    '.yy#####yy............',
+    '.y#######y............',
+    '.###kkk###..........l.',
+    '.###kkk###..........#.',
+    '.###kkk###.yyyyyyyy.#.',
+    '.####k####.yyyyyyyy.#.',
+    '.y#kkkkk#y..#....#..#.',
+    '.yykkkkkyy..#....#..#.',
+    '...#....#############.',
+    '...#....#rrrrrrrrrrrr#',
+    '...#....#rBwwBwwBwwbb#',
+    '...#....#rBwwBwwBwwbb#',
+    '...#....#rBBBBBBBBBbb#',
+    '.########rppBaaBmmBbb#',
+    '.#rrrrrr#rppBaaBmmBbb#',
+    '.#rwwBwB#rBBBBBBBBBbb#',
+    '.#rwwBwB#rBwwBwwBwwbb#',
+    '.#rBBBBB#rBwwBwwBwwbb#',
+    '.#rBBBBB#rBBBBBBBBBbb#',
   ],
   /* the dark room */ [
     '......................',
@@ -238,6 +238,21 @@ export const CAR: readonly string[] = [
   '.#vb#vb#......#vb#vb#.',
 ];
 
+/** THE NUMBER OF THE SCENE (owner, 2026-12-31: "This one should indicate numbers for each shot too"), on a plate that hangs from the deck in front of the
+ *  wheels, as on a locomotive: every number at the same height, on its own dark ground whatever goes by behind it. 3 x 5 dots a figure (the 1 of 10 is 2). */
+export const PLATE_W = 9, PLATE_H = 9, CAR_H = CELL_H + 2;
+const FIGURES: Readonly<Record<string, readonly string[]>> = {
+  0: ['###', '#.#', '#.#', '#.#', '###'], 1: ['.#.', '##.', '.#.', '.#.', '###'], 2: ['###', '..#', '###', '#..', '###'], 3: ['###', '..#', '.##', '..#', '###'], 4: ['#.#', '#.#', '###', '..#', '..#'],
+  5: ['###', '#..', '###', '..#', '###'], 6: ['###', '#..', '###', '#.#', '###'], 7: ['###', '..#', '.#.', '.#.', '.#.'], 8: ['###', '#.#', '###', '#.#', '###'], 9: ['###', '#.#', '###', '..#', '###'],
+};
+const SLIM = ['.#', '##', '.#', '.#', '.#'];
+/** The plate of the number `n`: its rim (q), its ground (s) and the figures (d). */
+export function plateOf(n: number): readonly string[] {
+  const figures = n < 10 ? [FIGURES[n]] : [SLIM, FIGURES[n % 10]], rows = Array.from({ length: 5 }, (_, y) => figures.map((f) => f[y]).join('.')), side = (PLATE_W - 2 - rows[0].length) / 2;
+  const ground = 's'.repeat(PLATE_W - 2), inside = [ground, ...rows.map((r) => ('s'.repeat(Math.floor(side)) + r.replace(/#/g, 'd').replace(/\./g, 's')).padEnd(PLATE_W - 2, 's')), ground];
+  return [`.${'q'.repeat(PLATE_W - 2)}.`, ...inside.map((r) => `q${r}q`), `.${'q'.repeat(PLATE_W - 2)}.`].slice(0, PLATE_H);
+}
+
 /** The machine house at the head of the train, that goes back: its cap, the column under its word (s: the plate the word
  *  stands on), its cab. Each from the building's first row down to the wheels. */
 const none = (n: number, w: number): string[] => Array.from({ length: n }, () => '.'.repeat(w));
@@ -266,28 +281,31 @@ const INK: Readonly<Record<string, readonly [string, string, string]>> = {
   c: ['#5D4F93', '#7CC4E0', '#A6ECFF'],
   v: ['#4A3E7C', '#7462BC', '#A08CFF'],
   s: ['#0B0818', '#0B0818', '#0B0818'],
+  q: ['#4A3E7C', '#8876CB', LIME],
+  d: ['#A79BD8', '#F6F2FF', LIME],
   o: ['#30275B', '#7A66AE', LIME],
   l: ['', GOLD, LIME],
 };
 
-/** Every dot of the sheet, one by one: a row a state; the ten buildings, the car under them, the machine house's long side
- *  (cap and plate, as long as a word may be) and its cab. */
-export const LONG_W = 120, SHEET_W = CELL_W * (CITY.length + 1) + LONG_W + CAB_W, SHEET_H = CELL_H * STATES.length;
+/** Every dot of the sheet, one by one: a row a state; the ten buildings, the machine house's long side (cap and plate, as long as
+ *  a word may be) and its cab; and under those rows the ten cars, each with its number, a row a state, CAR_H high. */
+export const LONG_W = 120, CARS_Y = CELL_H * STATES.length, SHEET_W = CELL_W * CITY.length + LONG_W + CAB_W, SHEET_H = CARS_Y + CAR_H * STATES.length;
 export function sheetDots(dot: (x: number, y: number, colour: string, a: number) => void): void {
   STATES.forEach((_, s) => {
-    const draw = (rows: readonly string[], x: number, y: number) => rows.forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.' && INK[c][s]) dot(x + i, s * CELL_H + y + j, INK[c][s], 1); }));
+    const draw = (rows: readonly string[], x: number, y: number, from = s * CELL_H) => rows.forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.' && INK[c][s]) dot(x + i, from + y + j, INK[c][s], 1); }));
     CITY.forEach((rows, n) => {
       draw(rows, n * CELL_W, TOP);
+      draw(CAR, n * CELL_W, TOP + CITY[0].length - LEGS, CARS_Y + s * CAR_H);
+      draw(plateOf(n + 1), n * CELL_W + Math.ceil((CELL_W - PLATE_W) / 2), CAR_H - PLATE_H, CARS_Y + s * CAR_H);
       // (the lamp's light round it)
       if (s === 2) rows.forEach((row, j) => [...row].forEach((c, i) => {
         if (c === 'l') for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if ((row[i + dx] ?? '#') === '.' && (dy === 0 || (rows[j + dy]?.[i] ?? '.') === '.')) dot(n * CELL_W + i + dx, s * CELL_H + TOP + j + dy, LIME, 0.45);
       }));
     });
     const at = CITY.length * CELL_W;
-    draw(CAR, at, TOP + CITY[0].length - LEGS);
-    draw(CAP, at + CELL_W, TOP);
-    for (let i = CAP_W; i < LONG_W; i++) draw(PLATE, at + CELL_W + i, TOP);
-    draw(CAB, at + CELL_W + LONG_W, TOP);
+    draw(CAP, at, TOP);
+    for (let i = CAP_W; i < LONG_W; i++) draw(PLATE, at + i, TOP);
+    draw(CAB, at + LONG_W, TOP);
   });
 }
 

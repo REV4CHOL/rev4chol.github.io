@@ -50,9 +50,10 @@ describe('the cast and the teddy are placed again only when they or the view mov
   });
   it('his larger picture is drawn at one desk for each renderer, and drawn again when the card has lost it', () => {
     // (Pixi keeps the buffers of whatever a renderer has drawn for as long as that renderer lives, and it outlives the floors)
-    expect(teddy.match(/new Sprite\(\)/g)).toHaveLength(2); // (himself, and the pens of the desk)
+    expect(teddy.match(/new Sprite\(\)/g)).toHaveLength(1); // (himself)
+    expect(teddy.match(/new (?:Plain|Fine)Pen\(\)/g)).toHaveLength(2); // (the pens of the desk: a tablet's, a PC's)
     expect(teddy).toMatch(/const desks = new WeakMap<Renderer, Desk>\(\);/);
-    expect(teddy).toMatch(/front\.once\('destroyed', \(\) => \{ for \(const pen of desk\.pens\.children\) pen\.texture = Texture\.EMPTY; desk\.inked = '';/);
+    expect(teddy).toMatch(/front\.once\('destroyed', \(\) => \{ for \(const pen of desk\.pens\.children\) pen\.rest\(\); desk\.inked = '';/);
     for (const lost of ["once('unload', () => { if (desk.large === large) { desk.lost = true; desk.inked = ''; } });", 'desk.large && !desk.lost &&', "'webglcontextrestored', () => { made.inked = ''; }"]) expect(teddy).toContain(lost);
   });
 });

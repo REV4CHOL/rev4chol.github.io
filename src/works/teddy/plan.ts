@@ -36,11 +36,11 @@ export const GROWN = 1.5;
  *  (Whole pixels of the canvas, the robots' rule, gave him 105 to 314 px: the canvas is finer or coarser by the tier.) */
 const DOT = 1.8, MOST = K * 2.4;
 export const dotFor = (opened: number, share = 1): number => Math.min(MOST, (DOT * share) / opened);
-/** ...and on a touch screen the part of that which makes him as much of the window as he is of the owner's own PC (owner, 2026-12-31:
- *  "The bear look too big, bigger than PC sizing"): 283 px were three tenths of an iPad's height and twice as large to its films. By
- *  the window's area: one size on a tablet too, in every chapter and whichever way it is held. */
-const DESK = Math.sqrt(2560 * 1300);
-export const shareOf = (w: number, h: number, fine: boolean): number => (fine ? 1 : Math.min(1, Math.sqrt(w * h) / DESK));
+/** ...and on a touch screen the part of that which makes him as large BESIDE THE FILMS as he is on the owner's own PC (owner, 2026-12-31: "The bear look too big,
+ *  bigger than PC sizing", and of the first answer to it, his share of the window's area: "The teddy still too big, not like PC/Mac"). The floor opens as wide as
+ *  the window, or as a low one lets it: 149 px on an iPad Pro on its side, 113 px upright; one size in every chapter. */
+const DESK = 2560, WIDER = 1.44;
+export const shareOf = (w: number, h: number, fine: boolean): number => (fine ? 1 : Math.min(1, w / DESK, (h * WIDER) / DESK));
 /** World px from a drawn px of his (before the growing), at the size a dot is K. `z` below is his size against that one. */
 const PX = GROWN * K;
 /** Floor units covered by one drawn px along the floor's grain. */
