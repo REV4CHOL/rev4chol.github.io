@@ -193,7 +193,7 @@ export class Desk {
     if (!file || !buffer || !this.open) return null;
     const { ctx } = this, now = ctx.currentTime, { wait = 0, skip = 0, rate = 1, until = Infinity, pan = 0 } = how, level = fromDb(file.db) * (how.gain ?? 1), place = STANDS[cue];
     // (several takes in one file: another one than the last time, or the one that is asked for)
-    const [first, long] = file.takes ? file.takes[how.take === undefined ? this.takeOf(cue, file.takes.length) : Math.min(how.take, file.takes.length - 1)] : [0, Math.max(file.secs, buffer.duration)];
+    const [first, long] = file.takes ? file.takes[how.take === undefined ? this.takeOf(cue, file.takes.length) : Math.min(how.take, file.takes.length - 1)] : [0, file.loop ? HOLDS : Math.max(file.secs, buffer.duration)];
     if (skip >= long) return null;
     const src = ctx.createBufferSource(), gain = ctx.createGain(), t = now + wait, ends = Math.min(t + (long - skip) / rate, now + until), side = pan ? ctx.createStereoPanner() : null;
     src.buffer = buffer; src.playbackRate.value = rate;
@@ -203,7 +203,9 @@ export class Desk {
     if (skip > 0) { gain.gain.value = 0; gain.gain.setTargetAtTime(level, t, 0.05); } else gain.gain.value = level;
     if (now + until <= t + (long - skip) / rate) gain.gain.setTargetAtTime(0, Math.max(t, ends - 0.9), 0.18);
     else if (file.takes) gain.gain.setTargetAtTime(0, ends - 0.03, 0.006);
-    src.start(t, first + skip);
+    // (one that goes round holds for as long as it takes, and goes by itself in the end if nobody ever takes it over)
+    if (file.loop) { const [a, z] = file.loop; src.loop = true; src.loopStart = a; src.loopEnd = z; gain.gain.setTargetAtTime(0, Math.max(t, ends - 3), 0.8); }
+    src.start(t, first + (file.loop && skip > file.loop[1] ? file.loop[0] + ((skip - file.loop[0]) % (file.loop[1] - file.loop[0])) : skip));
     src.stop(ends + 0.02);
     const v: Voice = { cue, src, gain, starts: t, ends, hit: t + (this.hitOf(cue) - skip) / rate, due: null, moment: 0, itself: how.itself ?? false };
     this.voices.add(v);
@@ -293,37 +295,36 @@ export class Desk {
   /** The hand presses and the camera flies: `gone` s of the flight are over already. False: its sound has not come yet. */
   press(gone = 0): boolean {
     this.fade(this.moving, 0.12); this.fade(this.landing, 0.05);
-    if (gone < 0.5) this.play('press', { gain: PRESSES });
-    this.flight = this.play('fly', { skip: gone, gain: PULL });
-    // (at TAKEN s the hole has taken everything: beds, places and wheels end with the flight's own cut, not with the next look. Until then the world goes
-    // on past us as it sinks: the mix takes it down, tick by tick)
-    const now = this.ctx.currentTime, cut = Math.max(now + 0.02, now + TAKEN - gone - 0.08);
+    if (gone < 0.5) this.play('press');
+    this.flight = this.play('fly', { skip: gone });
+    // (at TAKEN s the hole has taken everything. Until then the world goes on past us as it sinks: the mix takes it down, tick by tick, and the flight's own river
+    // comes up by as much; what little is left of it by then goes softly, never by a cut)
+    const now = this.ctx.currentTime, cut = Math.max(now + 0.02, now + TAKEN - gone - 0.8);
     this.taken = true;
     this.lower(DUCKED, now, 0.4);
-    for (const g of [...this.lowered, this.places]) g.gain.setTargetAtTime(0, cut, 0.015);
+    for (const g of [...this.lowered, this.places]) g.gain.setTargetAtTime(0, cut, 0.2);
     return !!this.flight;
   }
-  /** The last sound, and the beds go under it for good. The flight's own holds a quiet for as long as it takes until now: it lets go within 0.15 s. How long
-   *  the last one is, s. */
+  /** The last sound, and the beds go under it for good. The flight's own river has held for as long as it took until now: it goes down by OVER_TO, and the last
+   *  sound's file comes up by just as much, the same river, so that nobody hears one take over from the other. How long the last one is, s. */
   mosh(): number {
     const now = this.ctx.currentTime;
-    this.fade(this.flight, 0.03);
-    for (const v of this.voices) if (v.itself || v.cue === 'press') this.fade(v, 0.12);
+    this.fade(this.flight, OVER_TO);
+    for (const v of this.voices) if (v.itself || v.cue === 'press') this.fade(v, 0.3);
     this.places.gain.setTargetAtTime(0, now, 0.3);
     for (const b of this.beds) if (b?.src) { b.gain.gain.setTargetAtTime(0, now, 0.35); const src = b.src; b.src = null; src.onended = () => { src.disconnect(); src.buffer = null; }; src.stop(now + 2.4); }
-    const v = this.play('mosh', { gain: SWARM });
-    // (on small speakers the landing was no louder than the swarm that goes before it: the swarm stands back, the landing comes forward)
-    v?.gain.gain.setTargetAtTime(LANDS, now + this.hitOf('mosh') - 0.12, 0.03);
+    const v = this.play('mosh');
+    this.cues.clear(); // (each source holds its own until it ends)
     return v ? v.ends - now + 0.1 : 0.6;
   }
   private readonly hitOf = (cue: Cue): number => this.files[cue]?.hit ?? 0;
 }
 const TAU = 0.22;
-/** The pull into the hole is the loudest thing of the film, and hurts nobody: 8 dB over the scenes at the most (it was 14: owner, 2026-12-31, "too loud and hurt my ears"). The
- *  press before it, against their files. */
-const PULL = 0.5, PRESSES = 0.5;
-/** The break-through's swarm and its landing, against what the file says. */
-const SWARM = 0.34, LANDS = 0.7;
+/** THE WAY INTO CONTACT IS ONE RIVER (owner, 2026-12-31: "Dont make it hurt my ear. Also I want the SFX constant"): `press`, `fly` and `mosh` play as their files say, at the
+ *  scenes' own level from the press to CONTACT. `fly` goes over into `mosh` by this much, s: the file of `mosh` comes up by the counterpart of just this curve. */
+export const OVER_TO = 0.18;
+/** What goes round and is never taken over goes by itself after this long, s: longer than the page can wait for CONTACT (handover.ts: 6 s). */
+export const HOLDS = 20;
 /** What stays small beside the rest: his eyes are a detail of somebody close by, the bell rings from afar, the tide is a tide. */
 const LESS: Partial<Record<Cue, number>> = { gaze: 0.5, call: 0.42, surge: 0.55, eclipse: 0.75 };
 

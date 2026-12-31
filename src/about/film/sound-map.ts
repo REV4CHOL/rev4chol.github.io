@@ -11,7 +11,7 @@ export interface Sounding {
   ch: 1 | 2;
 }
 /** The set's own mark: a file that changed is fetched anew. */
-export const SET = 'b9ec7b10';
+export const SET = '6e939790';
 export const SOUNDS: Partial<Record<Loop | Cue, Sounding>> = {
   'aura': { secs: 11.7, loop: [0.166937, 11.666937], db: -13.3, hit: 0, rate: 24000, ch: 2 },
   'back': { secs: 1.5, db: -8.9, hit: 0.194, rate: 24000, ch: 1 },
@@ -19,7 +19,7 @@ export const SOUNDS: Partial<Record<Loop | Cue, Sounding>> = {
   'call': { secs: 3.8, db: -13.6, hit: 0.088, rate: 16000, ch: 2 },
   'city': { secs: 15.2, loop: [0.068333, 15.068333], db: -11.9, hit: 0, rate: 16000, ch: 1 },
   'eclipse': { secs: 7, db: -1.8, hit: 4.3, rate: 32000, ch: 2 },
-  'fly': { secs: 6.6, db: 0.8, hit: 4.4, rate: 32000, ch: 2 },
+  'fly': { secs: 10, loop: [5.4, 8.8], db: -3.3, hit: 0, rate: 24000, ch: 2 },
   'gaze': { secs: 2.6, db: -1.1, hit: 1.12, rate: 24000, ch: 2 },
   'go-in': { secs: 3.9, db: -6.2, hit: 1.7, rate: 24000, ch: 2 },
   'go-long': { secs: 7.7, db: -8.2, hit: 3.05, rate: 24000, ch: 2 },
@@ -42,8 +42,8 @@ export const SOUNDS: Partial<Record<Loop | Cue, Sounding>> = {
   'line-fly': { secs: 6.6, db: -7.1, hit: 1.29, takes: [[0, 1.6], [1.65, 1.6], [3.3, 1.6], [4.95, 1.6]], rate: 32000, ch: 1 },
   'line-land': { secs: 18.3, db: -6.4, hit: 0.05, takes: [[0, 3], [3.05, 3], [6.1, 3], [9.15, 3], [12.2, 3], [15.25, 3]], rate: 32000, ch: 1 },
   'mass': { secs: 12.4, loop: [0.088875, 12.288875], db: -5.3, hit: 0, rate: 24000, ch: 1 },
-  'mosh': { secs: 4.6, db: -0.3, hit: 2.2, rate: 32000, ch: 2 },
-  'press': { secs: 2.4, db: 0, hit: 0.06, rate: 32000, ch: 2 },
+  'mosh': { secs: 13, db: -5.2, hit: 2.2, rate: 24000, ch: 2 },
+  'press': { secs: 1.9, db: -9.9, hit: 0.06, rate: 16000, ch: 2 },
   'pulse': { secs: 22.4, db: -2.9, hit: 1, takes: [[0, 5.6], [5.6, 5.6], [11.2, 5.6], [16.8, 5.6]], rate: 32000, ch: 1 },
   'pulse-near': { secs: 22.4, db: -2.1, hit: 1, takes: [[0, 5.6], [5.6, 5.6], [11.2, 5.6], [16.8, 5.6]], rate: 32000, ch: 1 },
   'r-creative': { secs: 13.2, loop: [0.097896, 13.097896], db: -9.9, hit: 0, rate: 24000, ch: 1 },

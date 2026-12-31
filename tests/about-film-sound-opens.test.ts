@@ -8,7 +8,8 @@ import { FACTS_AT } from '../src/about/film/facts-ride';
 import { SOUNDS } from '../src/about/film/sound-map';
 
 const told: string[] = [], given: string[] = [], asked: string[] = [];
-let bad: ReadonlySet<string> = new Set(), weak = false, saves = false;
+let bad: ReadonlySet<string> = new Set(), weak = false, saves = false, leaves = false;
+vi.mock('../src/lib/transitions', () => ({ isLeaving: () => leaves }));
 vi.mock('../src/lib/quality', () => ({ quality: { expects: () => (weak ? 0 : 2), tier: () => 2 }, dataSaver: () => saves }));
 vi.mock('../src/about/film/sound-desk', () => ({
   Desk: class {
@@ -16,7 +17,8 @@ vi.mock('../src/about/film/sound-desk', () => ({
     constructor(_ctx: unknown, _out: unknown, _files: unknown, means: { plain: boolean }) { told.push(means.plain ? 'made plain' : 'made'); }
     give(n: string) { given.push(n); }
     start(secs: number) { told.push(`start ${secs}`); }
-    stop() { told.push('stop'); } tick() { told.push('tick'); } take() { return true; } go() { told.push('go'); } arrive() {} words() {} unplug() {} free() { told.push('free'); }
+    press() { return true; } mosh() { told.push('mosh'); return 13; }
+    stop(secs: number) { told.push(`stop ${secs}`); } tick() { told.push('tick'); } take() { return true; } go() { told.push('go'); } arrive() {} words() {} unplug() {} free() { told.push('free'); }
   },
 }));
 
@@ -31,7 +33,7 @@ async function open(at = 0, after?: Promise<void>) {
 }
 beforeEach(() => {
   vi.resetModules(); vi.useFakeTimers();
-  told.length = given.length = asked.length = 0; bad = new Set(); weak = saves = false; ctx = null; opens = 'running';
+  told.length = given.length = asked.length = 0; bad = new Set(); weak = saves = leaves = false; ctx = null; opens = 'running';
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
   vi.stubGlobal('navigator', { maxTouchPoints: 0 });
   vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false }));
@@ -149,6 +151,38 @@ describe('where the browser waits for a hand (opened by its address, reloaded, S
     expect(told).toEqual(['made']);
     draw(); heard.lift();
     expect(told).toEqual(['made', 'start 0.3', 'tick']);
+  });
+});
+
+// (owner, 2026-12-31, of the end of the way into CONTACT: "a more gradual end rather than abrupt cut")
+describe('the last sound fades over CONTACT', () => {
+  const over = async () => {
+    const o = await open(LAST); await settle(); o.draw(); o.heard.lift(); await vi.advanceTimersByTimeAsync(200); o.heard.press(); await vi.advanceTimersByTimeAsync(5200);
+    told.length = asked.length = 0; o.heard.mosh(); return o;
+  };
+  const doc = () => document as unknown as { hidden: boolean };
+  it('to its own end, untouched, and all the rest was let go as it began: nothing is fetched again', async () => {
+    const { heard } = await over();
+    await vi.advanceTimersByTimeAsync(12900); expect(told).toEqual(['mosh']); expect(asked).toEqual([]); expect(heard.awake).toBe(false);
+    document.dispatchEvent(new Event('visibilitychange')); await settle(); expect(asked, 'a look at the page asks for nothing').toEqual([]);
+    await vi.advanceTimersByTimeAsync(300); expect(told).toEqual(['mosh', 'free']);
+  });
+  it.each([
+    ['the tab is hidden', () => { doc().hidden = true; document.dispatchEvent(new Event('visibilitychange')); }],
+    ['CONTACT is left by a link: under the wipe, before the page goes', () => { leaves = true; }],
+  ])('ends softly and soon when %s', async (_, end) => {
+    await over(); await vi.advanceTimersByTimeAsync(3000); end();
+    await vi.advanceTimersByTimeAsync(80); expect(told.slice(0, 2)).toEqual(['mosh', 'stop 0.3']); expect(told).not.toContain('free');
+    await vi.advanceTimersByTimeAsync(600); expect(told.at(-1)).toBe('free');
+  });
+  it('ends softly with the SFX switch', async () => {
+    const { sound } = await over(); sound.enabled = false;
+    await vi.advanceTimersByTimeAsync(80); expect(told.slice(0, 2)).toEqual(['mosh', 'stop 0.3']); await vi.advanceTimersByTimeAsync(600); expect(told.at(-1)).toBe('free');
+  });
+  it('the film itself, left by a link, goes down under the wipe too, once, and is back if the page never went', async () => {
+    const o = await open(); await settle(); o.draw(); o.heard.lift(); await vi.advanceTimersByTimeAsync(200); told.length = 0; leaves = true;
+    await vi.advanceTimersByTimeAsync(400); expect(told.filter((t) => /stop/.test(t))).toEqual(['stop 0.3']); leaves = false;
+    await vi.advanceTimersByTimeAsync(4200); expect(told).toContain('start 0.3');
   });
 });
 

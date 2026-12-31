@@ -8,10 +8,12 @@
  *  - It leaves through the site's own bus (lib/sound.ts). A browser lets it run at once where the visitor came by a click on the site (Chrome); opened by
  *    its address, reloaded, or in Safari, it sleeps until the first click, tap or key, one during the loading screen too, and then the film is there as
  *    quickly. SFX off is a fade, and a hidden tab costs nothing.
- *  - CONTACT comes in the same document: `mosh` is the film's last sound; it rings out over CONTACT and then everything is freed. */
+ *  - CONTACT comes in the same document: `mosh` is the film's last sound; it fades over CONTACT for ten seconds, and all the rest is freed as it begins. SFX off, a hidden page or
+ *    a way on from CONTACT ends it within a third of a second, softly; nothing else does. */
 import { onPageEnd } from '../../lib/page-end';
 import { dataSaver, quality } from '../../lib/quality';
 import { sound } from '../../lib/sound';
+import { isLeaving } from '../../lib/transitions';
 import type { Heard } from './heard';
 import { Desk } from './sound-desk';
 import { SET, SOUNDS } from './sound-map';
@@ -146,7 +148,7 @@ export function openSound(heard: () => Heard | null, { calm, light = false, at =
     return desk;
   }
   const settled = (n: Loop | Cue): boolean => !SOUNDS[n] || failed.has(n) || buffers.has(n);
-  const wanted = (): Loop | Cue | null => nextFor(read?.()?.place ?? to, to, coarse, settled, plain);
+  const wanted = (): Loop | Cue | null => tail ? null : nextFor(read?.()?.place ?? to, to, coarse, settled, plain);
   /** What cannot be heard from here is let go: a room two stops away. */
   function tidy(at: number): void {
     for (const n of buffers.keys()) if (!heldAt(n, at, to) && (!desk || desk.take(n))) buffers.delete(n);
@@ -177,8 +179,9 @@ export function openSound(heard: () => Heard | null, { calm, light = false, at =
   }
   function tick(): void {
     if (covered) return;
+    if (isLeaving()) { if (tail) hush(); else if (secs() >= goes) parts(); }
     if (tail || left) {
-      if (!sound.enabled && desk) { desk.stop(0.3); tail = Math.min(tail || Infinity, secs() + 0.5); }
+      if (!sound.enabled) hush();
       if (tail ? secs() > tail : secs() - left > WAITS) { letGo(); return; }
       if (tail || !read) return;
     }
@@ -202,6 +205,8 @@ export function openSound(heard: () => Heard | null, { calm, light = false, at =
     if (++ticks % 15 === 0) { tidy(h.place); load(); }
   }
   let ticks = 0, awake = false;
+  /** The last sound goes now, softly, and all of it a moment later. */
+  function hush(): void { if (!desk) return; desk.stop(0.3); tail = Math.min(tail || Infinity, secs() + 0.5); }
   /** now, not at the next look, if it is looked at all */
   const soon = (): void => { if (!ended && pace) tick(); };
   /** Fades out and stops every source. */
@@ -237,7 +242,7 @@ export function openSound(heard: () => Heard | null, { calm, light = false, at =
     if (ended) return;
     clearTimeout(frees);
     if (hushed || away || document.hidden) {
-      if (tail) return; // (the last sound rings out by itself)
+      if (tail) { hush(); return; } // (its fade is long: nobody hears it out of a page that is not looked at)
       rest(0.12);
       beat(0);
       frees = window.setTimeout(drop, LONG_OFF);
@@ -247,14 +252,13 @@ export function openSound(heard: () => Heard | null, { calm, light = false, at =
   listen(document, 'visibilitychange', look);
   // (a page kept for Back keeps nothing of it: 30 MB nobody hears; the files come again out of the browser's own store)
   listen(window, 'pagehide', () => { away = true; hangUp(); beat(0); clearTimeout(frees); drop(); bytes.clear(); });
-  // (by a link it fades under the wipe; a navigation that never lands has it back after 4 s)
+  /** By a link it fades under the wipe; a navigation that never lands has it back after 4 s. */
+  function parts(): void { goes = secs() + 4; hangUp(); rest(0.3); }
   const paths = (window as Window & { navigation?: EventTarget }).navigation;
   if (paths) listen(paths, 'navigate', (e) => {
     const { destination, downloadRequest } = e as Event & { destination?: { url?: string; sameDocument?: boolean }; downloadRequest?: string | null };
-    if (!destination || destination.sameDocument || typeof downloadRequest === 'string' || !/^https?:/.test(destination.url ?? '') || tail) return;
-    goes = secs() + 4;
-    hangUp();
-    rest(0.3);
+    if (!destination || destination.sameDocument || typeof downloadRequest === 'string' || !/^https?:/.test(destination.url ?? '')) return;
+    if (tail) hush(); else parts();
   });
   listen(window, 'pageshow', (e) => { if ((e as PageTransitionEvent).persisted) { away = false; goes = 0; look(); } });
 
@@ -271,6 +275,7 @@ export function openSound(heard: () => Heard | null, { calm, light = false, at =
       read = null; // (what it heard goes with the film)
       if (!awake) { letGo(); return; }
       tail = secs() + desk!.mosh();
+      buffers.clear(); benches.clear(); bytes.clear(); hangUp(); // (40 MB nobody hears again: what still sounds holds its own)
       beat(TICK);
     },
     quiet(on) { hushed = on; look(); },

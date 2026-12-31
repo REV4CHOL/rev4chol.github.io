@@ -4,7 +4,7 @@ import { BEAT, FIRST, landsAt, NEXT, OUT, RIPPLE, strikeAt } from '../src/about/
 import { HIS_CLOSE, HIS_FAR, nearestOf, openEars, type Ear, type Heard } from '../src/about/film/heard';
 import { MOVES, nextGrip, openTurns } from '../src/about/film/his-moves';
 import { frontsAt, FRONTS, GRIP, nextFront, shutAt, turningAt } from '../src/about/film/rig';
-import { Desk, MOST_VOICES } from '../src/about/film/sound-desk';
+import { Desk, HOLDS, MOST_VOICES, OVER_TO } from '../src/about/film/sound-desk';
 import type { Sounding } from '../src/about/film/sound-map';
 import { AHEAD, CUES, LAST, LOOPS, TAKEN, type Cue, type Loop } from '../src/about/film/sound-mix';
 import { BOLTS, Due, Score, type Said } from '../src/about/film/sound-score';
@@ -236,7 +236,7 @@ describe('scene 9', () => {
 
 /* ----------------------------------------------------------------------------------------- the desk, with no sound -- */
 /** WEB AUDIO WITHOUT SOUND: what is made, what hangs on what, what plays from when to when. */
-class Param { value = 0; told: [number, number][] = []; setTargetAtTime(v: number, t: number) { this.told.push([v, t]); this.value = v; return this; } stood: [number, number][] = []; setValueAtTime(v: number, t: number) { this.stood.push([v, t]); this.value = v; return this; } cancelScheduledValues() { return this; } }
+class Param { value = 0; told: [number, number, number][] = []; setTargetAtTime(v: number, t: number, tau = 0) { this.told.push([v, t, tau]); this.value = v; return this; } stood: [number, number][] = []; setValueAtTime(v: number, t: number) { this.stood.push([v, t]); this.value = v; return this; } cancelScheduledValues() { return this; } }
 class Node_ {
   static all: Node_[] = [];
   to = new Set<unknown>(); kind = ''; onended: (() => void) | null = null; from = NaN; until = NaN; buffer: { name?: string; duration: number } | null = null; channelCount = 2; channelCountMode = ''; loop = false;
@@ -254,7 +254,7 @@ class Quiet {
   createBuffer = (_: number, n: number, rate: number) => ({ length: n, sampleRate: rate, duration: n / rate, getChannelData: () => new Float32Array(n), copyToChannel: () => {} });
   on(t: number) { this.currentTime = t; for (const n of Node_.all) if (n.kind === 'source' && n.until <= t && n.onended) { const f = n.onended; n.onended = null; f(); } }
 }
-const FILES = Object.fromEntries([...LOOPS.map((n) => [n, { secs: 12, loop: [0.1, 11.9], db: -10, hit: 0, rate: 24000, ch: 1 }]), ...CUES.map((n) => { const hit = HITS[n] ?? (n === 'surge' ? 4 : 1), takes = n.startsWith('pulse') ? 4 : n === 'line-land' ? 6 : 0; return [n, { secs: takes ? takes * 5 : n === 'fly' ? TAKEN + 1.8 : 5, db: -8, hit, rate: 24000, ch: 1, ...(takes ? { takes: Array.from({ length: takes }, (_, i) => [i * 5, 4.9]) } : {}) }]; })]) as unknown as Record<Loop | Cue, Sounding>;
+const FILES = Object.fromEntries([...LOOPS.map((n) => [n, { secs: 12, loop: [0.1, 11.9], db: -10, hit: 0, rate: 24000, ch: 1 }]), ...CUES.map((n) => { const hit = HITS[n] ?? (n === 'surge' ? 4 : 1), takes = n.startsWith('pulse') ? 4 : n === 'line-land' ? 6 : 0; return [n, { secs: takes ? takes * 5 : n === 'fly' ? TAKEN + 1.8 : 5, ...(n === 'fly' ? { loop: [TAKEN, TAKEN + 1.4] } : {}), db: -8, hit, rate: 24000, ch: 1, ...(takes ? { takes: Array.from({ length: takes }, (_, i) => [i * 5, 4.9]) } : {}) }]; })]) as unknown as Record<Loop | Cue, Sounding>;
 function desk(more: { plain?: boolean; calm?: boolean; without?: (Loop | Cue)[] } = {}) {
   const ctx = new Quiet(), d = new Desk(ctx as unknown as BaseAudioContext, ctx.destination as unknown as AudioNode, FILES, { calm: more.calm ?? false, plain: more.plain, dice: (() => { let s = 5; return () => (s = (s * 16807) % 2147483647) / 2147483647; })() });
   for (const n of [...LOOPS, ...CUES]) if (!more.without?.includes(n)) d.give(n, { name: n, duration: FILES[n].secs } as unknown as AudioBuffer);
@@ -330,12 +330,20 @@ describe('the desk', () => {
     for (const q of log) if (['line-fly', 'line-land', 'strike'].includes(q.name)) expect(q.node.until, q.name).toBeLessThan(gone + 2.4);
     expect(ctx.currentTime).toBeGreaterThan(13);
   });
-  it('the flight: everything of the world is gone at TAKEN, its own sound holds until the break-through, which lets it go at once', () => {
+  // (owner, 2026-12-31, of the way into CONTACT: "Dont make it hurt my ear. Also I want the SFX constant ... the SFX at the end has more reverb, and a more gradual end rather than abrupt cut")
+  it('the flight: the world is gone at TAKEN, softly; its own river holds until the break-through, however late, and goes over into it', () => {
     const { d, run, playing } = desk(); d.start(0.6); run(0, 10, () => ({ place: LAST })); expect(d.press()).toBe(true);
-    const cuts = Node_.all.filter((n) => n.kind === 'gain' && n.gain.told.some(([v, t]) => v === 0 && Math.abs(t - (10 + TAKEN - 0.08)) < 0.08)); expect(cuts.length).toBe(6); // (the beds everywhere, four places' beds, all places)
-    run(10, 10 + TAKEN + 0.7, (t) => ({ place: LAST, flying: t - 10 }));
-    const fly = playing().find((q) => q.name === 'fly')!; expect(fly).toBeTruthy();
-    const secs = d.mosh(); expect(secs).toBeGreaterThan(4); expect(fly.node.until - (10 + TAKEN + 0.7)).toBeLessThan(0.3);
+    const cuts = Node_.all.filter((n) => n.kind === 'gain' && n.gain.told.some(([v, t]) => v === 0 && Math.abs(t - (10 + TAKEN - 0.8)) < 0.08)); expect(cuts.length).toBe(6); // (the beds everywhere, four places' beds, all places)
+    for (const n of cuts) for (const [v, t, tau] of n.gain.told) if (v === 0 && t > 10) expect(tau, 'nothing of the world is cut').toBeGreaterThanOrEqual(0.2);
+    const late = 10 + TAKEN + 5; run(10, late, (t) => ({ place: LAST, flying: t - 10 }));
+    const fly = playing().find((q) => q.name === 'fly')!; expect(fly, 'CONTACT comes five seconds late, and it still sounds').toBeTruthy();
+    const secs = d.mosh(), last = playing().find((q) => q.name === 'mosh')!; expect(secs).toBeGreaterThan(4); expect(last).toBeTruthy();
+    // (it goes down by the very curve the last one's file comes up by, and is over in a good second)
+    const [, from, tau] = [...fly.node.to].flatMap((g) => (g as Node_).gain.told).filter(([v]) => v === 0).at(-1)!; expect(from).toBeCloseTo(late, 1); expect(tau).toBe(OVER_TO);
+    expect(fly.node.until - late).toBeGreaterThan(5 * OVER_TO); expect(fly.node.until - late).toBeLessThan(1.6);
+    // (one level from its first moment to its last: whatever moves in it is in the file)
+    expect([...last.node.to].flatMap((g) => (g as Node_).gain.told)).toEqual([]);
+    expect(HOLDS).toBeGreaterThan(TAKEN + 8);
     expect([...fly.node.to].some((g) => (g as Node_).gain.told.some(([v]) => v === 0))).toBe(true);
   });
   it('plays with any of them missing', () => {
