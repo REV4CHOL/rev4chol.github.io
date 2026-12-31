@@ -680,6 +680,8 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     if (b && P.bear && P.bearShade && !ended && !gl.isContextLost()) {
       bear = openBear((name, v) => { set(P[name], v); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }, texture(0, 0, b, ONE), texture(64, 1, inksOf()));
       toy = openToy(gl, head, world.data, quadsAt);
+      // (the first pictures with him hold the card while it makes his programs: that is no measure of the machine)
+      changed = Math.max(changed, performance.now() + 700); times.length = 0; card = 0; readings = -1;
       if (!going) paintOne();
     }
     b?.close();
