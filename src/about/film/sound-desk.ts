@@ -289,7 +289,7 @@ export class Desk {
   press(gone = 0): boolean {
     this.fade(this.moving, 0.12); this.fade(this.landing, 0.05);
     if (gone < 0.5) this.play('press');
-    this.flight = this.play('fly', { skip: gone });
+    this.flight = this.play('fly', { skip: gone, gain: PULL });
     // (at TAKEN s the hole has taken everything: beds, places and wheels end with the flight's own cut, not with the next look. Until then the world goes
     // on past us as it sinks: the mix takes it down, tick by tick)
     const now = this.ctx.currentTime, cut = Math.max(now + 0.02, now + TAKEN - gone - 0.08);
@@ -314,8 +314,10 @@ export class Desk {
   private readonly hitOf = (cue: Cue): number => this.files[cue]?.hit ?? 0;
 }
 const TAU = 0.22;
+/** The pull into the hole is the loudest thing of the film: this much over its file. */
+const PULL = 1.25;
 /** The break-through's swarm and its landing, against what the file says. */
-const SWARM = 0.85, LANDS = 1.4;
+const SWARM = 0.7, LANDS = 1.5;
 /** What stays small beside the rest: his eyes are a detail of somebody close by, the bell rings from afar, the tide is a tide. */
 const LESS: Partial<Record<Cue, number>> = { gaze: 0.5, call: 0.42, surge: 0.55, eclipse: 0.75 };
 
