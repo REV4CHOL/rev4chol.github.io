@@ -15,3 +15,17 @@ export function everyNth(screen: number, fps: number, card = 0): number {
   if (fps >= 60 && card > 0) for (let n = 1; n < most; n++) if (card <= 0.3 * n * screen) return n;
   return most;
 }
+
+/** A SCREEN SLOWED DOWN (a phone's Low Power Mode, a browser's battery saver) calls 30 times a second whatever the machine could do, and its even 33 ms are the very ones of
+ *  a machine that is one refresh late at every picture: the film took the one for the other and went to its lowest grade for good. They part where NOTHING IS PAINTED: a
+ *  call that comes after an empty one comes at the screen's own next refresh. So before a machine is blamed the screen is asked: a call or two are left empty (`ownRate`). */
+/** ms between two pictures: over the first the screen is a slowed one (40 and 30 a second; 50 is not), over the second it is no screen's rate but something that holds the page. */
+export const SLOWED = 22, HELD = 45;
+/** The screen's own rate out of the times that followed empty calls, ms; null: leave another one empty. The first may still wait for the last picture, so it takes `most` of them
+ *  to say that a screen is slow, and one to say that it is not. */
+export function ownRate(gaps: readonly number[], most = 2): number | null {
+  const least = Math.min(...gaps);
+  return least <= SLOWED || gaps.length >= most ? least : null;
+}
+/** What a picture may take, ms: what the grade asks for, or a slowed screen's own rate. */
+export const dueAt = (fps: number, slowed: number): number => (slowed > 1250 / fps ? slowed : 1000 / fps);

@@ -27,9 +27,10 @@ export function opensAt(tier: number, small: boolean, gpu: string | undefined): 
   if (/\bapple\b/i.test(gpu ?? '')) return { grade: tier > 0 ? 2 : 1, ceiling: FINEST };
   return { grade: tier > 0 && !small ? 1 : 0, ceiling: small ? SMALL_FINEST : FINEST };
 }
-/** CRAWLING at the lowest grade: pictures farther apart than this, ms, for so long, ms. A good stretch pays it back twice as fast. */
+/** CRAWLING at the lowest grade: pictures farther apart than this, ms, for so long, ms. A good stretch pays it back twice as fast. (On a slowed screen, pace.ts, one refresh
+ *  missed is 66.7 ms already: there it takes two.) */
 export const CRAWL = 66, CRAWLS = 4000;
-export const crawled = (so: number, dt: number): number => (dt > CRAWL ? so + Math.min(dt, 1000) : Math.max(0, so - 2 * dt));
+export const crawled = (so: number, dt: number, slowed = 0): number => (dt > Math.max(CRAWL, 2.2 * slowed) ? so + Math.min(dt, 1000) : Math.max(0, so - 2 * dt));
 
 /* ------------------------------------------------------------------------------------------- the visitor's hands -- */
 
