@@ -235,7 +235,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     const u = frame.u, W = de.clientWidth, ends = frame.phone?.ends ?? 0, top = frame.top, low = frame.h - frame.low, f = m.face, g = m.signal, [right, down, end] = tablet ? hangsOn(way, W < frame.h, frame.phone) : shiftOn(way), edge = FACE_EDGE * u;
     const foot = footRests(f.y + down * f.k, low - edge, 40 * u), w = faceWidth(f.k, foot - top, u, frame.phone?.dots), half = w / 2 + edge, x = within(f.x + right * f.k + end * half, half, ends, W - ends), box = call.size(signalSize(g.k, u), u);
     stand.x = x; stand.y = foot - w * 0.625; stand.w = w; stand.foot = foot; stand.half = half; stand.bw = box.w; stand.bh = box.h;
-    stand.bx = within(Math.max(g.x, f.on > 0 ? x + half + 22 * u + box.w / 2 : 0), box.w / 2, ends + 10 * u, W - ends - 10 * u); stand.by = within(g.y, box.h / 2, top, low);
+    stand.bx = within(Math.max(g.x, f.on > 0 ? x + half + 22 * u + box.w / 2 : 0), box.w / 2, ends + (small ? 10 : 10 * u), W - ends - (small ? 10 : 10 * u)); stand.by = within(g.y, box.h / 2, top, low);
   };
   stage.place = () => { place(stage.marks); stage.glow = holo?.shine(stand, stage.marks, stage.sky) ?? null; };
   relit = () => { if (calm && !gone) { keptAt = -1; stage.go(way.at); } };

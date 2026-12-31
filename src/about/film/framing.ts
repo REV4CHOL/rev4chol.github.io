@@ -21,13 +21,13 @@ export const PLAIN: Fit = { wide: 1, yaw: 0, pitch: 0 };
 type Box = readonly [l: number, r: number, b: number, t: number];
 /** `edge`: the air kept to the window's sides, px, the hand's sway among it; `words`: a line of the bio stands under it; `cue`: the invitation to travel
  *  does; `ahead`: the lens looks where it looked, for what is laid out about its middle (the facts); `roof`: as high as the window shows under its header,
- *  where a wider lens would come to see something cut (the back of the sign on the roof). `side`: the box in a phone's window on its side, where another is meant:
+ *  where a wider lens would come to see something cut (the back of the sign on the roof). `upright`, `side`: the box in a phone's window held so, where another is meant:
  *  without what is only the picture's foot, or its air; `beside`: a list of words stands at its right there, so wide, px. */
-interface Kept { box: Box; edge: number; words?: true; cue?: true; ahead?: true; roof?: number; side?: Box; beside?: number }
+interface Kept { box: Box; edge: number; words?: true; cue?: true; ahead?: true; roof?: number; upright?: Box; side?: Box; beside?: number }
 /** WHAT IS WHOLE AT EACH STOP. Measured from the building, him and the hole themselves; tests/about-film-framing.test.ts looks that the things named are in
  *  their boxes, and the boxes in every window, all the way round the lap. */
 export const KEPT: readonly Kept[] = [
-  /* his face as the film opens on it, the photo, the sign */ { box: [-0.41, 0.3, -0.4, 0.143], edge: 36, cue: true, side: [-0.41, 0.61, -0.3, 0.143] },
+  /* his face as the film opens on it, the photo, the sign */ { box: [-0.41, 0.3, -0.4, 0.143], edge: 36, cue: true, upright: [-0.41, 0.3, -0.43, 0.143], side: [-0.41, 0.61, -0.3, 0.143] },
   /* the building down to its foot, its sign, the photo, his great eye over them */ { box: [-0.361, 0.181, -0.417, 0.39], edge: 40, cue: true, side: [-0.361, 0.181, -0.417, 0.29] },
   /* the dark room, from the long picture to the wall's end */ { box: [-0.42, 0.335, -0.154, 0.29], edge: 20, words: true, roof: 0.335 },
   /* the cutting room */ { box: [-0.373, 0.39, -0.188, 0.197], edge: 20, words: true },
@@ -74,7 +74,7 @@ function roomIn(q: Kept, w: number, h: number, f: Frame, said: number): Box {
 }
 /** The lens for stop `n` in a window of w x h: as little wider as will do, then as small a swing. (`said`: the height of what is read there, a phone's only) */
 export function fitFor(n: number, w: number, h: number, f: Frame, said = 0): Fit {
-  const q = KEPT[n], s = STORY[n], phone = f.phone, kept = (phone?.side && q.side) || q.box, [L, R, B, T] = phone ? roomIn(q, w, h, f, said) : room(q, w, h, f), span = (v: number, all: number): number => (all > 0 ? v / all : MOST_WIDE);
+  const q = KEPT[n], s = STORY[n], phone = f.phone, kept = (phone && (phone.side ? q.side : q.upright)) || q.box, [L, R, B, T] = phone ? roomIn(q, w, h, f, said) : room(q, w, h, f), span = (v: number, all: number): number => (all > 0 ? v / all : MOST_WIDE);
   // (what is laid out about its middle stays in the middle of the window's width; up and down the lens may go to it)
   if (q.ahead && phone) {
     const [l, r, b, t] = kept, wide = clamp(Math.max(span(-l, -L), span(r, R), span(t - b, T - B)), 1, MOST_WIDE);

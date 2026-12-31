@@ -208,7 +208,7 @@ describe('a phone (owner, 2026-12-31: "start adapting About page onto Phone")', 
     for (const n of [8, 9]) for (const t of TIMES) { const [x, y] = lens(n, fits[n], t).see(HOLE, true), r = 0.165 * 2 * STORY[n].wide; expect(w / 2 + (x + r) * px(n), `stop ${n}, the hole, right`).toBeLessThan(w); expect(w / 2 + (x - r) * px(n), `stop ${n}, the hole, left`).toBeGreaterThan(0); expect(h / 2 - (y + r) * px(n), `stop ${n}, the hole, top`).toBeGreaterThan(top - 16); }
     for (const n of [0, 1, 5, 9]) for (let i = 0; i < (n === 9 ? 90 : 24); i++) {
       const t = n === 9 ? (i * LAP_SECS) / 90 : TIMES[i], [l, r, b, q] = photo(lens(n, fits[n], t, 1), w, h, px(n), f.u, hangsOn(still(n), w < h, f.phone), f.top, h - f.low, f.phone!.dots), at = `stop ${n}, photo, ${t.toFixed(1)} s`;
-      expect(r - l, `${at}, wide`).toBeGreaterThan(h < 300 || (!side && h < 460) ? 44 : 57); // (the two least windows there are) expect(l, `${at}, left`).toBeGreaterThan(ends + 2); expect(r, `${at}, right`).toBeLessThan(w - ends - 2); expect(q, `${at}, top`).toBeGreaterThan(top - 2); expect(b, `${at}, foot`).toBeLessThan(read(n) + 2);
+      expect(r - l, `${at}, wide`).toBeGreaterThan(h < 300 || (!side && h < 460) ? 44 : 57); /* (the two least windows there are) */ expect(l, `${at}, left`).toBeGreaterThan(ends + 2); expect(r, `${at}, right`).toBeLessThan(w - ends - 2); expect(q, `${at}, top`).toBeGreaterThan(top - 2); expect(b, `${at}, foot`).toBeLessThan(read(n) + 2);
     }
   });
   it('nothing hangs before his great eye as the film opens on it, nor at the second stop', () => {
