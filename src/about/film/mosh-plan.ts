@@ -20,21 +20,14 @@ const REACH = 23;
 /** the finest squares stand this long before the page itself is seen through them, s; the least time a splat is in the air */
 export const LAST_LOOK = 0.07, AIR = 0.6;
 
-/** How the four parts are mixed: three mixtures, for the owner to choose from (`film-break=a|b|c`). */
-export interface Recipe {
-  /** the blocks' drag and the rows' slip */ drag: number; tear: number;
-  /** the splats: how many of the machine's most, how large, how far they are drawn along their way, how far round they go (turns, the innermost), how deep they dive, how many pass close by the lens */
-  share: number; size: number; stretch: number; swirl: number; deep: number; close: number;
-  /** the share of them that fly as squares, not as soft ones */ pixels: number;
-  /** a coarse square, px at 1080; how long each fineness stays; the last clusters land by, s */
-  cell: number; hold: number; by: number;
-}
-export const RECIPES: Record<'a' | 'b' | 'c', Recipe> = {
-  /* all four in balance */ a: { drag: 1, tear: 1, share: 1, size: 1, stretch: 1, swirl: 0.85, deep: 3.4, close: 0.05, pixels: 0.16, cell: 64, hold: 1, by: 1.72 },
-  /* the splats lead */ b: { drag: 0.45, tear: 0.5, share: 1, size: 1.35, stretch: 1.5, swirl: 1.35, deep: 5, close: 0.09, pixels: 0.03, cell: 32, hold: 0.75, by: 1.85 },
-  /* pixels and tearing lead */ c: { drag: 1.5, tear: 1.9, share: 0.5, size: 0.8, stretch: 0.8, swirl: 0.6, deep: 2.6, close: 0.03, pixels: 0.5, cell: 96, hold: 1.4, by: 1.5 },
-};
-export const recipeOf = (query: string): Recipe => RECIPES[(/[?&]film-break=([abc])\b/.exec(query)?.[1] ?? 'a') as 'a' | 'b' | 'c'];
+/** HOW THE FOUR PARTS ARE MIXED: all in balance (the owner's choice of three, 2026-12-31; the other two, where the splats or the pixels lead, are in the spec:
+ *  docs/superpowers/specs/2026-12-31-into-contact-design.md). */
+export const MIX = {
+  /** the splats: how large, how far they are drawn along their way, how far round they go (turns, the innermost), how deep they dive, how many pass close by the lens, how many fly as squares */
+  size: 1, stretch: 1, swirl: 0.85, deep: 3.4, close: 0.05, pixels: 0.16,
+  /** a coarse square, px at 1080; the last clusters land by, s; how long a square takes from coarse to clear, s, and an odd one that lands last */
+  cell: 64, by: 1.72, splits: 0.52, late: 0.36,
+} as const;
 
 /** a splat's numbers in the plan, three texels: from x y, to x y (px from the top left) | leaves, lands (s), its radius, half the square it becomes (px) | its way round
  *  (radians), how deep it dives, how near it comes (both in heights of the picture's half), a number of its own 0..1 */
@@ -53,17 +46,17 @@ export interface MoshPlan {
 
 /** A block's side on a picture `h` px high: 16 at 1080, the same share of any other. */
 export const blockSize = (h: number): number => Math.max(10, Math.round((16 * h) / 1080));
-/** the finest square's side, `cell` being the coarse one's at 1080 */
-export const dotSize = (h: number, cell: number): number => Math.max(2, Math.round((cell * h) / 1080 / 8));
+/** the finest square's side: 8 at 1080 */
+export const dotSize = (h: number): number => Math.max(2, Math.round((MIX.cell * h) / 1080 / 8));
 
-const clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v)), smooth = (v: number): number => { const t = clamp(v); return t * t * (3 - 2 * t); };
+const clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
 /** one number for every patch of c x c of `across` x `down` things */
 function patches(across: number, down: number, c: number, seed: number): (x: number, y: number) => number {
   const next = mulberry32(seed), n = Math.ceil(across / c), q = Float32Array.from({ length: n * Math.ceil(down / c) }, next);
   return (x, y) => q[((y / c) | 0) * n + ((x / c) | 0)];
 }
 
-export function moshPlan(w: number, h: number, most: number, r: Recipe, seed = 11): MoshPlan {
+export function moshPlan(w: number, h: number, most: number, seed = 11): MoshPlan {
   const salt = (n: number): number => seed * 7919 + n, unit = h / 1080, mid = [w / 2, h * 0.47] as const;
   /* ---- the blocks of the old picture: out from the middle and round it, as the light on the hole's walls was going; a patch of them pulls as one */
   const block = blockSize(h), bw = Math.ceil(w / block), bh = Math.ceil(h / block), blocks = new Float32Array(bw * bh * 4);
@@ -73,26 +66,26 @@ export function moshPlan(w: number, h: number, most: number, r: Recipe, seed = 1
   const leaves = (x: number, y: number): number => { const bx = clamp(Math.floor(x / block), 0, bw - 1), by = clamp(Math.floor(y / block), 0, bh - 1); return LIFTS[0] + (LIFTS[1] - LIFTS[0]) * (0.42 * wide(bx, by) + 0.22 * some(bx, by) + 0.36 * clamp(Math.hypot(x - mid[0], y - mid[1]) / widest)); };
   for (let y = 0, i = 0; y < bh; y++) for (let x = 0; x < bw; x++, i += 4) {
     const px = (x + 0.5) * block, py = (y + 0.5) * block, dx = px - mid[0], dy = py - mid[1], d = Math.hypot(dx, dy) + 1e-3, far = d / unit;
-    const g = (0.35 + 1.3 * pull(x, y) * pull2(x, y)) * r.drag, out = (4 + far * 0.022) * g * unit, round = (5 + far * 0.008) * g * unit;
+    const g = 0.35 + 1.3 * pull(x, y) * pull2(x, y), out = (4 + far * 0.022) * g * unit, round = (5 + far * 0.008) * g * unit;
     blocks[i] = (dx / d) * out - (dy / d) * round;
     blocks[i + 1] = (dy / d) * out + (dx / d) * round;
     blocks[i + 2] = leaves(px, py);
     blocks[i + 3] = fall(x, y) > 0.62 ? 0.6 : 0;
   }
   /* ---- the squares of the new page: whole clusters first, the odd ones last; each splits by itself */
-  const dot = dotSize(h, r.cell), gw = Math.ceil(w / (dot * 8)), gh = Math.ceil(h / (dot * 8)), cw = gw * 8, ch = gh * 8, cells = new Float32Array(cw * ch * 4);
+  const dot = dotSize(h), gw = Math.ceil(w / (dot * 8)), gh = Math.ceil(h / (dot * 8)), cw = gw * 8, ch = gh * 8, cells = new Float32Array(cw * ch * 4);
   const large = patches(gw, gh, 5, salt(11)), group = patches(gw, gh, 2, salt(12)), own = patches(gw, gh, 1, salt(13)), odd = patches(gw, gh, 1, salt(14));
   const two = patches(cw, ch, 4, salt(15)), three = patches(cw, ch, 2, salt(16)), four = patches(cw, ch, 1, salt(17)), order = new Float32Array(gw * gh);
   let lo = Infinity, hi = -Infinity;
   for (let y = 0, i = 0; y < gh; y++) for (let x = 0; x < gw; x++, i++) { const o = (order[i] = 0.55 * large(x, y) + 0.33 * group(x, y) + 0.12 * own(x, y)); lo = Math.min(lo, o); hi = Math.max(hi, o); }
   for (let y = 0, i = 0; y < ch; y++) for (let x = 0; x < cw; x++, i += 4) {
     const gx = x >> 3, gy = y >> 3, u = (order[gy * gw + gx] - lo) / (hi - lo || 1), lost = odd(gx, gy) < 0.06;
-    const t = lost ? r.by + 0.05 + 0.13 * own(gx, gy) : LANDS + (r.by - LANDS) * u, span = Math.min((lost ? 0.36 : 0.52) * r.hold, RESTS - LAST_LOOK - t);
+    const t = lost ? MIX.by + 0.05 + 0.13 * own(gx, gy) : LANDS + (MIX.by - LANDS) * u, span = Math.min(lost ? MIX.late : MIX.splits, RESTS - LAST_LOOK - t);
     const a = span * (0.16 + 0.24 * two(x, y)), b = a + span * (0.12 + 0.2 * three(x, y));
     cells[i] = t; cells[i + 1] = t + a; cells[i + 2] = t + b; cells[i + 3] = t + b + span * (0.08 + 0.18 * four(x, y));
   }
   /* ---- the splats: one for every square of the coarser two kinds, and for as many of the finer as the machine is given */
-  const dice = mulberry32(salt(21)), full = Math.max(64, Math.round(most * r.share)), to: [x: number, y: number, half: number, lands: number][] = [];
+  const dice = mulberry32(salt(21)), full = Math.max(64, Math.round(most)), to: [x: number, y: number, half: number, lands: number][] = [];
   for (let level = 0; level < 4 && to.length < full; level++) {
     const c = 8 >> level, across = cw / c, all = across * (ch / c), room = full - to.length, keep = Math.min(1, room / all);
     for (let i = 0; i < all && to.length < full; i++) {
@@ -111,15 +104,15 @@ export function moshPlan(w: number, h: number, most: number, r: Recipe, seed = 1
     for (let k = 0; k < rings; k++) out.push(ids.slice(Math.floor((k * n) / rings), Math.floor(((k + 1) * n) / rings)).sort((a, b) => at[a][1] - at[b][1]));
     return out;
   };
-  const A = ranked(from), B = ranked(to), plan = new Float32Array(n * EACH), made = new Float32Array(gw * gh * 4), radius = 1.62 * r.size * Math.sqrt((w * h) / n), TAU = Math.PI * 2;
+  const A = ranked(from), B = ranked(to), plan = new Float32Array(n * EACH), made = new Float32Array(gw * gh * 4), radius = 1.62 * MIX.size * Math.sqrt((w * h) / n), TAU = Math.PI * 2;
   let o = 0;
   for (let k = 0; k < A.length; k++) {
-    const m = A[k].length, turn = TAU * r.swirl * (1.15 - 0.6 * (k / A.length)), shift = Math.round((turn / TAU) * m);
+    const m = A[k].length, turn = TAU * MIX.swirl * (1.15 - 0.6 * (k / A.length)), shift = Math.round((turn / TAU) * m);
     for (let j = 0; j < m; j++, o += EACH) {
       const s = from[A[k][j]], e = to[B[k][(((j + shift) % m) + m) % m]], [, sa] = polar(s), [, ea] = polar(e), way = ea - sa - turn;
-      const near = dice() < r.close, t = e[3], size = 0.72 + 0.9 * dice() ** 2;
+      const near = dice() < MIX.close, t = e[3], size = 0.72 + 0.9 * dice() ** 2;
       if (e[2] === dot * 4) made.set([s[0], s[1], radius * size, 0], (Math.floor(e[1] / (dot * 8)) * gw + Math.floor(e[0] / (dot * 8))) * 4);
-      plan.set([s[0], s[1], e[0], e[1], Math.min(leaves(s[0], s[1]) + 0.06 * dice(), t - AIR), t, radius * size * (near ? 1.5 : 1), e[2], turn + way - Math.round(way / TAU) * TAU, r.deep * (0.25 + 0.75 * dice()), near ? 1.15 + 0.35 * dice() : 0.7 * dice() ** 1.6, dice()], o);
+      plan.set([s[0], s[1], e[0], e[1], Math.min(leaves(s[0], s[1]) + 0.06 * dice(), t - AIR), t, radius * size * (near ? 1.5 : 1), e[2], turn + way - Math.round(way / TAU) * TAU, MIX.deep * (0.25 + 0.75 * dice()), near ? 1.15 + 0.35 * dice() : 0.7 * dice() ** 1.6, dice()], o);
     }
   }
   return { w, h, block, bw, bh, blocks, dot, cw, ch, cells, made, splats: n, plan, mid };
@@ -172,4 +165,3 @@ export function standsAt(p: MoshPlan, x: number, y: number, t: number): 'old' | 
   if (t < c[i]) return 'old';
   return p.dot * (t < c[i + 1] ? 8 : t < c[i + 2] ? 4 : t < c[i + 3] ? 2 : 1);
 }
-export { smooth };

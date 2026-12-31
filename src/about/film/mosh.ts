@@ -4,7 +4,7 @@
  *  without graphics. What has come to rest is left clear: the page itself, alive, shows through it. So the end is no cut: when the last square clears there is nothing
  *  left on the glass. */
 import { openDrawer, type Drawer } from './mosh-draw';
-import { SECS, recipeOf } from './mosh-plan';
+import { SECS } from './mosh-plan';
 import { pictureSize, type Painted } from './paint';
 
 export interface MoshOptions {
@@ -13,8 +13,6 @@ export interface MoshOptions {
   when?: (take: () => void) => void;
 }
 
-// (asked as the film's page is up: at the hand-over the address is CONTACT's)
-const recipe = recipeOf(typeof location === 'undefined' ? '' : location.search);
 let kept: { glass: HTMLCanvasElement; drawer: Drawer } | null = null;
 
 /** The glass, its programs and the plan, made ahead: while the visitor still looks at the last stop. Never throws; a later call for the same window does nothing more. */
@@ -30,7 +28,7 @@ function opened(): typeof kept {
   glass.setAttribute('aria-hidden', 'true');
   // (on <html>, outside the page's zoom, as the loading screen is; over the foot's readouts, 940, under the header, 950)
   glass.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;max-width:none;z-index:945;pointer-events:none';
-  const drawer = openDrawer(glass, recipe);
+  const drawer = openDrawer(glass);
   return drawer && { glass, drawer };
 }
 

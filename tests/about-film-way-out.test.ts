@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endPage, onPageEnd, pageSignal } from '../src/lib/page-end';
-import { DRAG, FIRST, LAST, STILL, blockSize, moshPlan, pace, reach } from '../src/about/film/mosh';
+import { AIR, EACH, FADE, LANDS, LAST_LOOK, LENS, LIFTS, MIX, RESTS, SECS, STANDS, STILL, TEARS, blockSize, depthAt, dotSize, moshPlan, openOrder, pace, reach, standsAt } from '../src/about/film/mosh-plan';
 import { QUICK_KEY, bootMode, leaveQuickNote, takeQuickNote } from '../src/shell/boot-plan';
 
 // THE WAY OUT OF ABOUT'S FILM (owner, 2026-12-30: "When inside the black hole, everything datamosh into the Contact page.
@@ -13,57 +13,100 @@ const SIZES: [number, number][] = [[1920, 1080], [1366, 768], [2560, 1440], [118
 
 afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
 
-describe("the blocks' plan", () => {
-  it('covers the whole picture, a size of block for its height', () => {
-    expect(blockSize(1080)).toBe(16);
-    for (const [w, h] of SIZES) {
-      const b = blockSize(h), p = moshPlan(w, h, b);
-      expect(p.bw * b).toBeGreaterThanOrEqual(w);
-      expect(p.bh * b).toBeGreaterThanOrEqual(h);
-      expect(p.blocks).toHaveLength(p.bw * p.bh * 4);
-      expect(p.blocks.every(Number.isFinite)).toBe(true);
+/** every size of window with every machine's number of splats (mosh-draw.ts) */
+const PLANS = [6000, 12000, 22000].flatMap((n) => SIZES.map(([w, h]) => ({ name: `${n} on ${w}x${h}`, w, h, p: moshPlan(w, h, n) })));
+const splat = (p: { plan: Float32Array }, i: number) => { const [sx, sy, ex, ey, leaves, lands, radius, half, turn, deep, near, own] = p.plan.subarray(i * EACH, (i + 1) * EACH); return { sx, sy, ex, ey, leaves, lands, radius, half, turn, deep, near, own }; };
+
+// (owner, 2026-12-31: "The transition from ABOUT TO Contact should be more of a combination between glitching, datamosh, gaussian splat and pixelated.")
+describe("the break-through's plan", () => {
+  it('its four parts come in their order and each begins before the one before it is over', () => {
+    expect(0).toBeLessThan(LIFTS[0] - FADE); // (the first picture seen is the film's own, whole)
+    expect(LIFTS[0]).toBeLessThan(TEARS); expect(TEARS).toBeLessThanOrEqual(LANDS); expect(LIFTS[1]).toBeLessThan(LANDS);
+    expect(LANDS).toBeLessThan(STANDS); expect(STANDS).toBeLessThan(RESTS); expect(RESTS).toBeLessThan(SECS);
+    expect([SECS, STANDS]).toEqual([2.6, 2.2]); // (the clock the sound keeps too)
+  });
+
+  it('covers the whole picture, a size of block and of square for its height', () => {
+    expect(blockSize(1080)).toBe(16); expect(dotSize(1080)).toBe(8);
+    for (const { name, w, h, p } of PLANS) {
+      expect(p.bw * p.block, name).toBeGreaterThanOrEqual(w); expect(p.bh * p.block, name).toBeGreaterThanOrEqual(h);
+      expect(p.cw * p.dot, name).toBeGreaterThanOrEqual(w); expect(p.ch * p.dot, name).toBeGreaterThanOrEqual(h);
+      expect(p.cw % 8 + p.ch % 8, name).toBe(0);
+      for (const q of [p.blocks, p.cells, p.plan, p.made]) expect(q.every(Number.isFinite), name).toBe(true);
+      expect([p.blocks.length, p.cells.length, p.plan.length], name).toEqual([p.bw * p.bh * 4, p.cw * p.ch * 4, p.splats * EACH]);
     }
   });
 
-  it('every block is refreshed, dragged on, and at rest before the end', () => {
-    for (const [w, h] of SIZES) {
-      const { blocks } = moshPlan(w, h, blockSize(h));
-      for (let i = 2; i < blocks.length; i += 4) {
-        expect(blocks[i]).toBeGreaterThanOrEqual(FIRST - 1e-6);
-        expect(blocks[i]).toBeLessThanOrEqual(LAST + 1e-6);
+  it('every square stands from its time on, splits into finer ones and clears: no place ever goes back, and at the end all is the page', () => {
+    for (const { name, p } of PLANS) {
+      for (let i = 0; i < p.cells.length; i += 4) {
+        const [a, b, c, d] = p.cells.subarray(i, i + 4);
+        if (!(a >= LANDS - 1e-6 && b > a && c > b && d > c && d + LAST_LOOK <= RESTS + 1e-6)) throw new Error(`${name}: ${a} ${b} ${c} ${d}`);
       }
     }
-    expect(FIRST).toBeGreaterThan(0); // (the first picture seen is the film's own, whole)
-    expect(LAST + DRAG).toBeLessThan(1);
+    const { p } = PLANS[0], rank = (v: ReturnType<typeof standsAt>) => (v === 'old' ? 0 : v === 'page' ? 9 : 5 - Math.log2(v / p.dot));
+    for (let n = 0; n < 400; n++) {
+      const x = (n * 7919) % 1920, y = (n * 104729) % 1080;
+      let was = 0;
+      for (let t = 0; t <= SECS; t += 1 / 60) { const now = rank(standsAt(p, x, y, t)); expect(now).toBeGreaterThanOrEqual(was); was = now; }
+      expect(was).toBe(9);
+    }
   });
 
-  it('is the same for the same seed and another for another: nothing in it is left to chance', () => {
-    expect([...moshPlan(960, 540, 16).blocks]).toEqual([...moshPlan(960, 540, 16).blocks]);
-    expect([...moshPlan(960, 540, 16, 1).blocks]).not.toEqual([...moshPlan(960, 540, 16, 2).blocks]);
-    expect(read('src/about/film/mosh.ts')).not.toContain('Math.random');
+  it('under the splats there is always something whole, and the bare page never before its time', () => {
+    for (const { name, w, h, p } of PLANS) for (let t = 0; t <= SECS; t += 0.05) for (let n = 0; n < 60; n++) {
+      const now = standsAt(p, (n * 7919) % w, (n * 104729) % h, t);
+      if (t < LANDS) expect(now, `${name} ${t}`).toBe('old');
+      if (now === 'page') expect(t, name).toBeGreaterThan(LANDS + LAST_LOOK);
+      if (t >= RESTS) expect(now, `${name} ${t}`).toBe('page');
+    }
   });
 
-  it('comes in by whole clusters first and by odd blocks last', () => {
-    const { bw, bh, blocks } = moshPlan(1920, 1080, 16), at = (x: number, y: number) => blocks[(y * bw + x) * 4 + 2];
-    /** of the blocks refreshed in a span, the share whose four neighbours are refreshed at nearly the same time */
-    const together = (from: number, to: number): number => {
-      let n = 0, sum = 0;
-      for (let y = 1; y < bh - 1; y++) for (let x = 1; x < bw - 1; x++) {
-        const t = at(x, y);
-        if (t < from || t >= to) continue;
-        n++;
-        sum += [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)].filter((u) => Math.abs(u - t) < 0.09).length / 4;
-      }
-      expect(n, `${from} to ${to}`).toBeGreaterThan(50);
-      return sum / n;
-    };
-    const span = LAST - FIRST, early = together(FIRST, FIRST + span * 0.5), late = together(FIRST + span * 0.86, LAST + 0.01);
-    expect(early).toBeGreaterThan(0.6);
-    expect(late).toBeLessThan(early * 0.75);
+  it('CONTACT can be read when the sound says so: nearly all of it clear or in its finest squares', () => {
+    for (const { name, p } of PLANS) {
+      let fine = 0;
+      for (let i = 3; i < p.cells.length; i += 4) if (p.cells[i] <= STANDS) fine++;
+      expect(fine / (p.cells.length / 4), name).toBeGreaterThan(0.93);
+    }
+  });
+
+  it('whole clusters land first and the odd ones last', () => {
+    {
+      const p = moshPlan(1920, 1080, 6000), gw = p.cw / 8, gh = p.ch / 8, at = (x: number, y: number) => p.cells[(y * 8 * p.cw + x * 8) * 4];
+      let near = 0, any = 0, n = 0, late = 0;
+      for (let y = 0; y < gh; y++) for (let x = 0; x < gw - 1; x++) { near += Math.abs(at(x, y) - at(x + 1, y)); any += Math.abs(at(x, y) - at((x * 7 + 3) % gw, (y * 5 + 2) % gh)); n++; if (at(x, y) > MIX.by) late++; }
+      expect(near / n).toBeLessThan((any / n) * 0.8);
+      expect(late / n).toBeGreaterThan(0.01); expect(late / n).toBeLessThan(0.12);
+    }
+  });
+
+  it('a splat comes from its own place in the picture, is long enough in the air, and ends as exactly the square that stands there then', () => {
+    for (const { name, w, h, p } of PLANS) for (let i = 0; i < p.splats; i += 7) {
+      const s = splat(p, i);
+      expect(s.sx >= 0 && s.sx <= w && s.sy >= 0 && s.sy <= h, name).toBe(true);
+      expect(s.leaves, name).toBeGreaterThanOrEqual(LIFTS[0] - 1e-6); expect(s.lands - s.leaves, name).toBeGreaterThanOrEqual(AIR - 1e-6);
+      const x = Math.floor(s.ex / p.dot), y = Math.floor(s.ey / p.dot), level = 3 - Math.round(Math.log2((s.half * 2) / p.dot));
+      expect(s.lands, name).toBe(p.cells[(y * p.cw + x) * 4 + level]);
+      // (its middle is that square's middle, and its way round ends there)
+      expect(((s.ex / s.half - 1) / 2) % 1, name).toBeCloseTo(0, 3);
+      const to = Math.atan2(s.ey - p.mid[1], s.ex - p.mid[0]), is = Math.atan2(s.sy - p.mid[1], s.sx - p.mid[0]) + s.turn;
+      expect(Math.hypot(Math.cos(to) - Math.cos(is), Math.sin(to) - Math.sin(is)), name).toBeLessThan(1e-3);
+    }
+  });
+
+  it('every coarse square is made of a splat of its own, and knows its colour', () => {
+    for (const { name, w, h, p } of PLANS) for (let y = 0; y * p.dot * 8 < h; y++) for (let x = 0; x * p.dot * 8 < w; x++) expect(p.made[(y * (p.cw / 8) + x) * 4 + 2], `${name} ${x} ${y}`).toBeGreaterThan(0);
+  });
+
+  it('is the same every time: nothing in it is left to chance', () => {
+    const one = () => moshPlan(960, 540, 3000);
+    expect([...one().plan]).toEqual([...one().plan]);
+    expect([...moshPlan(960, 540, 3000, 1).plan]).not.toEqual([...moshPlan(960, 540, 3000, 2).plan]);
+    for (const f of ['mosh', 'mosh-plan', 'mosh-draw', 'breaks']) expect(read(`src/about/film/${f}.ts`)).not.toContain('Math.random');
   });
 
   it('pulls whole patches as one, outward from the middle', () => {
-    const { bw, bh, blocks } = moshPlan(1920, 1080, 16);
+    const { bw, bh, blocks } = moshPlan(1920, 1080, 6000);
     let out = 0, alike = 0, n = 0;
     for (let y = 0; y < bh; y++) for (let x = 0; x < bw - 1; x++) {
       const i = (y * bw + x) * 4, vx = blocks[i], vy = blocks[i + 1];
@@ -76,22 +119,45 @@ describe("the blocks' plan", () => {
   });
 });
 
-describe('the movement', () => {
+describe('the splats lie over one another by depth', () => {
+  const p = moshPlan(1920, 1080, 12000), order = openOrder(p), ids = new Uint32Array(p.splats);
+  it('the farthest first, each once, and only those in the air', () => {
+    for (const t of [0.3, 0.6, 1, 1.4, 1.8, 2.2, SECS]) {
+      const n = order.of(t, ids), seen = new Set(ids.subarray(0, n));
+      expect(seen.size).toBe(n);
+      let was = -Infinity, up = 0;
+      for (let k = 0; k < n; k++) { const s = splat(p, ids[k]), z = depthAt(Math.min(1, Math.max(0, (t - s.leaves) / (s.lands - s.leaves))), s.deep, s.near); expect(z).toBeGreaterThan(was - 0.01); was = Math.max(was, z); }
+      for (let i = 0; i < p.splats; i++) { const s = splat(p, i); if (t >= s.leaves - FADE && t < s.lands) up++; }
+      expect(up).toBe(n);
+    }
+    expect(order.of(0.2, ids)).toBe(0); expect(order.of(RESTS, ids)).toBe(0);
+  });
+  it('they dive first and come out after, and none goes through the lens', () => {
+    for (let i = 0; i < p.splats; i += 5) {
+      const s = splat(p, i);
+      expect(depthAt(0, s.deep, s.near)).toBeCloseTo(0, 9); expect(depthAt(1, s.deep, s.near)).toBeCloseTo(0, 9);
+      expect(depthAt(0.3, s.deep, s.near)).toBeLessThan(0);
+      for (let u = 0; u <= 1; u += 0.02) expect(depthAt(u, s.deep, s.near)).toBeLessThan(LENS * 0.8);
+    }
+  });
+});
+
+describe('the drag', () => {
   it('starts at full speed and dies away to nothing, never turning back', () => {
     expect(pace(0)).toBe(1);
     let was = 1;
-    for (let t = 0.01; t <= 1.001; t += 0.01) { const v = pace(t); expect(v).toBeLessThanOrEqual(was); expect(v).toBeGreaterThanOrEqual(0); was = v; }
-    for (const t of [STILL, 0.97, 1, 2]) expect(pace(t)).toBe(0);
+    for (let t = 0.01; t <= SECS; t += 0.01) { const v = pace(t); expect(v).toBeLessThanOrEqual(was); expect(v).toBeGreaterThanOrEqual(0); was = v; }
+    for (const t of [STILL, 2, SECS]) expect(pace(t)).toBe(0);
   });
 
   it('the way gone is that speed summed: at 0 none, from STILL on no more', () => {
     expect(reach(0)).toBe(0);
-    expect(reach(1)).toBe(reach(STILL));
+    expect(reach(SECS)).toBe(reach(STILL));
     let sum = 0;
-    const k = reach(STILL) / 0.5 / STILL, N = 4000;
-    for (let i = 0; i < N; i++) sum += (pace(((i + 0.5) / N) * STILL) * STILL) / N;
-    expect(sum * k).toBeCloseTo(reach(STILL), 2);
-    expect(reach(0.3)).toBeGreaterThan(reach(STILL) * 0.5); // (most of it early, while the old picture is there to drag)
+    const N = 4000;
+    for (let i = 0; i < N; i++) sum += pace(((i + 0.5) / N) * STILL) / N;
+    expect(sum * 2 * reach(STILL)).toBeCloseTo(reach(STILL), 2);
+    expect(reach(0.3 * STILL)).toBeGreaterThan(reach(STILL) * 0.5); // (most of it early, while the old picture is there to drag)
   });
 });
 

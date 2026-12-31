@@ -3,7 +3,7 @@
  *  It is opened and its programs are made while the visitor still looks at the last stop, so that nothing of it is made in the flight; its pictures are as large as the
  *  screen and are asked for only when it plays. */
 import { quality } from '../../lib/quality';
-import { EACH, STEPS, STILL, moshPlan, openOrder, reach, type MoshPlan, type Order, type Recipe } from './mosh-plan';
+import { EACH, STEPS, STILL, moshPlan, openOrder, reach, type MoshPlan, type Order } from './mosh-plan';
 import { FULL, GROUND, SPLATF, SPLATV, STEP, TAKE } from './mosh-shaders';
 
 /** By the site's tier (lite, balanced, full): the most px of the glass (a larger screen's picture is drawn a little coarser), and the most splats. */
@@ -23,7 +23,7 @@ export interface Drawer {
   free(): void;
 }
 
-export function openDrawer(glass: HTMLCanvasElement, recipe: Recipe): Drawer | null {
+export function openDrawer(glass: HTMLCanvasElement): Drawer | null {
   glass.width = glass.height = 1;
   const made = glass.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
   if (!made) return null;
@@ -83,7 +83,7 @@ export function openDrawer(glass: HTMLCanvasElement, recipe: Recipe): Drawer | n
   function plan(width: number, height: number): void {
     const s = Math.min(1, Math.sqrt(PX[tier] / (width * height))), w = Math.max(1, Math.round(width * s)), h = Math.max(1, Math.round(height * s));
     if (p && p.w === w && p.h === h) return;
-    p = moshPlan(w, h, SPLATS[tier], recipe);
+    p = moshPlan(w, h, SPLATS[tier]);
     order = openOrder(p);
     ids = new Uint32Array(p.splats);
     gl.bindBuffer(gl.ARRAY_BUFFER, idsAt);
@@ -126,7 +126,7 @@ export function openDrawer(glass: HTMLCanvasElement, recipe: Recipe): Drawer | n
       plan(width, height);
       const q = p!;
       W = glass.width = q.w; H = glass.height = q.h;
-      for (const n of Object.keys(programs) as Name[]) { gl.useProgram(programs[n]); gl.uniform2f(names[n]('uSize'), W, H); gl.uniform2f(names[n]('uMid'), q.mid[0], q.mid[1]); gl.uniform1f(names[n]('uBlock'), q.block); gl.uniform1f(names[n]('uDot'), q.dot); gl.uniform1f(names[n]('uTear'), recipe.tear); gl.uniform1f(names[n]('uStretch'), recipe.stretch); gl.uniform1f(names[n]('uPixels'), recipe.pixels); }
+      for (const n of Object.keys(programs) as Name[]) { gl.useProgram(programs[n]); gl.uniform2f(names[n]('uSize'), W, H); gl.uniform2f(names[n]('uMid'), q.mid[0], q.mid[1]); gl.uniform1f(names[n]('uBlock'), q.block); gl.uniform1f(names[n]('uDot'), q.dot); }
       if (held.uIs) { gl.deleteTexture(held.uIs); delete held.uIs; }
       pictures = [0, 1].map(() => {
         const x = gl.createTexture()!, f = gl.createFramebuffer()!;

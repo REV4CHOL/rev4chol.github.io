@@ -1,5 +1,5 @@
 /** THE BREAK-THROUGH IN GLSL (mosh-plan.ts says what and when, mosh-draw.ts draws it): the feedback that drags the old picture, what lies under the splats, and the splats. */
-import { FADE, LANDS, LAST_LOOK, LENS, LIFTS, TEARS } from './mosh-plan';
+import { FADE, LAST_LOOK, LENS, MIX, TEARS } from './mosh-plan';
 
 const f = (n: number): string => n.toFixed(4);
 
@@ -8,15 +8,15 @@ void main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID =
 
 const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D uIs, uTo, uBlocks, uCells, uSnap, uMade; uniform vec2 uSize, uMid; uniform float uBlock, uDot, uT, uTear;
+uniform sampler2D uIs, uTo, uBlocks, uCells, uSnap, uMade; uniform vec2 uSize, uMid; uniform float uBlock, uDot, uT;
 float dice(vec2 p, float s) { p = fract(p * vec2(.1031, .1130) + s * .0173); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }`;
 
 /** THE TEARING: whole rows slip to a side, on a video's own clock of 24 steps a second; how far (px) at a height of the picture, and how far red and blue part there.
  *  The splats that still lie in the picture slip with it. */
 const SLIPS = `
 vec2 slips(float y) {
-  float left = 1. - smoothstep(.5, ${f(TEARS)}, uT); if (left <= 0. || uTear <= 0.) return vec2(0.);
-  float tick = floor(uT * 24.), u = uSize.y / 1080., band = floor(y / (u * 118.) + dice(vec2(tick, 1.), 5.)), row = floor(y / (u * 12.)), k = uTear * left * (.35 + .65 * dice(vec2(floor(tick / 2.), 2.), 9.));
+  float left = 1. - smoothstep(.5, ${f(TEARS)}, uT); if (left <= 0.) return vec2(0.);
+  float tick = floor(uT * 24.), u = uSize.y / 1080., band = floor(y / (u * 118.) + dice(vec2(tick, 1.), 5.)), row = floor(y / (u * 12.)), k = left * (.35 + .65 * dice(vec2(floor(tick / 2.), 2.), 9.));
   float a = dice(vec2(band, floor(tick / 3.)), 3.), b = dice(vec2(row, floor(tick / 2.)), 4.), d = 0.;
   if (a > .58) d += (a - .79) * 1.9 * 150.;
   if (b > .82) d += (dice(vec2(row, tick), 6.) - .5) * 210.;
@@ -70,7 +70,7 @@ void main() {
  *  spread it has by itself and the way it goes while the picture is taken are added as such spreads are (a sum of two covariances), and the ellipse is that sum's own
  *  two axes. At the end of its way it is a square of the page's grid, exactly. */
 export const SPLATV = `${HEAD}${SLIPS}${SQUARE}
-uniform sampler2D uPlan; uniform float uStretch, uPixels;
+uniform sampler2D uPlan;
 layout(location = 0) in uint aId; out vec2 vQ; out vec4 vC; flat out float vHard;
 float bump(float u, float a, float b) { float s = sin(3.14159265 * clamp((u - a) / (b - a), 0., 1.)); return s * s; }
 float ease(float u) { u = clamp(u, 0., 1.); return u * u * u * (u * (u * 6. - 15.) + 10.); }
@@ -81,12 +81,12 @@ vec3 way(float u) {
 }
 void main() {
   int i = int(aId) * 3, W = textureSize(uPlan, 0).x; A = texelFetch(uPlan, ivec2(i % W, i / W), 0); B = texelFetch(uPlan, ivec2((i + 1) % W, i / W), 0); C = texelFetch(uPlan, ivec2((i + 2) % W, i / W), 0);
-  float u = (uT - B.x) / (B.y - B.x), up = fract(C.w * 13.7) < uPixels ? smoothstep(.02, .16, u) : 0., lands = max(up, smoothstep(.70, .86, u)), sharp = max(up, smoothstep(.82, .97, u)), v = clamp(u, .015, .985);
+  float u = (uT - B.x) / (B.y - B.x), up = fract(C.w * 13.7) < ${f(MIX.pixels)} ? smoothstep(.02, .16, u) : 0., lands = max(up, smoothstep(.70, .86, u)), sharp = max(up, smoothstep(.82, .97, u)), v = clamp(u, .015, .985);
   vec3 p = way(clamp(u, 0., 1.)); p.x += slips(p.y).x * (1. - smoothstep(0., .2, u));
   // (its own shape: longer than wide, at any slant)
   float own = 6.2831853 * fract(C.w * 7.31), R = B.z * p.z, thin = mix(.55, .95, fract(C.w * 3.7)); vec2 l = vec2(cos(own), sin(own)) * R / thin, n = vec2(-sin(own), cos(own)) * R * thin;
   // (and what its way adds in a 48th of a second)
-  vec2 m = (way(v + .012).xy - way(v - .012).xy) / (.024 * (B.y - B.x)) * uStretch * .5 / 48. * (1. - lands); float far = length(m), cap = uSize.y * .13; if (far > cap) m *= cap / far;
+  vec2 m = (way(v + .012).xy - way(v - .012).xy) / (.024 * (B.y - B.x)) * ${f(MIX.stretch * 0.5 / 48)} * (1. - lands); float far = length(m), cap = uSize.y * .13; if (far > cap) m *= cap / far;
   mat2 S = mat2(l.x * l.x + n.x * n.x + m.x * m.x, l.x * l.y + n.x * n.y + m.x * m.y, 0., l.y * l.y + n.y * n.y + m.y * m.y); float half_ = (S[0][0] + S[1][1]) * .5, d = sqrt(max(0., half_ * half_ - (S[0][0] * S[1][1] - S[0][1] * S[0][1])));
   float big = sqrt(half_ + d), small = sqrt(max(half_ - d, .25)); vec2 along = abs(S[0][1]) > 1e-4 ? normalize(vec2(half_ + d - S[1][1], S[0][1])) : S[0][0] >= S[1][1] ? vec2(1., 0.) : vec2(0., 1.); if (along.x < 0.) along = -along;
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1., side = vec2(mix(min(B.z * .62, uDot * 3.) * p.z, B.w, smoothstep(.72, .97, u)), 0.), X = mix(along * big, side, lands), Y = mix(vec2(-along.y, along.x) * small, side.yx, lands), at = p.xy + X * q.x + Y * q.y;
@@ -101,5 +101,3 @@ void main() {
 export const SPLATF = `#version 300 es
 precision highp float; in vec2 vQ; in vec4 vC; flat in float vHard; out vec4 o;
 void main() { float d = dot(vQ, vQ), a = vC.a * mix(max(0., (exp(-d * 2.6) - .0743) / .9257) * step(d, 1.), 1., vHard); o = vec4(vC.rgb * a, a); }`;
-/** (told apart for the tests: the first splat may leave only after the first picture has been seen whole, and nothing lands before its time) */
-export const WHEN = { lifts: LIFTS[0], lands: LANDS } as const;
