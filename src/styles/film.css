@@ -284,11 +284,11 @@ html.rvl-film body:has(.film.is-leaving) .nav::after { animation: f-veil-own 5.1
 .f-list ul { margin: 0; padding: 0; list-style: none; }
 .f-list { font: 600 14.4px/1.62 var(--f-micro); letter-spacing: 0.02em; text-transform: uppercase; white-space: nowrap; }
 /* (the hand alone stands over the words, not on the row, which has the whole width) */
+/* (all ten stops in one row from edge to edge, each as wide as there is room for (framing.ts, rowOf). The machine house stays in its shed: the stop before is one press away on the row itself) */
 /* narrow: touch */
 @media (pointer: coarse) and (orientation: portrait) {
   html.rvl-rim .f-cue:not(.is-said) { right: 14px; bottom: calc(var(--f-foot) + var(--f-said, 0px) + 6px); }
   html.rvl-rim .f-signal::after { height: max(calc(var(--dot, 4px) * 34), 30px); }
-  /* (all ten stops in one row from edge to edge, each as wide as there is room for (framing.ts, rowOf). The machine house stays in its shed: the stop before is one press away on the row itself) */
   html.rvl-rim .film { --f-car: var(--f-row-press, 36px); --f-house: 0px; --f-row: calc(10 * var(--f-car)); }
   html.rvl-rim .f-trail { --d: var(--f-row-dot, 1.5px); left: var(--f-row-left, 8px); }
   html.rvl-rim .f-trail::before { width: 100%; -webkit-mask: none; mask: none; }
