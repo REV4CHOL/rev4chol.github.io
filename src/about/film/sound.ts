@@ -1,7 +1,7 @@
 /** THE FILM HEARD (owner, 2026-12-30: "this entire about section to have cinematic SFX Hollywood sound design, environmental too").
  *  The page says what happens (it sets off, it stands, a line of words comes, the hand presses), the stage says where everything
- *  is (heard.ts); how it is mixed is sound-mix.ts's and what plays it sound-desk.ts's. Here: when it is fetched, when it may sound, and that all of
- *  it is let go.
+ *  is (heard.ts); how it is mixed is sound-mix.ts's, where each thing stands sound-space.ts's, and what plays it sound-desk.ts's. Here: when it is
+ *  fetched, when it may sound, and that all of it is let go.
  *  - Nothing is fetched before the film stands and the page is idle, nothing for a visitor who saves data, nothing with SFX off.
  *  - It leaves through the site's own bus (lib/sound.ts), which wakes at the visitor's first click or key; the film comes up out of nothing over
  *    1.5 s then. SFX off is a fade, and a hidden tab costs nothing.
@@ -13,6 +13,7 @@ import type { Heard } from './heard';
 import { Desk } from './sound-desk';
 import { SET, SOUNDS } from './sound-map';
 import { FLIGHT, heldAt, mayLoad, nextFor, rateFor, SHORTEST, type Cue, type Loop } from './sound-mix';
+import { makeSpace, PIECES, RINGS } from './sound-space';
 
 export interface FilmSound {
   /** whether the film is heard now: the page's own clicks are not needed then */
@@ -33,8 +34,9 @@ export interface FilmSound {
 }
 
 const FROM = '/content/film/sound/';
-/** how often the mix follows the picture, ms; and how often it only looks whether SFX is on again */
-const TICK = 66, LOOK = 300;
+/** how often the mix follows the picture, ms, and how often while the camera travels: things go by us then; and how often it only looks whether SFX is on
+ *  again */
+const TICK = 66, FAST = 33, LOOK = 300;
 /** hidden, or switched off, this long it lets the unpacked sound go, ms */
 const LONG_OFF = 90000;
 /** the way into CONTACT has this long after ABOUT's end to say `mosh`, s */
@@ -57,7 +59,9 @@ export function openSound(heard: () => Heard, { calm, light = false }: { calm: b
   /** a move or the press that came before the sound was awake: heard from where it is by then */
   let sent: { from: number; to: number; at: number; secs: number } | null = null, pressed = 0;
   let awoke = false;
-  const weak = light || quality.tier() === 0;
+  /** A TABLET unpacks one step coarser, to be small; but it has the two ears and the open space (the owner listens on one, with headphones). Only a machine
+   *  the site calls weak goes without them. */
+  const plain = quality.tier() === 0, coarse = light || plain;
   const life = new AbortController(), bytes = new Map<string, ArrayBuffer>(), buffers = new Map<Loop | Cue, AudioBuffer>(), failed = new Set<string>();
   const secs = (): number => performance.now() / 1000;
   const asks = () => ({ sfx: sound.enabled, hidden: hushed || away || document.hidden || secs() < goes, saves: saves() });
@@ -89,7 +93,7 @@ export function openSound(heard: () => Heard, { calm, light = false }: { calm: b
           if (travels() && !FLIGHT.includes(next)) return; // (arrive() goes on with it; the flight's own cannot wait: they are asked for first on the way to the signal)
           if (ended || away) return;
           // (unpacked at the rate its content needs, without a loudspeaker: it is ready before the first click. It eats what it is given)
-          const rate = rateFor(SOUNDS[next]!.rate, weak);
+          const rate = rateFor(SOUNDS[next]!.rate, coarse);
           let bench = benches.get(rate);
           if (!bench) benches.set(rate, (bench = new OfflineAudioContext(2, 1, rate)));
           const buffer = await bench.decodeAudioData(raw.slice(0));
@@ -105,10 +109,26 @@ export function openSound(heard: () => Heard, { calm, light = false }: { calm: b
     })().finally(() => { loading = false; });
   }
   const settled = (n: Loop | Cue): boolean => !SOUNDS[n] || failed.has(n) || buffers.has(n);
-  const wanted = (): Loop | Cue | null => nextFor(read?.().place ?? to, to, weak, settled);
+  const wanted = (): Loop | Cue | null => nextFor(read?.().place ?? to, to, coarse, settled, plain);
   /** What cannot be heard from here is let go: a room two stops away. */
   function tidy(at: number): void {
     for (const n of buffers.keys()) if (!heldAt(n, at, to) && (!desk || desk.take(n))) buffers.delete(n);
+  }
+
+  /** THE OPEN SPACE'S ANSWER is made here, 1.8 MB of numbers: a slice at a time in moments the page has free, none while the camera travels. Until it is
+   *  there the film sounds without it. */
+  function openSpace(to: Desk, ctx: AudioContext): void {
+    if (!to.wantsSpace) return;
+    let answer: AudioBuffer | null = null, run: ReturnType<typeof makeSpace> | null = null, k = 0;
+    const step = (): void => {
+      if (ended || desk !== to) return;
+      if (travels() || pressed) { setTimeout(() => spare(step), 500); return; }
+      answer ??= ctx.createBuffer(2, Math.ceil(RINGS * ctx.sampleRate), ctx.sampleRate);
+      run ??= makeSpace(answer.getChannelData(0), answer.getChannelData(1), ctx.sampleRate);
+      if (run.next().done) to.opens(answer, k++);
+      if (k < PIECES) spare(step);
+    };
+    setTimeout(() => spare(step), 700);
   }
 
   /* ---------------------------------------------------------------- the clock */
@@ -129,10 +149,11 @@ export function openSound(heard: () => Heard, { calm, light = false }: { calm: b
     if (secs() < goes) return;
     const bus = sound.bus();
     if (!bus) { rest(0.1); beat(TICK); if (++ticks % 15 === 0) load(); return; } // (asleep: the first click or key wakes the site's sound)
-    beat(TICK);
+    beat(travels() || pressed ? FAST : TICK);
     const h = read!();
     if (!desk) {
-      desk = new Desk(bus.ctx, bus.out, SOUNDS, calm);
+      desk = new Desk(bus.ctx, bus.out, SOUNDS, { calm, plain });
+      openSpace(desk, bus.ctx);
       for (const [n, b] of buffers) desk.give(n, b);
     }
     if (!self.awake) {

@@ -62,17 +62,26 @@ export const swell = (q: Block, fronts: Float32Array): number => (q.mass ? SWELL
 export const CORE: V3 = [-66, 190, 20], SPEED = 150, FADES = 1.35, SWELL = 0.035;
 /** how many are told to the shader at once, and how often one sets out, about */
 export const FRONTS = 4;
-const EVERY = 6.6, ECHO = 0.85;
+const EVERY = 6.6, ECHO = 0.85, WEAKER = 0.65;
 const hash = (n: number): number => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 const sets = (k: number): number => (k + 0.5 * hash(k)) * EVERY, might = (k: number): number => 0.6 + 0.4 * hash(k + 71);
-/** how many have set out by now: the sound's own cue */
+/** how many have set out by now */
 export const pulses = (t: number): number => { const k = Math.floor(t / EVERY); return k + (sets(k) <= t ? 1 : 0); };
 /** The last fronts, the newest first: how long each has run, s, and its might. Every third has an echo close behind it. */
 export function frontsAt(t: number, to: Float32Array): void {
   to.fill(0);
   let n = 0;
   const put = (at: number, s: number): void => { if (n < FRONTS && t >= at) { to[n * 2] = t - at; to[n * 2 + 1] = s; n++; } };
-  for (let k = pulses(t) - 1; k >= -2 && n < FRONTS; k--) { if (Math.abs(k) % 3 === 1) put(sets(k) + ECHO, might(k) * 0.65); put(sets(k), might(k)); }
+  for (let k = pulses(t) - 1; k >= -2 && n < FRONTS; k--) { if (Math.abs(k) % 3 === 1) put(sets(k) + ECHO, might(k) * WEAKER); put(sets(k), might(k)); }
+}
+/** THE SOUND HAS TO KNOW BEFORE THEY SET OUT (it charges for a second first): the first front after `t`, an echo being one too. When, and its might, written
+ *  into `to`. */
+export function nextFront(t: number, to: { at: number; might: number }): number {
+  to.at = Infinity;
+  for (let k = Math.floor(t / EVERY) - 1; to.at === Infinity; k++) {
+    if (sets(k) > t) { to.at = sets(k); to.might = might(k); } else if (Math.abs(k) % 3 === 1 && sets(k) + ECHO > t) { to.at = sets(k) + ECHO; to.might = might(k) * WEAKER; }
+  }
+  return to.at;
 }
 /** how much of them is at a place so far from the core, 0..1 and a little over (GODV says the same) */
 export function energy(far: number, fronts: Float32Array): number {
@@ -123,6 +132,19 @@ function onRing(a: number, to: number[]): number[] {
   return to;
 }
 
+/** How far round and how far down his head is when his eyes draw it to `d`, degrees. */
+const aim = (d: ArrayLike<number>): [number, number] => { const on = dot(d, AHEAD); return [TURNS * Math.tanh(Math.atan2(dot(d, ALONG), Math.max(0.05, on)) / 0.9), NODS * Math.tanh(Math.asin(Math.max(-1, Math.min(1, dot(d, UP)))) / 0.7)]; };
+/** the metal half of his head comes this much after the other, s; how fast a turn of his is called his fastest, degrees a second */
+const AFTER = 0.35, FASTEST = 5;
+const fast = (now: readonly number[], was: readonly number[]): number => Math.min(1, Math.hypot(now[0] - was[0], now[1] - was[1]) / AFTER / FASTEST);
+/** 0..1 how fast his head turns at any moment: the sound looks ahead with it */
+export const turningAt = (t: number, look: (t: number) => ArrayLike<number>): number => fast(aim(look(t)), aim(look(t - AFTER)));
+/** The raised arm about its shoulder and the hand about its wrist, two ways each, degrees. */
+export const armAt = (t: number): readonly [number, number] => [1.5 * wave(t, 23), 1.3 * wave(t, 31, 0.3)], handAt = (t: number): readonly [number, number] => [4 * wave(t, 17, 0.1), 3 * wave(t, 27, 0.6)];
+/** His fingers stay open for a while, close slowly over the eye in his palm, and open again: once in so many s, one after the other. 0 open .. 1 shut. */
+export const GRIP = 19, LATE: Readonly<Record<string, number>> = { finger0: 0, finger1: 0.085, finger2: 0.17, finger3: 0.255, thumb: 0.62 };
+export const shutAt = (t: number, late: number): number => Math.pow(0.5 - 0.5 * Math.cos((t / GRIP - late) * 2 * Math.PI), 2.2);
+
 export interface Rig {
   /** a move for each of his bones, by `names` */ readonly moves: readonly Move[];
   readonly fronts: Float32Array;
@@ -133,8 +155,6 @@ export interface Rig {
 export function openRig(names: readonly string[], mids: readonly (readonly number[])[]): Rig {
   const moves = names.map(still), fronts = new Float32Array(FRONTS * 2), first = names.indexOf('ring'), a = still(), b = still(), arm = still(), palm = still(), night = still(), metal = still(), spot = [0, 0, 0], by = [0, 0, 0];
   let turning = 0;
-  /** How far round and how far down his head is at `t`. */
-  const aim = (d: ArrayLike<number>): [number, number] => { const on = dot(d, AHEAD); return [TURNS * Math.tanh(Math.atan2(dot(d, ALONG), Math.max(0.05, on)) / 0.9), NODS * Math.tanh(Math.asin(Math.max(-1, Math.min(1, dot(d, UP)))) / 0.7)]; };
   const head = (to: Move, [yaw, nod]: readonly [number, number], tilt: number): Move => after(to, turn(a, UP, yaw * DEG, NECK), after(b, turn(b, ALONG, -nod * DEG, NECK), turn(spare, AHEAD, tilt * DEG, NECK)));
   const spare = still();
   return {
@@ -142,13 +162,13 @@ export function openRig(names: readonly string[], mids: readonly (readonly numbe
     get turning() { return turning; },
     pose(t, look, calm) {
       if (calm) fronts.fill(0); else frontsAt(t, fronts);
-      const now = aim(look(t)), was = aim(look(t - 0.35)), tilt = calm ? 0 : 1.4 * wave(t, 41);
-      turning = calm ? 0 : Math.min(1, Math.hypot(now[0] - was[0], now[1] - was[1]) / 0.35 / 5);
+      const now = aim(look(t)), was = aim(look(t - AFTER)), tilt = calm ? 0 : 1.4 * wave(t, 41);
+      turning = calm ? 0 : fast(now, was);
       head(night, now, tilt);
       head(metal, was, tilt * 0.6);
-      const on = calm ? 0 : 1;
-      after(arm, turn(a, AHEAD, on * 1.5 * DEG * wave(t, 23), SHOULDER), turn(b, ALONG, on * 1.3 * DEG * wave(t, 31, 0.3), SHOULDER));
-      after(palm, arm, after(b, turn(a, UP, on * 4 * DEG * wave(t, 17, 0.1), WRIST), turn(b, AHEAD, on * 3 * DEG * wave(t, 27, 0.6), WRIST)));
+      const on = calm ? 0 : 1, raised = armAt(t), hand = handAt(t);
+      after(arm, turn(a, AHEAD, on * DEG * raised[0], SHOULDER), turn(b, ALONG, on * DEG * raised[1], SHOULDER));
+      after(palm, arm, after(b, turn(a, UP, on * DEG * hand[0], WRIST), turn(b, AHEAD, on * DEG * hand[1], WRIST)));
       names.forEach((n, i) => {
         const to = moves[i], p = i * 1.7;
         if (n === 'ring') {
@@ -169,9 +189,7 @@ export function openRig(names: readonly string[], mids: readonly (readonly numbe
         else if (n === 'nightarm') to.set(arm);
         else if (n === 'palm') to.set(palm);
         else if (FINGERS[n]) {
-          const [knuckle, way, most] = FINGERS[n], late = n === 'thumb' ? 0.62 : Number(n.slice(6)) * 0.085;
-          // (they stay open for a while, close slowly over the eye in his palm, and open again)
-          const shut = on * Math.pow(0.5 - 0.5 * Math.cos((t / 19 - late) * 2 * Math.PI), 2.2);
+          const [knuckle, way, most] = FINGERS[n], shut = on * shutAt(t, LATE[n]);
           after(to, palm, turn(b, cross(way, PALM), shut * most * DEG, knuckle));
         }
       });

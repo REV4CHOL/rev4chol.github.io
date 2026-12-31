@@ -1,22 +1,23 @@
-// THE FILM'S SOUND FILES, checked and listed: writes src/about/film/sound-map.ts from the two lists their makers keep beside their recipes.
-//   node scripts/film-sound.mjs <the folder with beds.json and cues.json>      (needs ffmpeg on PATH)
-// It refuses, and writes nothing: a file that is missing or that nobody lists, a set over 3.2 MB, words or dates inside a file
-// (render with `-map_metadata -1 -fflags +bitexact -flags:a +bitexact`), a loop whose points are not inside the file, a list that names two sounds alike.
+// THE FILM'S SOUND FILES, checked and listed: writes src/about/film/sound-map.ts from the lists their makers keep beside their recipes.
+//   node scripts/film-sound.mjs <the folder with beds.json, cues.json, god.json, facts.json and flight.json>      (needs ffmpeg on PATH)
+// The first two are the whole set of 2026-12-30; the three after them came later, each may be missing, and what one of them names wins over the first two.
+// It refuses, and writes nothing: a file that is missing or that nobody lists, a set over 5 MB, words or dates inside a file
+// (render with `-map_metadata -1 -fflags +bitexact -flags:a +bitexact`), a loop whose points are not inside the file, two lists of the same rank that name two sounds alike.
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const MOST = 3.2e6, HERE = 'public/content/film/sound', TO = 'src/about/film/sound-map.ts';
+const MOST = 5e6, HERE = 'public/content/film/sound', TO = 'src/about/film/sound-map.ts';
 const lists = process.argv[2];
-if (!lists) { console.error('node scripts/film-sound.mjs <the folder with beds.json and cues.json>'); process.exit(2); }
+if (!lists) { console.error('node scripts/film-sound.mjs <the folder with beds.json, cues.json, god.json, facts.json and flight.json>'); process.exit(2); }
 const wrong = [];
 
 /* ---- the lists */
-const all = {};
-for (const list of ['beds.json', 'cues.json']) {
-  if (!existsSync(join(lists, list))) { wrong.push(`${list} is not there`); continue; }
-  for (const [name, s] of Object.entries(JSON.parse(readFileSync(join(lists, list), 'utf8')))) { if (all[name]) wrong.push(`${name}: listed twice`); all[name] = s; }
+const all = {}, said = {};
+for (const [list, rank] of [['beds.json', 0], ['cues.json', 0], ['god.json', 1], ['facts.json', 1], ['flight.json', 1]]) {
+  if (!existsSync(join(lists, list))) { if (rank) console.log(`(${list} is not there)`); else wrong.push(`${list} is not there`); continue; }
+  for (const [name, s] of Object.entries(JSON.parse(readFileSync(join(lists, list), 'utf8')))) { if (said[name] === rank) wrong.push(`${name}: listed twice`); all[name] = s; said[name] = rank; }
 }
 
 /* ---- the files */
@@ -63,7 +64,7 @@ for (const [name, s] of Object.entries(all).sort(([a], [b]) => (a < b ? -1 : 1))
   if (s.loop && !(s.loop[0] >= 0.02 && s.loop[1] <= s.secs - 0.02 && s.loop[1] > s.loop[0] + 1)) wrong.push(`${name}: its loop is not inside it`);
   if (!Number.isFinite(s.db) || !Number.isFinite(s.secs)) wrong.push(`${name}: no level or no length`);
   // (several takes: where each begins, and `take` how long one is)
-  const takes = s.takes?.map((t, i) => [t, s.take ?? (s.takes[i + 1] ?? s.secs) - t]), rate = rateOf(above(path, s.db));
+  const takes = s.takes?.map((t, i) => (Array.isArray(t) ? t : [t, s.take ?? (s.takes[i + 1] ?? s.secs) - t])), rate = rateOf(above(path, s.db));
   rows.push({ name, bytes: b.length, rate, unpacked: s.secs * rate * seen.ch * 4, line: `  '${name}': { secs: ${s.secs}, ${s.loop ? `loop: [${s.loop.join(', ')}], ` : ''}db: ${s.db}, hit: ${s.hit ?? 0}, ${takes ? `takes: [${takes.map((t) => `[${t.join(', ')}]`).join(', ')}], ` : ''}rate: ${rate}, ch: ${seen.ch} },` });
 }
 if (bytes > MOST) wrong.push(`all of it is ${(bytes / 1e6).toFixed(2)} MB: more than ${MOST / 1e6}`);

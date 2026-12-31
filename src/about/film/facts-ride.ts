@@ -74,11 +74,15 @@ const CALLED = 0.1;
 /* ---------------------------------------------------------------- lightning, by one clock for all of it */
 /** THE EYE'S PEACE: whatever strikes, strikes by this clock: a line as it lands, then one place at a time, 0.42 s apart at the least: never three
  *  a second. Seconds since the last strike, and its number; -1: none yet. */
-const BEAT = 0.42;
+export const BEAT = 0.42;
+/** from the last landing until the small lightning begins, s */
+export const CALMS = 0.7;
+/** a ring of energy runs out over the disc once in so many s of the train's clock for as long as they stand, from so long after the last landing */
+export const RIPPLE = 5.2, RIPPLES = 0.6;
 export function strikeAt(u: number, many: number, out: { since: number; n: number; line: number }): void {
   let last = -1, n = -1, line = 0;
   for (let l = 0; l < many; l++) if (u >= landsAt(l)) { last = landsAt(l); n = l; line = l; }
-  const calm = landsAt(many - 1) + 0.7;
+  const calm = landsAt(many - 1) + CALMS;
   if (u >= calm) { const b = Math.floor((u - calm) / BEAT); last = calm + b * BEAT; n = many + b; line = Math.floor(lot(n * 3 + 1) * many); if (lot(n) < 0.3) { out.since = -1; out.n = n; out.line = line; return; } }
   out.since = last < 0 ? -1 : u - last; out.n = n; out.line = line;
 }
@@ -122,6 +126,12 @@ export interface Ride {
   stand(there: boolean): void;
   /** Writes where everything is at `t`, the lens now at `eye` (in the space of the stop's). */
   pose(t: number, eye: ArrayLike<number>): void;
+  /** How far his face still has to go until the letters are half-way over his head, radians of the lens; NaN: no leap is coming. The sound of it starts
+   *  before it does. */
+  readonly over: number;
+  /** Writes which way the line that speaks stands from the lens, in the stop's own space: the one that comes next to its place, and the middle of all of
+   *  them once they stand. Says how far out of the hole it is, 0..1. */
+  speaks(out: Float32Array, eye: ArrayLike<number>): number;
   /** a place of a line's own disc: `r` dots from its middle, at `a` */
   rim(out: Float32Array | number[], l: number, r: number, a: number): void;
 }
@@ -305,6 +315,18 @@ export function openRide(lines: readonly RideLine[], glyphs: readonly RideGlyph[
   fit(wide);
   return {
     many, bones, line, small, get up() { return u >= 0; }, get u() { return u; }, get q() { return q; }, fit, sees, step, pose,
+    get over() { return u < 0 || past || centre > 60 * RAD || centre < ends ? NaN : centre - (begins + ends) / 2; },
+    speaks(out, eye) {
+      let l = 0, e = 0; while (l < many && landsAt(l) + 0.3 < u) l++;
+      const all = l >= many; out.fill(0);
+      for (let i = all ? 0 : l; i < (all ? many : l + 1); i++) {
+        if (!lines[i].count || line.e[i] <= 0) continue;
+        const o = (lines[i].first + (lines[i].count >> 1)) * 16, x = bones[o + 3] - eye[0], y = bones[o + 7] - eye[1], z = bones[o + 11] - eye[2], r = Math.hypot(x, y, z) || 1;
+        out[0] += x / r; out[1] += y / r; out[2] += z / r; e = Math.max(e, line.e[i]);
+      }
+      if (!e) out.set(TO_HOLE);
+      return e;
+    },
     stand(there) { u = there ? 1e3 : -1; q = 0; hides = past = false; },
     rim(out, l, r, a) { const c = Math.cos(a) * r * line.k[l], s = Math.sin(a) * r * line.k[l]; for (let i = 0; i < 3; i++) out[i] = line.mid[l * 3 + i] + line.e1[l * 3 + i] * c + line.e2[l * 3 + i] * s; },
   };
