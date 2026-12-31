@@ -6,7 +6,10 @@
  *    dull and low; on the wide stops the wind, the universe, he and the hole lead.
  *  - IT BLOWS UP HERE (owner, 2026-12-30: "the sounds need to have ambiance of the wind too. I bet the wind up here is strong wind, since we are high
  *    up"): the wind is there wherever the lens is outside, gusts over it, more of both as the camera goes; before a room it is heard through the walls.
- *  - The words are read while it plays: everything here only ever turns a sound DOWN from the level its file is made for. */
+ *  - The words are read while it plays: everything here only ever turns a sound DOWN from the level its file is made for.
+ *  - NOTHING LEAPS AT THE EAR AS THE SCENE CHANGES, AND THE TRAIN IS AS LOUD EVERYWHERE AS IN SCENE 3 (owner, 2026-12-31: "THE SFX when changing scenes are too loud and hurt my
+ *    ears / THe train noise is loud too. In scenes like scene 3, the train noise is actually very ok, so we can benchmark on this"): a way was 6 to 11 dB over the scenes on either
+ *    side of it, its own sound, the wind and the wheels all rising at once. */
 import { FACTS_AT } from './facts-ride';
 import { BEAT, type Heard } from './heard';
 import { massAt } from './his-moves';
@@ -30,6 +33,11 @@ export const STANDS: Readonly<Partial<Record<Loop | Cue, Where>>> = {
   aura: 'line', 'line-fly': 'line', 'line-land': 'line', strike: 'line', bolt: 'line', ripple: 'line', leap: 'line', 'line-back': 'line',
   train: 'house', city: 'house', house: 'house', holo: 'house', 'holo-on': 'house', call: 'house', 'knock-a': 'house', 'knock-b': 'house',
 };
+
+/** WHAT CARRIES US, at the most: measured, so that train, city and wheels come to what they are in scene 3 wherever the lens is. */
+const RIDE = { train: 0.5, city: 0.5, house: 0.62, knock: 0.45 } as const;
+/** While the camera travels all that stands somewhere steps back by this much: him, the hole, what carries us. */
+export const TRAVELS = 0.6;
 
 const clamp = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
 const smooth = (v: number): number => { const t = clamp(v); return t * t * (3 - 2 * t); };
@@ -68,8 +76,10 @@ export interface Mix {
   inside: number; outCut: number; led: number;
   /** how much of the wheels' knocks */
   knock: number;
+  /** how much of what stands somewhere, for the camera's going */
+  steps: number;
 }
-export const newMix = (): Mix => ({ gain: new Float32Array(LOOPS.length), inside: 0, outCut: 18000, led: 1, knock: 0 });
+export const newMix = (): Mix => ({ gain: new Float32Array(LOOPS.length), inside: 0, outCut: 18000, led: 1, knock: 0, steps: 1 });
 export const OPEN_HZ = 18000;
 /** Hz between two ends, evenly to the ear */
 const pitch = (lo: number, hi: number, t: number): number => lo * Math.pow(hi / lo, clamp(t));
@@ -83,11 +93,13 @@ export function mixOf(h: Heard, m: Mix): Mix {
   g[at.him] = 0.9; g[at.hole] = 0.56;
   g[at['hole-deep']] = (0.36 + 0.18 * facing) * (1 - 0.72 * inside);
   g[at.mass] = 0.75 * massAt(h.clock, h.turning);
-  g[at.train] = (0.3 + 0.7 * smooth(near * 1.5)) * (1 - 0.35 * inside);
-  g[at.wind] = Math.min(1, 0.76 + 0.14 * high + 0.3 * rush) * (1 - 0.78 * inside);
-  g[at.gusts] = Math.min(1, 0.48 + 0.2 * high + 0.5 * rush) * (1 - 0.9 * inside);
-  g[at.city] = smooth(near * 1.9) * (1 - 0.6 * inside);
-  g[at.house] = smooth((near + 0.08) / 0.7) * (1 - 0.3 * inside);
+  // (before a room the walls have the brightness of it, so there it may have more)
+  const carries = (open: number, most: number, room: number): number => Math.min(open, most) * (1 - inside) + open * room * inside;
+  g[at.train] = carries(0.3 + 0.7 * smooth(near * 1.5), RIDE.train, 0.65);
+  g[at.wind] = (0.57 + 0.11 * high + 0.06 * rush) * (1 - 0.7 * inside);
+  g[at.gusts] = (0.36 + 0.15 * high + 0.18 * rush) * (1 - 0.87 * inside);
+  g[at.city] = carries(smooth(near * 1.9), RIDE.city, 0.4);
+  g[at.house] = carries(smooth((near + 0.08) / 0.7), RIDE.house, 0.7);
 
   // a room is heard by its light against the others', and only close by: on the wide stops all of them are lit
   let all = 0;
@@ -103,7 +115,8 @@ export function mixOf(h: Heard, m: Mix): Mix {
 
   m.inside = inside; m.led = led;
   m.outCut = pitch(OPEN_HZ, 520, inside);
-  m.knock = (0.35 + 0.65 * smooth(near * 1.8)) * (1 - 0.55 * inside) * led;
+  m.knock = carries(0.35 + 0.65 * smooth(near * 1.8), RIDE.knock, 0.45) * led;
+  m.steps = 1 - (1 - TRAVELS) * smooth(rush);
   return m;
 }
 /** The letters' own field for as long as they stand: up as the first of them lands, gone as they go back; it breathes a little as the heat round them does
@@ -210,6 +223,9 @@ export interface Move { cue: Cue; /** played at this speed */ rate: number; /** 
 const LONG = 5.9;
 /** Too little of a way left for a sound of its own. */
 export const SHORTEST = 0.6;
+/** HOW LOUD THE CAMERA'S OWN SOUNDS ARE, against their files: a breath of air and a weight that comes to rest, never a blow (sound-desk.ts takes their brightness from `SOFT_HZ` up too).
+ *  They were at 1. */
+export const WAY = 0.32, LANDS_BY = 0.42, BACKS_BY = 0.35, SOFT_HZ = 3200;
 /** Which sound the way from `from` to `to` has. */
 export function moveFor(from: number, to: number, secs: number): Cue {
   const a = INDOORS[clamp(Math.round(from), 0, LAST)], b = INDOORS[clamp(Math.round(to), 0, LAST)];
@@ -220,7 +236,7 @@ export function moveFor(from: number, to: number, secs: number): Cue {
 /** Its loudest moment (`hit` s into the file) lies where the camera is fastest: half-way. A hurried way is played a little faster. */
 export function moveAt(from: number, to: number, secs: number, hitOf: (cue: Cue) => number): Move {
   const cue = moveFor(from, to, secs), hit = hitOf(cue), fastest = secs / 2, rate = clamp(hit / fastest, 1, 1.14);
-  return { cue, rate, gain: secs < 2 ? 0.8 : 1, wait: Math.max(0, fastest - hit / rate), skip: Math.max(0, hit - fastest * rate), until: secs + 1.1 };
+  return { cue, rate, gain: secs < 2 ? 0.8 * WAY : WAY, wait: Math.max(0, fastest - hit / rate), skip: Math.max(0, hit - fastest * rate), until: secs + 1.1 };
 }
 
 /* --------------------------------------------------------------------------------------- what a cue takes down -- */

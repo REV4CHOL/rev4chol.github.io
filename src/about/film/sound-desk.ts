@@ -9,7 +9,7 @@
  *
  *  Every level goes by setTargetAtTime from where it is, and only when it is to change: nothing steps, so nothing clicks. */
 import { AXLE, type Heard } from './heard';
-import { AHEAD, Duck, DUCKED, LOOPS, Moments, moveAt, mixOf, newMix, OPEN_HZ, otherThan, OUTSIDE, Rails, SHORTEST, STANDS, TAKEN, type Cue, type Loop } from './sound-mix';
+import { AHEAD, BACKS_BY, Duck, DUCKED, LANDS_BY, LOOPS, Moments, moveAt, mixOf, newMix, OPEN_HZ, otherThan, OUTSIDE, Rails, SHORTEST, SOFT_HZ, STANDS, TAKEN, type Cue, type Loop } from './sound-mix';
 import type { Sounding } from './sound-map';
 import { Score, type Back, type Said } from './sound-score';
 import { newPlaces, PLACES, placesOf, type Where } from './sound-space';
@@ -38,7 +38,7 @@ export interface Means {
 
 export class Desk {
   private readonly under: GainNode; private readonly outside: BiquadFilterNode; private readonly film: GainNode; private readonly end: GainNode;
-  private readonly places: GainNode; private readonly beyond: BiquadFilterNode; private readonly street: BiquadFilterNode;
+  private readonly places: GainNode; private readonly beyond: BiquadFilterNode; private readonly street: BiquadFilterNode; /** the camera's own sounds go through it: nothing sharp in them */ private readonly ways: BiquadFilterNode;
   private readonly strips: Readonly<Record<Where, Strip>>; private readonly space: Space | null;
   /** what the cues take down: the beds that are everywhere, and those of each place */
   private readonly lowered: readonly GainNode[];
@@ -49,7 +49,7 @@ export class Desk {
   private readonly mix = newMix(); private readonly at = newPlaces();
   /** what each bed was last told */
   private readonly sentGain = new Float32Array(LOOPS.length);
-  private sentOut = OPEN_HZ; private sentUnder = 1;
+  private sentOut = OPEN_HZ; private sentUnder = 1; private sentSteps = 1;
   private readonly rails = new Rails(); private readonly duck = new Duck(); private readonly moments = new Moments(); private readonly score = new Score();
   private readonly lastTake = new Map<Cue, number>(); private lastWords = -Infinity;
   private moving: Voice | null = null; private landing: Voice | null = null; private flight: Voice | null = null; private goes = NaN; private there = -Infinity;
@@ -61,18 +61,18 @@ export class Desk {
     const gain = (v: number): GainNode => { const g = ctx.createGain(); g.gain.value = v; return g; };
     // (-3 is a filter without a hump at its corner)
     const lowpass = (): BiquadFilterNode => { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = -3; f.frequency.value = OPEN_HZ; return f; };
-    this.under = gain(1); this.film = gain(0); this.end = gain(1); this.outside = lowpass(); this.places = gain(1); this.beyond = lowpass(); this.street = lowpass();
+    this.under = gain(1); this.film = gain(0); this.end = gain(1); this.outside = lowpass(); this.places = gain(1); this.beyond = lowpass(); this.street = lowpass(); this.ways = lowpass(); this.ways.frequency.value = SOFT_HZ;
     const limit = ctx.createDynamicsCompressor(), back = gain(fromDb(-MAKEUP)), round = ctx.createWaveShaper();
     limit.threshold.value = OVER; limit.knee.value = 0; limit.ratio.value = RATIO; limit.attack.value = 0.002; limit.release.value = 0.18;
     round.curve = CEILING;
     this.outside.connect(this.under).connect(this.film).connect(limit).connect(back).connect(round).connect(this.end);
-    this.beyond.connect(this.places).connect(this.film);
+    this.beyond.connect(this.places).connect(this.film); this.ways.connect(this.film);
     const simple = plain || !twoEars(ctx);
     this.space = simple ? null : new Space(ctx, this.beyond);
     this.strips = Object.fromEntries(PLACES.map((n) => [n, new Strip(ctx, n === 'house' ? this.places : this.beyond, this.space?.in ?? null, simple)])) as Record<Where, Strip>;
     this.street.connect(this.strips.house.beds);
     this.lowered = [this.under, ...PLACES.map((n) => this.strips[n].beds)];
-    this.fixed = [this.under, this.film, this.outside, this.places, this.beyond, this.street, limit, back, round, this.end];
+    this.fixed = [this.under, this.film, this.outside, this.places, this.beyond, this.street, this.ways, limit, back, round, this.end];
   }
   /** The `k`-th piece of the open space's own answer, once that is made. */
   opens(answer: AudioBuffer, k: number): void { this.space?.open(answer, k); }
@@ -149,6 +149,7 @@ export class Desk {
     if (Math.abs(m.outCut / this.sentOut - 1) > 0.03) { this.sentOut = m.outCut; for (const f of [this.outside, this.beyond, this.street]) f.frequency.setTargetAtTime(m.outCut, now, 0.35); }
     const under = this.duck.level(now);
     if (!this.taken && Math.abs(under - this.sentUnder) > 0.004) { this.lower(under, now, under < this.sentUnder ? 0.09 : 0.9); this.sentUnder = under; }
+    if (!this.taken && Math.abs(m.steps - this.sentSteps) > 0.01) { this.places.gain.setTargetAtTime(m.steps, now, 0.25); this.sentSteps = m.steps; }
     // (MOTION OFF: the train stands, and nothing comes by itself)
     if (this.calm) return;
     this.rails.follow(h.clock, now);
@@ -192,7 +193,7 @@ export class Desk {
     if (skip >= long) return null;
     const src = ctx.createBufferSource(), gain = ctx.createGain(), t = now + wait, ends = Math.min(t + (long - skip) / rate, now + until), side = pan ? ctx.createStereoPanner() : null;
     src.buffer = buffer; src.playbackRate.value = rate;
-    const to = place ? (cue === 'pulse-near' ? this.strips[place].near : how.under ? this.strips[place].beds : this.strips[place].cues) : this.film;
+    const to = place ? (cue === 'pulse-near' ? this.strips[place].near : how.under ? this.strips[place].beds : this.strips[place].cues) : cue === 'land' || cue === 'back' || cue.startsWith('go-') ? this.ways : this.film;
     if (side) { both(side); side.pan.value = pan; src.connect(gain).connect(side).connect(to); } else src.connect(gain).connect(to);
     // (begun in its middle it comes up out of nothing; ended before its end it goes down first)
     if (skip > 0) { gain.gain.value = 0; gain.gain.setTargetAtTime(level, t, 0.05); } else gain.gain.value = level;
@@ -263,12 +264,12 @@ export class Desk {
     const now = this.ctx.currentTime, again = to === this.goes;
     this.fade(this.moving, 0.12); this.fade(this.landing, 0.05);
     this.moving = this.landing = null; this.goes = to; this.duck.forget(now);
-    if (!again && to < from) this.play('back', { gain: 0.7 });
+    if (!again && to < from) this.play('back', { gain: BACKS_BY });
     if (this.calm) return;
     if (secs > SHORTEST) { const m = moveAt(from, to, secs, this.hitOf); this.moving = this.play(m.cue, m); }
     // (its weight comes down as the camera stands, not after it)
     const hit = this.hitOf('land'), wait = secs - hit;
-    this.landing = this.play('land', { wait: Math.max(0, wait), skip: Math.max(0, -wait) });
+    this.landing = this.play('land', { gain: LANDS_BY, wait: Math.max(0, wait), skip: Math.max(0, -wait) });
     this.there = now + secs;
   }
   /** The camera stands. It lands by itself (go); here only where it came much sooner than was said, or by a cut. */
@@ -277,7 +278,7 @@ export class Desk {
     this.goes = NaN; this.there = -Infinity;
     if (due > -1 && due < 0.3) return;
     this.fade(this.landing, 0.05);
-    this.landing = this.play('land', { gain: this.calm ? 0.6 : 1, skip: Math.max(0, this.hitOf('land') - 0.05) });
+    this.landing = this.play('land', { gain: LANDS_BY * (this.calm ? 0.8 : 1), skip: Math.max(0, this.hitOf('land') - 0.05) });
   }
   words(): void {
     const now = this.ctx.currentTime;
@@ -288,7 +289,7 @@ export class Desk {
   /** The hand presses and the camera flies: `gone` s of the flight are over already. False: its sound has not come yet. */
   press(gone = 0): boolean {
     this.fade(this.moving, 0.12); this.fade(this.landing, 0.05);
-    if (gone < 0.5) this.play('press');
+    if (gone < 0.5) this.play('press', { gain: PRESSES });
     this.flight = this.play('fly', { skip: gone, gain: PULL });
     // (at TAKEN s the hole has taken everything: beds, places and wheels end with the flight's own cut, not with the next look. Until then the world goes
     // on past us as it sinks: the mix takes it down, tick by tick)
@@ -314,10 +315,11 @@ export class Desk {
   private readonly hitOf = (cue: Cue): number => this.files[cue]?.hit ?? 0;
 }
 const TAU = 0.22;
-/** The pull into the hole is the loudest thing of the film: this much over its file. */
-const PULL = 1.25;
+/** The pull into the hole is the loudest thing of the film, and hurts nobody: 8 dB over the scenes at the most (it was 14: owner, 2026-12-31, "too loud and hurt my ears"). The
+ *  press before it, against their files. */
+const PULL = 0.5, PRESSES = 0.5;
 /** The break-through's swarm and its landing, against what the file says. */
-const SWARM = 0.7, LANDS = 1.5;
+const SWARM = 0.34, LANDS = 0.7;
 /** What stays small beside the rest: his eyes are a detail of somebody close by, the bell rings from afar, the tide is a tide. */
 const LESS: Partial<Record<Cue, number>> = { gaze: 0.5, call: 0.42, surge: 0.55, eclipse: 0.75 };
 

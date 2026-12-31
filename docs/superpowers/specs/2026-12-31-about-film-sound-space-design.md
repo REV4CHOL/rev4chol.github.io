@@ -54,3 +54,22 @@ Four places have a strip of their own (`sound-strips.ts`); all that belongs to o
 
 `node scripts/film-sound.mjs <folder>` reads `beds`, `cues`, `god`, `facts` and `flight` .json (the last three win and may be missing), measures the
 files, writes `sound-map.ts`; 5 MB at most.
+
+## Quieter changes, one train (the same evening)
+
+"THE SFX when changing scenes are too loud and hurt my ears / THe train noise is loud too. In scenes like scene 3, the train noise is actually very ok, so we can benchmark on this". Measured on
+renders of the whole film, in parts (loudness over 400 ms, LUFS):
+
+| | before | now |
+|---|---|---|
+| the camera's own sound on a way | -17 | -27 |
+| the whole mix on a way, against the scenes beside it | 6 to 11 dB over | 1 to 3 dB over |
+| train, city wheels: scene 3 | -32.1 | -32.2 |
+| the same in the other scenes | -29.4 to -34.5 | -31.4 to -34.6 |
+| the same on the ways, at the loudest | -23.3 | -29.9 |
+| the flight into CONTACT, at the loudest | -10 | -15 |
+
+- The camera's own sounds play at a third of their level (`WAY`, `LANDS_BY`, `BACKS_BY`) and through one filter that takes their sharp top (`SOFT_HZ`).
+- What carries us has a most (`RIDE`): what it has in scene 3. While the camera travels, all that stands somewhere steps back by 4 dB (`TRAVELS`).
+- The wind hardly rises with the camera any more, and is 2.5 dB lower on the wide stops: it lay over the train there and read as its noise. It is still the loudest bed outside.
+- The flight keeps its shape and stays the loudest thing of the film: 8 dB over the scene it leaves, not 13.
