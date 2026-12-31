@@ -13,16 +13,20 @@ export interface MoshOptions {
   when?: (take: () => void) => void;
 }
 
-let kept: { glass: HTMLCanvasElement; drawer: Drawer } | null = null;
+let kept: { glass: HTMLCanvasElement; drawer: Drawer } | null = null, playing = false;
 
-/** The glass, its programs and the plan, made ahead: while the visitor still looks at the last stop. Never throws; a later call for the same window does nothing more. */
-export function prepareMosh(): void {
+/** The glass, its programs and the plan, made ahead, as the camera comes to the last stop: a step at a time, with a frame or two of the film between them, or the film stands
+ *  still for five. Never throws; a later call for the same window does nothing more, and a press in the middle of it makes the rest at once. */
+export async function prepareMosh(): Promise<void> {
   try {
+    const breath = (): Promise<void> => new Promise((r) => setTimeout(r, 24)), had = kept;
     kept ??= opened();
-    kept?.drawer.plan(...pictureSize());
+    const mine = kept;
+    if (!had) await breath();
+    while (mine && kept === mine && !playing && mine.drawer.plan(...pictureSize())) await breath();
   } catch (e) { console.warn('datamosh', e); let_go(); }
 }
-function let_go(): void { kept?.drawer.free(); kept = null; }
+function let_go(): void { kept?.drawer.free(); kept = null; playing = false; }
 function opened(): typeof kept {
   const glass = document.createElement('canvas');
   glass.setAttribute('aria-hidden', 'true');
@@ -37,7 +41,8 @@ function opened(): typeof kept {
 export function datamosh(from: HTMLCanvasElement, to: Painted, opts: MoshOptions = {}): Promise<void> {
   const when = opts.when ?? ((take) => take());
   if (kept?.drawer.lost()) let_go();
-  prepareMosh();
+  playing = true;
+  try { kept ??= opened(); } catch (e) { console.warn('datamosh', e); let_go(); }
   if (!kept) return fade(from, to, when);
   const { glass, drawer } = kept;
   return new Promise((done) => when(() => {

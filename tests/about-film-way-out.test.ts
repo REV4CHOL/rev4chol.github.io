@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endPage, onPageEnd, pageSignal } from '../src/lib/page-end';
-import { AIR, EACH, FADE, LANDS, LAST_LOOK, LENS, LIFTS, MIX, RESTS, SECS, STANDS, STILL, TEARS, blockSize, depthAt, dotSize, moshPlan, openOrder, pace, reach, standsAt } from '../src/about/film/mosh-plan';
+import { AIR, EACH, FADE, LANDS, LAST_LOOK, LENS, LIFTS, MIX, RESTS, SECS, STANDS, STILL, TEARS, blockSize, depthAt, dotSize, moshPlan, moshSteps, openOrder, pace, reach, standsAt } from '../src/about/film/mosh-plan';
 import { QUICK_KEY, bootMode, leaveQuickNote, takeQuickNote } from '../src/shell/boot-plan';
 
 // THE WAY OUT OF ABOUT'S FILM (owner, 2026-12-30: "When inside the black hole, everything datamosh into the Contact page.
@@ -103,6 +103,20 @@ describe("the break-through's plan", () => {
     expect([...one().plan]).toEqual([...one().plan]);
     expect([...moshPlan(960, 540, 3000, 1).plan]).not.toEqual([...moshPlan(960, 540, 3000, 2).plan]);
     for (const f of ['mosh', 'mosh-plan', 'mosh-draw', 'breaks']) expect(read(`src/about/film/${f}.ts`)).not.toContain('Math.random');
+  });
+
+  it('is made in many small steps, so that the film is not held while it is made, and comes out the same', () => {
+    const steps = moshSteps(960, 540, 3000);
+    let n = 0, s = steps.next();
+    while (!s.done) { n++; s = steps.next(); }
+    expect(n).toBeGreaterThanOrEqual(8); expect([...s.value.plan]).toEqual([...moshPlan(960, 540, 3000).plan]);
+  });
+
+  it('the card and the page put a splat at the same depth: what lies over what is worked out here and drawn there', () => {
+    const glsl = read('src/about/film/mosh-shaders.ts'), plan = read('src/about/film/mosh-plan.ts');
+    expect(plan).toContain('near * bump(u, 0.42, 1) - deep * bump(u, 0, 0.72)');
+    expect(glsl).toContain('z = C.z * bump(u, .42, 1.) - C.y * bump(u, 0., .72)');
+    expect(plan).toContain('Math.sin(Math.PI * clamp((u - a) / (b - a))); return s * s;'); expect(glsl).toContain('sin(3.14159265 * clamp((u - a) / (b - a), 0., 1.)); return s * s;');
   });
 
   it('pulls whole patches as one, outward from the middle', () => {

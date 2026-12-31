@@ -26,7 +26,7 @@ Of three mixtures shown as stills they chose A, all four in balance.
 
 - `breaks.ts`: the build-up, pure, and the few lines of GLSL it needs; `shaders.ts` gives them to the film's last pass (a program of its own, `finalTorn`) and to the walls.
 - `mosh-plan.ts`: the break-through's plan, pure. `mosh-shaders.ts`, `mosh-draw.ts`: its drawing. `mosh.ts`: its glass, its clock, and the fade where there is no WebGL 2.
-- `handover.ts` prepares it (programs, plan) while the visitor is at the last stop; only the two pictures are left for the hand-over.
+- `handover.ts` prepares it (programs, plan) as the camera comes to the last stop, the plan a step at a time so that the film is not held; only the two pictures are left for the hand-over.
 
 ## Rules
 
@@ -34,8 +34,8 @@ Of three mixtures shown as stills they chose A, all four in balance.
 - The splats are put in order by depth at every picture, on the page's thread (a count, not a comparison: about half a ms for 22 000).
 - Splats by tier: 6 000, 12 000, 22 000; the glass at most 1.2, 2.4 and 4.2 million px.
 - Nothing flashes: a break moves the picture, it never lights it, and none covers a quarter of it. The limit is three flashes a second over a quarter of the picture.
-  Measured at twelve moments of the lap: 23.6 % of it at the worst, 1.4 s after the press, and that is the camera's own turn past the city (23.5 % without a break); the
-  break-through 10 % at most. The room left is small: measure again after any change to the flight's first two seconds.
+  Measured at twelve moments of the lap: 23.6 % of it at the worst, 1.4 s after the press, and that is the camera's own turn past the city (23.5 % without a break; the
+  shorter flight before this one had 28.4 %); the break-through 10 % at most. All of it at 1280 x 720. The room left is small: measure again after any change to the flight's first two seconds.
 - MOTION OFF has no flight: the link is a plain link.
 
 ## The two mixtures not chosen
