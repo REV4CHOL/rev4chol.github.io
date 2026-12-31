@@ -5,7 +5,7 @@
  *  own frame times choose how fine (`GRADES`), down at once and up slowly. Owner, 2026-12-30: "minimize memory use, and ensure it runs
  *  on weaker devices": the buffers are the size of the picture, no larger than the grade says, and all of it goes when the film ends. */
 import { partAt } from '../../works/overseer/city-plan';
-import { roadsOf, seenOf } from './traffic';
+import { rideAt, ridersOf } from './traffic';
 import type { AboutFact } from '../../lib/content';
 import { hardwareCeiling, quality, startTier, type Device } from '../../lib/quality';
 import type { FilmStage, Mark, OpenStage, Sky } from './contract';
@@ -228,7 +228,7 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
   /** everybody in its rooms and on its roof */
   const life = openLife(head, world.pictures.life, painted?.tops), living = loose(life.pieces, gl.DYNAMIC_DRAW);
   const empty = gl.createVertexArray()!;
-  const poses = new Int16Array(world.data.slice(head.poses, head.poses + (head.bones.length - head.plates.length) * 64 * 12 * 2)), roads = roadsOf(poses, head.bones.slice(head.plates.length), UNIT);
+  const poses = new Int16Array(world.data.slice(head.poses, head.poses + (head.bones.length - head.plates.length) * 64 * 12 * 2)), riders = ridersOf(poses, UNIT);
   const holeSize = [world.pictures.hole.width, world.pictures.hole.height], size = head.vis.size, sheets = {} as Record<Picture, WebGLTexture>;
   // (the large ones: one at a time)
   for (const [n, b] of Object.entries(world.pictures) as [Picture, ImageBitmap][]) { await breath(); sheets[n] = texture(0, 0, b, n === 'city' || n === 'track' ? PAIR : RGBA, n === 'tower' || n === 'clouds'); b.close(); }
@@ -324,10 +324,11 @@ async function build(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, calm
     for (let i = 0; i < 4; i++) for (let r = 0; r < 3; r++) round[r * 4 + i] = rideM[i * 4 + r];
     for (let i = 0; i < plates; i++) { const q = head.plates[i]; for (let r = 0; r < 3; r++) { local[r * 4] = q[r]; local[r * 4 + 1] = q[3 + r]; local[r * 4 + 2] = q[6 + r]; local[r * 4 + 3] = q[9 + r]; } ridesAt(B_CITY + i); }
     for (let i = plates; i < head.bones.length; i++) {
-      const q = head.plates[head.bones[i]];
+      const q = head.plates[head.bones[i]], rider = riders[i - plates];
+      // (the trams and the boats have ways of their own here)
+      if (rider) { rideAt(rider, t, head.plates, local); ridesAt(B_CITY + i); continue; }
       partAt(poses, i - plates, t, part, 0);
-      const seen = seenOf(roads[i - plates], part[3], head.half[i]);
-      for (let c = 0; c < 4; c++) { const m = c < 1 ? seen : c < 3 ? 1 : 1 / 0.4, a = part[c] * m, b = part[4 + c] * m, d = part[8 + c] * m; for (let r = 0; r < 3; r++) local[r * 4 + c] = q[r] * a + q[3 + r] * b + q[6 + r] * d + (c < 3 ? 0 : q[9 + r] - fr0.up[r] * head.low[i]); }
+      for (let c = 0; c < 4; c++) { const m = c < 3 ? 1 : 1 / 0.4, a = part[c] * m, b = part[4 + c] * m, d = part[8 + c] * m; for (let r = 0; r < 3; r++) local[r * 4 + c] = q[r] * a + q[3 + r] * b + q[6 + r] * d + (c < 3 ? 0 : q[9 + r] - fr0.up[r] * head.low[i]); }
       ridesAt(B_CITY + i);
     }
   }

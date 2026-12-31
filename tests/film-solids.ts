@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { MOMENTS, partAt } from '../src/works/overseer/city-plan';
 import { blocksOf, faceBoxes, openRig, swell } from '../src/about/film/rig';
-import { read, type Head } from '../src/about/film/world';
+import { rideAt, ridersOf } from '../src/about/film/traffic';
+import { read, UNIT, type Head } from '../src/about/film/world';
 
 export type P3 = [number, number, number];
 const bytes = gunzipSync(readFileSync('public/content/film/world.bin'));
@@ -28,10 +29,13 @@ function triangles(name: keyof Head['meshes'], place: (p: P3, bone: number) => P
 }
 /** what rides with the train, in the train's own dots: the building and the city's still parts */
 export const house = triangles('tower', (p) => fromTrain(p, 0), () => 'the building');
-const plates = head.plates.length, poses = new Int16Array(data.slice(head.poses, head.poses + (head.bones.length - plates) * MOMENTS * 24)), part = new Float32Array(12);
+const plates = head.plates.length, poses = new Int16Array(data.slice(head.poses, head.poses + (head.bones.length - plates) * MOMENTS * 24)), part = new Float32Array(12), ride = new Float64Array(12);
+export const riders = ridersOf(poses, UNIT);
 const onPlate = (p: ArrayLike<number>, n: number): P3 => { const q = head.plates[n]; return [0, 1, 2].map((r) => q[r] * p[0] + q[3 + r] * p[1] + q[6 + r] * p[2] + q[9 + r]) as P3; };
 export const city = (t: number): Solid => triangles('city', (p, b) => {
   if (b < plates) return fromTrain(onPlate(p, b), 0);
+  const rider = riders[b - plates];
+  if (rider) { rideAt(rider, t, head.plates, ride); return fromTrain([0, 1, 2].map((r) => ride[r * 4] * p[0] + ride[r * 4 + 1] * p[1] + ride[r * 4 + 2] * p[2] + ride[r * 4 + 3]), 0); }
   partAt(poses, b - plates, t, part, 0);
   return fromTrain(onPlate([0, 1, 2].map((r) => part[r * 4] * p[0] + part[r * 4 + 1] * p[1] + part[r * 4 + 2] * p[2] + part[r * 4 + 3] / 0.4), head.bones[b]), 0).map((v, i) => (i === 1 ? v - head.low[b] : v)) as P3;
 }, (b) => `the city, plate ${b < plates ? b : head.bones[b]}${b < plates ? '' : ', a moving part'}`);
