@@ -96,8 +96,8 @@ export function calmAt(secs: number): Scene {
 }
 
 /** THE TURNS HE HAS (never from the side: owner, 2026-12-28, "Stop using the side angle in all animations"). `to`: the way to the lens on the roof. Walking he comes
- *  three-quarter towards us or goes three-quarter away, to the left or to the right; in an act he faces the train, and one who looks at him from
- *  behind sees his back. */
+ *  three-quarter towards us or goes three-quarter away, to the left or to the right; in an act he turns to whoever looks at him: no
+ *  lens of the film ever stands behind him then. */
 export interface Turn { back: boolean; flip: boolean }
 export function turnOf(heads: At, to: At): Turn {
   const l = Math.hypot(...to) || 1, near = (heads[0] * to[0] + heads[1] * to[1]) / l, right = (heads[1] * to[0] - heads[0] * to[1]) / l;
