@@ -6,7 +6,7 @@
  *  whatever the film's grade is. Both read one state a frame: how far it is turned on, how bright it burns and where in a glitch it is.
  *
  *  THE FACE KEEPS ITS OWN COLOURS AND ALL ITS DRAWING ("Its own colors. But with more clarity pls. and bigger. It still has to feel super HD"): the hole's light lies on
- *  the edges, the shoulders, the room behind and the air in front, and no glitch crosses it. */
+ *  the rest of it and on the air in front, softly less towards the face, and no glitch crosses it. The person is never cut out of the room (holo-shaders.ts, `mine`). */
 import { SPEED } from '../../works/overseer/city-plan';
 import type { Glow, Sky } from './contract';
 import { SHEETF, SHEETV, TILE, tile } from './holo-shaders';
@@ -68,13 +68,10 @@ export function riser(): { step(on: number, t: number): number } {
 /** ... the light of it, and the sheet in it. */
 export const lightOf = (up: number): number => smooth(up / 0.3), sheetOf = (up: number): number => smooth((up - 0.22) / 0.78);
 
-/* ---------------------------------------------------------------------------------- who stands before the room -- */
+/* --------------------------------------------------------------------------------------------- where the face is -- */
 
-/** The person's outline in the photo of 2026-11, drawn by hand over its file (1440 x 1800): what the hole's light runs along, and what stands nearer. */
-export const OUTLINE = [650, 850, 640, 812, 615, 790, 600, 760, 592, 725, 594, 690, 592, 640, 602, 600, 630, 565, 665, 540, 710, 520, 760, 512, 810, 515, 850, 535, 880, 570, 905, 610, 916, 645, 946, 655, 940, 690, 925, 718, 912, 735, 918, 765, 915, 800, 905, 835, 882, 865, 872, 888, 890, 915, 935, 945, 1000, 970, 1060, 1000, 1120, 1060, 1180, 1140, 1240, 1210, 1300, 1270, 1370, 1320, 1400, 1350, 1450, 1430, 1450, 1650, 1340, 1610, 1262, 1600, 1270, 1700, 1290, 1830, 1000, 1830, 600, 1830, 20, 1830, 30, 1700, 50, 1560, 70, 1450, 100, 1390, 150, 1330, 200, 1260, 250, 1190, 300, 1130, 360, 1070, 400, 1040, 450, 1000, 520, 970, 590, 950, 640, 930];
-const DRAWN = [1440, 1800] as const;
-/** That photo in 8 x 10 squares, how light each is, 0..255: THE OUTLINE IS FOR THIS PHOTO ALONE. The owner may put another in its place (HOW-TO-EDIT.md): then nothing is
- *  drawn along an outline that is not there, and everything else is as before. */
+/** The photo of 2026-11 in 8 x 10 squares, how light each is, 0..255: where its face is, is known. The owner may put another in its place (HOW-TO-EDIT.md): then the
+ *  face is looked for where faces are, and everything else is as before. */
 export const PRINT = [25, 51, 95, 69, 58, 48, 24, 20, 33, 55, 79, 112, 90, 80, 68, 51, 33, 49, 54, 66, 48, 18, 10, 31, 71, 65, 31, 100, 48, 8, 5, 60, 27, 21, 10, 102, 111, 27, 3, 51, 2, 2, 2, 18, 19, 22, 5, 5, 2, 2, 1, 1, 23, 23, 3, 6, 3, 1, 1, 1, 5, 38, 4, 4, 2, 1, 1, 1, 1, 23, 11, 1, 4, 3, 5, 4, 5, 26, 27, 9];
 /** where the face is, 0..1 of the photo, and how large: in that photo, and in one nobody has seen yet (a wide place, where faces are) */
 export const FACE = [0.534, 0.4, 0.15, 0.135] as const, ANY_FACE = [0.5, 0.4, 0.25, 0.21] as const;
@@ -85,8 +82,8 @@ export function printOf(px: ArrayLike<number>): number[] {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; out[Math.floor(y / ch) * nx + Math.floor(x / cw)] += (0.3 * px[i] + 0.55 * px[i + 1] + 0.15 * px[i + 2]) / (cw * ch); }
   return out;
 }
-/** Is it the photo the outline was drawn over? A new export or another strength of light still is; another picture, or that one cut another way, is not. */
-export function isDrawn(print: readonly number[]): boolean {
+/** Is it that photo? A new export or another strength of light still is; another picture, or that one cut another way, is not. */
+export function isKnown(print: readonly number[]): boolean {
   const mean = (a: readonly number[]): number => a.reduce((s, v) => s + v, 0) / a.length, k = mean(PRINT) / Math.max(1, mean(print));
   return print.length === PRINT.length && k > 0.7 && k < 1.4 && mean(print.map((v, i) => Math.abs(v * k - PRINT[i]))) < 5;
 }
@@ -94,19 +91,6 @@ export function isDrawn(print: readonly number[]): boolean {
 export function cover(w: number, h: number): [number, number, number, number] {
   const cw = Math.min(w, h * 0.8), ch = Math.min(h, w * 1.25);
   return [(w - cw) / 2, (h - ch) / 2, cw, ch];
-}
-function outline(drawn: boolean): HTMLCanvasElement {
-  const c = document.createElement('canvas'), w = (c.width = 288), h = (c.height = 360), g = c.getContext('2d')!;
-  g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
-  if (!drawn) { // (somebody, somewhere in the middle: soft, no edge anywhere)
-    for (const [x, y, rx, ry] of [[0.5, 0.42, 0.34, 0.34], [0.5, 0.95, 0.52, 0.5]]) { g.setTransform(rx * w, 0, 0, ry * h, x * w, y * h); const f = g.createRadialGradient(0, 0, 0, 0, 0, 1); for (let i = 0; i <= 6; i++) f.addColorStop(i / 6, `rgba(255, 255, 255, ${smooth(1.5 - (1.5 * i) / 6).toFixed(3)})`); g.fillStyle = f; g.fillRect(-1, -1, 2, 2); }
-    return c;
-  }
-  const n = OUTLINE.length / 2, p = (i: number): [number, number] => [(OUTLINE[(i % n) * 2] / DRAWN[0]) * w, (OUTLINE[(i % n) * 2 + 1] / DRAWN[1]) * h];
-  g.filter = 'blur(0.8px)'; g.fillStyle = '#fff'; g.beginPath();
-  for (let i = 0; i <= n; i++) { const [x, y] = p(i), [X, Y] = p(i + 1); if (i) g.quadraticCurveTo(x, y, (x + X) / 2, (y + Y) / 2); else g.moveTo((x + X) / 2, (y + Y) / 2); }
-  g.fill();
-  return c;
 }
 
 /* -------------------------------------------------------------------------------------------------- the canvas -- */
@@ -139,7 +123,7 @@ export function openHolo(url: string, came: () => void): Hologram | null {
   gl.linkProgram(p);
   const u = (n: string): WebGLUniformLocation | null => { let l = at.get(n); if (l === undefined) at.set(n, (l = gl.getUniformLocation(p, n))); return l; };
   gl.bindVertexArray(gl.createVertexArray());
-  const kept: (WebGLTexture | null)[] = [null, null, null];
+  const kept: (WebGLTexture | null)[] = [null, null];
   function texture(unit: number, from: TexImageSource | Uint8Array, one: boolean): void {
     gl!.activeTexture(gl!.TEXTURE0 + unit); gl!.deleteTexture(kept[unit]); gl!.bindTexture(gl!.TEXTURE_2D, (kept[unit] = gl!.createTexture())); gl!.pixelStorei(gl!.UNPACK_ALIGNMENT, 1);
     const [inside, format] = one ? [gl!.R8, gl!.RED] : [gl!.RGB8, gl!.RGB], loops = from instanceof Uint8Array;
@@ -149,7 +133,7 @@ export function openHolo(url: string, came: () => void): Hologram | null {
   const photo = new Image();
   /** no light any more: a page that stands still is told, so that the plain photo comes */
   const over = (): void => { if (state !== 'gone') { state = 'gone'; canvas.remove(); came(); } };
-  let state: 'waits' | 'stands' | 'gone' = 'waits', small: HTMLCanvasElement | null = null, drawn = false, made = 0, W = 0, H = 0, was = '', shown = '0', warm = false;
+  let state: 'waits' | 'stands' | 'gone' = 'waits', small: HTMLCanvasElement | null = null, known = false, made = 0, W = 0, H = 0, was = '', shown = '0', warm = false;
   /** part of the photo that fills its frame, painted at a size */
   const painted = (w: number, h: number, often = false): HTMLCanvasElement => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -163,8 +147,8 @@ export function openHolo(url: string, came: () => void): Hologram | null {
     if (state !== 'waits' || gl.isContextLost()) return;
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`the photo's light: ${shaders.map((s) => gl.getShaderInfoLog(s)).join(' ')} ${gl.getProgramInfoLog(p)}`);
     small = painted(SMALL[0], SMALL[1], true);
-    drawn = isDrawn(printOf(small.getContext('2d')!.getImageData(0, 0, SMALL[0], SMALL[1]).data));
-    texture(1, outline(drawn), true); texture(2, tile(), true);
+    known = isKnown(printOf(small.getContext('2d')!.getImageData(0, 0, SMALL[0], SMALL[1]).data));
+    texture(1, tile(), true);
     state = 'stands';
     came();
   }).catch((e: unknown) => { if (state === 'waits') console.warn('[revachol] the photo stands plain', e); over(); });
@@ -194,12 +178,12 @@ export function openHolo(url: string, came: () => void): Hologram | null {
       warm = true;
       // the hole as it stands from here: which way on the glass, how much behind, how bright
       const F = sky.focal / w, cx = (x - sky.w / 2) / w, cy = (y - sky.h / 2) / w, l = Math.hypot(cx, cy, F), h = sky.toHole, ahead = (h[0] * cx + h[1] * cy + h[2] * F) / l, tx = h[0] - (ahead * cx) / l, ty = h[1] - (ahead * cy) / l, s = Math.hypot(tx, ty) || 1, some = clamp(s / 0.16) / s;
-      const strong = clamp((ahead + 0.55) / 1.1) ** 1.2 * sky.bright * (1 - 0.55 * sky.eclipse), gap = Math.hypot(x - sky.x, y - sky.y) / Math.max(1, sky.disc), k = Math.min(1.35, Math.max(0, ahead) ** 5 + 0.35 * Math.max(0, ahead) ** 30), r2 = (x / sky.w - 0.5) ** 2 + ((y / sky.h - 0.5) * (sky.h / sky.w)) ** 2, face = drawn ? FACE : ANY_FACE;
+      const strong = clamp((ahead + 0.55) / 1.1) ** 1.2 * sky.bright * (1 - 0.55 * sky.eclipse), gap = Math.hypot(x - sky.x, y - sky.y) / Math.max(1, sky.disc), k = Math.min(1.35, Math.max(0, ahead) ** 5 + 0.35 * Math.max(0, ahead) ** 30), r2 = (x / sky.w - 0.5) ** 2 + ((y / sky.h - 0.5) * (sky.h / sky.w)) ** 2, face = known ? FACE : ANY_FACE;
       gl.viewport(0, 0, W, H); gl.useProgram(p);
-      gl.uniform1i(u('uPhoto'), 0); gl.uniform1i(u('uWho'), 1); gl.uniform1i(u('uTile'), 2); gl.uniform2f(u('uCan'), W, H); gl.uniform4f(u('uAt'), x * dpr - left, y * dpr - top, w * dpr, dpr);
+      gl.uniform1i(u('uPhoto'), 0); gl.uniform1i(u('uTile'), 1); gl.uniform2f(u('uCan'), W, H); gl.uniform4f(u('uAt'), x * dpr - left, y * dpr - top, w * dpr, dpr);
       gl.uniform3f(u('uLens'), cx, cy, F); gl.uniform2f(u('uLean'), glow.lean[0], glow.lean[1]); gl.uniform4f(u('uHole'), tx * some, ty * some, ahead, strong); gl.uniform3f(u('uHaze'), 0.010 + 0.15 * k, 0.010 + 0.11 * k, 0.034 + 0.40 * k);
       gl.uniform3f(u('uDark'), sky.shade[0], sky.shade[1], sky.shade[2]); gl.uniform3f(u('uLight'), sky.light[0], sky.light[1], sky.light[2]); gl.uniform1f(u('uVig'), 1 - 0.366 * smooth((r2 - 0.07) / 0.29)); gl.uniform1f(u('uBack'), sky.ahead > 0 ? clamp(1.6 - gap) : 0);
-      gl.uniform2f(u('uFrom'), (glow.fromX - x) / w, (glow.fromY - y) / w); gl.uniform4f(u('uFace'), face[0], face[1], face[2], face[3]); gl.uniform1f(u('uDrawn'), drawn ? 1 : 0);
+      gl.uniform2f(u('uFrom'), (glow.fromX - x) / w, (glow.fromY - y) / w); gl.uniform4f(u('uFace'), face[0], face[1], face[2], face[3]);
       gl.uniform4f(u('uG'), f.slices, f.split, f.blocks, f.roll); gl.uniform4f(u('uH'), f.drop, f.flash, f.loose, up); gl.uniform1f(u('uSeed'), f.seed % 997);
       gl.uniform1f(u('uT'), sky.clock); gl.uniform1f(u('uPow'), glow.power); gl.uniform1f(u('uOwn'), glow.board.power); gl.uniform1f(u('uCell'), Math.max(2, Math.round((most * dpr) / 62))); gl.uniform1f(u('uRow'), Math.max(2, Math.round((most * dpr) / 98))); // (whole px, and the same all through a flight)
       gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -81,7 +81,7 @@ describe('what is whole at each stop', () => {
   });
   it('holds what it says: the sign, the building, the photo, the rooms, the boards, the hole', () => {
     const near = 0.012, at = (n: number) => lens(n, PLAIN, 0, 0), pic = (n: number): Rect => { const [l, r, b, t] = photo(at(n), 0, 0, 1280, 1, faceShift(n), -1e4); return [l / 1280, r / 1280, -b / 1280, -t / 1280]; };
-    for (const [n, what, pts] of [[0, 'sign', SIGN], [1, 'sign', SIGN], [5, 'sign', SIGN], [0, 'building', ALL], [3, 'cutting room', room(true, [306, 400])], [4, 'hall', room(true, [204, 298])], [4, 'TECHNICAL', TECHNICAL], [6, 'rooms', room(false, [0, 192])], [6, 'CREATIVE', CREATIVE], [7, 'rooms', room(true, [0, 192])], [7, 'TECHNICAL', TECHNICAL]] as const)
+    for (const [n, what, pts] of [[0, 'sign', SIGN], [1, 'sign', SIGN], [5, 'sign', SIGN], [1, 'building', ALL], [3, 'cutting room', room(true, [306, 400])], [4, 'hall', room(true, [204, 298])], [4, 'TECHNICAL', TECHNICAL], [6, 'rooms', room(false, [0, 192])], [6, 'CREATIVE', CREATIVE], [7, 'rooms', room(true, [0, 192])], [7, 'TECHNICAL', TECHNICAL]] as const)
       expect(inside(box(at(n), pts), KEPT[n].box, near), `stop ${n}, ${what}: ${box(at(n), pts).map((v) => v.toFixed(3))}`).toBe(true);
     for (const n of [0, 1, 5]) expect(inside(pic(n), KEPT[n].box, near), `stop ${n}, photo: ${pic(n).map((v) => v.toFixed(3))}`).toBe(true);
     for (const n of [8, 9]) { const [x, y] = at(n).see(HOLE, true), r = 0.165 * 2 * STORY[n].wide; expect(inside([x - r, x + r, y - r, y + r], KEPT[n].box, near), `stop ${n}, hole`).toBe(true); }
@@ -91,7 +91,7 @@ describe('what is whole at each stop', () => {
   });
   for (const [w, h] of SIZES) it(`${w} x ${h}: the sign, the boards and the photo are whole all the way round the lap, in a hand that shakes`, () => {
     const f = tabletFrame(w, h, HEAD), fits = fitsFor(w, h, f);
-    for (const t of TIMES) for (const k of [1, 1.9]) for (const [n, what, pts] of [[0, 'sign', SIGN], [0, 'building', ALL], [1, 'sign', SIGN], [5, 'sign', SIGN], [4, 'TECHNICAL', TECHNICAL], [6, 'CREATIVE', CREATIVE], [7, 'TECHNICAL', TECHNICAL]] as const) {
+    for (const t of TIMES) for (const k of [1, 1.9]) for (const [n, what, pts] of [[0, 'sign', SIGN], [1, 'building', ALL], [1, 'sign', SIGN], [5, 'sign', SIGN], [4, 'TECHNICAL', TECHNICAL], [6, 'CREATIVE', CREATIVE], [7, 'TECHNICAL', TECHNICAL]] as const) {
       if (what === 'building' && w >= h) continue; // (as on a PC: its foot is at the window's)
       const focal = h / 2 / HALF / fits[n].wide, [l, r, b, q] = box(lens(n, fits[n], t, k), pts), at = `stop ${n}, ${what}, ${t.toFixed(1)} s`;
       expect(w / 2 + l * focal, `${at}, left`).toBeGreaterThan(8); expect(w / 2 + r * focal, `${at}, right`).toBeLessThan(w - 8);
@@ -116,12 +116,12 @@ describe('what is whole at each stop', () => {
       }
     }
   });
-  it('his face is whole as the ride opens on it, and nothing hangs before his great eye there in an upright window', () => {
+  it('his face is whole when he stands before the hole, and nothing hangs before his great eye there in an upright window', () => {
     const names = head.god.names, heads = ['nighthead', 'machinehead'].map((q) => blocks.map((b, i) => ({ b, i })).filter(({ b }) => names[b.bone] === q).reduce((a, b) => (b.b.half > a.b.half ? b : a)).i);
     const bodies = [0, 0.7, 1.5].map((t) => ({ t, him: himAt(t, () => [-0.2, 0.3, 0.3]) }));
     for (const [w, h] of upright) {
       const f = tabletFrame(w, h, HEAD), fits = fitsFor(w, h, f);
-      for (const n of [1, 5]) for (const { t, him } of bodies) {
+      for (const n of [0, 5]) for (const { t, him } of bodies) {
         const lap = lapAt(t), focal = h / 2 / HALF / fits[n].wide, eye = lens(n, fits[n], t);
         const pts = heads.map((b) => Array.from({ length: 108 }, (_, i) => fromTrain([him.T[b * 108 + i * 3], him.T[b * 108 + i * 3 + 1], him.T[b * 108 + i * 3 + 2]].map(Number), lap)).slice(0, 36)), [l] = box(eye, pts.flat()), r = box(eye, pts[1])[1];
         expect(w / 2 + l * focal, `stop ${n}, ${t} s, ${w}: his face, left`).toBeGreaterThan(-2); expect(w / 2 + r * focal, `stop ${n}, ${t} s, ${w}: his face, right`).toBeLessThan(w);
@@ -205,13 +205,13 @@ describe('the lens on its way', () => {
     const s = STORY[5], q = swung(s, 6, 0), d = s.aim.map((v, i) => v - s.eye[i]);
     expect(q.sharp).toBeCloseTo(dot(lookOf(q.yaw, q.pitch), d), 6); expect(q.eye).toBe(s.eye); expect(swung(s, 0, 0)).toBe(s);
   });
-  it('the photo comes down beside the building on the way to the second stop of an upright window, and nowhere else', () => {
+  it('the photo hangs beside the building, under his great eye, at the first stop of an upright window, goes up on the way to the second, and is nowhere else moved', () => {
     const hangs = (at: number, upright: boolean) => hangsOn({ ...still(at), at }, upright);
     for (let p = 0; p <= LAST; p += 0.1) expect(hangs(p, false)).toEqual(faceShift(p));
-    expect(hangs(0, true)).toEqual(faceShift(0)); for (const p of [3, 5, 9]) expect(hangs(p, true)).toEqual(faceShift(p));
+    for (const p of [1, 2, 3, 5, 9]) expect(hangs(p, true)).toEqual(faceShift(p));
     let was = hangs(0, true)[1];
-    for (let p = 0.02; p <= 1; p += 0.02) { const v = hangs(p, true)[1]; expect(v).toBeGreaterThanOrEqual(was); expect(v - was).toBeLessThan(0.6); was = v; }
-    expect(was - faceShift(1)[1]).toBeGreaterThan(12);
+    expect(was - faceShift(0)[1]).toBeGreaterThan(12);
+    for (let p = 0.02; p <= 1; p += 0.02) { const v = hangs(p, true)[1]; expect(v).toBeLessThanOrEqual(was); expect(was - v).toBeLessThan(0.6); was = v; }
   });
 });
 
@@ -227,6 +227,7 @@ describe('a finger', () => {
     expect(at).toBeGreaterThan(css.indexOf('.f-cue { left: max(')); // (it has the last word)
     expect(block).toContain('.f-trail { --l: max(22px, env(safe-area-inset-left)); --b: max(22px, env(safe-area-inset-bottom)); }');
     expect(block).toContain('.f-cue.is-said { left: 50%; bottom: var(--f-foot); }');
+    expect(css).toContain('.f-cue.is-said { left: max(50%, calc(var(--f-row) + 120px)); bottom: max(14px, env(safe-area-inset-bottom)); }'); // (on its side: beside the row, off the photo)
     expect(block).toContain('html.rvl-film { touch-action: none; overscroll-behavior: none; }');
     // (ten cars and the house on the row, and the sign alone beside its end, in the narrowest window that has the film)
     expect(HOME + 10 * PRESS + 92 + 8 + 38 + 22).toBeLessThan(COLUMN);

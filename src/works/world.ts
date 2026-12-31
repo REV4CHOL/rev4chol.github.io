@@ -594,6 +594,7 @@ export class WorksWorld {
       tug: (i, by) => w.tug(i, by),
       lights: (on) => { w.dark = !on; w.lightGround(on ? 0.3 : 0.09); },
       opened: () => opensAt || w.worldC.scale.x || 1,
+      fine: !finePointer(),
       share: () => shareOf(app.screen.width, app.screen.height, finePointer()),
     });
     w.worldC.addChildAt(w.teddy.front, 4);

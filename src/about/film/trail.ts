@@ -1,6 +1,6 @@
 /** THE ROW OF THE STOPS: the city on its rail in miniature (owner, 2026-12-31: "the button for the scenes need redesign, current
  *  one looks too generic and simple"). A building a stop, asleep until the visitor has been there, its windows gold from then
- *  on; the one the film is at stands up on its legs with the lime lamp lit. At the head of the train the machine house goes
+ *  on; the one the film is at stands up on its legs with the lime lamp lit. Every car wears its scene's number. At the head of the train the machine house goes
  *  back a stop, its word on its own plate. The art is trail-art.ts's, the sizes and the moves are film.css's. */
 import { LAST } from './plan';
 import { type State, trailSheet } from './trail-art';
@@ -36,6 +36,7 @@ export function trail(go: (n: number) => void, back: () => void, word: string): 
   const marks = Array.from({ length: LAST + 1 }, (_, n) => {
     const b = button('f-mark', `Go to ${n + 1} of ${LAST + 1}`, () => go(n));
     b.style.setProperty('--n', String(n));
+    if (!sheet) b.textContent = String(n + 1);
     return b;
   });
   const less = button('f-back', 'Back one stop', back);

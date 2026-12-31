@@ -108,6 +108,9 @@ export function warmFilm(): Promise<FilmStage> {
 
 /* ------------------------------------------------------------------------------------------------- the page -- */
 
+/** The loading screen still stands over the film: until it goes the train waits where it starts (story.ts, STARTS). */
+const covered = (): boolean => { const el = document.getElementById('boot'); return !!el && !el.classList.contains('hidden'); };
+
 export async function mountFilm(site: SiteContent, about: AboutContent): Promise<void> {
   const calm = reducedMotion(), film = id('film'), words = filmWords(site.name, about);
   /** the site's cursor over the film says that a click goes on (src/shell/cursor.ts) */
@@ -258,6 +261,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
   /* ---- open: the first frame drawn is the film's beginning */
   try {
     if (gone) throw new Error('the graphics are gone');
+    stage.held = covered();
     await inTime(new Promise<void>((ok, no) => {
       lost = () => { gone = true; no(new Error('the graphics are gone')); };
       stage.onFrame = ok;
@@ -274,7 +278,7 @@ export async function mountFilm(site: SiteContent, about: AboutContent): Promise
     return (note === null ? null : stopIn(withStop(null, Number(note)))) ?? stopIn(history.state) ?? 0;
   }
 
-  stage.onFrame = () => { if (leaving) return; dress(); keep(); step(); };
+  stage.onFrame = () => { if (leaving) return; stage.held &&= covered(); dress(); keep(); step(); };
   lost = () => {
     gone = true;
     if (leaving) { leaveTo(CONTACT); return; }

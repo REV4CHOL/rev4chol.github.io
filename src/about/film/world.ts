@@ -14,7 +14,7 @@ export interface Head {
   /** the tones of the hole's light and where each begins */
   tone: number[]; at: number[];
   plates: number[][]; /** the plate each bone of the city rides on, the plates' own first */ bones: number[]; poses: number;
-  /** how much lower each bone of the city stands here */ low: number[]; /** half the length of each, dots of the city */ half: number[];
+  /** how much lower each bone of the city stands here */ low: number[];
   god: { names: string[]; mids: number[][]; ring: number };
   vis: { size: [number, number]; at: number }; cells: { size: [number, number]; at: number };
   clouds: { size: [number, number]; pics: [number, number, number, number][] };
@@ -67,10 +67,6 @@ function sink(head: Head, data: ArrayBuffer): void {
   // (what moves goes down with the house it is a part of: by where the middle of it is at the first moment)
   const poses = new Int16Array(data, head.poses, (head.bones.length - still) * 64 * 12), mid = head.bones.map(() => [0, 0, 0, 0]);
   for (let v = 0; v < m.vertices; v++) { const q = mid[B[v * 2]]; for (let r = 0; r < 3; r++) q[r] += P[v * 3 + r]; q[3]++; }
-  // (and half its length, in the city's own dots: traffic.ts)
-  const span = head.bones.map(() => [Infinity, -Infinity]);
-  for (let v = 0; v < m.vertices; v++) { const q = span[B[v * 2]], x = P[v * 3]; if (x < q[0]) q[0] = x; if (x > q[1]) q[1] = x; }
-  head.half = span.map(([a, b]) => (b > a ? ((b - a) / 2) * 0.4 : 0));
   head.low = head.bones.map((plate, b) => {
     if (b < still || !mid[b][3]) return 0;
     const o = (b - still) * 64 * 12, c = mid[b].map((v) => v / mid[b][3]), [x, y, z] = [0, 1, 2].map((r) => (poses[o + r * 3] * c[0] + poses[o + r * 3 + 1] * c[1] + poses[o + r * 3 + 2] * c[2]) / 16384 + poses[o + 9 + r] / UNIT / 0.4);
