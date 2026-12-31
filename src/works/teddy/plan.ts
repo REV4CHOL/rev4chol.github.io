@@ -29,15 +29,19 @@ import { K } from '../life-cast';
 
 /** His dots are the floor figures' own; he was drawn small and grown by this much (scripts/teddy/bake.py). */
 export const GROWN = 1.5;
-/** HIS SIZE, ONE FOR EVERY SCREEN: AS LARGE BESIDE THE FILMS AS ON THE OWNER'S OWN PC (owner, 2026-12-31, of a MacBook: "the bear was too large too, same problem as
+/** HIS SIZE, MEASURED BESIDE THE FILMS AS THEY STAND ON THE OWNER'S OWN PC (owner, 2026-12-31, of a MacBook: "the bear was too large too, same problem as
  *  tablet. We need to develop some ways to ensure all bear's size, taking my PC as benchmark, to look the same"). There a dot of his is 1.8 px of the page, so he sits
  *  283 px tall in every chapter (2026-12-30: "bear 50% bigger is enough, no more 75%"; 188 px before). `home` is the scale this very wall would open at on
  *  that PC (opening.ts, `atHome`), whatever window it is in now: his size is a part of the floor, like a film's, and there is no other number to keep right
- *  for a new screen. It comes to 161 px on a MacBook Air, 190 on a 16-inch, 149 on an iPad Pro, and grows and shrinks with the floor from there.
+ *  for a new screen. ON A LAPTOP, A MACBOOK AND A TABLET A QUARTER LESS THAN THAT (the same day, seeing it there: "still have the bear looking too large for my
+ *  taste. Maybe shrink the size about 25%", "even Tablet too"): where this window's films (`opened`) are three quarters as large as on that PC, or smaller; from nine
+ *  tenths up he is whole, and between the two it goes over evenly, so no window makes him jump. It comes to 121 px on a MacBook Air, 142 on a 16-inch, 112 on an iPad Pro.
  *  (Px of the window, the same for all, were 1.4 to 2 times too many beside a laptop's smaller films; before them whole pixels of the canvas, which is
  *  finer or coarser by the quality tier.) World px, never past `MOST`. */
 const DOT = 1.8, MOST = K * 2.4;
-export const dotFor = (home: number): number => Math.min(MOST, DOT / home);
+const LESS = 0.75, SMALL = 0.75, WHOLE = 0.9;
+export const trimOf = (films: number): number => LESS + (1 - LESS) * Math.max(0, Math.min(1, (films - SMALL) / (WHOLE - SMALL)));
+export const dotFor = (home: number, opened = home): number => Math.min(MOST, (DOT * trimOf(opened / home)) / home);
 /** World px from a drawn px of his (before the growing), at the size a dot is K. `z` below is his size against that one. */
 const PX = GROWN * K;
 /** Floor units covered by one drawn px along the floor's grain. */

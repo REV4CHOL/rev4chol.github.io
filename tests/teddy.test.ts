@@ -100,27 +100,31 @@ describe('the teddy keeps off the films (owner 2026-12-28: "make sure the panes 
 const SCREENS = [['the owner\'s PC', 2560, 1300, true], ['1920 x 1080', 1920, 950, true], ['MacBook Pro 16', 1728, 985, true], ['MacBook Pro 14', 1512, 850, true], ['MacBook Air 13', 1470, 824, true], ['MacBook Air 13, older', 1440, 789, true],
   ['1600 x 900', 1600, 789, true], ['a laptop at 125 %', 1536, 730, true], ['1366 x 768', 1366, 657, true], ['a small laptop', 1280, 680, true], ['half a screen', 1280, 1300, true], ['an ultrawide', 3440, 1300, true], ['4K at 100 %', 3840, 2000, true],
   ['iPad Pro 12.9', 1366, 939, false], ['the same, upright', 1024, 1281, false], ['iPad 11', 1194, 749, false], ['the same, upright', 834, 1108, false], ['iPad mini', 1133, 660, false]] as const;
-describe('he is as large beside the films on every screen as on the owner\'s PC (2026-12-30: "bear 50% bigger is enough"; 2026-12-31, of a MacBook: "the bear was too large too, same problem as tablet. We need to develop some ways to ensure all bear\'s size, taking my PC as benchmark, to look the same")', () => {
+describe('he is measured beside the films on the owner\'s PC, on every screen, and a quarter less on a laptop or a tablet (2026-12-30: "bear 50% bigger is enough"; 2026-12-31, of a MacBook: "the bear was too large too, same problem as tablet. We need to develop some ways to ensure all bear\'s size, taking my PC as benchmark, to look the same", then: "still have the bear looking too large for my taste. Maybe shrink the size about 25%", "even Tablet too")', () => {
   const tall = (key: Floor['key'], w: number, h: number, fine: boolean): number => { const o = openedAt(chapterFloor(key), w, h, fine); return 157 * o.dot * o.scale; };
   it('on that PC he sits 283 px tall in every chapter', () => {
     for (const { key } of floors) expect(Math.round(tall(key, 2560, 1300, true)), key).toBe(283);
     for (const { key } of floors) for (const h of [1250, 1329, 1440]) expect(tall(key, 2560, h, true) / 282.6, `${key}, ${h} high`).toBeGreaterThan(0.93);
   });
-  it('and everywhere else a film and he shrink and grow as one: the same share of a film\'s width, to a hundredth', () => {
+  it('and everywhere else a film and he shrink and grow as one: the same share of a film\'s width on a larger screen, three quarters of it on every laptop and tablet, to a hundredth', () => {
     for (const { key } of floors) {
       const film = Math.max(...chapterFloor(key).panes.map((p) => p.u1 - p.u0)), share = (w: number, h: number, fine: boolean): number => tall(key, w, h, fine) / (film * openedAt(chapterFloor(key), w, h, fine).scale), pc = share(2560, 1300, true);
-      for (const [name, w, h, fine] of SCREENS) expect(share(w, h, fine) / pc, `${key}, ${name}`).toBeCloseTo(1, 2);
+      for (const [name, w, h, fine] of SCREENS) expect(share(w, h, fine) / pc, `${key}, ${name}`).toBeCloseTo(w < 2000 ? 0.75 : 1, 2);
     }
   });
   it('which is so many px, never too few to pet', () => {
     const px = Object.fromEntries(SCREENS.map(([name, w, h, fine]) => [name + (fine || w > h ? '' : ` ${w}`), Math.round(tall('human', w, h, fine))]));
-    expect([px['1920 x 1080'], px['MacBook Pro 16'], px['MacBook Pro 14'], px['MacBook Air 13'], px['1366 x 768'], px['iPad Pro 12.9']]).toEqual([206, 190, 166, 161, 140, 149]);
-    for (const [name, v] of Object.entries(px)) expect(v, name).toBeGreaterThan(75);
+    expect([px['1920 x 1080'], px['MacBook Pro 16'], px['MacBook Pro 14'], px['MacBook Air 13'], px['1366 x 768'], px['iPad Pro 12.9']]).toEqual([154, 142, 124, 121, 105, 112]);
+    for (const [name, v] of Object.entries(px)) expect(v, name).toBeGreaterThan(60);
   });
-  it('no window, screen, zoom or kind of hand has a say in it: his size is a part of the floor', () => {
+  it('a window drawn larger or smaller never makes him jump', () => {
+    let was = 0;
+    for (let r = 0.3; r < 1.4; r += 0.005) { const px = dotFor(0.64, 0.64 * r) * 0.64 * r * 157; if (was) { expect(px).toBeGreaterThan(was); expect(px - was).toBeLessThan(5); } was = px; }
+  });
+  it('no zoom and no kind of hand has a say in it: his size is a part of the floor', () => {
     const world = readFileSync('src/works/world.ts', 'utf8');
     expect(world).toContain('const home = atHome(rests);'); expect(world).not.toMatch(/shareOf/);
-    expect(dotFor.length).toBe(1); expect(dotFor(0.1)).toBeCloseTo(K * 2.4, 9); // (and never larger to the films than his plan allows for)
+    expect(world).toContain('opened: () => opensAt ||'); expect(dotFor(0.1)).toBeCloseTo(K * 2.4, 9); // (and never larger to the films than his plan allows for)
   });
   it('a tablet, and a laptop whose films are smaller, draw his outlines finer, and the owner\'s PC as it did (owner 2026-12-31: "the teddy bear on Tablet also looks not HD enough")', () => {
     const view = readFileSync('src/works/teddy/view.ts', 'utf8'), pen = readFileSync('src/works/teddy/fine.ts', 'utf8');
@@ -132,7 +136,7 @@ describe('he is as large beside the films on every screen as on the owner\'s PC 
   });
   it('nothing of the canvas, its fineness or the tier, has a say in it', () => {
     const view = readFileSync('src/works/teddy/view.ts', 'utf8');
-    expect(view).toMatch(/dot: dotFor\(o\.home\)/);
+    expect(view).toMatch(/dot: dotFor\(o\.home, o\.opened\(\)\)/);
     expect(view).toMatch(/dot = den\.z \* K/);
   });
   it('should his size ever change under him, he sits down on ground that is free at it', () => {

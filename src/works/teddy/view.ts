@@ -22,7 +22,7 @@ import { stream, STEPS, toFloor, toWorld, type Box, type Senses, type WorldRect 
 import type { FloorLife } from '../life';
 import { changes } from '../rest';
 import { radiusOf } from '../slab';
-import { BACK, before, calm, chase, createDen, dotFor, GAITS, giant, nearestToy, NEEDS, OPENINGS, perform, poke, relight, stepBear, touches, type Act, type BearSenses, type Den, type Mask } from './plan';
+import { BACK, before, calm, chase, createDen, dotFor, GAITS, giant, nearestToy, NEEDS, OPENINGS, perform, poke, relight, sized, stepBear, touches, type Act, type BearSenses, type Den, type Mask } from './plan';
 import { BEAR, design } from '../designs';
 import { canFine, FinePen } from './fine';
 import sheet from './sheet.json';
@@ -49,6 +49,8 @@ export interface TeddyOptions {
   lights(on: boolean): void;
   /** the scale this wall opens at on the owner's PC: his size is measured there (plan.ts, `dotFor`) */
   home: number;
+  /** ...and the scale this window opens it at */
+  opened(): number;
   /** a touch screen, or films much smaller than on that PC, and he with them: his outlines drawn finer (fine.ts) */
   fine: boolean;
 }
@@ -163,7 +165,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       .catch(() => { /* no sheet: what is on it is left out; without the first there is no teddy, and the floor is whole */ });
   };
   const ready = (clip: string): boolean => { const i = sheetOf(clip); fetchSheet(i); return bases.has(i); };
-  const senses = (): BearSenses => ({ ...o.senses(), hand: o.hand(), toys: o.life.toys(), dot: dotFor(o.home), toyDot: o.life.dot() });
+  const senses = (): BearSenses => ({ ...o.senses(), hand: o.hand(), toys: o.life.toys(), dot: dotFor(o.home, o.opened()), toyDot: o.life.dot() });
   /** A frame of his, cut from its sheet once. */
   function cutOf(i: number): Texture | null {
     const f = frames[i], base = bases.get(f[0]);
@@ -286,6 +288,7 @@ export function mountTeddy(app: Application, worldC: Container, o: TeddyOptions)
       const s = worldC.scale.x || 1;
       if (s !== zoomWas) { zoomWas = s; moving = SETTLE_MS; } else if (moving > 0) moving -= dtMs;
       if (reducedMotion()) {
+        if (sized(den, dotFor(o.home, o.opened()))) touch();
         if (den.bear.clip !== 'rest' || den.bear.frame) { calm(den); touch(); }
       } else {
         clock += Math.min(dtMs, 250);

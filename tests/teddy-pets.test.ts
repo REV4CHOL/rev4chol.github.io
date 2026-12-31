@@ -195,7 +195,7 @@ describe('the petting moves are in his roster', () => {
 
 describe('his home', () => {
   it('is the wall and a band round it, a little over his own width', () => {
-    const { d } = room(0, 1), f = floors[0], h = d.home, z = d.z;
+    const { d } = room(0, 1, 2560, 1300), f = floors[0], h = d.home, z = d.z;
     expect(h).toEqual(homeOf(f.panes, z));
     const wall = { u0: Math.min(...f.panes.map((p) => p.u0)), v1: Math.max(...f.panes.map((p) => p.v1)) };
     expect(wall.u0 - h.u0).toBeGreaterThan(92 * K * z); expect(wall.u0 - h.u0).toBeLessThan(150 * K * z);

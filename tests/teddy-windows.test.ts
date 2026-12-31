@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { CHANNELS } from '../src/works/channels';
 import { K } from '../src/works/life-cast';
-import { ACTS, nearestToy, sees, SHELVED, shown, sideOf, type Act } from '../src/works/teddy/plan';
+import { ACTS, nearestToy, sees, SHELVED, shown, sideOf, trimOf, type Act } from '../src/works/teddy/plan';
 import { chapterFloor } from './chapter-floor';
 import { opened } from './floor-view';
 import { EDGE, LIFTED, overFilm } from './teddy-outline';
 import { stage } from './teddy-stage';
 
-/** THE TEDDY IN EVERY WINDOW: 283 px tall on the owner's PC (2026-12-30: "bear 50% bigger is enough, no more 75%"), and as large beside the films in any other
- *  (2026-12-31: "taking my PC as benchmark, to look the same"). What gives way is where he goes. */
+/** THE TEDDY IN EVERY WINDOW: 283 px tall on the owner's PC (2026-12-30: "bear 50% bigger is enough, no more 75%"), and beside the films of any other as large
+ *  (2026-12-31: "taking my PC as benchmark, to look the same"), a quarter less on laptops and tablets. What gives way is where he goes. */
 const WINDOWS = [[1366, 657, true], [1600, 789, true], [1600, 900, true], [1707, 830, true], [1920, 950, true], [1920, 1080, true], [2560, 1329, true], [1180, 820, false], [820, 1180, false]] as const;
 describe('at his new size he has a place in every window', () => {
   const did = new Set<string>(), well: number[] = [];
   it.concurrent.each(CHANNELS.flatMap(({ key }) => WINDOWS.map(([w, h, fine]) => [key, w, h, fine] as const)))('%s in a window of %i x %i: a quarter of an hour, never over a film, never in a robot, and to be seen', async (key, w, h, fine) => {
     const s = stage(key, w, h, fine, 90 + w % 7), d = s.bear, at = s.senses(), steps = 10_800, sides = new Set<string>(); let good = 0, freed = -1;
-    { const o = opened(chapterFloor(key), w, h, fine); expect(157 * K * d.z * o.scale, 'px tall').toBeCloseTo((282.6 * o.scale) / o.home, 6); }
+    { const o = opened(chapterFloor(key), w, h, fine); expect(157 * K * d.z * o.scale, 'px tall').toBeCloseTo((282.6 * trimOf(o.scale / o.home) * o.scale) / o.home, 6); }
     for (let i = 0; i < steps; i++) {
       s.step();
       const b = d.bear;
