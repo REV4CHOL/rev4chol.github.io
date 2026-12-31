@@ -90,6 +90,12 @@ export function reopens(was: { w: number; h: number }, now: { w: number; h: numb
   return fine || was.w === 0 ? was.w !== now.w || was.h !== now.h : turned(was, now);
 }
 
+/** THE OWNER'S OWN WINDOW, a 4K screen at 150 %, and what stands over the floor there (the brand, the links, the switches, as measured): what the bear is
+ *  measured by (owner, 2026-12-31: "taking my PC as benchmark"). The scale these films would open at in it. */
+export const HOME = { w: 2560, h: 1300 };
+const HOME_CHROME: Box[] = [{ x: 28, y: 18, w: 201, h: 51 }, { x: 2220, y: 35, w: 312, h: 30 }, { x: 2095, y: 76, w: 437, h: 16 }];
+export const atHome = (panes: FramePane[]): number => wholeOpening(panes, HOME, 0.5, HOME_CHROME).scale;
+
 /** The furthest out a tablet's opening may go. It stood at 0.16, the pinch's own lowest floor, until COLORIST grew to
  *  twenty panes (2026-12-23), 4790 units wide: an iPad mini upright cut the outer two. The narrowest screen that gets
  *  the floor by touch (641 px) needs 0.126; world.ts lets the pinch follow the opening out (`zoomFloor`). */

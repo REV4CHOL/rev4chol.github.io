@@ -200,8 +200,8 @@ describe('his home', () => {
     const wall = { u0: Math.min(...f.panes.map((p) => p.u0)), v1: Math.max(...f.panes.map((p) => p.v1)) };
     expect(wall.u0 - h.u0).toBeGreaterThan(92 * K * z); expect(wall.u0 - h.u0).toBeLessThan(150 * K * z);
     expect(h.v1 - wall.v1).toBeLessThan(330 * K * z); // (before the films he stands lower by his height, or he would cover one)
-    // (the band beyond his own room is as wide on the page as they picked it, at 1.2 px a dot: 160 dots of him then, 107 now)
-    const page = (h.v1 - wall.v1 - (reach(z).up / 0.8)) * opened(chapterFloor(f.key), 1440, 790).scale;
+    // (the band beyond his own room is as wide on the owner's PC as they picked it, at 1.2 px a dot: 160 dots of him then, 107 now; elsewhere as wide beside the films)
+    const page = (h.v1 - wall.v1 - (reach(z).up / 0.8)) * opened(chapterFloor(f.key), 2560, 1300).scale;
     expect(page).toBeGreaterThan(188); expect(page).toBeLessThan(197);
   });
   it('holds him for an hour on every chapter, whatever he does', () => {
@@ -297,5 +297,5 @@ describe('the cardboard box', () => {
     }
     expect(read).toBeGreaterThan(60);
   });
-  it('and it is the size the floor opened at, like him', () => { expect(dotFor(0.355) * 0.355).toBeCloseTo(1.8, 9); });
+  it('and it is of his own size', () => { expect(dotFor(0.355) * 0.355).toBeCloseTo(1.8, 9); });
 });

@@ -25,7 +25,7 @@ import { breath, inTurn } from '../lib/turns';
 import { setCursorHand, setCursorLabel } from '../shell/cursor';
 import { captionSpot } from './caption';
 import { captionMeta, markFloorOpened } from './legend';
-import { openingFor, reopens, type Box } from './opening';
+import { atHome, openingFor, reopens, type Box } from './opening';
 import {
   CARD_H, CARD_W, floorToWorld, HOVER_LIFT, HOVER_M, ISO, WORLD_PAD, hoverFit, hoverFitIn, onRestingPane, previewBox, previewLift, previewNudge, tabsOver,
 } from './constants';
@@ -37,7 +37,6 @@ import { mountMeadow, type Meadow } from './meadow/view';
 import { floorLight } from './overseer/light';
 import { grey, restsOf, seatOf, type Seat } from './overseer/plan';
 import { mountOverseer, type Overseer, type Sight } from './overseer/view';
-import { shareOf } from './teddy/plan';
 import { mountTeddy, type FloorTeddy } from './teddy/view';
 import { endFilter, endFilters, GRAIN, joltCamera, misregister, streakBurst, type Burst, type Misreg } from './flipfx';
 import { paneToWake } from './hover';
@@ -586,6 +585,7 @@ export class WorksWorld {
     // THE TEDDY (works/teddy/; owner 2026-12-28: "super cute, curious like a baby bear cub", "a kinda small giant"): he
     // stands among the cast, on its layer; `front`, over the meadow and still under every pane, is where he sits at the
     // water's edge and where his eyes show with the lights out.
+    const home = atHome(rests);
     w.teddy = mountTeddy(app, w.worldC, {
       panes: ground.panes, films: w.tiles.size, closed: ground.closed, carpet, world: ground.world, life: w.life,
       seed: (Math.random() * 0xffffffff) >>> 0,
@@ -593,9 +593,8 @@ export class WorksWorld {
       hand: () => w.hand(),
       tug: (i, by) => w.tug(i, by),
       lights: (on) => { w.dark = !on; w.lightGround(on ? 0.3 : 0.09); },
-      opened: () => opensAt || w.worldC.scale.x || 1,
-      fine: !finePointer(),
-      share: () => shareOf(app.screen.width, app.screen.height, finePointer()),
+      home,
+      fine: !finePointer() || opensAt < 0.9 * home,
     });
     w.worldC.addChildAt(w.teddy.front, 4);
     await breath();

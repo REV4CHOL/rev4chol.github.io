@@ -29,8 +29,8 @@ describe('he and the robots are solid to each other', () => {
       for (const [k, t] of d.toys.entries()) {
         if (k === hugs || k === b.fx.lent) continue;
         const { air } = nearestToy({ ...d, toys: [t], bear: { ...b, fx: { ...b.fx, hold: -1, lent: -1 } } });
-        // (the one he has just let out of his arms stands at his side till one of them goes, and never nearer; on a tablet he is smaller beside it: 3 units more, under a px there)
-        if (k === freed && air >= Math.max(-26, was - 0.01)) { was = air; continue; }
+        // (the one he has just let out of his arms stands at his side till one of them goes, and never nearer; beside a small window's films he is smaller to it, the robots being whole px large: 4 units more, a px or two there)
+        if (k === freed && air >= Math.max(-27, was - 0.01)) { was = air; continue; }
         if (air < -2) throw new Error(`step ${i}: ${b.act} ${b.clip}, ${t.figure} ${Math.round(air)} floor units inside him`);
       }
     }

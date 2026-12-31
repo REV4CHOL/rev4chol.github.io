@@ -29,18 +29,15 @@ import { K } from '../life-cast';
 
 /** His dots are the floor figures' own; he was drawn small and grown by this much (scripts/teddy/bake.py). */
 export const GROWN = 1.5;
-/** HIS SIZE, px of the page a dot of his covers where the floor opened: 1.8, so he sits 283 px tall (owner, 2026-12-30: "Make
- *  the bear bigger, about 75% more", then, before that was out: "bear 50% bigger is enough, no more 75%"). He was 188 px, 1.2 a dot, since 2026-12-29, and 157 px, 1 a dot, the day before ("I want
- *  the bear size to always be like photo 1"), and that still holds: he is as large in every chapter, PC window and quality tier (a tablet: `shareOf`);
- *  from there he grows and shrinks with the floor. World px, never past `MOST`.
- *  (Whole pixels of the canvas, the robots' rule, gave him 105 to 314 px: the canvas is finer or coarser by the tier.) */
+/** HIS SIZE, ONE FOR EVERY SCREEN: AS LARGE BESIDE THE FILMS AS ON THE OWNER'S OWN PC (owner, 2026-12-31, of a MacBook: "the bear was too large too, same problem as
+ *  tablet. We need to develop some ways to ensure all bear's size, taking my PC as benchmark, to look the same"). There a dot of his is 1.8 px of the page, so he sits
+ *  283 px tall in every chapter (2026-12-30: "bear 50% bigger is enough, no more 75%"; 188 px before). `home` is the scale this very wall would open at on
+ *  that PC (opening.ts, `atHome`), whatever window it is in now: his size is a part of the floor, like a film's, and there is no other number to keep right
+ *  for a new screen. It comes to 161 px on a MacBook Air, 190 on a 16-inch, 149 on an iPad Pro, and grows and shrinks with the floor from there.
+ *  (Px of the window, the same for all, were 1.4 to 2 times too many beside a laptop's smaller films; before them whole pixels of the canvas, which is
+ *  finer or coarser by the quality tier.) World px, never past `MOST`. */
 const DOT = 1.8, MOST = K * 2.4;
-export const dotFor = (opened: number, share = 1): number => Math.min(MOST, (DOT * share) / opened);
-/** ...and on a touch screen the part of that which makes him as large BESIDE THE FILMS as he is on the owner's own PC (owner, 2026-12-31: "The bear look too big,
- *  bigger than PC sizing", and of the first answer to it, his share of the window's area: "The teddy still too big, not like PC/Mac"). The floor opens as wide as
- *  the window, or as a low one lets it: 149 px on an iPad Pro on its side, 113 px upright; one size in every chapter. */
-const DESK = 2560, WIDER = 1.44;
-export const shareOf = (w: number, h: number, fine: boolean): number => (fine ? 1 : Math.min(1, w / DESK, (h * WIDER) / DESK));
+export const dotFor = (home: number): number => Math.min(MOST, DOT / home);
 /** World px from a drawn px of his (before the growing), at the size a dot is K. `z` below is his size against that one. */
 const PX = GROWN * K;
 /** Floor units covered by one drawn px along the floor's grain. */
@@ -276,7 +273,7 @@ export function sees(d: Den, s: BearSenses, p: P, tall?: number): number {
 
 const sizeOf = (s: BearSenses): number => (s.dot ?? K) / K;
 /** HIS HOME (owner, 2026-12-29, of two pictures: "B: Round the whole wall"): the wall of films and the floor round it, on every
- *  side as near as his picture may stand to it and `BAND` dots beyond: the 192 px of the page they picked, whatever his size. */
+ *  side as near as his picture may stand to it and `BAND` dots beyond: the 192 px of the page they picked, on their PC. */
 const BAND = 107;
 export function homeOf(panes: Box[], z: number): Box {
   const r = reach(z), far = r.half / 1.6 + BAND * K * z, near = r.up / 0.8 + BAND * K * z;
