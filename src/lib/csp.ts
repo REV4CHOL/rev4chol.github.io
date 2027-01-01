@@ -14,6 +14,8 @@
  * Tried report-only on the live site first: PixiJS's eval and its data: video probe were all it raised.
  * Built in Node and tested in it, so it uses only what Node and a browser both have (crypto.subtle).
  */
+import { SITE_ORIGIN } from './sitemap';
+
 const directives = (hashes: readonly string[], frames: readonly string[]): string[] => [
   "default-src 'self'",
   ["script-src 'self'", ...hashes].join(' '),
@@ -29,10 +31,15 @@ const directives = (hashes: readonly string[], frames: readonly string[]): strin
   "form-action 'none'",
 ];
 
+/** The site's pages open at their https address. GitHub Pages answers plain http too, and forces https only for a site
+ *  with a domain of its own, so the page moves its visitor itself, before anything else of it runs (2027-01-01). Only at
+ *  the site's own name: a local preview has no https to go to. */
+export const HTTPS_FIRST = `if(location.protocol==='http:'&&location.hostname==='${new URL(SITE_ORIGIN).hostname}')location.replace('https:'+location.href.slice(5))`;
+
 /** The one page that holds players. */
 export const PLAYER_PAGE = 'project.html';
 
-const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi; // (a browser ends a script at `</script anything>` too)
 
 /** The sha256 of each inline script, as a CSP source. The HTML parser turns CR LF into LF before a script runs, so
  *  the hash is of the text with LF line ends, whatever the file on disk has. */
@@ -50,7 +57,7 @@ export async function policyOf(html: string, frames: readonly string[] = []): Pr
   return directives(await inlineScriptHashes(html), frames).join('; ');
 }
 
-/** The page with the policy and a referrer policy at the top of its head: right after <meta charset>, which belongs
+/** The page with the policy, a referrer policy and the way to https (HTTPS_FIRST) at the top of its head: right after <meta charset>, which belongs
  *  in the first 1024 bytes, or first when there is none. A policy in a <meta> covers only what comes after it.
  *  `frames`: where this page's players come from (none: it may hold no frame at all). */
 export async function withCsp(html: string, frames: readonly string[] = []): Promise<string> {
@@ -62,8 +69,10 @@ export async function withCsp(html: string, frames: readonly string[] = []): Pro
   const indent = lineBreak >= 0 && /^[ \t]*$/.test(lead.slice(lineBreak + 1)) ? lead.slice(lineBreak + 1) : '';
   const charset = /^<meta\s+charset\s*=[^>]*>/i.exec(html.slice(at + lead.length));
   if (charset) at += lead.length + charset[0].length;
+  const first = `<script>${HTTPS_FIRST}</script>`;
   const tags =
-    `\n${indent}<meta http-equiv="Content-Security-Policy" content="${await policyOf(html, frames)}">` +
-    `\n${indent}<meta name="referrer" content="strict-origin-when-cross-origin">`;
+    `\n${indent}<meta http-equiv="Content-Security-Policy" content="${await policyOf(first + html, frames)}">` +
+    `\n${indent}<meta name="referrer" content="strict-origin-when-cross-origin">` +
+    `\n${indent}${first}`;
   return html.slice(0, at) + tags + html.slice(at);
 }

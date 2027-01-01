@@ -17,6 +17,8 @@ with (the packages).
 - `frame-src` is `'none'` on every page but a film's. A film's page names the players its films play from, read from
   `projects.json` by the build (`playerSources`, `src/lib/embeds.ts`), so the list follows the content by itself. A
   platform whose player moves between names of its own (Facebook sends a phone on to another) brings all its names.
+- A visitor who comes by plain http is moved to the same address on https before anything else of the page runs
+  (`HTTPS_FIRST`; ASVS 12.2.1, as far as a page can).
 - Messages from a player count only from the player's own window and address (ASVS 3.5.5, `src/project/parts.ts`).
 
 ## The publishing (`.github/workflows/deploy.yml`)
