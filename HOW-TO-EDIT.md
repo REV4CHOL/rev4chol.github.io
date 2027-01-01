@@ -279,14 +279,16 @@ build step, no terminal.
   them. Run it after you add, replace or remove any still.
 - **After any loop changes, rebuild the wall videos:** run `npm run walls`
   and publish what it writes into `public/content/walls/` (three files for
-  each of the two walls). Weaker computers and tablets play ONE combined video
+  each of the two walls) and into `public/content/small/` (two small copies
+  of every film's loop, which a strong computer opens WORK with; it loads the
+  loop itself when a film is pointed at or zoomed in on). Weaker computers and tablets play ONE combined video
   on the floor instead of every pane's own loop; this command builds it from
   the loops. `human` holds the films of COLORIST and EDITOR, which both play
   it; `machine` holds AI's. Run it after you add or replace any pane's loop,
   and after a film joins or leaves a category. Reordering panes needs nothing. It needs
-  ffmpeg (as the preview script does) and takes under a minute. If you
-  forget, nothing breaks: the pane with the new loop plays its own file, the
-  others keep their place in the combined video, and `npm test` names the
+  ffmpeg (as the preview script does) and takes about two minutes. If you
+  forget, nothing breaks: the pane with the new loop plays its own file on
+  every computer, the others keep their place in the combined video, and `npm test` names the
   film that is waiting for a rebuild.
 - **Reorder the floor:** reorder the entries in `projects.json`.
 - **THE LIST orders itself, A to Z:** WORK's plain list of every film (the LIST button) stands in alphabetical order

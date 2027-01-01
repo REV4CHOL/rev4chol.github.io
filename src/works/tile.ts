@@ -1,9 +1,11 @@
 import { Container, Graphics, Matrix, Sprite, Text, Texture } from 'pixi.js';
 import gsap from 'gsap';
 import type { Project } from '../lib/content';
-import { aspectRatio, hasHoverClip, isPlaceholder, loopSrcChain, projectAssetUrl } from '../lib/content';
+import { aspectRatio, hasHoverClip, isPlaceholder, loopSrcChain, projectAssetUrl, smallLoops } from '../lib/content';
 import { quality } from '../lib/quality';
+import { copyFor, outgrown, type SmallCopy } from '../lib/small-loops';
 import { videoTexture } from '../lib/video-texture';
+import { catchUp } from './catch-up';
 import { HOVER_LIFT, HOVER_M, ISO, cardSize, floorToWorld } from './constants';
 import { PaneGlow } from './glow';
 import type { LoopSample } from './loop-health';
@@ -16,6 +18,12 @@ import { spineFit } from './spine';
 
 /** A vertical pane's spine: the id strip turned up its left edge */
 const SPINE = 20;
+
+/** a pane is drawn larger than its small copy for this long before the whole loop is fetched: a pointer crossing the wall
+ *  fetches nothing */
+const OUTGROWN_MS = 200;
+/** a whole loop that failed beside its playing copy is not asked for again sooner */
+const FINER_AGAIN_MS = 30000;
 
 export type TileMode = 'sleep' | 'live' | 'hover';
 
@@ -62,6 +70,17 @@ export class ProjectTile extends Container {
    *  so hover-restores never re-walk the misses. */
   private srcChain: string[];
   private baseSrc: string | null = null;
+  /** SMALL LOOPS (lib/small-loops.ts). How many of the screen's pixels one pixel of this pane's world takes up right now (the
+   *  floor sets it: its zoom times the canvas's resolution); 0 beside a wall, where a pane's own loop is the pointed pane's
+   *  and always the whole file. */
+  dense: () => number = () => 0;
+  /** the small copy that `video` plays; null: the film's loop itself (or its hover clip) */
+  private copy: SmallCopy | null = null;
+  private copyFailed = false;
+  /** the whole loop on its way to take the copy's place, which plays on until then */
+  private finer: { stop(): void; v: HTMLVideoElement } | null = null;
+  private outgrownAt = 0;
+  private finerAfter = 0;
   private hoverUrl(): string { return projectAssetUrl(this.project.slug, 'hover.mp4'); }
 
   wake(): void {
@@ -116,6 +135,7 @@ export class ProjectTile extends Container {
   sleep(): void {
     if (this.mode === 'sleep') return;
     this.mode = 'sleep';
+    this.dropFiner();
     this.video?.pause();
     this.show();
   }
@@ -137,6 +157,67 @@ export class ProjectTile extends Container {
 
   hasVideo(): boolean {
     return !!this.video;
+  }
+
+  /** The height this pane's picture is drawn at, in the screen's own rows: as it lies on the wall, or `up`, as it stands while
+   *  it is pointed at. (One put down again is on its way back to the wall, and counts as lying there already.) */
+  private drawnRows(up = false): number {
+    const { a, b, c, d } = up ? this.m : ISO;
+    return this.ch * this.sizeMul * Math.max(Math.hypot(a, b), Math.hypot(c, d)) * this.dense();
+  }
+
+  /** What this pane plays from a fresh start: the lightest small copy that fills it, or its loop. */
+  private firstSrc(): string {
+    const want = this.copyFailed ? 0 : this.drawnRows();
+    this.copy = want > 0 ? copyFor(smallLoops(this.project.slug), want) : null;
+    return this.copy?.url ?? this.baseSrc ?? this.srcChain[0];
+  }
+
+  /** THE STEP UP, asked by the floor's clock: a pane that has stood larger than its copy can show for a moment (pointed at,
+   *  zoomed in on) fetches the loop itself. The copy plays on until the loop plays the same moment (works/catch-up.ts), then
+   *  the loop is drawn in its place. Never back down: the file is here. True while a loop is on its way. */
+  refine(now: number, may: boolean, up = false): boolean {
+    if (!this.copy || this.mode === 'sleep' || !this.videoSprite || !this.frameSeen || !outgrown(this.copy.rows, this.drawnRows(up))) {
+      this.outgrownAt = 0;
+      this.dropFiner(); // (the pointer has left, or the zoom: what has not arrived is called off)
+      return false;
+    }
+    if (this.finer) return true;
+    if (!this.outgrownAt) this.outgrownAt = now;
+    if (!may || now - this.outgrownAt < OUTGROWN_MS || now < this.finerAfter) return false;
+    const v = this.newVideo();
+    const stop = catchUp(this.video!, v, () => this.takeFiner(), () => {
+      this.finerAfter = now + FINER_AGAIN_MS;
+      this.dropFiner();
+    });
+    this.finer = { stop, v };
+    v.src = this.baseSrc ?? this.srcChain[0];
+    return true;
+  }
+
+  private takeFiner(): void {
+    const next = this.finer?.v, old = this.video, was = this.videoSprite;
+    if (!next || !old || !was) return;
+    this.finer = null;
+    this.copy = null;
+    this.outgrownAt = 0;
+    this.video = next;
+    this.baseSrc = next.src;
+    this.videoSprite = undefined;
+    this.playSince = performance.now(); // (the loops' health counts the new element from its own first second)
+    this.attachVideoSprite(); // (it lies where the copy's lay, which goes in the same breath)
+    old.pause(); // (first: Pixi lets go of a video only when it finds it paused)
+    was.destroy({ texture: true, textureSource: true });
+  }
+
+  private dropFiner(): void {
+    const f = this.finer;
+    if (!f) return;
+    this.finer = null;
+    f.stop();
+    f.v.pause();
+    f.v.removeAttribute('src');
+    f.v.load();
   }
 
   /** This pane's own loop as the loops' health reading takes it (works/loop-health.ts): how long it has been told to
@@ -162,6 +243,7 @@ export class ProjectTile extends Container {
 
   releaseVideo(): void {
     this.sleep();
+    this.copy = null;
     if (this.videoSprite) {
       // element is being discarded — safe to also tear down the TextureSource here;
       // VideoSource.destroy() will itself pause/src=''/load() the same element, and
@@ -208,6 +290,7 @@ export class ProjectTile extends Container {
     const v = this.video;
     if (!v) return;
     if (!v.src.endsWith('hover.mp4')) {
+      this.copy = null;
       v.src = this.hoverUrl(); // the error handler falls back to the loop
       void v.play().catch(() => {});
     }
@@ -215,7 +298,7 @@ export class ProjectTile extends Container {
 
   restorePreview(): void {
     const v = this.video;
-    if (!v) return;
+    if (!v || this.copy) return;
     const base = this.baseSrc ?? this.srcChain[0];
     if (v.src === base || v.src.endsWith(base)) return;
     v.src = base;
@@ -272,6 +355,14 @@ export class ProjectTile extends Container {
 
   private createVideo(): void {
     if (this.mediaFailed) return;
+    const v = this.newVideo();
+    this.video = v;
+    this.armFrameGate(v);
+    v.src = this.firstSrc();
+  }
+
+  /** A video for this pane. What it listens for counts only while it is the pane's own (`this.video`). */
+  private newVideo(): HTMLVideoElement {
     const v = document.createElement('video');
     v.muted = true;
     v.loop = true;
@@ -290,6 +381,13 @@ export class ProjectTile extends Container {
         if (this.mode !== 'sleep') void v.play().catch(() => {});
         return;
       }
+      if (this.copy) { // (a copy that will not come: the loop itself, as before there were copies)
+        this.copy = null;
+        this.copyFailed = true;
+        v.src = this.baseSrc ?? this.srcChain[0];
+        if (this.mode !== 'sleep') void v.play().catch(() => {});
+        return;
+      }
       if (this.baseSrc && v.src === this.baseSrc) this.baseSrc = null; // remembered winner vanished
       // walk the accepted loop names before giving up
       const cur = this.srcChain.findIndex((u) => v.src.endsWith(u));
@@ -303,14 +401,12 @@ export class ProjectTile extends Container {
       console.warn(`[revachol] missing media for "${this.project.slug}" (${v.src}) — tile stays on its poster`);
       this.releaseVideo();
     });
-    this.video = v;
     v.addEventListener('loadedmetadata', () => {
       if (this.video !== v) return; // stale element — releaseVideo() already moved on
-      if (!v.src.endsWith('hover.mp4')) this.baseSrc = v.src; // the chain's winner
+      if (!this.copy && !v.src.endsWith('hover.mp4')) this.baseSrc = v.src; // the chain's winner
       this.attachVideoSprite();
     });
-    this.armFrameGate(v);
-    v.src = this.baseSrc ?? this.srcChain[0];
+    return v;
   }
 
   private attachVideoSprite(): void {

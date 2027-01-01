@@ -1,0 +1,385 @@
+{
+ "remnants-of-a-dream": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 999381,
+   "sha256": "7e368c45a505d70872247e11a75ab34a3a6ebaae23915db1e895584af27c774e"
+  },
+  "copies": [
+   [
+    270,
+    "5ca14e44"
+   ],
+   [
+    400,
+    "5bab76c3"
+   ]
+  ]
+ },
+ "mien-vien": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 1264335,
+   "sha256": "7154a50e7f04430743959b903a7092f728b8aff2e54111a15491d4bc53683b70"
+  },
+  "copies": [
+   [
+    270,
+    "682e1112"
+   ],
+   [
+    400,
+    "d769e35e"
+   ]
+  ]
+ },
+ "katara": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 1762416,
+   "sha256": "a33d8187c0c9c48a908736d9efa3c224fe1316f3e72f2546b8e9cc95dcf50ca2"
+  },
+  "copies": [
+   [
+    270,
+    "cdf697a9"
+   ],
+   [
+    400,
+    "5653dcf9"
+   ]
+  ]
+ },
+ "the-father": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 2103370,
+   "sha256": "fa074bb8b13aa727a90177a4d49375e54b34dea788ae9291855ccbaf7b14fc98"
+  },
+  "copies": [
+   [
+    270,
+    "170a7d50"
+   ],
+   [
+    400,
+    "84f0a9ed"
+   ]
+  ]
+ },
+ "forest-onsen": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 2478424,
+   "sha256": "5c7be505837c2320024deb5dcd4e3dd35ae740081f9de88e5338d5fd958b9058"
+  },
+  "copies": [
+   [
+    270,
+    "a56bb0ae"
+   ],
+   [
+    400,
+    "197d7dc0"
+   ]
+  ]
+ },
+ "mistchild": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 1770194,
+   "sha256": "2befedb44e65c636bb24eec9ab1a033aac2505e9556720b72dea9be024b5909f"
+  },
+  "copies": [
+   [
+    270,
+    "52117d7a"
+   ]
+  ]
+ },
+ "an-hoi": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 1806458,
+   "sha256": "d5a7befa100f22491c72bda5547a15312fdb7d947a58cdf93df00e7fd133873d"
+  },
+  "copies": [
+   [
+    270,
+    "e070367d"
+   ],
+   [
+    400,
+    "6e641c24"
+   ]
+  ]
+ },
+ "lien-quan": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 1702113,
+   "sha256": "6b29e407814f691b8cd2f201cb9db1c9c1f2463d1cc7faab4cee5a46376aad2c"
+  },
+  "copies": [
+   [
+    270,
+    "d301481a"
+   ],
+   [
+    400,
+    "024c823c"
+   ]
+  ]
+ },
+ "jaecoo-j5": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 1021900,
+   "sha256": "5918c594871262207f034dfb8deb9d82eb973fa8d679aef4a0dccba0827b162d"
+  },
+  "copies": [
+   [
+    270,
+    "f6447f9e"
+   ],
+   [
+    400,
+    "45f4711a"
+   ]
+  ]
+ },
+ "soda-coast": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 1894678,
+   "sha256": "096bc7737a80abf81f8721fcec2852afb72ecb2a746abd9b5556c21eaef60b15"
+  },
+  "copies": [
+   [
+    270,
+    "5eea8dd8"
+   ],
+   [
+    400,
+    "9d789af0"
+   ]
+  ]
+ },
+ "electric-fish": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 1463996,
+   "sha256": "3e0ba5165ab4db0fe3fb0c50626c6720113b14c490499cc8bec2cbf90c1f203a"
+  },
+  "copies": [
+   [
+    270,
+    "53976a55"
+   ],
+   [
+    400,
+    "de9a863f"
+   ]
+  ]
+ },
+ "galaxy-z-fold-8-ultra": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 1654976,
+   "sha256": "58e3aa705dfb03f72483757dec324430734f35e274faa41381db86f3ccdbc569"
+  },
+  "copies": [
+   [
+    540,
+    "af302f61"
+   ],
+   [
+    800,
+    "fbf6bb6b"
+   ]
+  ]
+ },
+ "soft-hours-lonely-lands": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 1153594,
+   "sha256": "801477d283b1bd5256bfb657db7b48f9ed12aedb17c975e7ba31926916dd333f"
+  },
+  "copies": [
+   [
+    270,
+    "e4681167"
+   ],
+   [
+    400,
+    "996eace8"
+   ]
+  ]
+ },
+ "philia": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 2293683,
+   "sha256": "dce11ba8be6ed98561f1283ebb194eda816f282779bed335e326ab033bda8606"
+  },
+  "copies": [
+   [
+    270,
+    "eadd7002"
+   ],
+   [
+    400,
+    "bc46ca6c"
+   ]
+  ]
+ },
+ "mission-impassible": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 884464,
+   "sha256": "1930b32a691660b384178a4436e179e1d5a0c46733aeb0f09418b503fa434d43"
+  },
+  "copies": [
+   [
+    270,
+    "bad77f46"
+   ],
+   [
+    400,
+    "5fff42a0"
+   ]
+  ]
+ },
+ "halide": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 1569804,
+   "sha256": "c1b05071adeb54aaa6539c3203f6ece43ca93ffdae0b0584fe56573c2ad05bcb"
+  },
+  "copies": [
+   [
+    270,
+    "0a88b860"
+   ],
+   [
+    400,
+    "d4b15a00"
+   ]
+  ]
+ },
+ "far-east": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 1972034,
+   "sha256": "eccaee423f6cda27d9e73fb4749ee7f1345a28ec937f49e0e7a079f4c15962ca"
+  },
+  "copies": [
+   [
+    270,
+    "83655008"
+   ],
+   [
+    400,
+    "1fd034a9"
+   ]
+  ]
+ },
+ "the-lovers": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 728649,
+   "sha256": "9122c3b5934c0b0fc9d4d8da01380a335274fb3e05ca9e4fde63a0800a1dca30"
+  },
+  "copies": [
+   [
+    270,
+    "6345439c"
+   ],
+   [
+    400,
+    "66d5e9b1"
+   ]
+  ]
+ },
+ "xieu-long": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 1277985,
+   "sha256": "82ee7ee6ef4ae80e2e11f0e751e13fe6c3df4f20c75822125c35d05c2603df1a"
+  },
+  "copies": [
+   [
+    270,
+    "f5f91893"
+   ],
+   [
+    400,
+    "fe5ecebb"
+   ]
+  ]
+ },
+ "deathman": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 1074478,
+   "sha256": "1a4752353d569008969bcc0ce44f887a807763e0ddd7a200be164a36e2b0194f"
+  },
+  "copies": [
+   [
+    270,
+    "e50bdd9f"
+   ],
+   [
+    400,
+    "2186a0cf"
+   ]
+  ]
+ },
+ "the-garden": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 768156,
+   "sha256": "167068c041669810a35f559c38d12a9a7b8234766495d5cc2ebbcdfe2674a355"
+  },
+  "copies": [
+   [
+    270,
+    "a0f924e0"
+   ],
+   [
+    400,
+    "b2b9d09b"
+   ]
+  ]
+ },
+ "anessa": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 1632760,
+   "sha256": "92c8fbe731b8a8b543e40b4aa31b2bcc34275a96a1266fd27e8e536767fc728c"
+  },
+  "copies": [
+   [
+    270,
+    "f50f9ab3"
+   ],
+   [
+    400,
+    "e3decbdd"
+   ]
+  ]
+ },
+ "hanoi-premium": {
+  "loop": {
+   "file": "preview.mp4",
+   "bytes": 2263323,
+   "sha256": "307b97fdb07368362dcf9edbebd9fcb06f23221f5a14dda5b57c6f612da1bfcd"
+  },
+  "copies": [
+   [
+    540,
+    "ccb0c5e4"
+   ]
+  ]
+ }
+}

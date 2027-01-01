@@ -97,6 +97,8 @@ function waitingPoster(): PosterResult {
 const EYED = 6000;
 /** How long the films' loops leave the line to the floor's own designs, ms. */
 const LOOPS_WAIT = 6000;
+/** so many panes at once fetch their whole loop beside the small copy they play (lib/small-loops.ts) */
+const FINER_AT_ONCE = 3;
 /** ...and the shade over him reaches this far past the page's words, screen px. */
 const PAST = 44;
 
@@ -385,6 +387,9 @@ export class WorksWorld {
       paused: () => w.paused,
       releaseAfter: () => releaseAfterMs(w.mode),
     });
+    // ...and on a floor of own loops each pane opens with the small copy that fills it (lib/small-loops.ts)
+    const dense = () => (w.mode === 'own' || w.mode === 'posters' ? (w.worldC.scale.x || 1) * app.renderer.resolution : 0);
+    for (const tile of w.tiles.values()) tile.dense = dense;
 
     // THE TIER, LIVE (lib/quality.ts; owner 2026-09-28: "the website automatically adapts to any computer strength"):
     // on a change the canvas re-sizes at the tier's resolution, the ticker takes its cap, the carpet's hover filter
@@ -793,6 +798,7 @@ export class WorksWorld {
   }
 
   private playClock = 0;
+  private finerClock = 0;
   private shimmerClock = 0;
   private strayClock = 0;
   private lastPlayPos = { x: NaN, y: NaN };
@@ -811,6 +817,11 @@ export class WorksWorld {
       this.lastPlayPos = { x: this.pan.pos.x, y: this.pan.pos.y };
       this.playback.update(this.viewRect(), this.hoveredSlug);
     }
+    this.finerClock += dtMs;
+    if (this.finerClock >= 100 && !this.entering) {
+      this.finerClock = 0;
+      this.refineFilms();
+    }
     this.healthClock += dtMs;
     if (this.healthClock >= 1000) {
       this.healthClock = 0;
@@ -826,6 +837,14 @@ export class WorksWorld {
         sleeping[Math.floor(Math.random() * sleeping.length)].shimmer();
       }
     }
+  }
+
+  /** The panes drawn larger than their small copies fetch their loops (tile.ts refine), the pointed one first, a few at a
+   *  time: each has two videos until its loop has caught up. */
+  private refineFilms(): void {
+    const now = performance.now(), first = this.hoveredSlug ? this.tiles.get(this.hoveredSlug) : undefined;
+    let coming = first?.refine(now, true, true) ? 1 : 0;
+    for (const tile of this.tiles.values()) if (tile !== first && tile.refine(now, coming < FINER_AT_ONCE)) coming++;
   }
 
   /** One reading of the panes' own loops: each video's frames presented against the frames due at its loop's frame

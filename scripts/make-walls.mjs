@@ -59,10 +59,16 @@ function probe(file) {
 // With the four categories (2026-12-23) the human wall holds the twenty COLORIST films, five of the AI kind among them:
 // 1896x1080 in five rows of 208 px, 15.4 MB at CRF 23 (half 5.5 MB), so its CRF stands.
 // Since 2026-12-29 no AI film stands on COLORIST: the human wall holds eighteen, the three AI films on EDITOR among them.
-const WALL_CRF = { human: 23, machine: 25 };
-const encode = (frames, extra, crf) => [
-  '-frames:v', String(frames), '-r', String(WALL_FPS), '-c:v', 'libx264', '-preset', 'slow', ...extra, '-pix_fmt', 'yuv420p',
-  '-crf', String(crf), '-g', String(2 * WALL_FPS), '-keyint_min', String(2 * WALL_FPS), '-sc_threshold', '0', '-an', '-movflags', '+faststart',
+// LIGHTER (owner, 2027-01-01: WORK's video lighter "without a visible drop in quality"): the full-size walls are packed at x264's
+// slowest useful preset with a key frame every 4 s. Against an untouched wall, at the size an iPad draws it, the human one
+// scores 94.7 (VMAF) where the one before scored 97.7, for 8.7 MB instead of 14.3. The half-size copy, tried as the opening
+// instead, scored 85: seen on the watch and the hair of THE BETROTHAL, so it stays what it was, the slow machine's refuge, and
+// comes back byte for byte.
+const SMALL_CRF = { human: 23, machine: 25 };
+const WALL_CRF = { human: 26, machine: 27 };
+const encode = (frames, extra, crf, preset = 'slow', key = 2) => [
+  '-frames:v', String(frames), '-r', String(WALL_FPS), '-c:v', 'libx264', '-preset', preset, ...extra, '-pix_fmt', 'yuv420p',
+  '-crf', String(crf), '-g', String(key * WALL_FPS), '-keyint_min', String(key * WALL_FPS), '-sc_threshold', '0', '-an', '-movflags', '+faststart',
 ];
 const mb = (file) => (statSync(file).size / 1e6).toFixed(1);
 
@@ -112,8 +118,8 @@ for (const chapter of ['human', 'machine']) {
   const small = `${chapter}-s.mp4`;
   const r = run('ffmpeg', [
     '-v', 'error', '-y', ...tiles.flatMap((t) => ['-i', t.path]), '-filter_complex', chains.join(';'),
-    '-map', '[full]', ...encode(len.frames, ['-profile:v', 'high', '-level:v', '4.0'], WALL_CRF[chapter]), join(tmp, full),
-    '-map', '[small]', ...encode(len.frames, ['-profile:v', 'high'], WALL_CRF[chapter]), join(tmp, small),
+    '-map', '[full]', ...encode(len.frames, ['-profile:v', 'high', '-level:v', '4.0', '-x264-params', 'aq-mode=3'], WALL_CRF[chapter], 'veryslow', 4), join(tmp, full),
+    '-map', '[small]', ...encode(len.frames, ['-profile:v', 'high'], SMALL_CRF[chapter]), join(tmp, small),
   ]);
   if (r.status !== 0) stop(`ffmpeg failed on ${chapter}: ${(r.stderr || '').trim().split('\n').slice(-3).join(' | ')}`);
 

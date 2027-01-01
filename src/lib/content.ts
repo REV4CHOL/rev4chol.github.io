@@ -1,5 +1,6 @@
 import { embedSrc } from './embeds';
 import { THREAD_DIR, type ThreadEntry } from './thread-files';
+import { readSmall, smallName, type SmallCopy, type SmallEntry } from './small-loops';
 import { readWalls, type WallEntry } from './wall-files';
 
 export interface NavItem { label: string; href: string }
@@ -421,6 +422,7 @@ let stillSizesManifest: Record<string, Record<string, [number, number]>> = {};
 /** each chapter's wall video, and the films that have a hover clip: empty until a manifest lists them */
 let wallsManifest: Record<string, WallEntry> = {};
 let hoverManifest: string[] = [];
+let smallManifest: Record<string, SmallEntry[]> = {};
 /** each film's thread pictures (npm run threads): empty until a manifest lists them */
 let threadsManifest: Record<string, ThreadEntry[]> = {};
 /** ABOUT's portrait as the manifest lists it (the build's `about.portrait`): undefined until a manifest says */
@@ -531,6 +533,7 @@ export async function loadLoopManifest(): Promise<void> {
       stillSizes?: unknown;
       walls?: unknown;
       hover?: unknown;
+      small?: unknown;
       threads?: unknown;
       about?: unknown;
     };
@@ -540,6 +543,7 @@ export async function loadLoopManifest(): Promise<void> {
     stillSizesManifest = readStillSizes(data.stillSizes);
     wallsManifest = readWalls(data.walls);
     hoverManifest = Array.isArray(data.hover) ? data.hover.filter((s): s is string => typeof s === 'string') : [];
+    smallManifest = readSmall(data.small);
     threadsManifest = readThreads(data.threads);
     aboutListing = data.about && typeof data.about === 'object' ? (data.about as { portrait?: unknown }).portrait : undefined;
   } catch {
@@ -572,6 +576,12 @@ export function wallAssetUrl(file: string): string {
  *  pane asks for none: an unlisted clip used to cost every pane's first hover a failed request and a reloaded loop. */
 export function hasHoverClip(slug: string): boolean {
   return hoverManifest.includes(slug);
+}
+
+/** A film's small loops as the manifest lists them (lib/small-loops.ts): what WORK's floor opens with on a PC. None without a
+ *  manifest. Each address carries its file's own version, so a copy is never played beside another publish's loop. */
+export function smallLoops(slug: string): SmallCopy[] {
+  return (smallManifest[slug] ?? []).map(([rows, v]) => ({ rows, url: versioned(`small/${encodeURIComponent(smallName(slug, rows))}`, v) }));
 }
 
 /** Candidate urls for a project's loop clip, in probe order: every video the

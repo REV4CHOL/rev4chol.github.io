@@ -6,6 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pickLoopFiles } from './loop-files';
 import { wallsOf, type WallKey } from './roles';
+import { smallName, type SmallEntry, type SmallMap } from './small-loops';
 import { wallManifestEntry, type LoopPrint, type WallEntry, type WallMap } from './wall-files';
 
 /** the walls there are: the one COLORIST, EDITOR and FILMMAKER play (lib/content.ts wallFor) and AI's */
@@ -72,6 +73,22 @@ export function scanWalls(contentRoot: string): Record<string, WallEntry> {
       });
       if (entry) out[chapter] = entry;
     } catch { /* no map, or not a map: no wall for this chapter */ }
+  }
+  return out;
+}
+
+/** The manifest's `small`: each film's small loops (lib/small-loops.ts), only those made from the loop on disk now and there as
+ *  files. A film with none plays its loop from the start, as before. */
+export function scanSmall(contentRoot: string): Record<string, SmallEntry[]> {
+  const out: Record<string, SmallEntry[]> = {};
+  const dir = join(contentRoot, 'small');
+  let map: SmallMap;
+  try { map = JSON.parse(readFileSync(join(dir, 'small.json'), 'utf8')) as SmallMap; } catch { return out; }
+  for (const f of chapterFilms(contentRoot)) {
+    const made = map[f.slug], now = made && loopPrintOf(contentRoot, f.slug, f.film);
+    if (!now || now.file !== made.loop.file || now.sha256 !== made.loop.sha256) continue;
+    const copies = made.copies.filter(([rows]) => existsSync(join(dir, smallName(f.slug, rows))));
+    if (copies.length) out[f.slug] = copies;
   }
   return out;
 }

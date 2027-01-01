@@ -41,7 +41,7 @@ describe('the shipped wall videos', () => {
       expect(m.height).toBeLessThanOrEqual(1080);
       expect(mp4Size(`${root}walls/${m.file}`)).toEqual([m.width, m.height]);
       expect(mp4Size(`${root}walls/${m.small}`), 'one map serves both: the copy is the same frame, halved').toEqual([m.width / 2, m.height / 2]);
-      expect(full.bytes, `${m.file} weight`).toBeLessThan(16 * 1024 * 1024);
+      expect(full.bytes, `${m.file} weight`).toBeLessThan(13 * 1024 * 1024); // (16 until 2027-01-01: made lighter, owner)
       expect(half.bytes, `${m.small} weight`).toBeLessThan(6 * 1024 * 1024);
     });
 

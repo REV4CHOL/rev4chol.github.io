@@ -12,7 +12,7 @@ import { pickLoopFiles } from './src/lib/loop-files';
 import { narrowCss } from './src/lib/narrow-css';
 import { robotsTxt, sitemapXml } from './src/lib/sitemap';
 import { THREAD_DIR, type ThreadEntry } from './src/lib/thread-files';
-import { scanHover, scanWalls } from './src/lib/wall-scan';
+import { scanHover, scanSmall, scanWalls } from './src/lib/wall-scan';
 
 const p = (f: string) => fileURLToPath(new URL(f, import.meta.url));
 
@@ -147,12 +147,12 @@ export function scanAbout(dir = p('public/content/about/')): { portrait: string 
 
 /** The whole manifest: the loops, the reel and the stills (scanLoops), each still's own size (scanStillSizes), then
  *  each chapter's wall video with only the tiles that are still good, the films that have a hover clip
- *  (src/lib/wall-scan.ts), each film's thread pictures and ABOUT's portrait:
- *  { projects, home, stills, stillSizes, walls, hover, threads, about }. The pages read walls, hover clips,
+ *  and small loops (src/lib/wall-scan.ts), each film's thread pictures and ABOUT's portrait:
+ *  { projects, home, stills, stillSizes, walls, hover, small, threads, about }. The pages read walls, hover clips,
  *  threads and the portrait from here and never probe. */
 export function scanMedia() {
   const root = p('public/content/');
-  return { ...scanLoops(), stillSizes: scanStillSizes(), walls: scanWalls(root), hover: scanHover(root), threads: scanThreads(), about: scanAbout() };
+  return { ...scanLoops(), stillSizes: scanStillSizes(), walls: scanWalls(root), hover: scanHover(root), small: scanSmall(root), threads: scanThreads(), about: scanAbout() };
 }
 
 /** The manifest's text and its version, worked out once for a build: what the pages' heads name is what is written. */
