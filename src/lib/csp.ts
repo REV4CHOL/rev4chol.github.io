@@ -31,8 +31,8 @@ const directives = (hashes: readonly string[], frames: readonly string[]): strin
   "form-action 'none'",
 ];
 
-/** The site's pages open at their https address. GitHub Pages answers plain http too, and forces https only for a site
- *  with a domain of its own, so the page moves its visitor itself, before anything else of it runs (2027-01-01). Only at
+/** The site's pages open at their https address. GitHub Pages answers plain http here too, and its API refused to
+ *  force https for this address, so the page moves its visitor itself, before anything else of it runs (2027-01-01). Only at
  *  the site's own name: a local preview has no https to go to. */
 export const HTTPS_FIRST = `if(location.protocol==='http:'&&location.hostname==='${new URL(SITE_ORIGIN).hostname}')location.replace('https:'+location.href.slice(5))`;
 
