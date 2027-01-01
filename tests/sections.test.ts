@@ -29,7 +29,9 @@ describe('the sections', () => {
     expect(a).not.toContain('about-old.ts');
   });
 
-  it('the archive is its own page still: about-old entry, no music boot', () => {
+  // (offline since 2027-01-01, the owner: "Take it offline": its files stay, the build leaves it out)
+  it('the archive keeps its files and is no longer published', () => {
+    expect(readFileSync('vite.config.ts', 'utf8')).not.toMatch(/p\('about-old/);
     const o = readFileSync('about-old.html', 'utf8');
     expect(o).toContain('<title>ABOUT_OLD — REVACHOL</title>');
     expect(o).toContain('src="/src/pages/about-old.ts"');

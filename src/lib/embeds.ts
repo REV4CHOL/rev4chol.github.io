@@ -48,6 +48,24 @@ export function iframeSrc(input: string): string | null {
   return u.port === '' && u.username === '' && u.password === '' && EMBED_HOSTS.has(u.hostname) ? url : null;
 }
 
+/** Platforms whose player may move to another name of its own: on a phone Facebook sends www.facebook.com/plugins/… on
+ *  to m.facebook.com, and the page's policy is asked about that address too. */
+const ROAMING: readonly string[] = ['facebook.com', 'tiktok.com', 'instagram.com'];
+
+/** Where the players of these films come from, as sources for the page's policy (csp.ts frame-src): each player's own
+ *  address, and every name under it for a platform that moves (ROAMING). Sorted, so every build writes the same. */
+export function playerSources(films: readonly FilmRef[]): string[] {
+  const out = new Set<string>();
+  for (const film of films) {
+    const src = embedSrc(film);
+    if (!src) continue;
+    const host = new URL(src).hostname, home = ROAMING.find((h) => host === h || host.endsWith(`.${h}`));
+    out.add(`https://${host}`);
+    if (home) out.add(`https://*.${home}`);
+  }
+  return [...out].sort();
+}
+
 /** The player url for a film. `autoplay` (default true): a part of a film in parts that waits its turn starts
  *  without it. `origin`: a YouTube player that talks back over postMessage (enablejsapi) to this page. `controls:
  *  false`: a YouTube player draws no controls of its own (the big frame, project/frame-size.ts: the site draws its

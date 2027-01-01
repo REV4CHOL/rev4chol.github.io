@@ -182,8 +182,7 @@ placeholders — replace them with your real photos.**
   the picture a little above its half, so keep the face about there.
   No portrait = the frame stays black and says AWAITING SUBJECT.
 - The rings, the corner ticks and the SUBJ tag stand around the picture,
-  the caption under it. (The old ABOUT archive, `about-old.html`, still runs
-  the same file through its glitch machine.)
+  the caption under it.
 - **`about.json`** (all fields optional — delete any and the page adapts):
   - `statement` — the line under your name
   - `bio` — list of paragraphs (first one renders big and italic)
@@ -469,7 +468,7 @@ one picture beside it:
     public/og/revachol-5.jpg    1200 × 630
 
 Every page shows the same picture, and so does every film's link (the "not
-found" page and the old ABOUT archive too). It is made from the page
+found" page too). It is made from the page
 `scripts/og/card.html` by one command, `npm run og` (it needs Chrome and
 ffmpeg on the computer). Change the card, run the command, and the picture
 is made again.

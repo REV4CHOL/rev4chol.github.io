@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { embedSrc, iframeSrc, vimeoId, youtubeId } from '../src/lib/embeds';
+import { embedSrc, iframeSrc, playerSources, vimeoId, youtubeId } from '../src/lib/embeds';
 
 describe('youtubeId', () => {
   it('parses common url shapes', () => {
@@ -125,6 +125,21 @@ describe('embedSrc', () => {
 // An unlisted Vimeo video plays only with the code its links carry after the number (`h`): without it Vimeo shows
 // its "does not exist" error where the film should be. The share link carries the code as a path part, the Share ▸
 // Embed code as `h=`; the player wants it first in its address (review, 2026-12-09).
+describe('playerSources: what a film page may hold in a frame', () => {
+  it('each player by its own address, once; a film of the owner\'s own file, or none that can be read, brings nothing', () => {
+    expect(playerSources([
+      { type: 'youtube', src: 'https://youtu.be/dQw4w9WgXcQ' }, { type: 'youtube', src: 'https://youtu.be/aaaaaaaaaaa' },
+      { type: 'vimeo', src: 'https://vimeo.com/123456789' }, { type: 'local', src: 'film.mp4' }, { type: 'youtube', src: 'junk' },
+    ])).toEqual(['https://player.vimeo.com', 'https://www.youtube-nocookie.com']);
+    expect(playerSources([])).toEqual([]);
+  });
+
+  it('Facebook sends a phone on to another name of its own (m.facebook.com): that platform brings all its names', () => {
+    expect(playerSources([{ type: 'embed', src: '<iframe src="https://www.facebook.com/plugins/video.php?href=x"></iframe>' }]))
+      .toEqual(['https://*.facebook.com', 'https://www.facebook.com']);
+  });
+});
+
 describe('an unlisted Vimeo film keeps its code', () => {
   const vimeo = (src: string, autoplay = false) => embedSrc({ type: 'vimeo', src }, { autoplay });
   const PLAYER = 'https://player.vimeo.com/video/123456789?h=abcdef1234&autoplay=0';

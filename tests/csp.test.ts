@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { UNTOUCHED_PAGES, inlineScriptHashes, policyOf, withCsp } from '../src/lib/csp';
+import { inlineScriptHashes, policyOf, withCsp } from '../src/lib/csp';
 
 const sha = (s: string) => `'sha256-${createHash('sha256').update(s, 'utf8').digest('base64')}'`;
 
@@ -42,7 +42,7 @@ describe('the Content-Security-Policy (security review 2026-10-07)', () => {
       "font-src 'self'",
       "connect-src 'self'",
       "worker-src 'self' blob:",
-      'frame-src https:',
+      "frame-src 'none'",
       "object-src 'none'",
       "base-uri 'none'",
       "form-action 'none'",
@@ -73,7 +73,9 @@ describe('the Content-Security-Policy (security review 2026-10-07)', () => {
     await expect(withCsp('<p>no head</p>')).rejects.toThrow(/head/);
   });
 
-  it('leaves the archived ABOUT as it is', () => {
-    expect(UNTOUCHED_PAGES).toEqual(['about-old.html']);
+  it('a page with players names their addresses, and only those', async () => {
+    const out = await withCsp(PAGE, ['https://player.example', 'https://*.b.example']);
+    expect(out).toContain('; frame-src https://player.example https://*.b.example; ');
+    expect(out).not.toMatch(/frame-src https:[; ]/);
   });
 });

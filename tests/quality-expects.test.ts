@@ -14,7 +14,7 @@ async function machine(o: { search?: string; coarse?: boolean; memory?: number; 
   vi.stubGlobal('sessionStorage', session); vi.stubGlobal('localStorage', local); vi.stubGlobal('requestAnimationFrame', () => 0);
   const gl = { getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1, loseContext() {} }), getParameter: () => o.gpu ?? 'NVIDIA GeForce RTX 5080' };
   vi.stubGlobal('document', { hidden: false, addEventListener() {}, createElement: () => ({ getContext: () => { contexts++; return gl; } }), documentElement: { classList: { add: (c: string) => classes.add(c), remove: (c: string) => classes.delete(c) } } });
-  return { q: (await import('../src/lib/quality')).quality, classes };
+  return { q: (await import('../src/lib/quality')).quality, classes, session, local };
 }
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -36,5 +36,15 @@ describe('expects(): the level the page will open at, asked before start()', () 
     expect(q.expects()).toBe(tier);
     // (the graphics chip is asked its name once, not twice)
     expect(contexts).toBe(1);
+  });
+
+  it('a level pinned by the address is that page\'s alone: nothing of it is kept for the visit or the day', async () => {
+    const pinned = await machine({ search: '?gfx=lite' });
+    pinned.q.start({ govern: false });
+    expect(pinned.q.tier()).toBe(0);
+    expect([pinned.session, pinned.local].map((s) => s.getItem('rvl-gfx-session-2') ?? s.getItem('rvl-gfx'))).toEqual([null, null]);
+    const plain = await machine();
+    plain.q.start({ govern: false });
+    expect(JSON.parse(plain.local.getItem('rvl-gfx')!).tier).toBe(2);
   });
 });

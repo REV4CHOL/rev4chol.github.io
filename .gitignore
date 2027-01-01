@@ -4,3 +4,8 @@ media-originals/
 .fonttool-venv/
 *.local
 .vite/
+
+# never in the public repo
+.env*
+*.pem
+*.key

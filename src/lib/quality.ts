@@ -649,7 +649,8 @@ class Quality {
     this.discarded = (document as Document & { wasDiscarded?: boolean }).wasDiscarded === true;
     this.g = newGovernor(open.tier, open.ceiling, now, st.downs);
     this.apply(this.g.tier);
-    saveState(this.session, this.local, this.g, Date.now());
+    // (a pin is this address's alone: a link that carries one must not leave its visitor at that level for the day)
+    if (pinned === null) saveState(this.session, this.local, this.g, Date.now());
     (window as unknown as { rvlQuality: unknown }).rvlQuality = {
       tier: () => this.t,
       label: () => this.label(),

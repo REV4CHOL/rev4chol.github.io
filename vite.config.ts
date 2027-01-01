@@ -4,9 +4,10 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { PHOTO_EXTS } from './src/about/operator';
-import { DATA_FILES, DATA_META, MEDIA_FILE, MEDIA_KEY, parseFloor, parseJson } from './src/lib/content';
+import { DATA_FILES, DATA_META, MEDIA_FILE, MEDIA_KEY, parseFloor, parseJson, parseProjects } from './src/lib/content';
 import { jpegSize } from './src/lib/jpeg-size';
-import { UNTOUCHED_PAGES, withCsp } from './src/lib/csp';
+import { PLAYER_PAGE, withCsp } from './src/lib/csp';
+import { playerSources } from './src/lib/embeds';
 import { pickLoopFiles } from './src/lib/loop-files';
 import { narrowCss } from './src/lib/narrow-css';
 import { robotsTxt, sitemapXml } from './src/lib/sitemap';
@@ -194,16 +195,23 @@ function mediaManifest(): Plugin {
   };
 }
 
-/** Every built page but the archived ABOUT carries the site's Content-Security-Policy (src/lib/csp.ts), its script
- *  hashes worked out from the finished page ('post': after Vite's own tags are in). Build only: the dev server, its
- *  client and its error overlay are left as they were. */
+/** The players' addresses, from the films themselves (src/lib/embeds.ts playerSources): a film page may open these and
+ *  no other, every other page none. */
+export const framesOf = (page: string): string[] =>
+  basename(page) === PLAYER_PAGE
+    ? playerSources(parseProjects(parseJson(readFileSync(p('public/content/projects.json'), 'utf8'), 'projects.json')).flatMap((f) => f.films))
+    : [];
+
+/** Every built page carries the site's Content-Security-Policy (src/lib/csp.ts), its script hashes worked out from the
+ *  finished page ('post': after Vite's own tags are in). Build only: the dev server, its client and its error overlay
+ *  are left as they were. */
 function contentSecurityPolicy(): Plugin {
   return {
     name: 'revachol-csp',
     apply: 'build',
     transformIndexHtml: {
       order: 'post',
-      handler: (html, ctx) => (UNTOUCHED_PAGES.includes(basename(ctx.filename)) ? html : withCsp(html)),
+      handler: (html, ctx) => withCsp(html, framesOf(ctx.filename)),
     },
   };
 }
@@ -222,7 +230,7 @@ export function dataVersions(root = p('public/content/')): string {
     .join(',');
 }
 
-/** Every built page but the archived ABOUT carries the content files' versions in its head (`<meta name="rvl-data">`),
+/** Every built page carries the content files' versions in its head (`<meta name="rvl-data">`),
  *  and the page asks for each file at its version: GitHub Pages serves the JSON for ten minutes under its own name, and
  *  Chrome's normal reload refreshed the page but not the JSON, so new code ran on old content until a hard reload. The
  *  version rides in the HTML, never in the JS: a content-only publish renames no chunk. Build only: the dev server
@@ -232,13 +240,10 @@ export function contentVersion(): Plugin {
   return {
     name: 'revachol-content-version',
     apply: 'build',
-    transformIndexHtml: (html, ctx) =>
-      UNTOUCHED_PAGES.includes(basename(ctx.filename))
-        ? html
-        : {
-            html: html.replace(`href="/content/${MEDIA_FILE}"`, `href="/content/${MEDIA_FILE}?v=${mediaVersion()}"`),
-            tags: [{ tag: 'meta', attrs: { name: DATA_META, content: `${dataVersions()},${MEDIA_KEY}:${mediaVersion()}` }, injectTo: 'head' }],
-          },
+    transformIndexHtml: (html) => ({
+      html: html.replace(`href="/content/${MEDIA_FILE}"`, `href="/content/${MEDIA_FILE}?v=${mediaVersion()}"`),
+      tags: [{ tag: 'meta', attrs: { name: DATA_META, content: `${dataVersions()},${MEDIA_KEY}:${mediaVersion()}` }, injectTo: 'head' }],
+    }),
   };
 }
 
@@ -286,7 +291,8 @@ export default defineConfig({
         works: p('works.html'),
         home: p('home.html'), // the old homepage, disabled (owner, 2026-12-23): kept whole, linked from nowhere
         about: p('about.html'),
-        aboutOld: p('about-old.html'), // the pre-remake ABOUT, archived live
+        // (about-old.html, the archive of the first ABOUT, is not built since 2027-01-01, the owner: "Take it offline". Its
+        // files stay in the repo, never touched, and `npm run dev` still opens it)
         story: p('story.html'), // the city — the tour rides here now
         contact: p('contact.html'),
         project: p('project.html'),

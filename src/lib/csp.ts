@@ -8,12 +8,13 @@
  *  - script, connect, font: this site only. PixiJS runs without eval (pixi.js/unsafe-eval, in hero.ts and world.ts);
  *  - style 'unsafe-inline': the pages build style="--d:…" attributes;
  *  - img and media data:/blob:, worker blob:: PixiJS's video probe, its uploads and its workers;
- *  - frame https:: the film players (embeds.ts lets through only the platforms the films play from);
+ *  - frame: nothing, but on a film's page the players its films play from, read from projects.json by the build
+ *    (embeds.ts playerSources; until 2027-01-01 any https address). A film from a new platform brings its own source;
  *  - no plugins, no <base>, no forms.
  * Tried report-only on the live site first: PixiJS's eval and its data: video probe were all it raised.
  * Built in Node and tested in it, so it uses only what Node and a browser both have (crypto.subtle).
  */
-const directives = (hashes: readonly string[]): string[] => [
+const directives = (hashes: readonly string[], frames: readonly string[]): string[] => [
   "default-src 'self'",
   ["script-src 'self'", ...hashes].join(' '),
   "style-src 'self' 'unsafe-inline'",
@@ -22,14 +23,14 @@ const directives = (hashes: readonly string[]): string[] => [
   "font-src 'self'",
   "connect-src 'self'",
   "worker-src 'self' blob:",
-  'frame-src https:',
+  `frame-src ${frames.length ? frames.join(' ') : "'none'"}`,
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
 ];
 
-/** The pages the build leaves exactly as they are: the archived ABOUT is never touched. */
-export const UNTOUCHED_PAGES: readonly string[] = ['about-old.html'];
+/** The one page that holds players. */
+export const PLAYER_PAGE = 'project.html';
 
 const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
 
@@ -45,13 +46,14 @@ export async function inlineScriptHashes(html: string): Promise<string[]> {
   return [...out];
 }
 
-export async function policyOf(html: string): Promise<string> {
-  return directives(await inlineScriptHashes(html)).join('; ');
+export async function policyOf(html: string, frames: readonly string[] = []): Promise<string> {
+  return directives(await inlineScriptHashes(html), frames).join('; ');
 }
 
 /** The page with the policy and a referrer policy at the top of its head: right after <meta charset>, which belongs
- *  in the first 1024 bytes, or first when there is none. A policy in a <meta> covers only what comes after it. */
-export async function withCsp(html: string): Promise<string> {
+ *  in the first 1024 bytes, or first when there is none. A policy in a <meta> covers only what comes after it.
+ *  `frames`: where this page's players come from (none: it may hold no frame at all). */
+export async function withCsp(html: string, frames: readonly string[] = []): Promise<string> {
   const head = /<head\b[^>]*>/i.exec(html);
   if (!head) throw new Error('a page without <head> cannot carry the Content-Security-Policy');
   let at = head.index + head[0].length;
@@ -61,7 +63,7 @@ export async function withCsp(html: string): Promise<string> {
   const charset = /^<meta\s+charset\s*=[^>]*>/i.exec(html.slice(at + lead.length));
   if (charset) at += lead.length + charset[0].length;
   const tags =
-    `\n${indent}<meta http-equiv="Content-Security-Policy" content="${await policyOf(html)}">` +
+    `\n${indent}<meta http-equiv="Content-Security-Policy" content="${await policyOf(html, frames)}">` +
     `\n${indent}<meta name="referrer" content="strict-origin-when-cross-origin">`;
   return html.slice(0, at) + tags + html.slice(at);
 }

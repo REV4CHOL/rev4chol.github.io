@@ -108,7 +108,7 @@ describe('the build writes each file\'s version into every page but the archived
     }
   });
 
-  it('the plugin puts the meta in the head of every built page, 404.html too, and leaves about-old.html as it is', async () => {
+  it('the plugin puts the meta in the head of every built page, 404.html too', async () => {
     const { contentVersion, dataVersions, mediaVersion } = await import('../vite.config');
     const plugin = contentVersion();
     expect(plugin.apply).toBe('build'); // (the dev server reads the files fresh: its pages carry no meta)
@@ -118,7 +118,6 @@ describe('the build writes each file\'s version into every page but the archived
     for (const page of ['index.html', 'works.html', 'about.html', 'story.html', 'contact.html', 'project.html', 'home.html', '404.html']) {
       expect(hook(html, { filename: `/site/${page}` }), page).toEqual({ html, tags });
     }
-    expect(hook(html, { filename: '/site/about-old.html' })).toBe(html);
     // a page that preloads the manifest preloads the address its script asks for, never a second copy
     expect(mediaVersion()).toMatch(/^[0-9a-f]{8}$/);
     const link = (v: string) => `<link rel="preload" href="/content/media-manifest.json${v}" as="fetch" />`;
