@@ -17,7 +17,7 @@
  *  - Nothing runs down its sides and nothing lies between two films (owner, 2026-12-29: "REmove the strips on both left
  *    and right. And also remove the bluish border between films. I want the border to be seamlessly connected together
  *    instead"; of two joins shown they chose "A: Clean cut"): the sprockets, the scrub rail and the blue hairline are
- *    gone, and the pictures touch. At the foot, the categories in two rows (EDITOR, COLORIST; AI) and LIST.
+ *    gone, and the pictures touch. At the foot, the categories in two rows (AI, CODER; COLORIST, EDITOR) and LIST.
  *  - Every pane on the screen plays its loop. The panes within one unit of the screen rest, loaded and paused, so the
  *    next to come in starts the moment it enters (owner, 2026-11-24: three loops decode at most); further off they give
  *    their video back. A refused play() (iOS Low Power Mode) turns the loops into MP4 images (lib/autoplay.ts).
@@ -31,7 +31,7 @@ import { fillCrossed } from '../lib/cross';
 import { softBreaks } from '../lib/escape';
 import { fillTitle, settleLockup } from '../lib/title';
 import { reelReturn, type ReelPlace } from './back-state';
-import { CHANNELS, type ChannelKey, channelProjects, footTabs } from './channels';
+import { CHANNELS, type ChannelKey, channelProjects } from './channels';
 import {
   arrivalOffset, capKeyframes, coast, fingerLands, focusCentres, lanesToRetime, lapProgress, lapSeconds, lapUnits, loopKind, loopsAllowed, loopsPin, offsetForPane, offsetForPlace, offsetFromLap,
   onePlays, oneLineSize, paneInView, paneKeyframes, panePlay, paneTop, PANE_UNITS, places, REEL_WORDS, releaseSpeed,
@@ -166,7 +166,7 @@ export function mountReel(main: HTMLElement, projects: Project[], o: ReelOptions
 
   /* --------------------------------------------------------------- the foot -- */
 
-  const chapterButtons = footTabs().map((ch) => {
+  const chapterButtons = CHANNELS.map((ch) => {
     const b = el('button', 'rl-chap');
     b.type = 'button';
     b.dataset.ch = ch.key;

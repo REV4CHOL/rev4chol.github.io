@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../src/lib/content';
 import { readFileSync } from 'node:fs';
-import { CHANNELS, OPENS_ON, channelFromSearch, channelNamed, channelProjects, countLine, footTabs, searchForChannel } from '../src/works/channels';
+import { CHANNELS, OPENS_ON, channelFromSearch, channelNamed, channelProjects, countLine, searchForChannel } from '../src/works/channels';
 import { pinnedTier } from '../src/lib/quality';
 import { fxOff, statsWanted } from '../src/lib/readout';
 import { winPin } from '../src/lib/window-fit';
@@ -39,17 +39,17 @@ describe('the categories', () => {
   //  "Go for Editor - Colorist - AI Generalist"; asked, "EDITOR first, as written" and the AI tab "AI GENERALIST"; 2026-12-27: "Rename AI Generalist to AI")
   // (owner, 2026-12-30: "across all platforms in work section: Remove the CH 01 02 03")
   // (owner, 2026-12-31: "Develop a new section call "Coder". This section still retains the same UI/UX as other sections within WORK")
-  it('broadcasts exactly EDITOR, COLORIST, AI and CODER, each a name with no code', () => {
-    expect(CHANNELS.map((c) => c.key)).toEqual(['editor', 'human', 'machine', 'coder']);
-    expect(CHANNELS.map((c) => c.name)).toEqual(['EDITOR', 'COLORIST', 'AI', 'CODER']);
+  // (owner, 2027-01-01, of the row of tabs: "The order from left to right should be: AI => CODER => COLORIST => EDITOR")
+  it('broadcasts exactly AI, CODER, COLORIST and EDITOR, in that order, each a name with no code', () => {
+    expect(CHANNELS.map((c) => c.key)).toEqual(['machine', 'coder', 'human', 'editor']);
+    expect(CHANNELS.map((c) => c.name)).toEqual(['AI', 'CODER', 'COLORIST', 'EDITOR']);
     for (const c of CHANNELS) expect(Object.keys(c)).toEqual(['key', 'name']);
     for (const f of ['src/works/channels.ts', 'src/works/index-list.ts', 'src/works/reel.ts', 'src/works/reel-view.ts', 'src/pages/works.ts', 'works.html', 'index.html']) expect(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), f).not.toMatch(/CH·\d|CH·0\$/);
   });
 
   // (owner, 2026-12-30, of the phone: "EDITOR AND COLORIST SHOULD BE BOTTOM, and AI on top")
-  it('on a phone AI stands on top, CODER beside it, EDITOR and COLORIST under them', () => {
-    expect(footTabs().map((c) => c.name)).toEqual(['AI', 'CODER', 'EDITOR', 'COLORIST']);
-    expect(footTabs(CHANNELS.slice(0, 3)).map((c) => c.name), 'of three, AI alone').toEqual(['AI', 'EDITOR', 'COLORIST']);
+  it('on a phone, two to a row, AI and CODER stand on top, COLORIST and EDITOR under them', () => {
+    expect([CHANNELS.slice(0, 2), CHANNELS.slice(2)].map((row) => row.map((c) => c.name))).toEqual([['AI', 'CODER'], ['COLORIST', 'EDITOR']]);
   });
 
   it('a tab counts what it holds: films, or apps; with nothing in it yet its line has no number', () => {
@@ -59,7 +59,7 @@ describe('the categories', () => {
 
   it('WORK opens on COLORIST (owner, 2026-12-29: "The default page when open the website for the first time would be the Colorist section"); the tabs keep their order', () => {
     expect(OPENS_ON).toBe('human');
-    expect(CHANNELS.map((c) => c.key)).toEqual(['editor', 'human', 'machine', 'coder']);
+    expect(CHANNELS.map((c) => c.key)).toEqual(['machine', 'coder', 'human', 'editor']);
   });
 
   it('a film stands in every category its role line and its kind give it, in json order', () => {

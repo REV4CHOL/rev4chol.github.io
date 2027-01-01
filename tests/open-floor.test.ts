@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isBlank, parseFloor, parseJson, parseProjects } from '../src/lib/content';
-import { CHANNELS, channelProjects, footTabs } from '../src/works/channels';
+import { CHANNELS, type ChannelKey, channelProjects } from '../src/works/channels';
 import { listGroups } from '../src/works/index-list';
 import { floorLayout, wallBox } from '../src/works/layout';
 import { floorStream, OPEN_PLACES } from '../src/works/open-floor';
@@ -34,7 +34,7 @@ describe('CODER, with nothing in it yet', () => {
   });
   it('opens about as near as the other tabs: its floor, its god and its robots are their size', () => {
     for (const [w, h, fine] of [[2560, 1300, true], [1440, 790, true], [1366, 939, false], [820, 1180, false]] as const) {
-      const at = CHANNELS.map(({ key }) => opened(chapterFloor(key), w, h, fine).scale), coder = at.pop()!;
+      const near = (key: ChannelKey) => opened(chapterFloor(key), w, h, fine).scale, at = CHANNELS.filter((c) => c.key !== 'coder').map((c) => near(c.key)), coder = near('coder');
       expect(coder / Math.max(...at), `${w} x ${h}`).toBeLessThan(1.2);
       expect(coder / Math.min(...at), `${w} x ${h}`).toBeGreaterThan(1);
     }
@@ -61,9 +61,8 @@ describe('CODER, with nothing in it yet', () => {
     expect([stripOrder([], 2), arrivalFilms([])]).toEqual([[], []]);
     expect(readFileSync('src/works/reel-view.ts', 'utf8')).toContain('document.hidden || !lanes.length) return;');
   });
-  it('has its tab last, and no heading in THE LIST until something stands under it', () => {
-    expect(CHANNELS.at(-1)).toEqual({ key: 'coder', name: 'CODER' });
-    expect(footTabs()).toHaveLength(CHANNELS.length);
-    expect(listGroups(parseProjects(raw)).map((g) => g.key)).toEqual(['editor', 'human', 'machine']);
+  it('has its tab after AI\'s, and no heading in THE LIST until something stands under it', () => {
+    expect(CHANNELS[1]).toEqual({ key: 'coder', name: 'CODER' });
+    expect(listGroups(parseProjects(raw)).map((g) => g.key)).toEqual(['machine', 'human', 'editor']);
   });
 });

@@ -910,8 +910,8 @@
 .rl-allbtn:active { background: var(--bone); color: var(--void); }
 /* the foot over the picture: the categories in their tab grammar (the name always bigger than its count) and LIST beside
    them (owner, 2026-12-23: "I should sort my work through categories"; then "Go for Editor - Colorist - AI Generalist").
-   Upright it takes two rows: AI and CODER, and EDITOR and COLORIST under them (owner, 2026-12-30: "EDITOR AND COLORIST
-   SHOULD BE BOTTOM, and AI on top"; works/channels.ts footTabs), each count at its name's left edge ("On Phone ... on left aligned") */
+   Upright it takes two rows: AI and CODER, and COLORIST and EDITOR under them (owner, 2026-12-30: "EDITOR AND COLORIST
+   SHOULD BE BOTTOM, and AI on top"; in the tabs' own order, works/channels.ts), each count at its name's left edge ("On Phone ... on left aligned") */
 .rl-foot {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 945;
   display: grid; grid-template-columns: auto auto 1fr; grid-auto-rows: 46px; align-content: center; align-items: center; gap: 2px;
@@ -958,10 +958,8 @@
   .rl-pane::after { height: 48%; }
   .rl-pane.is-vertical .rl-poster, .rl-pane.is-vertical .rl-loop { object-fit: contain; }
   .rl-cap { right: auto; width: 56%; bottom: calc(var(--reel-foot) + env(safe-area-inset-bottom) + 22px); gap: 6px; }
-  /* (wide enough for one row: the tabs in their own order, then LIST) */
+  /* (wide enough for one row: the tabs, then LIST) */
   .rl-foot { display: flex; }
-  .rl-chap:nth-child(-n+2):nth-last-child(n+4) { order: 1; } /* (the upright foot's top row: AI and CODER of four, AI alone of three) */
-  .rl-foot .rl-allbtn { order: 2; }
   .rl-chap { flex: none; min-height: 44px; }
   .rl-foot .rl-allbtn { margin-left: auto; }
   .rl-chap-name { font-size: 16px; }
@@ -1109,7 +1107,7 @@ html.rvl-list-touch .fl-group { max-width: clamp(488px, 100% - 616px, 1120px); }
 .rvl-lite .ch-ident-name::after { display: none; }
 
 /* the foot's readouts leave WORK while the row of tabs needs their corners. The row is one line on every screen from
-   641 px up (EDITOR, COLORIST, AI and CODER take 505 px, where the screen less 24 is 617 at the least), and the
+   641 px up (AI, CODER, COLORIST and EDITOR take 505 px, where the screen less 24 is 617 at the least), and the
    timecode begins 222 px in from the right: at 1048 px the two stand 50 px apart. (The width below was set while the third
    tab read AI GENERALIST and the row was 588 px wide; a fifth tab, or a longer name, is measured again.) */
 /* narrow: layout */

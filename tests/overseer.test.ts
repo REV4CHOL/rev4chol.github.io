@@ -72,7 +72,7 @@ describe('where he sits', () => {
   });
 
   it('is far away: he moves half as far as the floor', () => {
-    const s = seatOf(floors[1].floor.carpet), a = standAt(s, seen(0, 0, 0.4)), b = standAt(s, seen(1000, -400, 0.4));
+    const s = seatOf(chapterFloor('human').carpet), a = standAt(s, seen(0, 0, 0.4)), b = standAt(s, seen(1000, -400, 0.4));
     expect(b.x - a.x).toBeCloseTo(1000 * (1 - FOLLOWS));
     expect(b.y - a.y).toBeCloseTo(-400 * (1 - FOLLOWS));
   });

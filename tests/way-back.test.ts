@@ -46,7 +46,7 @@ describe('the way back from a film', () => {
       `${HERE}/project.html?p=x&ch=editor`, 'https://elsewhere.test/works.html?ch=editor', 'https://elsewhere.test/?ch=machine', 'http://site.test/works.html?ch=editor',
     ]) {
       expect(wayBack(from, HERE, MADE), from).toBe('/works.html?ch=machine'); // (though an Editor film too)
-      expect(wayBack(from, HERE, CUT), from).toBe('/works.html'); // (EDITOR stands first in the tabs' order, but the site opens on COLORIST)
+      expect(wayBack(from, HERE, CUT), from).toBe('/works.html'); // (an Editor film too, but the site opens on COLORIST)
       expect(wayBack(from, HERE, ONLY_CUT), from).toBe('/works.html?ch=editor');
       expect(wayBack(from, HERE, GRADED), from).toBe('/works.html');
       expect(wayBack(from, HERE, DIRECTED), from).toBe('/works.html');

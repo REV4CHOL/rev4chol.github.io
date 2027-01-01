@@ -91,7 +91,7 @@ describe('the cast takes the floor', () => {
   }, 120000);
 
   it('with the teddy on the floor, and with nothing to like, to avoid or to keep off', () => {
-    const f = chapterFloor(CHANNELS[1].key), o = opened(f), { kinds, counts } = castFor(figures, 2, o.castDot);
+    const f = chapterFloor('human'), o = opened(f), { kinds, counts } = castFor(figures, 2, o.castDot);
     const mid: P = { u: (f.panes[0].u0 + f.panes[0].u1) / 2, v: f.panes[0].v0 - 400 };
     const giant: Giant = { r: 90, at: [[mid, mid], [mid, { u: mid.u + 700, v: mid.v }]], toy: 1, held: -1 };
     for (let seed = 1; seed <= 6; seed++) {
@@ -103,7 +103,7 @@ describe('the cast takes the floor', () => {
   }, 60000);
 
   it('on a floor with less room than figures: as many as fit, and the draws stop where they stopped', () => {
-    const f = chapterFloor(CHANNELS[0].key), { kinds } = castFor(figures, 1), p = f.panes[0];
+    const f = chapterFloor('editor'), { kinds } = castFor(figures, 1), p = f.panes[0];
     const world: WorldRect = { minX: toWorld(p.u0, p.v0).x - 500, maxX: toWorld(p.u0, p.v0).x + 500, minY: toWorld(p.u0, p.v0).y - 700, maxY: toWorld(p.u0, p.v0).y + 60 };
     const view = { x: world.minX, y: world.minY, w: 1000, h: 760 }, counts = kinds.map(() => 40);
     const now = createLife(f.panes, world, kinds, counts, view, 5);

@@ -54,7 +54,7 @@ describe('how deep it is', () => {
   });
 
   it('a far thing moves less than he does, a near one more, and the farthest hardly grow', () => {
-    const s = seatOf(floors[1].floor.carpet), go = (follows: number): number => { const at = (x: number): number => (placeOf(s, seen(x, 0, 0.4), 0.4, 0.4, [0, 0], follows).x - x) * 0.4; return at(0) - at(1000); };
+    const s = seatOf(chapterFloor('human').carpet), go = (follows: number): number => { const at = (x: number): number => (placeOf(s, seen(x, 0, 0.4), 0.4, 0.4, [0, 0], follows).x - x) * 0.4; return at(0) - at(1000); };
     expect(go(0.24)).toBeCloseTo(96); expect(go(0.5)).toBeCloseTo(200); expect(go(0.76)).toBeCloseTo(304);
     expect(placeOf(s, seen(0, 0, 0.8), 0.8, 0.4, [0, 0], 0.24, 0.35).by).toBeCloseTo(2 ** -0.65);
   });

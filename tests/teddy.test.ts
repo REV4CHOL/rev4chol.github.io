@@ -21,10 +21,11 @@ const len = (clip: string): number => { if (!clips[clip]) throw new Error(`no cl
 const TOYS: Toy[] = [{ figure: 'sheep', u: 900, v: 2100, walks: true }, { figure: 'crab', u: 1500, v: 2300, walks: true }, { figure: 'moth', u: 0, v: 2000, walks: false }];
 const look = (over: Partial<BearSenses> = {}): BearSenses => ({ pointer: null, awake: null, view: VIEW, avoid: [], toys: TOYS, ...over });
 const floors = CHANNELS.map(({ key }) => ({ key, ...chapterFloor(key) }));
+const EDITOR = floors.find((f) => f.key === 'editor')!;
 type Floor = (typeof floors)[number];
 /** A chapter's floor with some air round the wall, as a window sees it that is small enough for a dot of his to be K. */
 const viewOf = ({ carpet: c }: Floor): BearSenses['view'] => ({ x: c.minX - 0.25 * (c.maxX - c.minX), y: c.minY - 0.1 * (c.maxY - c.minY), w: 1.5 * (c.maxX - c.minX), h: 1.25 * (c.maxY - c.minY) });
-const VIEW = viewOf(floors[0]);
+const VIEW = viewOf(EDITOR);
 function den(f: Floor, seed: number, over: Partial<Parameters<typeof createDen>[0]> & { dot?: number } = {}): Den {
   const c = f.carpet, m = toFloor((c.minX + c.maxX) / 2, (c.minY + c.maxY) / 2);
   return createDen({ panes: f.panes, round: f.round, films: f.films, closed: [slabBox(c)], world: f.world, ring: { ...m, r: (1.58 * radiusOf(c)) / 0.8 }, len, rand: stream(seed), senses: look({ view: viewOf(f), dot: over.dot }), ...over })!;
@@ -148,7 +149,7 @@ describe('he is measured beside the films on the owner\'s PC, and has one size t
   });
   it('his step is as long as he is large', () => {
     const gone = SIZES.map((z) => {
-      const d = den(floors[0], 4, { dot: K * z }), s = look({ toys: [], dot: K * z });
+      const d = den(EDITOR, 4, { dot: K * z }), s = look({ toys: [], dot: K * z });
       d.bear.queue = [{ k: 'go', gait: 'run', to: { u: d.bear.u + 9000, v: d.bear.v } }];
       const from = d.bear.u;
       for (let i = 0; i < 10; i++) stepBear(d, s);
@@ -161,7 +162,7 @@ describe('he is measured beside the films on the owner\'s PC, and has one size t
 describe('he is never the same twice', () => {
   it('opens with another act and another way of walking at every load', () => {
     for (const [n, opening] of OPENINGS.entries()) {
-      const d = den(floors[0], 5, { opening, gait: GAITS[n % GAITS.length] });
+      const d = den(EDITOR, 5, { opening, gait: GAITS[n % GAITS.length] });
       stepBear(d, look());
       expect(d.bear.act).toBe(opening);
       for (let i = 0; i < 2500 && !d.bear.queue.some((q) => q.k === 'go'); i++) stepBear(d, look({ toys: [] }));
@@ -170,7 +171,7 @@ describe('he is never the same twice', () => {
     }
   });
   it('never does the same act twice running, and goes round all of them before one comes again', () => {
-    const d = den(floors[0], 9);
+    const d = den(EDITOR, 9);
     let toys = near(d);
     for (let i = 0; i < 20_000; i++) { if (i % 300 === 0) toys = near(d); stepBear(d, look({ toys })); }
     const acts = d.bear.done.filter((a) => (ACTS as readonly string[]).includes(a));
@@ -179,7 +180,7 @@ describe('he is never the same twice', () => {
   });
   it('opens with his act the moment its sheet is in', () => {
     let here = false;
-    const d = den(floors[0], 2, { opening: 'wave', ready: () => here });
+    const d = den(EDITOR, 2, { opening: 'wave', ready: () => here });
     for (let i = 0; i < 20; i++) stepBear(d, look());
     expect(d.bear.clip).toBe('rest');
     here = true;
@@ -187,7 +188,7 @@ describe('he is never the same twice', () => {
     expect([d.bear.act, d.bear.clip, d.bear.frame]).toEqual(['wave', 'wave', 0]);
   });
   it('waits for a sheet still on its way, and goes on without one that never comes', () => {
-    const d = den(floors[0], 2, { opening: 'wave', ready: (c) => !['wave', 'roll', 'doze', 'film'].includes(c) });
+    const d = den(EDITOR, 2, { opening: 'wave', ready: (c) => !['wave', 'roll', 'doze', 'film'].includes(c) });
     const breaths = new Set<number>();
     for (let i = 0; i < 40; i++) { stepBear(d, look()); expect(d.bear.clip).toBe('rest'); breaths.add(clips.rest[d.bear.frame]); }
     expect(breaths.size, 'he breathes while he waits').toBeGreaterThan(2);
@@ -226,7 +227,7 @@ describe('each mischief', () => {
     for (const act of ['tug', 'light', 'hug'] as Act[]) {
       let used = 0;
       for (let seed = 1; seed < 20 && used < 3; seed++) {
-        const d = den(floors[0], seed), s = look({ toys: act === 'hug' ? near(d) : [] }); // (these never make way: only where he needs one)
+        const d = den(EDITOR, seed), s = look({ toys: act === 'hug' ? near(d) : [] }); // (these never make way: only where he needs one)
         if (!perform(d, s, act)) continue;
         let did = false;
         for (let i = 0; i < 2500 && d.bear.act === act; i++) { stepBear(d, s); if (d.bear.fx.pane || d.bear.fx.dark || d.bear.fx.lent >= 0) did = true; }
@@ -255,7 +256,7 @@ describe('each mischief', () => {
     // (a dot of its against one of his: 0.48 and 0.63 on a PC of a pixel ratio of 1 and 1.5, 0.95 on the widest screens)
     for (const [toyDot, held] of [[1, true], [1.33, true], [0.63, true], [0.48, true], [2, false], [0.3, false]] as const) {
       let ok = 0;
-      for (let seed = 1; seed <= 24; seed++) { const dot = K * 0.6, d = den(floors[0], seed, { dot }); if (perform(d, look({ toys: near(d), view: viewOf(floors[0]), dot, toyDot: dot * toyDot }), 'hug')) ok++; }
+      for (let seed = 1; seed <= 24; seed++) { const dot = K * 0.6, d = den(EDITOR, seed, { dot }); if (perform(d, look({ toys: near(d), view: viewOf(EDITOR), dot, toyDot: dot * toyDot }), 'hug')) ok++; }
       expect(ok > 0, `${toyDot}`).toBe(held);
     }
   });
@@ -273,7 +274,7 @@ describe('each mischief', () => {
     }
   }, 60_000);
   it('the lights come on the moment a film wakes', () => {
-    const d = den(floors[0], 3);
+    const d = den(EDITOR, 3);
     expect(perform(d, look(), 'light', true)).toBe(true);
     for (let i = 0; i < 200 && !d.bear.fx.dark; i++) stepBear(d, look());
     expect(d.bear.fx.dark).toBe(true);
@@ -300,7 +301,7 @@ describe('he plays with what is there', () => {
     expect(caught).toBeGreaterThan(5);
   });
   it('a startled robot runs from him, one kept for him waits', () => {
-    const f = floors[0], k: Kind = { figure: 't', gait: 'walk', temper: 'curious', speed: 150, rest: [0.5, 1.5], legs: [1, 5], up: 160, down: 16, half: 64, frames: { idle: 16, move: 6, act: 12 } };
+    const f = EDITOR, k: Kind = { figure: 't', gait: 'walk', temper: 'curious', speed: 150, rest: [0.5, 1.5], legs: [1, 5], up: 160, down: 16, half: 64, frames: { idle: 16, move: 6, act: 12 } };
     const life = createLife(f.panes, f.world, [k], [6], VIEW, 4), a = life.actors[0], from = { u: a.u - 200, v: a.v };
     keep(a);
     const was = { u: a.u, v: a.v };
@@ -333,13 +334,13 @@ describe('he plays with what is there', () => {
     expect(sprang).toBeGreaterThan(1); // (rare since he stays close round the wall: mostly there is a film where he would land, and he looks at it and waves)
   });
   it('answers a press on him and no other', () => {
-    const d = den(floors[0], 1), w = toWorld(d.bear.u, d.bear.v);
+    const d = den(EDITOR, 1), w = toWorld(d.bear.u, d.bear.v);
     expect(poke(d, w.x + 90 * K, w.y)).toBe(false);
     expect(poke(d, w.x, w.y - 60 * K)).toBe(true);
     expect(d.bear.act).toBe('poke');
   });
   it('takes the straight way with few turns, and none through a film', () => {
-    const d = den(floors[0], 1);
+    const d = den(EDITOR, 1);
     let ways = 0;
     for (let i = 0; i < d.blocked.length; i += 37) {
       if (d.blocked[i]) continue;
@@ -358,7 +359,7 @@ describe('he plays with what is there', () => {
   });
   it('put to rest anywhere, he sits on free ground with nothing in his paws', () => {
     for (let seed = 1; seed <= 8; seed++) for (const act of ['under', 'pop', 'tug', 'lake', 'hug'] as Act[]) {
-      const d = den(floors[0], seed);
+      const d = den(EDITOR, seed);
       if (!perform(d, look({ toys: near(d) }), act)) continue;
       for (let i = 0; i < 40 * seed; i++) stepBear(d, look({ toys: near(d) }));
       calm(d);

@@ -320,14 +320,14 @@ build step, no terminal.
   re-centers. Nothing else to configure.
 - **The categories:** WORK is sorted by role, and a film stands in every
   category it belongs to. The tabs sit bottom-center (on a phone, at the foot).
-  The site opens on the second one, COLORIST.
+  They stand A to Z, and the site opens on the third one, COLORIST.
 
   | Tab | Who is in it | Its address |
   |---|---|---|
-  | `EDITOR` | a `role` with `Editor` in it | `works.html?ch=editor` |
-  | `COLORIST` | a `role` with `Colorist` in it, AI films left out | `works.html` |
   | `AI` | `"category": "machine"` | `works.html?ch=machine` |
   | `CODER` | nobody yet: it is kept for your apps | `works.html?ch=coder` |
+  | `COLORIST` | a `role` with `Colorist` in it, AI films left out | `works.html` |
+  | `EDITOR` | a `role` with `Editor` in it | `works.html?ch=editor` |
 
   `?ch=human` and `?ch=colorist` open COLORIST too, and `?ch=ai` opens AI.
   A link without `?ch=` opens COLORIST.
@@ -353,8 +353,8 @@ build step, no terminal.
   `?ch=filmmaker` or `?ch=director` address opens COLORIST. Directed films still
   say **DIRECTED BY**. To bring the tab back, open `src/works/channels.ts`,
   find the line with `FILMMAKER` and delete `archived: true` from it (or ask
-  Claude). It returns between COLORIST and AI, and there are five tabs then: on
-  a phone four stand two and two (AI and CODER on top, EDITOR and COLORIST
+  Claude). It returns after EDITOR, and there are five tabs then: on
+  a phone four stand two and two (AI and CODER on top, COLORIST and EDITOR
   under them), and five have no arrangement of their own yet. It
   needs a new build, the checks that list the tabs need the new one added, and
   a tablet's row of five is wider than the row of four, so ask Claude to look

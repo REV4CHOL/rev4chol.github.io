@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CHANNELS } from '../src/works/channels';
 import { K } from '../src/works/life-cast';
 import { stream, toFloor, toWorld } from '../src/works/life-plan';
 import { radiusOf, slabBox } from '../src/works/slab';
@@ -15,7 +14,7 @@ import { opened } from './floor-view';
  *  acompanying animation whenever user click on it"; "Dont let the bear go too far from the center. Keep him around in a prefix
  *  vicinity"; "a cardboard box over his head and his body ... before teleporting"). */
 const clips = sheet.clips as Record<string, number[]>, frames = sheet.frames as number[][];
-const floors = CHANNELS.map(({ key }) => ({ key, ...chapterFloor(key) }));
+const floors = (['editor', 'human', 'machine', 'coder'] as const).map((key) => ({ key, ...chapterFloor(key) })); // (the numbers `room` takes, whatever order the tabs stand in)
 type Room = { d: Den; s: BearSenses };
 function room(n: number, seed: number, w = 1440, h = 790, fine = true, over: Partial<Parameters<typeof createDen>[0]> = {}): Room {
   const f = floors[n], c = f.carpet, m = toFloor((c.minX + c.maxX) / 2, (c.minY + c.maxY) / 2), o = opened(chapterFloor(f.key), w, h, fine);

@@ -45,10 +45,10 @@ describe('THE LIST stands A to Z inside each chapter', () => {
       film('FAR EAST', { role: 'Director / Colorist' }), film('The Father', { category: 'machine', role: 'AI Lead' }), film('HALIDE'),
     ]);
     // (a film stands under each category it belongs to: owner, 2026-12-23; an AI film never under COLORIST: owner, 2026-12-29)
-    expect(groups.map((g) => g.heading)).toEqual(['EDITOR ▪ 2 FILMS', 'COLORIST ▪ 3 FILMS', 'AI ▪ 3 FILMS']);
-    expect(titles(groups[0].rows)).toEqual(['DEATHMAN', 'KATARA']);
+    expect(groups.map((g) => g.heading)).toEqual(['AI ▪ 3 FILMS', 'COLORIST ▪ 3 FILMS', 'EDITOR ▪ 2 FILMS']);
+    expect(titles(groups[2].rows)).toEqual(['DEATHMAN', 'KATARA']);
     expect(titles(groups[1].rows)).toEqual(['FAR EAST', 'HALIDE', 'PHILIA']);
-    expect(titles(groups[2].rows)).toEqual(['DEATHMAN', 'KATARA', 'The Father']);
+    expect(titles(groups[0].rows)).toEqual(['DEATHMAN', 'KATARA', 'The Father']);
   });
 
   it('the list handed in is left as it was (the floor places its panes by the file\'s order, the strip reads it too)', () => {
